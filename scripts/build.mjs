@@ -4,6 +4,8 @@ const files = {
   'health.html': 'app/health/page.html',
   'health.js': 'app/health/health.js',
   'calculator.js': 'app/health/calculator.js',
+  'intelligence.html': 'app/intelligence/page.html',
+  'intelligence.js': 'app/intelligence/intelligence.js',
   'pulse.html': 'app/pulse/page.html',
   'pulse-period.js': 'app/pulse/period.js',
   'pulse.js': 'app/pulse/pulse.js',

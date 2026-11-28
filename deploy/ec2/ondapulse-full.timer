@@ -2,7 +2,7 @@
 Description=Run the shared OndaPulse full scan every six hours
 
 [Timer]
-OnCalendar=*-*-* 00,06,12,18:00:00 UTC
+OnCalendar=*-*-* 00,06,12,18:00:00 America/New_York
 Persistent=true
 Unit=ondapulse-job@full.service
 

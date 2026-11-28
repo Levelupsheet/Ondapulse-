@@ -1,0 +1,9 @@
+# OndaPulse master specification V2.0
+
+**Your Money. Your Markets. Your Future. One Pulse.**
+
+OndaPulse is an all-day, mobile-first personal financial operating system spanning wealth, investments, markets, discovery, news, credit and debt. The initial owner test is whether the app can consolidate the daily phone workflow without overstating coverage. The target is www.sheethole.net on the existing isolated OndaPulse deployment. Preserve LevelUp Pro, existing OndaPulse accounts and data, Node.js, PostgreSQL and the current frontend. The $100 monthly ceiling includes hosting and providers. Paid activation, financial execution and production cutover require approval.
+
+Use the [roadmap](ROADMAP.md) for V2 requirement-to-checkpoint reconciliation, [progress](PROGRESS.md) for verification status and [handoff](HANDOFF.md) for continuation. Keep separate price, research, discovery, social, finance, portfolio, credit, notification, provider, costs and observability modules in the monolith. Background work is shared. Pages serve stored data, carry provenance and expose missing data. Shared research runs four times daily in Eastern time. Sub-minute prices and event feeds remain provider-dependent. A verified Google allowlist restricts Operations and budget.
+
+The initial release covers explainable data and research, usable watchlists, charts and discovery, manual finance and debt, time-aware Pulse, source-linked Intelligence, tested account privacy, mobile and desktop acceptance, and repeatable staging and rollback. Independently classify any integration blocked by licensing, provider access or owner approval. No banking credentials, wallet recovery secrets, unauthorized scraping, live execution or automatic payments.

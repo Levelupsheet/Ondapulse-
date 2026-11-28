@@ -1,0 +1,5 @@
+# Handoff
+
+Read MASTER_SPEC.md, PROGRESS.md, ROADMAP.md and this file before continuing. Main is the delivery branch. V2 reconciliation started at af36678. The first batch adds server/intelligence.js, intelligence event-state SQL, account export and service routing, the frontend under src/app/intelligence, navigation from Pulse and dashboard, a test, and an Eastern full-scan timer. The build maps these routes through scripts/build.mjs.
+
+Run npm ci, npm run build and node --test. Apply schema and rerun HTTP fixtures against isolated PostgreSQL. Record browser and credentialed checks separately. Pending acceptance includes iPhone and desktop rendered tests, live provider coverage and HTTPS staging. Next implement private manual transactions and cash-flow summaries using finance account IDs and exact cents. Do not model transfers as income or spending. Then continue ROADMAP.md. Do not switch production routing without approval.

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Intelligence feed | OndaPulse</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./wallet.css"><script type="module" src="./intelligence.js"></script></head>
+<body><main class="wallet-center"><a href="./pulse.html">← Pulse</a><h1>Intelligence feed</h1>
+<p id="feed-status" role="status">Loading cached events…</p><a id="feed-login" href="./account.html" hidden>Sign in</a>
+<div id="feed" hidden><div class="top-actions">
+<label>Show <select id="feed-filter"><option value="all">All events</option><option value="watch">Watchlist</option><option value="saved">Saved</option><option value="unread">Unread</option></select></label>
+<label>Category <select id="feed-category"><option value="all">All categories</option><option value="filing">SEC filings</option><option value="listing">Observed listings</option><option value="price">Price alerts</option></select></label>
+<label>Asset <input id="feed-asset" type="search" placeholder="Ticker or asset ID"></label>
+</div><div id="feed-events"></div></div></main></body></html>

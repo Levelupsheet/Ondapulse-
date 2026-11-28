@@ -220,3 +220,13 @@ CREATE TABLE IF NOT EXISTS finance_debt_terms (
 );
 
 ALTER TABLE account_sessions ADD COLUMN IF NOT EXISTS verified_admin_email text;
+
+CREATE TABLE IF NOT EXISTS intelligence_event_state (
+  subject text NOT NULL,
+  event_id text NOT NULL CHECK (event_id ~ '^[0-9a-f]{64}$'),
+  is_read boolean NOT NULL DEFAULT false,
+  is_saved boolean NOT NULL DEFAULT false,
+  saved_event jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(subject,event_id)
+);
