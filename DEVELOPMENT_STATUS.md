@@ -53,3 +53,5 @@ Accounts can record purchases, partial sales, dividends and fees in the PostgreS
 ### Account data portability
 
 Signed-in users can download the PostgreSQL account data from Account. The JSON includes synced workspace, holdings, investment transactions, price targets, notifications and membership. Session tokens and credentials are excluded. Browser-only unsynced data, account deletion and retention workflows remain separate.
+
+Audited investment corrections now record the prior entry, reject stale revisions, and rerun FIFO before committing. Corrections that would invalidate a later sale roll back. The account export includes correction history.

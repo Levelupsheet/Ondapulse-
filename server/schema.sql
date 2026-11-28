@@ -142,3 +142,14 @@ CREATE TABLE IF NOT EXISTS investment_transactions (
 );
 CREATE INDEX IF NOT EXISTS investment_transactions_subject_date
   ON investment_transactions(subject,(entry->>'date'),created_at,request_id);
+
+CREATE TABLE IF NOT EXISTS investment_corrections (
+  subject text NOT NULL,
+  transaction_id uuid NOT NULL,
+  corrected_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  prior_entry jsonb NOT NULL,
+  PRIMARY KEY(subject, transaction_id, corrected_at),
+  FOREIGN KEY(subject, transaction_id) REFERENCES investment_transactions(subject, request_id) ON DELETE CASCADE
+);
+
+ALTER TABLE investment_transactions ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1;

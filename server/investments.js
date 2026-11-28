@@ -74,7 +74,7 @@ export function summarizeInvestments(entries, quotes = new Map()) {
 
 export async function investmentEntries(db, subject) {
   const { rows } = await db.query(
-    "SELECT entry FROM investment_transactions WHERE subject=$1 ORDER BY entry->>'date',created_at,request_id", [subject]);
+    "SELECT entry || jsonb_build_object('transactionId',request_id,'revision',revision) AS entry FROM investment_transactions WHERE subject=$1 ORDER BY entry->>'date',created_at,request_id", [subject]);
   return rows.map(row => row.entry);
 }
 
@@ -89,7 +89,9 @@ export async function recordInvestment(pool, subject, input) {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(818211,hashtext($1))', [subject]);
     const existing = await client.query(
-      'SELECT entry=$3::jsonb AS matches FROM investment_transactions WHERE subject=$1 AND request_id=$2',
+      `SELECT COALESCE((SELECT prior_entry FROM investment_corrections
+        WHERE subject=$1 AND transaction_id=$2 ORDER BY corrected_at LIMIT 1),entry)=$3::jsonb AS matches
+       FROM investment_transactions WHERE subject=$1 AND request_id=$2`,
       [subject, key, JSON.stringify(entry)]);
     if (existing.rowCount) {
       await client.query('ROLLBACK');
@@ -103,6 +105,39 @@ export async function recordInvestment(pool, subject, input) {
     summarizeInvestments(await investmentEntries(client, subject));
     await client.query('COMMIT');
     return { status: 201 };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error instanceof RangeError) return { status: 409, error: error.message };
+    throw error;
+  } finally { client.release(); }
+}
+
+export async function correctInvestment(pool, subject, input) {
+  const entry = validateEntry(input);
+  if (!entry || typeof input.transactionId !== 'string' ||
+      !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(input.transactionId) ||
+      !Number.isInteger(input.revision) || input.revision < 1 || input.revision >= 2147483647) {
+    return { status: 400, error: 'Provide a valid transaction and revision.' };
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(818211,hashtext($1))', [subject]);
+    const key = [subject, input.transactionId];
+    const current = await client.query(
+      'SELECT entry,revision FROM investment_transactions WHERE subject=$1 AND request_id=$2', key);
+    if (!current.rowCount || current.rows[0].revision !== input.revision) {
+      await client.query('ROLLBACK');
+      return current.rowCount ? { status: 409, error: 'Transaction changed. Reload before correcting it.' }
+        : { status: 404, error: 'Transaction unavailable.' };
+    }
+    await client.query('INSERT INTO investment_corrections(subject,transaction_id,prior_entry) VALUES($1,$2,$3)',
+      [...key, JSON.stringify(current.rows[0].entry)]);
+    await client.query('UPDATE investment_transactions SET entry=$3,revision=revision+1 WHERE subject=$1 AND request_id=$2',
+      [...key, JSON.stringify(entry)]);
+    summarizeInvestments(await investmentEntries(client, subject));
+    await client.query('COMMIT');
+    return { status: 200 };
   } catch (error) {
     await client.query('ROLLBACK');
     if (error instanceof RangeError) return { status: 409, error: error.message };

@@ -5,7 +5,7 @@ import { assetId, getSubject, validateWorkspace, readWorkspace, writeWorkspace }
 import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
 
 import { exportAccountData } from './account-data.js';
-import { investmentEntries, recordInvestment, summarizeInvestments } from './investments.js';
+import { correctInvestment, investmentEntries, recordInvestment, summarizeInvestments } from './investments.js';
 import { saveAlert } from './alerts.js';
 import { radarEvents } from './radar.js';
 import { readPortfolio, writePortfolio } from './portfolio.js';
@@ -108,10 +108,11 @@ const service = createServer(async (request, response) => {
         const quotes = new Map((snapshot?.assets ?? []).map(asset => [asset.id, asset.price]));
         return json(response, 200, { ...summarizeInvestments(entries, quotes), snapshotAt: snapshot?.generatedAt ?? null });
       }
-      if (method !== 'POST') return json(response, 405, { error: 'Method not allowed.' });
+      if (!['POST', 'PUT'].includes(method)) return json(response, 405, { error: 'Method not allowed.' });
       if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') return json(response, 403, { error: 'A same-origin request is required.' });
       if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) return json(response, 415, { error: 'Send JSON.' });
-      const result = await recordInvestment(pool, subject, await readBody(request));
+      const input = await readBody(request);
+      const result = await (method === 'PUT' ? correctInvestment : recordInvestment)(pool, subject, input);
       return json(response, result.status, result.error ? { error: result.error } : { ok: true });
     }
     if (alertsPath) {

@@ -2,6 +2,9 @@ const form = document.querySelector('#entry');
 const status = document.querySelector('#status');
 const positions = document.querySelector('#positions');
 const records = document.querySelector('#records');
+const saveButton = document.querySelector('#save-entry');
+const cancelEdit = document.querySelector('#cancel-edit');
+let editing;
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 function money(cents) {
   if (cents === null) return 'Price unavailable';
@@ -47,6 +50,18 @@ async function load() {
         }
       }
     }
+    const correct = document.createElement('button');
+    correct.type = 'button';
+    correct.textContent = 'Correct transaction';
+    correct.addEventListener('click', () => {
+      for (const field of ['id', 'side', 'date', 'quantity', 'amount', 'fee']) form.elements[field].value = item[field];
+      editing = { transactionId: item.transactionId, revision: item.revision };
+      form.elements.side.dispatchEvent(new Event('change'));
+      cancelEdit.hidden = false;
+      saveButton.textContent = 'Save correction';
+      form.elements.id.focus();
+    });
+    section.append(correct);
     records.append(section);
   }
   if (!data.history.length) line(records, 'No transactions recorded.');
@@ -55,6 +70,15 @@ async function load() {
 }
 
 let requestId;
+function resetForm() {
+  editing = undefined;
+  requestId = undefined;
+  form.reset();
+  form.elements.side.dispatchEvent(new Event('change'));
+  cancelEdit.hidden = true;
+  saveButton.textContent = 'Record transaction';
+}
+cancelEdit.addEventListener('click', resetForm);
 form.addEventListener('input', () => { requestId = undefined; });
 form.elements.side.addEventListener('change', () => {
   const dividend = form.elements.side.value === 'dividend';
@@ -65,16 +89,15 @@ form.addEventListener('submit', async event => {
   event.preventDefault();
   const fields = Object.fromEntries(new FormData(form));
   requestId ??= crypto.randomUUID();
-  const button = form.querySelector('button');
-  button.disabled = true;
+  const correction = editing;
+  saveButton.disabled = true;
   try {
-    await request({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...fields, requestId }) });
-    requestId = undefined;
-    form.reset();
-    form.elements.side.dispatchEvent(new Event('change'));
+    await request({ method: correction ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...fields, ...(correction ?? { requestId }) }) });
+    resetForm();
     await load();
-    status.textContent = 'Transaction recorded. ' + status.textContent;
+    status.textContent = (correction ? 'Correction saved. ' : 'Transaction recorded. ') + status.textContent;
   } catch (error) { status.textContent = error.message; }
-  finally { button.disabled = false; }
+  finally { saveButton.disabled = false; }
 });
 load().catch(error => { status.textContent = error.message; });
