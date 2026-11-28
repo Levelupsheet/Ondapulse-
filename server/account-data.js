@@ -11,6 +11,8 @@ export async function exportAccountData(pool, subject) {
         FROM account_notifications n WHERE subject=$1),'[]'::jsonb) AS notifications,
       COALESCE((SELECT jsonb_agg(to_jsonb(c) - 'subject' ORDER BY c.corrected_at)
         FROM investment_corrections c WHERE subject=$1),'[]'::jsonb) AS investment_corrections,
+      COALESCE((SELECT jsonb_agg(lesson_id ORDER BY lesson_id)
+        FROM academy_progress WHERE subject=$1),'[]'::jsonb) AS academy_progress,
       (SELECT jsonb_build_object('plan',plan,'expires_at',expires_at)
         FROM account_memberships WHERE subject=$1) AS membership`, [subject]);
   return { version: 1, exportedAt: new Date().toISOString(), ...rows[0] };

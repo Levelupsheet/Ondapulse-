@@ -153,3 +153,10 @@ CREATE TABLE IF NOT EXISTS investment_corrections (
 );
 
 ALTER TABLE investment_transactions ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1;
+
+CREATE TABLE IF NOT EXISTS academy_progress (
+  subject text NOT NULL,
+  lesson_id text NOT NULL,
+  completed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(subject,lesson_id)
+);

@@ -14,6 +14,7 @@ const files = {
   'help.js': 'app/help/help.js',
   'membership.html': 'app/membership/page.html',
   'academy.html': 'app/academy/page.html',
+  'lessons.js': 'app/academy/lessons.js',
   'academy.js': 'app/academy/academy.js',
   'account.html': 'app/account/page.html',
   'portfolio.html': 'app/account/portfolio/page.html',

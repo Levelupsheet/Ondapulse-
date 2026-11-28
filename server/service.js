@@ -4,6 +4,7 @@ import pg from 'pg';
 import { assetId, getSubject, validateWorkspace, readWorkspace, writeWorkspace } from './workspace.js';
 import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
 
+import { lessons } from '../dist/lessons.js';
 import { exportAccountData } from './account-data.js';
 import { correctInvestment, investmentEntries, recordInvestment, summarizeInvestments } from './investments.js';
 import { saveAlert } from './alerts.js';
@@ -15,7 +16,7 @@ const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.
 const google = googleAuth(process.env, pool);
 const staticTypes = new Map([
   ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
-  ['help.html', 'text/html'], ['help.js', 'application/javascript'], ['membership.html', 'text/html'], ['academy.html', 'text/html'], ['academy.js', 'application/javascript'], ['account.html', 'text/html'], ['portfolio.html', 'text/html'], ['investments.html', 'text/html'], ['investments.js', 'application/javascript'], ['portfolio.js', 'application/javascript'], ['history.html', 'text/html'], ['history.js', 'application/javascript'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
+  ['help.html', 'text/html'], ['help.js', 'application/javascript'], ['membership.html', 'text/html'], ['academy.html', 'text/html'], ['academy.js', 'application/javascript'], ['lessons.js', 'application/javascript'], ['account.html', 'text/html'], ['portfolio.html', 'text/html'], ['investments.html', 'text/html'], ['investments.js', 'application/javascript'], ['portfolio.js', 'application/javascript'], ['history.html', 'text/html'], ['history.js', 'application/javascript'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
   ['app.js', 'application/javascript'], ['data.js', 'application/javascript'], ['score.js', 'application/javascript'], ['research.js', 'application/javascript']
 ]);
 
@@ -80,7 +81,8 @@ const service = createServer(async (request, response) => {
     const alertsPath = ['/api/alerts', '/api/notifications'].includes(path);
     const investmentsPath = path === '/api/investments';
     const exportPath = path === '/api/account/export';
-    const protectedPath = exportPath || investmentsPath || portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
+    const academyPath = path === '/api/academy/progress';
+    const protectedPath = academyPath || exportPath || investmentsPath || portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
     const googleSubject = protectedPath ? await google?.subject(request) : null;
     const subject = googleSubject ?? getSubject(request, process.env.WORKSPACE_PROXY_SECRET);
     if (path === '/api/auth/session' && method === 'GET') return json(response, 200, { googleEnabled: Boolean(google), signedIn: Boolean(subject), googleSession: Boolean(googleSubject) });
@@ -91,6 +93,23 @@ const service = createServer(async (request, response) => {
     if (path.startsWith('/api/auth/')) {
       if (!google) return json(response, 503, { error: 'Google sign-in is unavailable.' });
       return await google.handle(request, response, url);
+    }
+    if (academyPath) {
+      if (!pool || !subject) return json(response, 401, { error: 'Sign in to sync Academy progress.' });
+      if (method === 'PUT') {
+        if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') return json(response, 403, { error: 'A same-origin request is required.' });
+        if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) return json(response, 415, { error: 'Send JSON.' });
+        const input = await readBody(request);
+        const ids = new Set(lessons.map(([id]) => id));
+        if (!Array.isArray(input?.completed) || input.completed.length > ids.size || input.completed.some(id => !ids.has(id))) {
+          return json(response, 400, { error: 'Invalid lesson progress.' });
+        }
+        await pool.query(
+          `INSERT INTO academy_progress(subject,lesson_id) SELECT $1,unnest($2::text[]) ON CONFLICT DO NOTHING`,
+          [subject, input.completed]);
+      } else if (method !== 'GET') return json(response, 405, { error: 'Method not allowed.' });
+      const { rows } = await pool.query('SELECT lesson_id FROM academy_progress WHERE subject=$1 ORDER BY lesson_id', [subject]);
+      return json(response, 200, { completed: rows.map(row => row.lesson_id) });
     }
     if (exportPath) {
       if (method !== 'GET') return json(response, 405, { error: 'Method not allowed.' });

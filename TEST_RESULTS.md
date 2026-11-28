@@ -16,3 +16,5 @@ Correction integration checks cover rejected oversells after edits, cross-accoun
 Academy page and script passed local HTTP smoke checks. Quiz visual interaction remains pending browser acceptance.
 
 Manual transfer tests cover inbound basis, outbound FIFO removal, prevention of unsupported proceeds, and insufficient quantities.
+
+Academy PostgreSQL tests cover anonymous access, lesson validation, concurrent idempotent writes, account isolation and export. Paper performance unit coverage includes partial sales, gains and losses, profit factor and missing quotes.

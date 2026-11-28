@@ -1,6 +1,6 @@
 import { scoreAsset } from './score.js';
 import { researchEvidence } from './research.js';
-import { demo, selectAssets, signals, paperAccount, makePaperTrade, paperTradesKey } from './data.js';
+import { demo, selectAssets, signals, paperAccount, makePaperTrade, paperTradesKey, paperPerformance } from './data.js';
 
 const byId = id => document.getElementById(id);
 const search = byId('search');
@@ -357,6 +357,24 @@ function renderPaper() {
     }
     section.append(wrapper);
   } else section.append(el('p', 'You have no open positions.'));
+  const performance = paperPerformance(trades, dataset.assets);
+  const stats = el('dl');
+  const ratio = value => value === null ? 'Unavailable' : percent.format(value);
+  for (const [label, value] of [
+    ['Closed sale fills', String(performance.sales)], ['Realized P/L', money(performance.realized)],
+    ['Unrealized P/L', money(performance.unrealized)], ['Total return', ratio(performance.totalReturn)],
+    ['Winning sale fills', ratio(performance.winRate)], ['Average gain', money(performance.averageGain)],
+    ['Average loss', money(performance.averageLoss)],
+    ['Profit factor', performance.profitFactor === null ? 'Unavailable' : performance.profitFactor.toFixed(2)]
+  ]) {
+    const item = el('div');
+    item.append(el('dt', label), el('dd', value));
+    stats.append(item);
+  }
+  const performancePanel = el('details');
+  performancePanel.append(el('summary', 'Paper performance'),
+    el('p', 'Calculated from simulated fills and the current dataset. Win rate counts sell fills, including partial sales.'), stats);
+  section.append(performancePanel);
   section.append(el('h3', 'Recent simulated fills'));
   if (trades.length) {
     const history = el('ol', undefined, 'paper-history');

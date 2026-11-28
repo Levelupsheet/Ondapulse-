@@ -1,0 +1,20 @@
+export const lessons = [
+  ['quotes', 'Quotes, spreads, and order types',
+    'The bid is a quoted buying price and the ask is a quoted selling price. The difference is the spread. Market orders prioritize execution, and fills may differ from the displayed quote. Limit orders set a price boundary and may go unfilled.',
+    'Which order type sets a maximum purchase price?', ['Market buy', 'Limit buy'], 1],
+  ['ipo', 'IPOs and newly observed listings',
+    'A registration filing describes securities and offering terms. It can precede pricing, trading, amendments, or withdrawal. OndaPulse first-observed dates indicate when a provider feed first showed an asset.',
+    'What does first observed describe?', ['Feed detection', 'Verified first trade'], 0],
+  ['fundamentals', 'Stocks, ETFs, and dilution',
+    'A stock represents an ownership interest in a company. An ETF is a fund that trades on an exchange. If a company issues new shares, an unchanged share count can represent a smaller ownership percentage. Review split history and issuance terms when comparing reported counts.',
+    'What should you check before attributing a share-count change to new issuance?', ['Ticker length', 'Split history and issuance terms'], 1],
+  ['wallets', 'Wallets and decentralized exchanges',
+    'A wallet uses credentials to authorize transactions. Share public addresses when receiving funds. Keep recovery material private. A DEX quote can change before execution, and slippage describes how execution differs from the expected price.',
+    'What can you normally share to receive funds on the correct network?', ['Public address', 'Recovery phrase'], 0],
+  ['scores', 'Reading OndaScore and risk flags',
+    'OndaScore combines observed momentum and liquidity. Coverage depends on the available sources. Risk and data confidence are separate dimensions. An empty risk checklist can reflect gaps in coverage.',
+    'Does a high OndaScore estimate the probability of profit?', ['Yes', 'No'], 1],
+  ['returns', 'Portfolio risk and hypothetical results',
+    'Concentration describes how much exposure sits in a small number of holdings or related assets. A what-if comparison uses an assumed position and a selected price. Its value may exclude future costs, distributions and transaction constraints.',
+    'How should you label the value of shares sold earlier at today’s quote?', ['Hypothetical if-held value', 'Actual sale proceeds'], 0]
+];

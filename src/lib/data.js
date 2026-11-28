@@ -78,6 +78,32 @@ export function paperTradeHistory(trades, assets) {
   });
 }
 
+export function paperPerformance(trades, assets) {
+  const sales = paperTradeHistory(trades, assets).filter(trade => trade.side === 'sell');
+  let gains = 0;
+  let losses = 0;
+  let wins = 0;
+  let losingSales = 0;
+  for (const sale of sales) {
+    if (sale.realized > 0) {
+      wins++;
+      gains += sale.realized;
+    } else if (sale.realized < 0) {
+      losingSales++;
+      losses -= sale.realized;
+    }
+  }
+  const account = paperAccount(trades, assets);
+  const unrealized = account.holdings.some(item => item.value === null) ? null :
+    account.holdings.reduce((sum, item) => sum + item.value - item.cost, 0);
+  return { sales: sales.length, realized: gains - losses, unrealized,
+    winRate: sales.length ? wins / sales.length : null,
+    averageGain: wins ? Math.round(gains / wins) : null,
+    averageLoss: losingSales ? Math.round(losses / losingSales) : null,
+    profitFactor: losses ? gains / losses : null,
+    totalReturn: account.equity === null ? null : (account.equity - 1_000_000) / 1_000_000 };
+}
+
 export function paperAccount(trades, assets, startingCents = 1_000_000) {
   let cash = startingCents;
   const positions = new Map();
