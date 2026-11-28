@@ -123,3 +123,12 @@ CREATE TABLE IF NOT EXISTS account_notifications (
   read_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS account_notifications_subject ON account_notifications(subject,id DESC);
+
+CREATE TABLE IF NOT EXISTS asset_score_history (
+  asset_id text NOT NULL,
+  observed_at timestamptz NOT NULL,
+  scan_kind text NOT NULL,
+  score jsonb NOT NULL,
+  PRIMARY KEY (asset_id,observed_at,scan_kind)
+);
+CREATE INDEX IF NOT EXISTS asset_score_history_time ON asset_score_history(observed_at);

@@ -8,6 +8,7 @@ const files = {
   'app.js': 'app/dashboard/workspace.js',
   'style.css': 'app/globals.css',
   'data.js': 'lib/data.js',
+  'score.js': 'lib/score.js',
   'research.js': 'lib/research.js',
   'account.html': 'app/account/page.html',
   'portfolio.html': 'app/account/portfolio/page.html',

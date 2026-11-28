@@ -1,3 +1,4 @@
+import { scoreAsset } from './score.js';
 import { researchEvidence } from './research.js';
 import { demo, selectAssets, signals, paperAccount, makePaperTrade, paperTradesKey } from './data.js';
 
@@ -501,14 +502,14 @@ function showAsset(asset, trigger, updateLocation = true) {
   } else flags.append(el('p', 'No configured flags match this snapshot.'));
   if (asset.market === 'crypto') flags.append(el('p', 'Verified circulating supply and holder concentration are unavailable.'));
   const score = el('details', undefined, 'dialog-section');
-  const measures = [
-    ['Market activity', Math.min(50, Math.max(0, Math.log10(1 + (asset.market === 'stock' ? (asset.volume ?? 0) * (asset.price ?? 0) : (asset.volume ?? 0))) * 5))],
-    ['Price movement', Math.min(30, Math.abs(asset.change ?? 0))],
-    ['Recent detection', signals(asset).some(flag => /^(First seen|Pair under)/.test(flag)) ? 20 : 0]
-  ];
-  score.append(el('summary', 'OndaScore · ' + Math.round(measures.reduce((sum, [, points]) => sum + points, 0)) + '/100'),
-    el('p', 'Snapshot activity score. Large declines can also increase it.'));
-  for (const [label, points] of measures) score.append(el('p', label + ' · ' + Math.round(points) + ' points'));
+  const measures = asset.score ?? scoreAsset(asset, evidence);
+  const showMeasure = value => value === null ? 'Insufficient data' : value + '/100';
+  score.append(el('summary', 'OndaScore · ' + showMeasure(measures.opportunity)),
+    el('p', 'Market evidence model ' + measures.version + '. Risk and confidence are independent.'));
+  for (const [label, key] of [['Momentum', 'momentum'], ['Liquidity', 'liquidity'], ['Catalyst evidence', 'catalyst'],
+    ['Long-term potential', 'longTerm'], ['Fundamentals', 'fundamentals'], ['Observed risk flags', 'risk'], ['Data confidence', 'confidence']]) {
+    score.append(el('p', label + ' · ' + showMeasure(measures[key])));
+  }
   const checks = el('section', undefined, 'dialog-section');
   checks.append(el('h3', 'Research checklist'));
   const checklist = el('ul');

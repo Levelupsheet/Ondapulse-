@@ -1,0 +1,8 @@
+# Test results
+
+- npm run build, Node syntax checks, Bash syntax checks and git diff --check.
+- PostgreSQL integration with deterministic provider fixtures covered full and intraday scans, tracked-crypto overlay, SEC registration status, stored prices, AI cache and quota reservation, scanner failure preservation, OAuth redirect PKCE, session revocation, account isolation, portfolio conflict checks, CSV entitlements, and quote limits.
+- Alert checks covered authenticated creation, two consecutive scanner passes yielding a single notification, account isolation and read-state mutation.
+- Live OAuth, external data coverage, billing, wallet, browser acceptance and EC2 procedures remain separate staging checks. The available Chromium launcher cannot locate its executable.
+
+OndaScore unit tests run with node --test and cover missing inputs and independence of risk from opportunity.

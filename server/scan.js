@@ -2,6 +2,7 @@ import pg from 'pg';
 import { readFile } from 'node:fs/promises';
 import { discoverCrypto, discoverFilings, refreshCrypto, quoteStocks, stockUniverse } from './providers.js';
 
+import { scoreAsset } from '../dist/score.js';
 import { evaluatePriceAlerts } from './alerts.js';
 import { updateStockCatalog } from './catalog.js';
 
@@ -69,6 +70,22 @@ async function scan() {
       sources
     };
   }
+  const filingEvidence = new Map();
+  for (const filing of payload.filings ?? parent?.payload.filings ?? []) {
+    const evidence = filingEvidence.get(filing.assetId) ?? { filingForms: [], offeringForms: [] };
+    evidence.filingForms.push(filing.form);
+    if (filing.category === 'Offering') evidence.offeringForms.push(filing.form);
+    filingEvidence.set(filing.assetId, evidence);
+  }
+  const originals = kind === 'full' ? new Map() : new Map(parent.payload.assets.map(asset => [asset.id, asset]));
+  payload.assets = payload.assets.map(asset => ({
+    ...asset, score: scoreAsset({ ...originals.get(asset.id), ...asset }, filingEvidence.get(asset.id))
+  }));
+  await client.query(
+    `INSERT INTO asset_score_history(asset_id,observed_at,scan_kind,score)
+     SELECT id,now(),$2,score FROM jsonb_to_recordset($1::jsonb) AS item(id text,score jsonb)
+     ON CONFLICT DO NOTHING`, [JSON.stringify(payload.assets.map(({ id, score }) => ({ id, score }))),kind]);
+  if (kind === 'full') await client.query("DELETE FROM asset_score_history WHERE observed_at < now() - interval '90 days'");
   await client.query(
     `INSERT INTO market_snapshots(kind, generated_at, parent_generated_at, payload)
      VALUES ($1, now(), $2, $3)
