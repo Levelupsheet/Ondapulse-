@@ -5,6 +5,7 @@ const files = {
   'health.js': 'app/health/health.js',
   'calculator.js': 'app/health/calculator.js',
   'pulse.html': 'app/pulse/page.html',
+  'pulse-period.js': 'app/pulse/period.js',
   'pulse.js': 'app/pulse/pulse.js',
   'pulse.css': 'app/pulse/pulse.css',
   'index.html': 'app/start/page.html',
