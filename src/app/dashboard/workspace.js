@@ -12,6 +12,8 @@ const dialog = byId('dialog');
 const assetDialog = byId('asset-dialog');
 let assetTrigger;
 let activeAssetId;
+let terminalAssetId;
+let terminalDataset;
 function assetLocation() {
   return new URL(location.href);
 }
@@ -778,6 +780,70 @@ function updateWallet() {
   if (dialog.open && byId('dialog-title')?.textContent === 'Wallet connection') renderWallet();
 }
 
+function renderTerminal() {
+  const root = byId('terminal');
+  root.hidden = view !== 'all';
+  if (root.hidden || terminalDataset === dataset) return;
+  terminalDataset = dataset;
+  const paper = paperAccount(read(tradesKey(), []), dataset.assets);
+  const marketAssets = dataset.assets.filter(asset => asset.price > 0);
+  const marketLeaders = [...marketAssets].sort((a, b) =>
+    Math.abs(b.change ?? 0) - Math.abs(a.change ?? 0) || a.symbol.localeCompare(b.symbol)).slice(0, 6);
+  const featured = locate(terminalAssetId) ?? marketLeaders[0];
+  const assets = el('section', undefined, 'terminal-pane terminal-assets');
+  const balance = el('div', undefined, 'terminal-balance');
+  balance.append(el('p', 'Paper portfolio'), el('strong', money(paper.equity)),
+    el('p', money(paper.cash) + ' simulated cash'));
+  const shortcuts = el('nav', undefined, 'terminal-shortcuts');
+  shortcuts.setAttribute('aria-label', 'Portfolio shortcuts');
+  for (const [label, href] of [['Holdings', './portfolio.html'], ['Paper Lab', '#paper'], ['Alerts', '#alerts']]) {
+    const link = el('a', label);
+    link.href = href;
+    shortcuts.append(link);
+  }
+  assets.append(balance, shortcuts, el('h2', 'Active markets'));
+  const marketList = el('div', undefined, 'terminal-market-list');
+  const chartPane = el('section', undefined, 'terminal-pane terminal-chart');
+  const actions = el('section', undefined, 'terminal-pane terminal-actions');
+
+  function select(asset, trigger) {
+    terminalAssetId = asset.id;
+    for (const button of marketList.children) button.setAttribute('aria-pressed', String(button.dataset.id === asset.id));
+    const heading = el('div', undefined, 'terminal-quote');
+    heading.append(el('h2', asset.symbol + ' · ' + venue(asset)), el('strong', price(asset.price)),
+      el('span', change(asset.change), asset.change < 0 ? 'negative' : 'positive'));
+    const chart = el('div', undefined, 'price-chart terminal-plot');
+    if (dataset.mode === 'snapshot') loadPriceChart(asset.id, chart);
+    else chart.append(el('p', 'Historical prices appear when market observations are available.'));
+    chartPane.replaceChildren(heading, chart);
+
+    const status = el('p', dataset.mode === 'snapshot' ? 'Latest stored market snapshot' : 'Sample quotes');
+    actions.replaceChildren(el('h2', asset.symbol + ' workspace'), status,
+      action('Open research', event => showAsset(asset, event.currentTarget)),
+      action('Paper buy', () => openTerminalPaper(asset, 'buy')),
+      action('Paper sell', () => openTerminalPaper(asset, 'sell')));
+    trigger?.focus();
+  }
+  function openTerminalPaper(asset, side) {
+    tradeDraft = { id: asset.id, side };
+    location.hash = 'paper';
+  }
+  for (const asset of marketLeaders) {
+    const item = action('', event => select(asset, event.currentTarget));
+    item.dataset.id = asset.id;
+    const name = el('span');
+    name.append(el('strong', asset.symbol), el('small', asset.name));
+    const quote = el('span');
+    quote.append(el('strong', price(asset.price)), el('small', change(asset.change), asset.change < 0 ? 'negative' : 'positive'));
+    item.append(name, quote);
+    marketList.append(item);
+  }
+  assets.append(marketList);
+  if (featured) select(featured);
+  else chartPane.append(el('p', 'No priced assets in this dataset.'));
+  root.replaceChildren(assets, chartPane, actions);
+}
+
 function renderPriorities() {
   const region = byId('priorities');
   region.hidden = view !== 'all';
@@ -806,6 +872,7 @@ function renderPriorities() {
 
 function render() {
   const [title, description, resultsTitle] = views[view];
+  renderTerminal();
   renderPriorities();
   byId('page-title').textContent = title;
   byId('page-description').textContent = description;
@@ -834,6 +901,7 @@ function render() {
 function route() {
   const key = location.hash.slice(1);
   view = Object.hasOwn(views, key) ? key : 'all';
+  if (view === 'all') terminalDataset = null;
   visibleCount = 100;
   chain.value = '';
   search.value = '';
