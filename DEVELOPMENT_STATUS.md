@@ -79,3 +79,7 @@ Unverified: actual account feed coverage and public redistribution rights; compr
 ### Expanded financial hub
 
 The product plan and provider evaluation are tracked in PRODUCT_ROADMAP.md. Signed-in Morning Pulse displays manual USD bank, brokerage, exchange, wallet, retirement and debt balances, net worth with debt deducted, history with per-date coverage requirements, and synced-watchlist moves and SEC filings from the cached scan. Account data download includes the new balances. Removing a tracked account deletes its recorded balances. The optional tracked-crypto timer is now fifteen minutes. News, authorized social ingestion, actual account connectors, CSV transaction imports, PWA, theme switching and full mobile acceptance remain open.
+
+### All-day refresh and operating ceiling
+
+Visible market views check cached PostgreSQL snapshots without invoking providers. The administrative cost view reports configured fixed commitments, request reservations, linear estimated month-end usage and persisted threshold notices. Existing OpenAI reservations now respect the centralized ceiling as well as the AI sublimit and a request cap. Additional provider metering, ledger reconciliation, streaming, alternative providers and external notifications remain open. No subscriptions were activated.

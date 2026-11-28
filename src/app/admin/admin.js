@@ -6,7 +6,14 @@ if (!response?.ok) {
 } else {
   const data = await response.json();
   status.textContent = 'Operational data from PostgreSQL';
+  const usd = micros => '$' + (micros / 1_000_000).toFixed(2);
+  const costs = data.costs;
   const fields = [
+    ['Operating ceiling', usd(costs.limit)],
+    ['Fixed cost plus metered reservations', costs.fixedConfigured ? usd(costs.reserved) : 'Fixed costs not configured'],
+    ['Month-end forecast', costs.forecast === null ? 'Unavailable' : usd(costs.forecast)],
+    ['Budget notices reached', costs.notices.length ? costs.notices.map(value => value + '%').join(', ') : 'None'],
+    ...costs.providers.map(provider => [provider.provider + ' requests this month', provider.requests]),
     ['Signed-in accounts', data.signed_in_accounts],
     ['Active paid memberships', data.active_paid_memberships],
     ['Cached research briefs', data.cached_briefs],

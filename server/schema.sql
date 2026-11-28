@@ -181,3 +181,18 @@ CREATE TABLE IF NOT EXISTS finance_balance_observations (
   PRIMARY KEY(subject,account_id,balance_date),
   FOREIGN KEY(subject,account_id) REFERENCES finance_accounts(subject,id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS provider_monthly_usage (
+  month date NOT NULL,
+  provider text NOT NULL,
+  requests integer NOT NULL CHECK (requests >= 0),
+  reserved_microusd bigint NOT NULL CHECK (reserved_microusd >= 0),
+  PRIMARY KEY(month,provider)
+);
+
+CREATE TABLE IF NOT EXISTS operating_budget_notices (
+  month date NOT NULL,
+  threshold integer NOT NULL CHECK (threshold IN (50,75,90,100)),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(month,threshold)
+);

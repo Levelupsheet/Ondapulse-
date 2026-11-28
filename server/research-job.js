@@ -1,3 +1,4 @@
+import { costPolicy, reserveProvider } from './cost.js';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -26,6 +27,7 @@ async function summarize(input, key) {
 
 export async function generateResearch(client, { key, budgetUsd, limit = 10 }) {
   if (!key || !Number.isFinite(budgetUsd) || budgetUsd <= 0 || budgetUsd > 25) throw new Error('Provide OPENAI_API_KEY and an AI_MONTHLY_BUDGET_USD between 0 and 25.');
+  const policy = costPolicy();
   const budget = Math.floor(budgetUsd * 1_000_000);
   if (budget < reservation) return 0;
   if (!(await client.query('SELECT pg_try_advisory_lock(818202) AS obtained')).rows[0].obtained) return 0;
@@ -46,14 +48,9 @@ export async function generateResearch(client, { key, budgetUsd, limit = 10 }) {
       if (Buffer.byteLength(input) > 4500) continue;
       const hash = createHash('sha256').update(model).update(prompt).update(input).digest('hex');
       if (cached.get(asset.id) === hash) continue;
-      const reserve = await client.query(
-        `INSERT INTO research_budget(month, reserved_microusd)
-         VALUES (date_trunc('month', now() AT TIME ZONE 'UTC')::date, $1)
-         ON CONFLICT (month) DO UPDATE SET reserved_microusd = research_budget.reserved_microusd + excluded.reserved_microusd
-         WHERE research_budget.reserved_microusd + excluded.reserved_microusd <= $2 RETURNING month`,
-        [reservation, budget]
-      );
-      if (!reserve.rowCount) break;
+      const allowed = await reserveProvider(client, { provider: 'openai', amount: reservation,
+        providerLimit: budget, requestLimit: policy.requestLimit, policy });
+      if (!allowed) break;
       attempted++;
       try {
         const summary = await summarize(input, key);

@@ -27,3 +27,9 @@ Jupiter, Stripe, brokerage, email and browser push credentials are not consumed 
 | ONDAPULSE_SECURITY_DIRECTORY | Set 1 after Nasdaq Trader directory usage review to enrich classifications. |
 | ONDAPULSE_MARKET_HOURS_ONLY | Set 1 to skip intraday equity scans when Alpaca reports the market closed. |
 | ONDAPULSE_FAST_TOKEN_DISCOVERY | Set 1 after allowance review to check DEX profiles in the optional crypto refresh. |
+
+| Cost policy key | Purpose |
+| --- | --- |
+| ONDAPULSE_MONTHLY_BUDGET_USD | Global UTC monthly ceiling in USD. Defaults to 100 and may be set lower. |
+| ONDAPULSE_FIXED_MONTHLY_COST_USD | Confirmed hosting and subscription amounts included in the ceiling. Set explicitly to 0 when applicable. Blank blocks paid metered reservations. |
+| ONDAPULSE_OPENAI_MONTHLY_REQUESTS | OpenAI requests reserved in a UTC month. Defaults to 500, in addition to the AI dollar sublimit. |

@@ -24,3 +24,5 @@ Checkpoint 14 integration verified that Operations denies unauthenticated and un
 Market-engine unit coverage checks directory classification and missing-value filter behavior. Fixture PostgreSQL coverage checks closed-session skipping and inclusion of newly detected crypto overlay assets.
 
 Morning Pulse unit coverage validates exact cents, invalid dates, debt subtraction and watchlist scoping. Fixture integration checks account authorization, balance updates, history, deletion cascade and data export without external finance credentials.
+
+The budget integration checks concurrent reservations from separate database connections, including legacy AI reservations, fixed expenses and persisted threshold deduplication.

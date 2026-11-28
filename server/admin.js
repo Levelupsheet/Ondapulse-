@@ -1,3 +1,4 @@
+import { costPolicy, costStatus } from './cost.js';
 export async function adminStatus(pool, subject) {
   const authorization = await pool.query('SELECT 1 FROM account_admins WHERE subject=$1', [subject]);
   if (!authorization.rowCount) return null;
@@ -11,5 +12,5 @@ export async function adminStatus(pool, subject) {
       COALESCE((SELECT jsonb_agg(j ORDER BY kind) FROM market_job_health j),'[]'::jsonb) AS jobs,
       (SELECT jsonb_build_object('generated_at',generated_at,'sources',payload->'sources',
         'assets',jsonb_array_length(payload->'assets')) FROM market_snapshots WHERE kind='full') AS market`);
-  return rows[0];
+  return { ...rows[0], costs: await costStatus(pool, costPolicy()) };
 }

@@ -992,17 +992,21 @@ function route() {
   animateView();
 }
 
-async function loadSnapshot() {
+async function loadSnapshot(refresh = false) {
   try {
     const response = await fetch('./api/market', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return;
     const payload = await response.json();
     if (payload.mode !== 'snapshot' || !Number.isFinite(Date.parse(payload.generatedAt)) || !Array.isArray(payload.assets) || !payload.assets.length || !Array.isArray(payload.filings)) return;
+    if (refresh && (document.hidden || dialog.open || assetDialog.open ||
+        !['all', 'stock', 'crypto', 'watch', 'listings'].includes(view))) return;
+    if (payload.generatedAt === dataset.generatedAt && payload.intradayAt === dataset.intradayAt &&
+        payload.cryptoAt === dataset.cryptoAt) return;
     const wasSample = dataset.mode === 'sample';
     dataset = payload;
     if (wasSample && assetDialog.open && locate(activeAssetId)) showAsset(locate(activeAssetId), assetTrigger, false);
     syncAssetLocation();
-    tradeDraft = {};
+    if (!refresh) tradeDraft = {};
     render();
   } catch {
     // A static deployment can run entirely from sample data.
@@ -1101,3 +1105,13 @@ window.addEventListener('storage', event => {
 route();
 syncAssetLocation();
 loadSnapshot();
+
+let lastCachedRefresh = Date.now();
+function refreshVisibleMarkets() {
+  if (document.hidden || Date.now() - lastCachedRefresh < 60_000 || dialog.open || assetDialog.open) return;
+  if (!['all', 'stock', 'crypto', 'watch', 'listings'].includes(view)) return;
+  lastCachedRefresh = Date.now();
+  loadSnapshot(true);
+}
+setInterval(refreshVisibleMarkets, 60_000);
+document.addEventListener('visibilitychange', refreshVisibleMarkets);
