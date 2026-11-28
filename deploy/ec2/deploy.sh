@@ -78,6 +78,9 @@ trap cleanup EXIT
 
 if [[ ! -d "$release" ]]; then
   stage=$(mktemp -d "$app_root/releases/.staging.XXXXXX")
+  if [[ ! -f "$source_dir/RELEASE" ]]; then
+    "$node_bin" "$source_dir/scripts/build.mjs"
+  fi
   cp -R -- "$source_dir/dist" "$source_dir/server" "$source_dir/deploy" "$source_dir/package.json" "$source_dir/package-lock.json" "$stage/"
   chown -R ondapulse:ondapulse "$stage"
   (

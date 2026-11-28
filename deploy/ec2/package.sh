@@ -7,8 +7,9 @@ source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 commit=$(git -C "$source_dir" rev-parse HEAD)
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
-git -C "$source_dir" archive "$commit" README.md package.json package-lock.json dist server deploy |
+git -C "$source_dir" archive "$commit" README.md package.json package-lock.json src scripts server deploy |
   tar -xf - -C "$scratch"
+node "$scratch/scripts/build.mjs"
 printf '%s\n' "$commit" > "$scratch/RELEASE"
 tar -czf "$destination" -C "$scratch" .
 printf 'Packaged %s at %s\n' "$commit" "$destination"

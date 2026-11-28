@@ -1,0 +1,20 @@
+.start-shell { max-width: 76rem; margin: auto; padding: clamp(1rem, 5vw, 4rem); }
+.start-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.start-main {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-content: center;
+  min-height: min(72dvh, 42rem);
+  margin-top: clamp(2rem, 7vw, 5rem);
+  padding: clamp(1.5rem, 6vw, 5rem);
+  background: radial-gradient(ellipse at 85% 75%, #123d41, transparent 70%), var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+}
+.start-main h1 { max-width: 15ch; margin: 0; font-size: clamp(2.25rem, 6vw, 5.5rem); line-height: 1.04; }
+.start-main p { max-width: 42ch; margin: 1.25rem 0 1.75rem; color: var(--muted); }
+.start-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.start-cta { display: inline-flex; align-items: center; gap: .7rem; padding: .85rem 1rem; border-radius: .65rem; background: #78dfcb; color: #0a2228; font-weight: 700; }
+.start-mark { position: absolute; right: 3%; bottom: -20%; z-index: -1; font-size: clamp(18rem, 52vw, 39rem); line-height: 1; color: #78dfcb12; pointer-events: none; }

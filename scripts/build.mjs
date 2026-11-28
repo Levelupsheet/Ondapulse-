@@ -1,0 +1,24 @@
+import { copyFile, mkdir } from 'node:fs/promises';
+
+const files = {
+  'index.html': 'app/start/page.html',
+  'start.html': 'app/start/page.html',
+  'start.css': 'app/start/start.css',
+  'dashboard.html': 'app/dashboard/page.html',
+  'app.js': 'app/dashboard/workspace.js',
+  'style.css': 'app/globals.css',
+  'data.js': 'lib/data.js',
+  'research.js': 'lib/research.js',
+  'account.html': 'app/account/page.html',
+  'account.js': 'app/account/account.js',
+  'wallet.css': 'app/account/account.css',
+  'wallet.html': 'app/wallet/page.html',
+  'wallet.js': 'app/wallet/wallet.js',
+  'compare.html': 'app/compare/page.html'
+};
+
+const dist = new URL('../dist/', import.meta.url);
+await mkdir(dist, { recursive: true });
+await Promise.all(Object.entries(files).map(([output, source]) =>
+  copyFile(new URL('../src/' + source, import.meta.url), new URL(output, dist))
+));

@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node server/service.js",
     "scan": "node server/scan.js",
-    "research": "node server/research-job.js"
+    "research": "node server/research-job.js",
+    "build": "node scripts/build.mjs"
   },
   "dependencies": {
     "google-auth-library": "11.3.4",

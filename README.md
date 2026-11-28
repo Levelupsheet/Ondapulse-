@@ -58,3 +58,7 @@ See [the EC2 deployment guide](deploy/ec2/README.md) for the release installer, 
 ## Wallet access
 
 Open Wallet → Open email wallet and swaps. To enable email sign-in, set MAGIC_PUBLISHABLE_KEY in the service environment and allow your HTTPS origin in the Magic dashboard. Email wallet authentication and workspace account sync use separate sessions. The swap panel opens thirdweb on demand and uses its own wallet selection and transaction approval.
+
+## Site structure
+
+OndaPulse follows LevelUp Pro’s page-first layout. The root and /start serve the start page, and /dashboard serves the market workspace. Route source files live under src/app and shared market and research modules live under src/lib. Run npm run build to generate dist before starting the Node service locally. The EC2 release scripts build the frontend from source.
