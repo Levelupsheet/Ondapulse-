@@ -33,3 +33,5 @@ Jupiter, Stripe, brokerage, email and browser push credentials are not consumed 
 | ONDAPULSE_MONTHLY_BUDGET_USD | Global UTC monthly ceiling in USD. Defaults to 100 and may be set lower. |
 | ONDAPULSE_FIXED_MONTHLY_COST_USD | Confirmed hosting and subscription amounts included in the ceiling. Set explicitly to 0 when applicable. Blank blocks paid metered reservations. |
 | ONDAPULSE_OPENAI_MONTHLY_REQUESTS | OpenAI requests reserved in a UTC month. Defaults to 500, in addition to the AI dollar sublimit. |
+
+`ONDAPULSE_ADMIN_EMAILS` controls the verified Google email allowlist for the Operations page and cost API. Comparisons ignore case. Existing sessions must sign in again after enabling this option.

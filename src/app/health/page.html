@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Financial Health | OndaPulse</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./wallet.css"><script type="module" src="./health.js"></script></head>
+<body><main class="wallet-center"><a href="./pulse.html">← Morning Pulse</a><h1>Financial Health</h1>
+<p id="health-status" role="status">Loading manual records…</p><a href="./account.html" id="health-sign-in" hidden>Sign in</a>
+<div id="health-content" hidden>
+<section><h2>Credit history</h2><p>Enter scores as reported. Compare scores from the same bureau, model and version.</p>
+<div id="scores"></div><form id="score-form" class="swap-form">
+<label>Bureau<select name="bureau"><option value="equifax">Equifax</option><option value="transunion">TransUnion</option><option value="experian">Experian</option></select></label>
+<label>Model<select name="model"><option value="fico">FICO</option><option value="vantagescore">VantageScore</option></select></label>
+<label>Version<input name="version" value="unknown" required maxlength="7"></label><label>Score (300–850)<input name="score" type="number" min="300" max="850" required></label>
+<label>Score date<input name="date" type="date" required></label><button>Save score</button></form></section>
+<section><h2>Debt accounts</h2><p id="utilization"></p><div id="debts"></div>
+<p><a href="./pulse.html">Add or update a debt balance in Morning Pulse</a></p>
+<form id="terms-form" class="swap-form" hidden>
+<label>Debt account<select name="id" required></select></label>
+<label>Type<select name="kind"><option value="card">Credit card</option><option value="auto">Auto</option><option value="personal">Personal</option><option value="student">Student</option><option value="mortgage">Mortgage</option><option value="bnpl">Buy now, pay later</option><option value="other">Other</option></select></label>
+<label>Annual interest rate (%)<input name="apr" inputmode="decimal" required></label><label>Minimum monthly payment (USD)<input name="minimum" inputmode="decimal" required></label>
+<label id="limit-field">Credit limit (USD)<input name="limit" inputmode="decimal"></label>
+<label>Monthly due day (optional)<input name="dueDay" type="number" min="1" max="31"></label><button>Save debt terms</button></form></section>
+<section><h2>Payoff estimates</h2><p>Simulations use current manual balances, fixed APRs and minimum payments. They assume monthly interest, no new charges or fees, and roll freed payments into the remaining debts.</p>
+<label>Extra monthly payment (USD) <input id="extra" inputmode="decimal" value="0"></label>
+<label>Gross monthly income for tracked DTI (optional) <input id="income" inputmode="decimal"></label>
+<p id="dti"></p><div id="payoff" aria-live="polite"></div></section>
+</div></main></body></html>

@@ -3,6 +3,7 @@ async function showAccount() {
   if (!response.ok) throw new Error();
   const session = await response.json();
   document.querySelector('#data-export').hidden = !session.signedIn;
+  document.querySelector('#operations-link').hidden = !session.adminAllowed;
   const failed = new URLSearchParams(location.search).get('signin') === 'failed';
   document.querySelector('#signin').hidden = !session.googleEnabled || session.signedIn;
   document.querySelector('#signout').hidden = !session.googleSession;

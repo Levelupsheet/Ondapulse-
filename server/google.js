@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { isAdminEmail } from './admin.js';
 import { OAuth2Client } from 'google-auth-library';
 
 const flowCookie = '__Host-onda-flow';
@@ -37,19 +38,19 @@ export function googleAuth(env, pool) {
     res.end();
   }
   return {
-    async subject(req) {
+    async session(req) {
       const token = readCookie(req, sessionCookie);
       if (!/^[a-zA-Z0-9_-]{43}$/.test(token ?? '')) return null;
       const { rows } = await pool.query(
-        'SELECT subject FROM account_sessions WHERE token_hash = $1 AND expires_at > now()', [hash(token)]);
-      return rows[0]?.subject ?? null;
+        'SELECT subject,verified_admin_email FROM account_sessions WHERE token_hash = $1 AND expires_at > now()', [hash(token)]);
+      return rows[0] ?? null;
     },
     async handle(req, res, url) {
       if (req.method === 'GET' && url.pathname === '/api/auth/google') {
         const state = random();
         const nonce = random();
         const verifier = random();
-        const location = client.generateAuthUrl({ scope: ['openid'], state, nonce, code_challenge: hash(verifier), code_challenge_method: 'S256', prompt: 'select_account' });
+        const location = client.generateAuthUrl({ scope: ['openid', 'email'], state, nonce, code_challenge: hash(verifier), code_challenge_method: 'S256', prompt: 'select_account' });
         redirect(res, location, [seal(flowCookie, { state, nonce, verifier }, 600)]);
       } else if (req.method === 'GET' && url.pathname === callback) {
         const flow = read(req, flowCookie);
@@ -62,8 +63,10 @@ export function googleAuth(env, pool) {
           if (!claims?.sub || claims.nonce !== flow.nonce) throw new Error();
           const token = random();
           const oldToken = readCookie(req, sessionCookie);
-          await pool.query('INSERT INTO account_sessions (token_hash, subject, expires_at) VALUES ($1, $2, $3)',
-            [hash(token), 'google:' + claims.sub, new Date(Date.now() + age * 1000)]);
+          const adminEmail = claims.email_verified === true && isAdminEmail(claims.email, env)
+            ? claims.email.trim().toLowerCase() : null;
+          await pool.query('INSERT INTO account_sessions (token_hash, subject, expires_at, verified_admin_email) VALUES ($1, $2, $3, $4)',
+            [hash(token), 'google:' + claims.sub, new Date(Date.now() + age * 1000), adminEmail]);
           if (oldToken) await pool.query('DELETE FROM account_sessions WHERE token_hash = $1', [hash(oldToken)]);
           redirect(res, '/dashboard', [expired, cookie(sessionCookie, token, age)]);
         } catch { redirect(res, '/account.html?signin=failed', [expired]); }

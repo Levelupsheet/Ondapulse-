@@ -24,7 +24,7 @@ assert(snapshot.assets.some(asset => asset.market === 'crypto' && asset.price > 
 assert(Date.parse(snapshot.generatedAt) > Date.now() - 8 * 3_600_000, 'Stale full scan');
 assert(Date.parse(snapshot.intradayAt) > Date.now() - 35 * 60_000, 'Stale intraday scan');
 for (const path of ['/api/workspace', '/api/account/export', '/api/portfolio', '/api/investments',
-  '/api/alerts', '/api/notifications', '/api/academy/progress', '/api/admin/status']) {
+  '/api/alerts', '/api/notifications', '/api/academy/progress', '/api/admin/status', '/admin.html', '/api/health-finance']) {
   assert.equal((await get(path)).status, 401, path + ' authentication');
 }
 if (!allowGuest) {

@@ -17,6 +17,10 @@ export async function exportAccountData(pool, subject) {
         FROM finance_accounts a WHERE subject=$1),'[]'::jsonb) AS finance_accounts,
       COALESCE((SELECT jsonb_agg((to_jsonb(b)-'subject') || jsonb_build_object('cents',b.cents::text)
         ORDER BY b.account_id,b.balance_date) FROM finance_balance_observations b WHERE subject=$1),'[]'::jsonb) AS balance_observations,
+      COALESCE((SELECT jsonb_agg(to_jsonb(c)-'subject' ORDER BY c.observed_on)
+        FROM finance_credit_scores c WHERE subject=$1),'[]'::jsonb) AS credit_scores,
+      COALESCE((SELECT jsonb_agg(to_jsonb(d)-'subject' ORDER BY d.account_id)
+        FROM finance_debt_terms d WHERE subject=$1),'[]'::jsonb) AS debt_terms,
       (SELECT jsonb_build_object('plan',plan,'expires_at',expires_at)
         FROM account_memberships WHERE subject=$1) AS membership`, [subject]);
   return { version: 1, exportedAt: new Date().toISOString(), ...rows[0] };

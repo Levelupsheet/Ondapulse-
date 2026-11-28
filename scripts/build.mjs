@@ -1,6 +1,9 @@
 import { copyFile, mkdir } from 'node:fs/promises';
 
 const files = {
+  'health.html': 'app/health/page.html',
+  'health.js': 'app/health/health.js',
+  'calculator.js': 'app/health/calculator.js',
   'pulse.html': 'app/pulse/page.html',
   'pulse.js': 'app/pulse/pulse.js',
   'pulse.css': 'app/pulse/pulse.css',

@@ -1,7 +1,11 @@
 import { costPolicy, costStatus } from './cost.js';
-export async function adminStatus(pool, subject) {
-  const authorization = await pool.query('SELECT 1 FROM account_admins WHERE subject=$1', [subject]);
-  if (!authorization.rowCount) return null;
+
+export function isAdminEmail(email, env = process.env) {
+  return typeof email === 'string' && Boolean(email.trim()) &&
+    (env.ONDAPULSE_ADMIN_EMAILS ?? '').split(',').some(item => item.trim().toLowerCase() === email.trim().toLowerCase());
+}
+
+export async function adminStatus(pool) {
   const { rows } = await pool.query(`
     SELECT
       (SELECT count(DISTINCT subject)::integer FROM account_sessions WHERE expires_at>now()) AS signed_in_accounts,

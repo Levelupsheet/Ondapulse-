@@ -196,3 +196,27 @@ CREATE TABLE IF NOT EXISTS operating_budget_notices (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(month,threshold)
 );
+
+CREATE TABLE IF NOT EXISTS finance_credit_scores (
+  subject text NOT NULL,
+  bureau text NOT NULL CHECK (bureau IN ('equifax','transunion','experian')),
+  model text NOT NULL CHECK (model IN ('fico','vantagescore')),
+  version text NOT NULL,
+  observed_on date NOT NULL,
+  score integer NOT NULL CHECK (score BETWEEN 300 AND 850),
+  PRIMARY KEY(subject,bureau,model,version,observed_on)
+);
+
+CREATE TABLE IF NOT EXISTS finance_debt_terms (
+  subject text NOT NULL,
+  account_id uuid NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('card','auto','personal','student','mortgage','bnpl','other')),
+  apr_bps integer NOT NULL CHECK (apr_bps BETWEEN 0 AND 10000),
+  minimum_cents bigint NOT NULL CHECK (minimum_cents >= 0),
+  limit_cents bigint CHECK (limit_cents > 0),
+  due_day integer CHECK (due_day BETWEEN 1 AND 31),
+  PRIMARY KEY(subject,account_id),
+  FOREIGN KEY(subject,account_id) REFERENCES finance_accounts(subject,id) ON DELETE CASCADE
+);
+
+ALTER TABLE account_sessions ADD COLUMN IF NOT EXISTS verified_admin_email text;
