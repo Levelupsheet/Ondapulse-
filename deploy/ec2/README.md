@@ -53,3 +53,9 @@ bash deploy/ec2/package.sh /tmp/ondapulse-ec2.tar.gz
 ```
 
 This packages the tracked application and deployment files at the current commit. The archive excludes credentials, Git metadata, and installed dependencies.
+
+### Google account login
+
+Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the existing LevelUp Pro Google web OAuth client credentials. Use a separate random ONDAPULSE_SESSION_SECRET (generate with openssl rand -hex 32). Set ONDAPULSE_PUBLIC_ORIGIN to the exact externally served HTTPS origin with no trailing slash. In Google Cloud, add that origin followed by /api/auth/google/callback to the same client's authorized redirect URIs. Keep the existing LevelUp redirect entries. For example, https://sheethole.net/api/auth/google/callback serves the apex domain. Staging and www require their own matching entries when used. Enable HTTPS before testing. Restart the OndaPulse service after configuring its environment.
+
+Open Account, continue with Google, then check Sync from the workspace. Sign out from Account. OndaPulse uses a separate eight-hour session and identifies a Google account by its verified subject. Previously stored gateway workspaces are shared only when the gateway uses the same google:subject identifier. Google sign-in provides workspace access. Wallet authorization remains a separate step.

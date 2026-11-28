@@ -1,0 +1,60 @@
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { OAuth2Client } from 'google-auth-library';
+
+const flowCookie = '__Host-onda-flow';
+const sessionCookie = '__Host-onda-session';
+const callback = '/api/auth/google/callback';
+const age = 60 * 60 * 8;
+const random = () => randomBytes(32).toString('base64url');
+const cookie = (name, value, seconds) => name + '=' + value + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + seconds;
+
+export function googleAuth(env) {
+  const { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, ONDAPULSE_PUBLIC_ORIGIN: origin, ONDAPULSE_SESSION_SECRET: key } = env;
+  if (!id || !secret || !key || key.length < 32 || !origin) return null;
+  const address = new URL(origin);
+  if (address.protocol !== 'https:' || address.origin !== origin) throw new Error('Expected an HTTPS origin for OndaPulse');
+  const client = new OAuth2Client(id, secret, origin + callback);
+  const mac = value => createHmac('sha256', key).update(value).digest('base64url');
+  function seal(name, data, seconds) {
+    const value = Buffer.from(JSON.stringify({ ...data, exp: Date.now() + seconds * 1000 })).toString('base64url');
+    return cookie(name, value + '.' + mac(name + ':' + value), seconds);
+  }
+  function read(req, name) {
+    const raw = (req.headers.cookie ?? '').split(/;\s*/).find(item => item.startsWith(name + '='))?.slice(name.length + 1);
+    if (!raw) return null;
+    const [value, signature] = raw.split('.');
+    const expected = Buffer.from(mac(name + ':' + value));
+    const supplied = Buffer.from(signature ?? '');
+    if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) return null;
+    const data = JSON.parse(Buffer.from(value, 'base64url').toString());
+    return data.exp > Date.now() ? data : null;
+  }
+  function redirect(res, location, cookies) {
+    res.writeHead(303, { Location: location, 'Set-Cookie': cookies, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+    res.end();
+  }
+  return {
+    subject(req) { return read(req, sessionCookie)?.sub ?? null; },
+    async handle(req, res, url) {
+      if (req.method === 'GET' && url.pathname === '/api/auth/google') {
+        const state = random();
+        const nonce = random();
+        const location = client.generateAuthUrl({ scope: ['openid'], state, nonce, prompt: 'select_account' });
+        redirect(res, location, [seal(flowCookie, { state, nonce }, 600)]);
+      } else if (req.method === 'GET' && url.pathname === callback) {
+        const flow = read(req, flowCookie);
+        const expired = cookie(flowCookie, '', 0);
+        try {
+          if (!flow || flow.state !== url.searchParams.get('state') || !url.searchParams.get('code')) throw new Error();
+          const { tokens } = await client.getToken(url.searchParams.get('code'));
+          const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: id });
+          const claims = ticket.getPayload();
+          if (!claims?.sub || claims.nonce !== flow.nonce) throw new Error();
+          redirect(res, '/account.html', [expired, seal(sessionCookie, { sub: 'google:' + claims.sub }, age)]);
+        } catch { redirect(res, '/account.html?signin=failed', [expired]); }
+      } else if (req.method === 'POST' && url.pathname === '/api/auth/logout' && req.headers.origin === origin) {
+        redirect(res, '/account.html', [cookie(sessionCookie, '', 0), cookie(flowCookie, '', 0)]);
+      } else { res.writeHead(403, { 'Cache-Control': 'no-store' }); res.end(); }
+    }
+  };
+}

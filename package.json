@@ -8,6 +8,7 @@
     "research": "node server/research-job.js"
   },
   "dependencies": {
+    "google-auth-library": "11.3.4",
     "magic-sdk": "33.14.0",
     "pg": "^8.16.3"
   }

@@ -4,10 +4,13 @@ import pg from 'pg';
 import { assetId, getSubject, validateWorkspace, readWorkspace, writeWorkspace } from './workspace.js';
 import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
 
+import { googleAuth } from './google.js';
+
+const google = googleAuth(process.env);
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
 const staticTypes = new Map([
   ['index.html', 'text/html'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
-  ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
+  ['account.html', 'text/html'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
   ['app.js', 'application/javascript'], ['data.js', 'application/javascript'], ['research.js', 'application/javascript']
 ]);
 
@@ -66,10 +69,15 @@ const service = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const path = url.pathname;
     const method = request.method;
-    const subject = getSubject(request, process.env.WORKSPACE_PROXY_SECRET);
+    const subject = google?.subject(request) ?? getSubject(request, process.env.WORKSPACE_PROXY_SECRET);
+    if (path === '/api/auth/session' && method === 'GET') return json(response, 200, { googleEnabled: Boolean(google), signedIn: Boolean(subject), googleSession: Boolean(google?.subject(request)) });
+    if (path.startsWith('/api/auth/')) {
+      if (!google) return json(response, 503, { error: 'Google sign-in is unavailable.' });
+      return await google.handle(request, response, url);
+    }
     if (path === '/api/workspace') {
-      if (!pool || !process.env.WORKSPACE_PROXY_SECRET) return json(response, 503, { error: 'Account sync is unavailable.' });
-      if (!subject) return json(response, 401, { error: 'Sign in through the workspace authentication gateway.' });
+      if (!pool || (!google && !process.env.WORKSPACE_PROXY_SECRET)) return json(response, 503, { error: 'Account sync is unavailable.' });
+      if (!subject) return json(response, 401, { error: 'Sign in to your OndaPulse account to sync.' });
       if (method === 'GET') return json(response, 200, await readWorkspace(pool, subject));
       if (method !== 'PUT') return json(response, 405, { error: 'Method not allowed.' });
       if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') return json(response, 403, { error: 'A same-origin request is required.' });
