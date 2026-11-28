@@ -69,3 +69,9 @@ Paper Lab now shows simulated realized and unrealized results, return, sell-fill
 ### Checkpoints 14–16
 
 The admin status endpoint and read-only Operations page expose scan outcomes, source status, market coverage, active membership count and the AI reservation total. Admin access uses a database allowlist and returns aggregate operational data only. The service sends same-origin framing and a restrictive permissions policy. The EC2 preflight script reports host resource and service information before installation. Live staging, browser acceptance and the cutover remain outstanding.
+
+### Checkpoint 3 market engine verification
+
+The shared market engine retains full, intraday and optional tracked-crypto snapshots. Intraday stock refresh can use the Alpaca market clock to skip closures. Provider requests have host-specific pacing and bounded exponential retry. Optional fast discovery adds DEX Screener profile candidates to the five-minute crypto overlay, which is still post-DEX evidence. Optional Nasdaq Trader directory enrichment distinguishes flagged ETFs and name-classified common, preferred and warrant securities. Unknown types remain unclassified. The market workspace now filters type, price, cap, sector, reported volume, change, observed risk and score, and labels stale and delayed data. Live workspace failure leaves market quotes unavailable. Explicit comparison preview may use sample quotes.
+
+Unverified: actual account feed coverage and public redistribution rights; comprehensive security classification and official listing, ticker, merger and delisting events; corporate-action-adjusted comparisons; comparable relative volume, volatility, sector strength and breadth; sector and equity market-cap enrichment; verified pre-DEX launchpad signals. Stock change still uses the provider prior-session close and has not been independently validated for corporate actions.

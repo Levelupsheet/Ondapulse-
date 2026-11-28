@@ -1,3 +1,5 @@
+import { stockDirectory } from './security-directory.js';
+
 const stockRest = 'https://paper-api.alpaca.markets';
 const stockData = 'https://data.alpaca.markets';
 const dex = 'https://api.dexscreener.com';
@@ -5,17 +7,39 @@ const sec = 'https://www.sec.gov';
 const number = value => value !== null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
 const change = (value, base) => value > 0 && base > 0 ? (value / base - 1) * 100 : null;
 
+const nextRequest = new Map();
+const providerSpacing = new Map([
+  ['data.alpaca.markets', 330], ['paper-api.alpaca.markets', 330],
+  ['api.dexscreener.com', 275], ['www.sec.gov', 250], ['data.sec.gov', 250]
+]);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
 async function get(url, headers) {
+  const host = new URL(url).hostname;
   for (let attempt = 0; attempt < 3; attempt++) {
-    const response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
-    if (response.ok) return response.json();
-    if (attempt === 2 || (response.status !== 429 && response.status < 500)) {
-      throw new Error(new URL(url).hostname + ' returned HTTP ' + response.status);
+    const now = Date.now();
+    const slot = Math.max(now, nextRequest.get(host) ?? now);
+    nextRequest.set(host, slot + (providerSpacing.get(host) ?? 0));
+    if (slot > now) await sleep(slot - now);
+    let response;
+    try {
+      response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+    } catch {
+      if (attempt === 2) throw new Error(host + ' request failed.');
     }
-    const seconds = Number(response.headers.get('retry-after'));
-    const pause = seconds > 0 ? Math.min(seconds, 60) * 1000 : (attempt + 1) * 1500;
-    await new Promise(resolve => setTimeout(resolve, pause));
+    if (response?.ok) return response.json();
+    if (response && ((response.status !== 429 && response.status < 500) || attempt === 2)) {
+      throw new Error(host + ' returned HTTP ' + response.status);
+    }
+    const seconds = Number(response?.headers.get('retry-after'));
+    await sleep(seconds > 0 ? Math.min(seconds, 60) * 1000 : 1000 * 2 ** attempt);
   }
+}
+
+export async function stockMarketOpen() {
+  const clock = await get(stockRest + '/v2/clock', alpacaHeaders());
+  if (typeof clock.is_open !== 'boolean') throw new Error('Alpaca clock response is unavailable.');
+  return clock.is_open;
 }
 
 function alpacaHeaders() {
@@ -27,9 +51,15 @@ function alpacaHeaders() {
 
 export async function stockUniverse() {
   const data = await get(stockRest + '/v2/assets?status=active&asset_class=us_equity', alpacaHeaders());
-  return data.filter(item => item.exchange !== 'OTC').map(item => ({
+  let directory = new Map();
+  if (process.env.ONDAPULSE_SECURITY_DIRECTORY === '1') {
+    try { directory = await stockDirectory(); }
+    catch (error) { console.warn(error.message); }
+  }
+  return data.filter(item => item.exchange && item.exchange !== 'OTC').map(item => ({
     id: 'stock:' + item.symbol, market: 'stock', symbol: item.symbol, name: item.name, exchange: item.exchange, providerId: item.id ?? null,
-    securityType: item.type ?? null
+    securityType: directory.get(item.symbol) ?? null,
+    securityTypeSource: directory.has(item.symbol) ? 'Nasdaq Trader directory' : null
   }));
 }
 
@@ -43,7 +73,8 @@ export function applyStockQuote(asset, snapshot, feed) {
     change: change(price, number(snapshot?.prevDailyBar?.c)),
     volume: number(snapshot?.dailyBar?.v),
     quotedAt: snapshot?.latestTrade?.t ?? snapshot?.dailyBar?.t ?? null,
-    feed
+    feed, source: 'Alpaca',
+    delayed: feed === 'delayed_sip' ? true : null
   };
 }
 
@@ -69,17 +100,18 @@ export function selectPair(profile, pairs) {
   return {
     id: 'crypto:' + profile.chainId + ':' + profile.tokenAddress, market: 'crypto',
     symbol: pair.baseToken.symbol, name: pair.baseToken.name, address: profile.tokenAddress,
-    chain: profile.chainId, venueId: pair.dexId ?? null, url: pair.url, price: number(pair.priceUsd), change: number(pair.priceChange?.h24),
+    chain: profile.chainId, source: 'DEX Screener', venueId: pair.dexId ?? null, url: pair.url, price: number(pair.priceUsd), change: number(pair.priceChange?.h24),
     volume: number(pair.volume?.h24), marketCap: number(pair.marketCap), fdv: number(pair.fdv), liquidity: number(pair.liquidity?.usd), createdAt: number(pair.pairCreatedAt)
   };
 }
 
-export async function discoverCrypto() {
+export async function discoverCrypto(limit = 40) {
   const profiles = await get(dex + '/token-profiles/latest/v1');
   const candidates = new Map();
-  for (const profile of profiles) {
+  const priority = new Set(['base', 'solana', 'ethereum']);
+  for (const profile of [...profiles].sort((a, b) => Number(priority.has(b.chainId)) - Number(priority.has(a.chainId)))) {
     if (profile.tokenAddress && profile.chainId) candidates.set(profile.chainId + ':' + profile.tokenAddress, profile);
-    if (candidates.size >= 40) break;
+    if (candidates.size >= limit) break;
   }
   const results = [];
   for (const profile of candidates.values()) {

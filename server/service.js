@@ -42,12 +42,14 @@ async function market() {
   const intraday = rows.find(row => row.kind === 'intraday' && row.parent_generated_at?.getTime() === full.generated_at.getTime());
   const crypto = rows.find(row => row.kind === 'crypto' && row.parent_generated_at?.getTime() === full.generated_at.getTime());
   const updated = new Map([...(intraday?.payload.assets ?? []), ...(crypto?.payload.assets ?? [])].filter(asset => asset.price > 0).map(asset => [asset.id, asset]));
+  const baseAssets = new Map(full.payload.assets.map(asset => [asset.id, asset]));
   return {
     mode: 'snapshot',
     generatedAt: full.generated_at.toISOString(),
     cryptoAt: crypto?.generated_at.toISOString() ?? null,
     intradayAt: intraday?.generated_at.toISOString() ?? null,
-    assets: full.payload.assets.map(asset => updated.has(asset.id) ? { ...asset, ...updated.get(asset.id) } : asset),
+    assets: [...new Map([...full.payload.assets.map(asset => [asset.id, asset]),
+      ...[...updated].map(([id, asset]) => [id, { ...baseAssets.get(id), ...asset }])]).values()],
     filings: full.payload.filings,
     sources: full.payload.sources
   };

@@ -18,7 +18,7 @@ export const demo = {
   ]
 };
 
-export function selectAssets(assets, { view, query, sort, watched, stockVolumeInShares = false, recentOnly = false, chain = '' }) {
+export function selectAssets(assets, { view, query, sort, watched, stockVolumeInShares = false, recentOnly = false, chain = '', filters = {} }) {
   const term = query.trim().toLowerCase();
   const turnover = asset => asset.volume == null ? -Infinity : stockVolumeInShares && asset.market === 'stock' ? asset.volume * (asset.price ?? 0) : asset.volume;
   const order = {
@@ -28,11 +28,28 @@ export function selectAssets(assets, { view, query, sort, watched, stockVolumeIn
     newest: (a, b) => (b.createdAt ?? b.firstSeen ?? 0) - (a.createdAt ?? a.firstSeen ?? 0)
   }[sort];
   return assets.filter(asset =>
+    matchesMarketFilters(asset, filters) &&
     (!chain || asset.chain === chain) &&
     (view === 'all' || (view === 'watch' ? watched.has(asset.id) : asset.market === view)) &&
     (!recentOnly || signals(asset).some(flag => flag.startsWith('First seen') || flag.startsWith('Pair under'))) &&
     [asset.symbol, asset.name, asset.chain, asset.venueId, asset.address].filter(Boolean).join(' ').toLowerCase().includes(term)
   ).sort((a, b) => order(a, b) || a.symbol.localeCompare(b.symbol));
+}
+
+export function matchesMarketFilters(asset, filters) {
+  if (filters.type && (asset.securityType ?? (asset.market === 'crypto' ? 'token' : 'unknown')) !== filters.type) return false;
+  if (filters.sector && asset.sector?.toLowerCase() !== filters.sector.toLowerCase()) return false;
+  const limits = [
+    [filters.minPrice, asset.price, (value, limit) => value >= limit],
+    [filters.maxPrice, asset.price, (value, limit) => value <= limit],
+    [filters.minCap, asset.marketCap, (value, limit) => value >= limit],
+    [filters.minVolume, asset.volume, (value, limit) => value >= limit],
+    [filters.minMomentum, asset.change, (value, limit) => value >= limit],
+    [filters.minScore, asset.score?.opportunity, (value, limit) => value >= limit],
+    [filters.minRisk, asset.score?.risk, (value, limit) => value >= limit]
+  ];
+  return limits.every(([raw, value, compare]) => raw === undefined || raw === '' ||
+    (Number.isFinite(value) && Number.isFinite(Number(raw)) && compare(value, Number(raw))));
 }
 
 export function signals(asset, now = Date.now()) {

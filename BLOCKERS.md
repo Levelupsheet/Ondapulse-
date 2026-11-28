@@ -8,3 +8,5 @@
 - The $5 AI reservation is within the $25 target. The total remains unverified until EC2 capacity, provider licenses and commercial subscriptions are confirmed.
 
 [SEC fair access](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) · [DEX Screener API](https://docs.dexscreener.com/api/reference)
+
+[Alpaca feed and plan coverage](https://docs.alpaca.markets/us/docs/about-market-data-api), [Nasdaq Trader symbol definitions](https://m.nasdaqtrader.com/Trader.aspx?id=SymbolDirDefs), and [GeckoTerminal API access](https://support.coingecko.com/articles/6867086195-does-geckoterminal-have-an-api) document feed details and candidate capabilities. This repository uses Alpaca, EDGAR and DEX Screener, plus opt-in directory enrichment. GeckoTerminal/CoinGecko and blockchain launch sources are not configured. Confirm account-specific contractual rights and pricing before public availability.

@@ -20,3 +20,5 @@ Manual transfer tests cover inbound basis, outbound FIFO removal, prevention of 
 Academy PostgreSQL tests cover anonymous access, lesson validation, concurrent idempotent writes, account isolation and export. Paper performance unit coverage includes partial sales, gains and losses, profit factor and missing quotes.
 
 Checkpoint 14 integration verified that Operations denies unauthenticated and unauthorized subjects, only exposes aggregate data to a granted role, rejects mutation, and immediately checks revocation on a new request. The staged verifier now checks authentication for all account data endpoints listed in the script and requires HTTPS for remote hosts.
+
+Market-engine unit coverage checks directory classification and missing-value filter behavior. Fixture PostgreSQL coverage checks closed-session skipping and inclusion of newly detected crypto overlay assets.

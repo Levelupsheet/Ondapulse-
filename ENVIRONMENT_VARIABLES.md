@@ -21,3 +21,9 @@ Use the root-owned 0600 OndaPulse service environment file. Keep credentials out
 | ONDAPULSE_NODE_BIN, ONDAPULSE_NPM_BIN | Installer overrides for absolute Node/npm paths. |
 
 Jupiter, Stripe, brokerage, email and browser push credentials are not consumed by current code. Add their exact keys and rotation instructions only when the integrations are implemented.
+
+| Checkpoint 3 flag | Purpose |
+| --- | --- |
+| ONDAPULSE_SECURITY_DIRECTORY | Set 1 after Nasdaq Trader directory usage review to enrich classifications. |
+| ONDAPULSE_MARKET_HOURS_ONLY | Set 1 to skip intraday equity scans when Alpaca reports the market closed. |
+| ONDAPULSE_FAST_TOKEN_DISCOVERY | Set 1 after allowance review to check DEX profiles in the optional crypto refresh. |

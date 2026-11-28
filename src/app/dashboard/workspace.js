@@ -6,6 +6,8 @@ const byId = id => document.getElementById(id);
 const search = byId('search');
 const sort = byId('sort');
 const chain = byId('chain');
+const marketFilterForm = byId('market-filter-form');
+let marketFilters = {};
 let visibleCount = 100;
 const recent = byId('recent');
 const results = byId('results');
@@ -57,7 +59,8 @@ const views = {
 const keys = { watch: 'ondapulse.watchlist.v1', notes: 'ondapulse.notes.v1', alerts: 'ondapulse.alerts.v1' };
 const watched = new Set(read(keys.watch, []));
 const notes = new Map(read(keys.notes, []));
-let dataset = demo;
+const previewSamples = new URLSearchParams(location.search).get('sample') === '1';
+let dataset = previewSamples ? demo : { mode: 'unavailable', assets: [], filings: [] };
 let view;
 let accountAddress;
 let walletProvider;
@@ -168,7 +171,7 @@ const price = value => Number.isFinite(value) ? usd.format(value) : '—';
 const change = value => Number.isFinite(value) ? percent.format(value / 100) : '—';
 const money = cents => cents === null ? 'Unavailable' : cash.format(cents / 100);
 const venue = asset => asset.market === 'stock' ? (asset.exchange ?? 'US equity') : (asset.chain ?? 'Crypto');
-const tradesKey = () => paperTradesKey(dataset.mode);
+const tradesKey = () => paperTradesKey(dataset.mode === 'sample' ? 'sample' : 'snapshot');
 const locate = id => dataset.assets.find(asset => asset.id === id);
 
 function volume(asset) {
@@ -186,7 +189,7 @@ function setMetrics(items) {
 }
 
 function renderMarkets() {
-  const selected = selectAssets(dataset.assets, { view: view === 'listings' ? 'stock' : view, query: search.value, sort: sort.value, watched, chain: view === 'crypto' ? chain.value : '', stockVolumeInShares: dataset.mode === 'snapshot', recentOnly: recent.checked || view === 'listings' });
+  const selected = selectAssets(dataset.assets, { view: view === 'listings' ? 'stock' : view, query: search.value, sort: sort.value, watched, filters: marketFilters, chain: view === 'crypto' ? chain.value : '', stockVolumeInShares: dataset.mode === 'snapshot', recentOnly: recent.checked || view === 'listings' });
   const stockCount = dataset.assets.filter(asset => asset.market === 'stock').length;
   const movers = selected.filter(asset => Number.isFinite(asset.change));
   const leader = movers.reduce((best, asset) => !best || asset.change > best.change ? asset : best, null);
@@ -200,7 +203,7 @@ function renderMarkets() {
   }
   byId('result-count').textContent = selected.length + (selected.length === 1 ? ' asset' : ' assets');
   if (!selected.length) {
-    const message = view === 'watch' && !watched.size ? 'Select a star to add an asset to your watchlist.' : 'No assets match this view or search.';
+    const message = dataset.mode === 'unavailable' ? 'No market snapshot is available.' : view === 'watch' && !watched.size ? 'Select a star to add an asset to your watchlist.' : 'No assets match this view or search.';
     results.replaceChildren(el('p', message, 'empty'));
     return;
   }
@@ -493,6 +496,12 @@ function showAsset(asset, trigger, updateLocation = true) {
   const facts = [['Venue', venue(asset)], ['Price', price(asset.price)], ['Change', change(asset.change)], ['Volume', volume(asset)]];
   if (asset.market === 'crypto') facts.push(['Pool liquidity', price(asset.liquidity)]);
   if (!asset.quotedAt && dataset.mode === 'snapshot') facts.push(['Snapshot collected', new Date(dataset.generatedAt).toLocaleString()]);
+  if (asset.source) facts.push(['Source', asset.source]);
+  if (asset.delayed) facts.push(['Feed timing', 'Delayed']);
+  if (asset.quotedAt && Date.now() - Date.parse(asset.quotedAt) > 8 * 3_600_000) facts.push(['Freshness', 'Quote older than 8 hours']);
+  if (asset.securityType) facts.push(['Security type', asset.securityType]);
+  if (Number.isFinite(asset.marketCap)) facts.push(['Market cap', price(asset.marketCap)]);
+  if (Number.isFinite(asset.spread)) facts.push(['Quoted spread', price(asset.spread)]);
   if (asset.quotedAt) facts.push(['Quote time', new Date(asset.quotedAt).toLocaleString()]);
   if (asset.feed) facts.push(['Quote feed', asset.feed.toUpperCase()]);
   if (asset.venueId) facts.push(['DEX venue', asset.venueId]);
@@ -953,18 +962,20 @@ function render() {
     if (anchor.hash === '#' + view) anchor.setAttribute('aria-current', 'page');
     else anchor.removeAttribute('aria-current');
   }
+  byId('advanced-market-filters').hidden = ['paper', 'alerts', 'radar', 'filings'].includes(view);
   if (view === 'paper') renderPaper();
   else if (view === 'filings') renderFilings();
   else if (view === 'radar') renderRadar();
   else if (view === 'alerts') renderAlerts();
   else renderMarkets();
   byId('data-state').textContent = dataset.mode === 'snapshot'
-    ? 'Snapshot · ' + new Date(dataset.generatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
-    : 'Sample market data';
+    ? (Date.now() - Date.parse(dataset.generatedAt) > 8 * 3_600_000 ? 'Stale snapshot · ' : 'Snapshot · ') + new Date(dataset.generatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+    : dataset.mode === 'sample' ? 'Sample market data' : 'Market data unavailable';
   const delayed = Object.entries(dataset.sources ?? {}).filter(([, status]) => status === 'rejected').map(([source]) => source);
   byId('footer').textContent = dataset.mode === 'snapshot'
     ? 'Provider snapshots may be delayed. Watchlists, notes, and paper activity are saved in this browser.' + (delayed.length ? ' Latest refresh unavailable for ' + delayed.join(' and ') + '.' : '')
-    : 'Sample prices, volumes, and filings are for preview. Watchlists, notes, and sample paper activity are saved in this browser.';
+    : dataset.mode === 'sample' ? 'Sample prices, volumes, and filings are for preview.'
+    : 'No market snapshot is available. Saved watchlists, notes, and paper activity are still available.';
 }
 
 function route() {
@@ -1061,6 +1072,15 @@ function updateMarketFilters() {
 search.addEventListener('input', updateMarketFilters);
 sort.addEventListener('change', updateMarketFilters);
 chain.addEventListener('change', updateMarketFilters);
+marketFilterForm.addEventListener('submit', event => {
+  event.preventDefault();
+  marketFilters = Object.fromEntries([...new FormData(marketFilterForm)].map(([key, value]) => [key, value.trim()]));
+  updateMarketFilters();
+});
+marketFilterForm.addEventListener('reset', () => {
+  marketFilters = {};
+  updateMarketFilters();
+});
 recent.addEventListener('change', updateMarketFilters);
 window.addEventListener('storage', event => {
   if (event.key === keys.watch) {

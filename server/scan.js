@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { readFile } from 'node:fs/promises';
-import { discoverCrypto, discoverFilings, refreshCrypto, quoteStocks, stockUniverse } from './providers.js';
+import { discoverCrypto, discoverFilings, refreshCrypto, quoteStocks, stockUniverse, stockMarketOpen } from './providers.js';
 
 import { scoreAsset } from '../dist/score.js';
 import { evaluatePriceAlerts } from './alerts.js';
@@ -27,6 +27,10 @@ async function lockAndPrepare() {
     console.info('Another market scan is active.');
     return false;
   }
+  if (kind === 'intraday' && process.env.ONDAPULSE_MARKET_HOURS_ONLY === '1' && !(await stockMarketOpen())) {
+    console.info('US equity market is closed. Intraday refresh skipped.');
+    return false;
+  }
   await client.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
   await client.query(
     `INSERT INTO market_job_health(kind,last_started_at,outcome) VALUES($1,now(),'running')
@@ -41,7 +45,16 @@ async function scan() {
   let payload;
   if (kind === 'crypto') {
     if (!parent) throw new Error('Run a full scan first.');
-    const assets = await refreshCrypto(parent.payload.assets);
+    const prior = await client.query("SELECT payload FROM market_snapshots WHERE kind='crypto' AND parent_generated_at=$1",
+      [parent.generated_at]);
+    const tracked = [...new Map([...parent.payload.assets, ...(prior.rows[0]?.payload.assets ?? [])].map(asset => [asset.id, asset])).values()];
+    const refreshed = await refreshCrypto(tracked);
+    let discoveries = [];
+    if (process.env.ONDAPULSE_FAST_TOKEN_DISCOVERY === '1') {
+      try { discoveries = await discoverCrypto(10); }
+      catch (error) { console.warn('Emerging token discovery unavailable. ' + error.message); }
+    }
+    const assets = [...new Map([...refreshed, ...discoveries].map(asset => [asset.id, asset])).values()];
     if (!assets.length) throw new Error('Crypto refresh returned no priced tracked assets.');
     payload = { assets, sources: { crypto: 'fulfilled' } };
   } else if (kind === 'intraday') {
