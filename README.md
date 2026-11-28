@@ -54,3 +54,7 @@ The EDGAR scanner also reads reported common shares outstanding when available f
 ## EC2 deployment
 
 See [the EC2 deployment guide](deploy/ec2/README.md) for the release installer, systemd services and timers, and a staging reverse proxy example.
+
+## Wallet access
+
+Open Wallet → Open email wallet and swaps. To enable email sign-in, set MAGIC_PUBLISHABLE_KEY in the service environment and allow your HTTPS origin in the Magic dashboard. Email wallet authentication and workspace account sync use separate sessions. The swap panel opens thirdweb on demand and uses its own wallet selection and transaction approval.

@@ -513,6 +513,9 @@ function renderWallet() {
   } else {
     body.append(el('p', 'Open OndaPulse in an Ethereum-compatible wallet browser or install a wallet extension to connect.'));
   }
+  const center = el('a', 'Open email wallet and swaps');
+  center.href = './wallet.html';
+  body.append(center);
   openDialog('Wallet connection', body);
 }
 

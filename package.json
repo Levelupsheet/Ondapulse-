@@ -8,6 +8,7 @@
     "research": "node server/research-job.js"
   },
   "dependencies": {
+    "magic-sdk": "33.14.0",
     "pg": "^8.16.3"
   }
 }

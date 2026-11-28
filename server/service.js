@@ -7,16 +7,17 @@ import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
 const staticTypes = new Map([
   ['index.html', 'text/html'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
+  ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
   ['app.js', 'application/javascript'], ['data.js', 'application/javascript'], ['research.js', 'application/javascript']
 ]);
 
-function reply(response, status, type, data, cache = 'no-store') {
+function reply(response, status, type, data, cache = 'no-store', walletPage = false) {
   response.writeHead(status, {
     'Content-Type': type + '; charset=utf-8',
     'Cache-Control': cache,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+    'Content-Security-Policy': (walletPage ? "frame-src https://auth.magic.link https://thirdweb.com; connect-src 'self' https://*.magic.link; " : "") + "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
   });
   response.end(data);
 }
@@ -79,6 +80,8 @@ const service = createServer(async (request, response) => {
       return saved ? json(response, 200, saved) : json(response, 409, { error: 'Workspace changed on another device. Load the latest version first.' });
     }
     if (method !== 'GET') return json(response, 405, { error: 'Method not allowed.' });
+    if (path === '/api/wallet/config') return json(response, 200, { publishableKey: /^pk_[a-zA-Z0-9_-]+$/.test(process.env.MAGIC_PUBLISHABLE_KEY ?? '') ? process.env.MAGIC_PUBLISHABLE_KEY : null });
+    if (path === '/wallet-sdk.js') return reply(response, 200, 'application/javascript', await readFile(new URL('../node_modules/magic-sdk/dist/magic.js', import.meta.url)));
     if (path === '/api/health') {
       if (pool) await pool.query('SELECT 1');
       return json(response, 200, { status: 'ok', database: Boolean(pool) });
@@ -109,7 +112,7 @@ const service = createServer(async (request, response) => {
     const file = path === '/' ? 'index.html' : path.slice(1);
     if (!staticTypes.has(file)) return reply(response, 404, 'text/plain', 'Not found');
     const body = await readFile(new URL('../dist/' + file, import.meta.url));
-    return reply(response, 200, staticTypes.get(file), body);
+    return reply(response, 200, staticTypes.get(file), body, 'no-store', file === 'wallet.html');
   } catch (error) {
     console.error(error.code ?? error.name);
     return reply(response, 503, 'application/json', '{"error":"Service temporarily unavailable"}');
