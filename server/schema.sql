@@ -230,3 +230,21 @@ CREATE TABLE IF NOT EXISTS intelligence_event_state (
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(subject,event_id)
 );
+
+CREATE TABLE IF NOT EXISTS finance_transactions (
+  subject text NOT NULL,
+  id uuid NOT NULL,
+  account_id uuid NOT NULL,
+  destination_id uuid,
+  occurred_on date NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('income','expense','transfer')),
+  category text NOT NULL,
+  cents bigint NOT NULL CHECK (cents > 0),
+  memo text NOT NULL,
+  PRIMARY KEY(subject,id),
+  FOREIGN KEY(subject,account_id) REFERENCES finance_accounts(subject,id) ON DELETE CASCADE,
+  FOREIGN KEY(subject,destination_id) REFERENCES finance_accounts(subject,id) ON DELETE CASCADE,
+  CHECK ((kind='transfer')=(destination_id IS NOT NULL)),
+  CHECK (destination_id IS DISTINCT FROM account_id)
+);
+CREATE INDEX IF NOT EXISTS finance_transactions_month ON finance_transactions(subject,occurred_on DESC,id);

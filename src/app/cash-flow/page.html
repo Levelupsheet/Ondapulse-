@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cash flow | OndaPulse</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./wallet.css"><script type="module" src="./cash-flow.js"></script></head>
+<body><main class="wallet-center"><a href="./pulse.html">← Pulse</a><h1>Transactions and cash flow</h1>
+<p id="cash-status" role="status">Loading cash flow…</p><a id="cash-login" href="./account.html" hidden>Sign in</a>
+<div id="cash-content" hidden>
+<section><label>Reporting month <input id="cash-month" type="month"></label><p id="cash-totals"></p><div id="cash-categories"></div></section>
+<section><h2>Record a transaction</h2><p>Manual entries are for reporting. Update dated balances in Pulse separately.</p><a href="./pulse.html">Manage tracked accounts</a>
+<form id="cash-entry" class="swap-form" hidden>
+<label>Type<select name="kind"><option value="income">Income</option><option value="expense">Expense</option><option value="transfer">Transfer between accounts</option></select></label>
+<label>Account<select name="account" required></select></label>
+<label id="cash-destination">Destination account<select name="destination" required></select></label>
+<label>Date<input name="date" type="date" required></label><label>Amount in USD<input name="amount" inputmode="decimal" required></label>
+<label>Category<input name="category" maxlength="40"></label><label>Memo<input name="memo" maxlength="200"></label><button>Record transaction</button></form></section>
+<section><h2>Latest transactions in this month</h2><div id="cash-transactions"></div></section></div></main></body></html>

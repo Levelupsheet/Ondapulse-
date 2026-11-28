@@ -13,3 +13,5 @@ The current JSON paths are unversioned. Identity comes from the existing Google 
 | /api/intelligence | GET returns cached events and collection time. PUT accepts id, read and saved, scoped to a visible account event. |
 | /api/swap/price, /api/wallet/config | Indicative quote and public wallet configuration |
 | /api/admin/status | Verified allowlisted Google admin only. Aggregates and operating budget. |
+
+GET /api/finance/cash-flow?month=YYYY-MM returns exact cent totals, category totals and the most recent 100 entries. POST accepts an idempotency UUID, account UUID, date, kind, USD amount string and optional category and memo. Transfers also require an owned destination account UUID. Cash-flow entries do not revise balance observations.

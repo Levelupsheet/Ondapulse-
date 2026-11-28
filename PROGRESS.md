@@ -5,6 +5,8 @@ Audited GitHub main at af36678 against the existing checkout and reviewed source
 - **Implemented and verified with fixtures:** cached market snapshots, failure recovery, recorded charts, Google session controls with fixture sessions, scoped account storage/export, manual balances, investment ledger, Financial Health models, Academy sync, in-app price targets, budget reservations and private admin access.
 - **Implemented but unverified live:** OAuth callback, data-provider permissions and coverage, optional wallet onboarding, staging timers and operations on the target host.
 - **Partially implemented:** Radar and scoring, account finance, Pulse, alerts, admin controls, mobile parity and production deployment. This batch adds Intelligence backed by cached evidence with stored read/saved state.
-- **Missing:** authorized news/social, verified Virtuals graduations and IPO calendar, historical strategy testing, full cash flow, PWA and email/push delivery.
+- **Missing:** authorized news/social, verified Virtuals graduations and IPO calendar, historical strategy testing, cash-flow CSV imports and budgets, PWA and email/push delivery.
 - **Externally blocked:** proprietary financial, broker, credit, licensed market and social connectors pending access, rights and commercial terms.
 - **Requires owner approval:** provider purchases, financial execution, and production domain cutover.
+
+The manual cash-flow batch adds account-scoped income, expenses and paired transfers, exact-cent monthly totals and expense categories, and account export. Internal transfers are excluded from income and expenses. Rows are independent of the dated balance ledger. The history view displays the latest 100 items per month and totals cover all entries.

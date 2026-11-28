@@ -51,7 +51,7 @@ async function load() {
     const remove = text(accounts, 'Remove ' + account.name, 'button');
     remove.type = 'button';
     remove.addEventListener('click', async () => {
-      if (!confirm('Remove this tracked account and its recorded balances?')) return;
+      if (!confirm('Remove this tracked account, its balances, and any linked cash-flow transactions?')) return;
       remove.disabled = true;
       try {
         await request('./api/finance/accounts?' + new URLSearchParams({ id: account.id }), { method: 'DELETE' });

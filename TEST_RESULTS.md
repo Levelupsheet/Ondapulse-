@@ -28,3 +28,5 @@ Morning Pulse unit coverage validates exact cents, invalid dates, debt subtracti
 The budget integration checks concurrent reservations from separate database connections, including legacy AI reservations, fixed expenses and persisted threshold deduplication.
 
 V2 feed checks include deterministic identifiers, evidence deduplication, unverified listing labels, private price alert isolation, saved evidence after source removal, and account export. Commands include npm run build, node --test, node --check and systemd-analyze calendar. Live integration and browser acceptance are separate.
+
+Manual cash flow checks cover exact cents, malformed dates and transfers, concurrent identical retries, mismatched idempotency key reuse, rejection of cross-account references, monthly category math, transfer exclusion, and export. Run npm run build and node --test, then the isolated PostgreSQL HTTP fixtures.

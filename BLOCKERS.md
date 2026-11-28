@@ -5,7 +5,7 @@
 - GeckoTerminal/CoinGecko, BaseScan, Solscan, Virtuals, launchpads and financial news are candidates. Select actual endpoints and confirm rights, limits, authoritative timestamps and costs before ingestion. No verified pre-DEX or confirmed IPO source is configured.
 - Stripe, read-only brokerage sync, email and push delivery require provider setup, documented fees and acceptance fixtures. Do not activate paid services until approved.
 - Legal review remains open for market data, investing research, hypothetical performance, subscription terms, privacy and any future broker referral, swap execution or platform fees.
-- The $5 AI reservation is within the $25 target. The total remains unverified until EC2 capacity, provider licenses and commercial subscriptions are confirmed.
+- The $5 AI reservation is within the $100 operating ceiling. The total remains unverified until EC2 capacity, provider licenses and commercial subscriptions are confirmed.
 
 [SEC fair access](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) · [DEX Screener API](https://docs.dexscreener.com/api/reference)
 

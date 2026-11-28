@@ -6,6 +6,7 @@ import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
 
 import { parseCreditScore, parseDebtTerms, readFinancialHealth } from './financial-health.js';
 import { accountId, manualTrend, morningMarkets, parseManualBalance, readManualAccounts, saveManualBalance, totals } from './finance.js';
+import { parseCashTransaction, readCashFlow, recordCashTransaction } from './cash-flow.js';
 import { readIntelligence } from './intelligence.js';
 import { adminStatus, isAdminEmail } from './admin.js';
 import { lessons } from '../dist/lessons.js';
@@ -19,7 +20,7 @@ import { googleAuth } from './google.js';
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
 const google = googleAuth(process.env, pool);
 const staticTypes = new Map([
-  ['health.html', 'text/html'], ['health.js', 'application/javascript'], ['calculator.js', 'application/javascript'], ['intelligence.html', 'text/html'], ['intelligence.js', 'application/javascript'], ['pulse.html', 'text/html'], ['pulse.js', 'application/javascript'], ['pulse-period.js', 'application/javascript'], ['pulse.css', 'text/css'], ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
+  ['health.html', 'text/html'], ['health.js', 'application/javascript'], ['calculator.js', 'application/javascript'], ['intelligence.html', 'text/html'], ['intelligence.js', 'application/javascript'], ['cash-flow.html', 'text/html'], ['cash-flow.js', 'application/javascript'], ['pulse.html', 'text/html'], ['pulse.js', 'application/javascript'], ['pulse-period.js', 'application/javascript'], ['pulse.css', 'text/css'], ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
   ['help.html', 'text/html'], ['help.js', 'application/javascript'], ['membership.html', 'text/html'], ['academy.html', 'text/html'], ['academy.js', 'application/javascript'], ['lessons.js', 'application/javascript'], ['admin.html', 'text/html'], ['admin.js', 'application/javascript'], ['account.html', 'text/html'], ['portfolio.html', 'text/html'], ['investments.html', 'text/html'], ['investments.js', 'application/javascript'], ['portfolio.js', 'application/javascript'], ['history.html', 'text/html'], ['history.js', 'application/javascript'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
   ['app.js', 'application/javascript'], ['data.js', 'application/javascript'], ['score.js', 'application/javascript'], ['research.js', 'application/javascript']
 ]);
@@ -94,7 +95,8 @@ const service = createServer(async (request, response) => {
     const financePath = ['/api/finance/accounts', '/api/finance/pulse'].includes(path);
     const healthPath = ['/api/health-finance','/api/health-finance/scores','/api/health-finance/debts'].includes(path);
     const intelligencePath = path === '/api/intelligence';
-    const protectedPath = intelligencePath || healthPath || financePath || adminPath || academyPath || exportPath || investmentsPath || portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
+    const cashFlowPath = path === '/api/finance/cash-flow';
+    const protectedPath = cashFlowPath || intelligencePath || healthPath || financePath || adminPath || academyPath || exportPath || investmentsPath || portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
     const googleSession = protectedPath ? await google?.session(request) : null;
     const googleSubject = googleSession?.subject;
     const adminAllowed = isAdminEmail(googleSession?.verified_admin_email);
@@ -107,6 +109,24 @@ const service = createServer(async (request, response) => {
     if (path.startsWith('/api/auth/')) {
       if (!google) return json(response, 503, { error: 'Google sign-in is unavailable.' });
       return await google.handle(request, response, url);
+    }
+    if (cashFlowPath) {
+      if (!pool) return json(response, 503, { error: 'Cash flow is unavailable.' });
+      if (!subject) return json(response, 401, { error: 'Sign in to access your cash flow.' });
+      if (method === 'GET') {
+        const month = url.searchParams.get('month') ?? new Date().toISOString().slice(0,7);
+        if (!/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/.test(month)) return json(response, 400, { error: 'Select a valid month.' });
+        const [accounts, report] = await Promise.all([readManualAccounts(pool, subject), readCashFlow(pool, subject, month)]);
+        return json(response, 200, { month, accounts, ...report });
+      }
+      if (method !== 'POST') return json(response, 405, { error: 'Method not allowed.' });
+      if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') return json(response, 403, { error: 'A same-origin request is required.' });
+      if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) return json(response, 415, { error: 'Send JSON.' });
+      const fields = parseCashTransaction(await readBody(request));
+      if (!fields) return json(response, 400, { error: 'Enter a valid dated transaction and amount.' });
+      const status = await recordCashTransaction(pool, subject, fields);
+      return json(response, status, status < 300 ? { ok: true } :
+        { error: status === 404 ? 'Tracked account unavailable.' : 'Transaction key already used.' });
     }
     if (intelligencePath) {
       if (!pool) return json(response, 503, { error: 'Intelligence is unavailable.' });
