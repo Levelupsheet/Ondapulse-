@@ -7,6 +7,16 @@ const sort = byId('sort');
 const recent = byId('recent');
 const results = byId('results');
 const dialog = byId('dialog');
+const assetDialog = byId('asset-dialog');
+let assetTrigger;
+let watchChangedInDialog = false;
+assetDialog.addEventListener('close', () => {
+  if (watchChangedInDialog) render();
+  watchChangedInDialog = false;
+  const trigger = assetTrigger?.isConnected ? assetTrigger
+    : [...results.querySelectorAll('.asset')].find(button => button.dataset.id === assetTrigger?.dataset.id);
+  (trigger ?? search).focus();
+});
 const dialogContent = byId('dialog-content');
 const views = {
   all: ['Market overview', 'Compare the latest available stock and crypto snapshots.', 'Discover assets'],
@@ -170,7 +180,12 @@ function renderMarkets() {
   const visible = selected.slice(0, 100);
   for (const asset of visible) {
     const row = body.insertRow();
-    const name = action(asset.symbol, () => showAsset(asset), 'asset');
+    const name = action(asset.symbol, () => showAsset(asset, name), 'asset');
+    name.dataset.id = asset.id;
+    name.setAttribute('aria-haspopup', 'dialog');
+    row.addEventListener('click', event => {
+      if (!event.target.closest('button, a')) showAsset(asset, name);
+    });
     name.append(el('small', asset.name));
     row.insertCell().append(name);
     const values = [venue(asset), price(asset.price), change(asset.change), volume(asset)];
@@ -305,7 +320,11 @@ function openDialog(title, ...content) {
   if (!dialog.open) dialog.showModal();
 }
 
-function showAsset(asset) {
+function showAsset(asset, trigger) {
+  assetTrigger = trigger;
+  byId('asset-dialog-title').textContent = asset.symbol + ' · ' + asset.name;
+  byId('asset-dialog-market').textContent = (asset.market === 'stock' ? 'Stock' : 'Crypto') +
+    (dataset.mode === 'snapshot' ? ' · Market snapshot' : ' · Sample data');
   const summary = el('dl');
   const facts = [['Venue', venue(asset)], ['Price', price(asset.price)], ['Change', change(asset.change)], ['Volume', volume(asset)]];
   if (asset.market === 'crypto') facts.push(['Pool liquidity', price(asset.liquidity)]);
@@ -363,11 +382,61 @@ function showAsset(asset) {
   });
   const paper = action('Open in paper lab', () => {
     tradeDraft.id = asset.id;
-    dialog.close();
+    assetDialog.close();
     if (location.hash === '#paper') render();
     else location.hash = 'paper';
   });
-  openDialog(asset.symbol + ' · ' + asset.name, summary, flags, filings, checks, brief, noteLabel, saveNote, noteState, paper);
+  const watchStatus = el('p');
+  watchStatus.setAttribute('role', 'status');
+  const watch = action('', () => {
+    const next = new Set(read(keys.watch, []));
+    if (!next.delete(asset.id)) next.add(asset.id);
+    if (!save(keys.watch, [...next])) {
+      watchStatus.textContent = 'Could not update your watchlist.';
+      return;
+    }
+    watched.clear();
+    for (const id of next) watched.add(id);
+    watchChangedInDialog = true;
+    updateWatch();
+    watchStatus.textContent = next.has(asset.id) ? 'Added to watchlist.' : 'Removed from watchlist.';
+  });
+  function updateWatch() {
+    watch.textContent = watched.has(asset.id) ? 'Remove from watchlist' : 'Add to watchlist';
+  }
+  updateWatch();
+  const actions = el('div', undefined, 'asset-dialog-actions');
+  actions.append(watch, paper);
+
+  const navigation = el('nav', undefined, 'asset-dialog-nav');
+  navigation.setAttribute('aria-label', 'Asset details');
+  const sections = [
+    ['Overview', [summary, flags]],
+    ['Research', [checks, brief]],
+    ['Notes', [noteLabel, saveNote, noteState]]
+  ];
+  if (asset.market === 'stock') {
+    if (!records.length) filings.append(el('p', 'No recent filings in this dataset.'));
+    sections.splice(2, 0, ['Filings', [filings]]);
+  }
+  const panels = el('div');
+  for (const [index, [label, contents]] of sections.entries()) {
+    const panel = el('section', undefined, 'asset-dialog-panel');
+    panel.id = 'asset-panel-' + index;
+    panel.setAttribute('aria-label', label);
+    panel.hidden = index !== 0;
+    panel.append(...contents);
+    const button = action(label, () => {
+      for (const child of panels.children) child.hidden = child !== panel;
+      for (const sibling of navigation.children) sibling.setAttribute('aria-pressed', String(sibling === button));
+    });
+    button.setAttribute('aria-controls', panel.id);
+    button.setAttribute('aria-pressed', String(index === 0));
+    panels.append(panel);
+    navigation.append(button);
+  }
+  byId('asset-dialog-content').replaceChildren(actions, watchStatus, navigation, panels);
+  assetDialog.showModal();
 }
 
 async function api(path, options) {
@@ -591,6 +660,10 @@ window.addEventListener('storage', event => {
   if (event.key === keys.watch) {
     watched.clear();
     for (const id of read(keys.watch, [])) watched.add(id);
+    if (assetDialog.open) {
+      watchChangedInDialog = true;
+      return;
+    }
     if (dialog.open) return;
     render();
   }

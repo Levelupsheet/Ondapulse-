@@ -140,3 +140,38 @@ main{width:min(100%,80rem);justify-self:center;padding:1.1rem clamp(1rem,3vw,2.5
     flex-direction: column;
   }
 }
+
+#asset-dialog {
+  width: min(calc(100% - 2rem), 52rem);
+  padding: 0;
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+.asset-dialog-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  padding: clamp(.8rem, 2.5vw, 1.4rem);
+}
+.asset-dialog-header h2, #asset-dialog-market { margin: 0; overflow-wrap: anywhere; }
+#asset-dialog-market { margin-bottom: .3rem; font-size: .8rem; }
+#asset-dialog-content { padding: clamp(.8rem, 2.5vw, 1.4rem); }
+.asset-dialog-actions, .asset-dialog-nav { display: flex; flex-wrap: wrap; gap: .45rem; }
+.asset-dialog-nav { padding-block: .4rem; border-bottom: 1px solid var(--line); }
+.asset-dialog-nav button, .asset-dialog-actions button, .asset-dialog-header button { min-height: 44px; }
+.asset-dialog-nav button[aria-pressed="true"] { outline: 1px solid currentColor; }
+.asset-dialog-panel { overflow-wrap: anywhere; }
+.asset-dialog-panel[hidden] { display: none; }
+.asset-table tbody tr { cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  #asset-dialog[open] { animation: asset-dialog-enter .22s ease-out; }
+  @keyframes asset-dialog-enter {
+    from { opacity: 0; transform: translateY(9px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
