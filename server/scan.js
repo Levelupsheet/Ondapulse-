@@ -67,14 +67,26 @@ async function scan() {
        parent_generated_at = excluded.parent_generated_at, payload = excluded.payload`,
     [kind, kind === 'intraday' ? parent.generated_at : null, JSON.stringify(payload)]
   );
+  const observed = payload.assets.filter(asset => Number.isFinite(asset.price) && asset.price > 0 &&
+    (asset.market !== 'crypto' || payload.sources?.crypto === 'fulfilled'))
+    .map(asset => ({ id: asset.id, price: asset.price, quoted_at: asset.quotedAt ?? null }));
+  await client.query(
+    `INSERT INTO market_price_observations(asset_id,observed_at,price)
+     SELECT id, COALESCE(quoted_at, now()), price
+     FROM jsonb_to_recordset($1::jsonb) AS record(id text, price double precision, quoted_at timestamptz)
+     ON CONFLICT DO NOTHING`, [JSON.stringify(observed)]);
+  if (kind === 'full') await client.query("DELETE FROM market_price_observations WHERE observed_at < now() - interval '30 days'");
   console.info(kind + ' market snapshot saved.');
 }
 
 try {
   if (await lockAndPrepare()) {
     try {
+      await client.query('BEGIN');
       await scan();
+      await client.query('COMMIT');
     } catch (error) {
+      await client.query('ROLLBACK');
       await client.query("UPDATE market_job_health SET last_finished_at=now(),outcome='failed' WHERE kind=$1", [kind]);
       throw error;
     }

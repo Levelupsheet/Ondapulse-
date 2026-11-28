@@ -57,3 +57,12 @@ CREATE TABLE IF NOT EXISTS market_job_health (
   last_success_at timestamptz,
   outcome text NOT NULL CHECK (outcome IN ('running','success','failed'))
 );
+
+CREATE TABLE IF NOT EXISTS market_price_observations (
+  asset_id text NOT NULL,
+  observed_at timestamptz NOT NULL,
+  price double precision NOT NULL CHECK (price > 0),
+  PRIMARY KEY (asset_id, observed_at)
+);
+
+CREATE INDEX IF NOT EXISTS market_price_observations_time ON market_price_observations (observed_at);

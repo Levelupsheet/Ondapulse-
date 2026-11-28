@@ -37,3 +37,7 @@ Provider boundaries for the next integration batch are documented in [the EC2 gu
 ## Scanner monitoring
 
 Full and intraday scanner runs now record start, finish, outcome and last successful execution in PostgreSQL. The status API exposes timestamps and outcomes without exposing provider responses. Failed runs preserve the previous successful snapshot. The isolated staging verifier checks both job records as well as the freshness of the cached data and account gating.
+
+## Responsive workspace and asset research
+
+The existing dashboard now uses collapsible desktop navigation, a touch-scrollable mobile bottom bar and priority strip, global asset search, an account menu, and a notification dialog for met browser-local alerts. Research dialogs have shareable asset URLs, keyboard and touch chart controls, and full-screen mobile layout. Price history records successful scanner observations with a 30-day retention window. A chart appears after two distinct observations. The score describes market activity and is not a return forecast. Executable brokerage and swap integrations, independent news, confirmed upcoming launches, and verified token supply analysis remain unavailable. Paper orders and indicative crypto quotes retain their existing controls.

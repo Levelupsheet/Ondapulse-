@@ -123,6 +123,15 @@ const service = createServer(async (request, response) => {
       const snapshot = await market();
       return json(response, snapshot ? 200 : 503, snapshot ?? { error: 'Market snapshot unavailable' }, snapshot ? 'public, max-age=60' : 'no-store');
     }
+    if (path === '/api/market/history') {
+      const id = url.searchParams.get('id');
+      if (!assetId(id)) return json(response, 400, { error: 'Invalid asset ID.' });
+      if (!pool) return json(response, 503, { error: 'Price history is unavailable.' });
+      const { rows } = await pool.query(
+        `SELECT observed_at AS time,price FROM market_price_observations WHERE asset_id=$1
+         AND observed_at >= now() - interval '30 days' ORDER BY observed_at DESC LIMIT 3000`, [id]);
+      return json(response, 200, { points: rows.reverse() }, 'public, max-age=60');
+    }
     if (path === '/api/research') {
       const id = url.searchParams.get('id');
       if (!assetId(id)) return json(response, 400, { error: 'Invalid asset ID.' });

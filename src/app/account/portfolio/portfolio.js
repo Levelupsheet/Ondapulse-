@@ -1,5 +1,7 @@
 const status = document.querySelector('#status');
 const holdingsForm = document.querySelector('#holding');
+const requestedAsset = new URLSearchParams(location.search).get('asset');
+if (requestedAsset) holdingsForm.elements.asset.value = requestedAsset;
 const positions = document.querySelector('#positions');
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 let portfolio;
