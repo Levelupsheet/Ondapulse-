@@ -12,3 +12,5 @@ Investment unit tests cover FIFO allocation, partial sales, fee treatment, malfo
 Account export integration verifies authentication, no-store attachment headers, inclusion of the expected account records, and isolation across two subjects.
 
 Correction integration checks cover rejected oversells after edits, cross-account denial, stale revisions, preserved idempotency of original transaction retries, recalculated proceeds/basis results and export of the audit trail.
+
+Academy page and script passed local HTTP smoke checks. Quiz visual interaction remains pending browser acceptance.

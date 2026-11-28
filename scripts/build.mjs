@@ -10,6 +10,8 @@ const files = {
   'data.js': 'lib/data.js',
   'score.js': 'lib/score.js',
   'research.js': 'lib/research.js',
+  'academy.html': 'app/academy/page.html',
+  'academy.js': 'app/academy/academy.js',
   'account.html': 'app/account/page.html',
   'portfolio.html': 'app/account/portfolio/page.html',
   'portfolio.js': 'app/account/portfolio/portfolio.js',
