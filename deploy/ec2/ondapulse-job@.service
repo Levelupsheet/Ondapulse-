@@ -1,0 +1,18 @@
+[Unit]
+Description=OndaPulse scheduled job (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ondapulse
+Group=ondapulse
+WorkingDirectory=/opt/ondapulse/current
+EnvironmentFile=/etc/ondapulse/ondapulse.env
+ExecStart=@NODE@ deploy/ec2/job.js %i
+TimeoutStartSec=30min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077

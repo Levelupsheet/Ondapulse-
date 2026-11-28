@@ -1,0 +1,69 @@
+import pg from 'pg';
+import { readFile } from 'node:fs/promises';
+import { discoverCrypto, discoverFilings, quoteStocks, stockUniverse } from './providers.js';
+
+const kind = process.argv[2];
+if (!['full', 'intraday'].includes(kind)) throw new Error('Usage: npm run scan -- full|intraday');
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
+const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+await client.connect();
+
+function rank(assets) {
+  return assets.filter(asset => asset.market === 'stock' && asset.price > 0)
+    .sort((a, b) => activity(b) - activity(a) || a.symbol.localeCompare(b.symbol)).slice(0, 100);
+}
+
+function activity(asset) {
+  return Math.log1p(Math.max(0, asset.price * (asset.volume ?? 0))) + Math.min(10, Math.abs(asset.change ?? 0) / 5);
+}
+
+async function scan() {
+  const lock = await client.query('SELECT pg_try_advisory_lock(818201) AS obtained');
+  if (!lock.rows[0].obtained) {
+    console.info('Another market scan is active.');
+    return;
+  }
+  await client.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
+  const result = await client.query("SELECT * FROM market_snapshots WHERE kind = 'full'");
+  const parent = result.rows[0];
+  let payload;
+  if (kind === 'intraday') {
+    if (!parent) throw new Error('Run a full scan first.');
+    const stocks = rank(parent.payload.assets);
+    payload = { assets: await quoteStocks(stocks.map(({ id, market, symbol, name, exchange, firstSeen }) => ({ id, market, symbol, name, exchange, firstSeen }))) };
+  } else {
+    const previous = new Map((parent?.payload.assets ?? []).filter(asset => asset.market === 'stock').map(asset => [asset.id, asset]));
+    const now = Date.now();
+    const universe = (await stockUniverse()).map(asset => ({ ...asset, firstSeen: previous.has(asset.id) ? previous.get(asset.id).firstSeen : parent ? now : undefined }));
+    const assets = await quoteStocks(universe);
+    if (!assets.some(asset => asset.price > 0)) throw new Error('Alpaca returned no priced stocks.');
+    const ranked = rank(assets);
+    const [crypto, filings] = await Promise.allSettled([discoverCrypto(), discoverFilings([...new Map([...assets.filter(asset => asset.firstSeen && now - asset.firstSeen < 7 * 86_400_000).slice(0, 25), ...ranked.slice(0, 25)].map(asset => [asset.id, asset])).values()])]);
+    const sources = { stocks: 'updated', crypto: crypto.status, filings: filings.status };
+    for (const provider of [crypto, filings]) if (provider.status === 'rejected') console.error(provider.reason.message);
+    const oldShares = new Map((parent?.payload.assets ?? []).filter(asset => asset.shareHistory).map(asset => [asset.id, asset.shareHistory]));
+    const researched = assets.map(asset => {
+      const shareHistory = filings.status === 'fulfilled' ? filings.value.histories[asset.id] ?? oldShares.get(asset.id) : oldShares.get(asset.id);
+      return shareHistory ? { ...asset, shareHistory } : asset;
+    });
+    payload = {
+      assets: [...researched, ...(crypto.status === 'fulfilled' ? crypto.value : parent?.payload.assets.filter(asset => asset.market === 'crypto') ?? [])],
+      filings: filings.status === 'fulfilled' ? filings.value.filings : parent?.payload.filings ?? [],
+      sources
+    };
+  }
+  await client.query(
+    `INSERT INTO market_snapshots(kind, generated_at, parent_generated_at, payload)
+     VALUES ($1, now(), $2, $3)
+     ON CONFLICT (kind) DO UPDATE SET generated_at = excluded.generated_at,
+       parent_generated_at = excluded.parent_generated_at, payload = excluded.payload`,
+    [kind, kind === 'intraday' ? parent.generated_at : null, JSON.stringify(payload)]
+  );
+  console.info(kind + ' market snapshot saved.');
+}
+
+try {
+  await scan();
+} finally {
+  await client.end();
+}

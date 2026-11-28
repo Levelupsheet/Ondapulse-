@@ -1,0 +1,600 @@
+import { researchEvidence } from './research.js';
+import { demo, selectAssets, signals, paperAccount, makePaperTrade } from './data.js';
+
+const byId = id => document.getElementById(id);
+const search = byId('search');
+const sort = byId('sort');
+const recent = byId('recent');
+const results = byId('results');
+const dialog = byId('dialog');
+const dialogContent = byId('dialog-content');
+const views = {
+  all: ['Market overview', 'Compare the latest available stock and crypto snapshots.', 'Discover assets'],
+  stock: ['Stock discovery', 'Explore US equities, compare moves, and review recent filings.', 'US equities'],
+  crypto: ['Crypto discovery', 'Check trading activity, pool liquidity, and recent pairs.', 'Tokens and pairs'],
+  filings: ['SEC filings', 'Browse filing metadata for registration, financial reports, and company updates.', 'Recent filings'],
+  watch: ['Watchlist', 'Keep your research targets and notes in one place.', 'Saved assets'],
+  paper: ['Paper lab', 'Practice position sizing and track simulated fills.', 'Paper account']
+};
+const keys = { watch: 'ondapulse.watchlist.v1', notes: 'ondapulse.notes.v1', trades: 'ondapulse.trades.v1' };
+const watched = new Set(read(keys.watch, []));
+const notes = new Map(read(keys.notes, []));
+let dataset = demo;
+let view;
+let accountAddress;
+let walletProvider;
+let tradeError = '';
+let tradeDraft = {};
+
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 8 });
+const cash = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const percent = new Intl.NumberFormat('en-US', { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 2 });
+const quantityFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
+
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+const activeMotion = new Map();
+const settle = 'cubic-bezier(.22, 1, .36, 1)';
+const rise = [{ opacity: .55, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }];
+
+function animate(node, frames, duration, delay = 0) {
+  if (!node?.animate || motionPreference.matches) return;
+  activeMotion.get(node)?.cancel();
+  const animation = node.animate(frames, { duration, delay, easing: settle, fill: 'backwards' });
+  activeMotion.set(node, animation);
+  const clear = () => {
+    if (activeMotion.get(node) === animation) activeMotion.delete(node);
+  };
+  animation.onfinish = clear;
+  animation.oncancel = clear;
+}
+
+motionPreference.addEventListener('change', event => {
+  if (event.matches) {
+    for (const animation of activeMotion.values()) animation.cancel();
+    activeMotion.clear();
+  }
+});
+
+function animateView() {
+  animate(byId('page-title'), rise, 320);
+  animate(byId('page-description'), rise, 340, 25);
+  for (const [index, card] of [...byId('metrics').children].entries()) {
+    animate(card, rise, 340, 35 + index * 45);
+  }
+  animate(results, rise, 340, 75);
+}
+
+function read(key, fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? 'null');
+    return Array.isArray(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function save(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    byId('notice').textContent = 'This browser could not save your changes.';
+    return false;
+  }
+}
+
+function el(tag, content, className) {
+  const node = document.createElement(tag);
+  if (content !== undefined) node.textContent = content;
+  if (className) node.className = className;
+  return node;
+}
+
+function action(label, callback, className) {
+  const button = el('button', label, className);
+  button.type = 'button';
+  button.addEventListener('click', callback);
+  return button;
+}
+
+function external(label, url, host) {
+  try {
+    const target = new URL(url);
+    if (target.protocol !== 'https:' || target.hostname !== host) return null;
+    const link = el('a', label, 'text-link');
+    link.href = target.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return link;
+  } catch {
+    return null;
+  }
+}
+
+function table(headers, className) {
+  const wrapper = el('div', undefined, 'table-wrap');
+  const node = el('table', undefined, className);
+  const top = node.createTHead().insertRow();
+  for (const heading of headers) {
+    const th = el('th', heading);
+    th.scope = 'col';
+    top.append(th);
+  }
+  const body = node.createTBody();
+  wrapper.append(node);
+  return { wrapper, body };
+}
+
+const price = value => Number.isFinite(value) ? usd.format(value) : '—';
+const change = value => Number.isFinite(value) ? percent.format(value / 100) : '—';
+const money = cents => cents === null ? 'Unavailable' : cash.format(cents / 100);
+const venue = asset => asset.market === 'stock' ? (asset.exchange ?? 'US equity') : (asset.chain ?? 'Crypto');
+const tradesKey = () => keys.trades + (dataset.mode === 'snapshot' ? '.snapshot' : '');
+const locate = id => dataset.assets.find(asset => asset.id === id);
+
+function volume(asset) {
+  if (!Number.isFinite(asset.volume)) return '—';
+  const shares = asset.market === 'stock' && dataset.mode === 'snapshot';
+  return shares ? compact.format(asset.volume) + ' shares' : '$' + compact.format(asset.volume);
+}
+
+function setMetrics(items) {
+  byId('metrics').replaceChildren(...items.map(([label, value]) => {
+    const card = el('div', undefined, 'metric');
+    card.append(el('span', label), el('strong', value));
+    return card;
+  }));
+}
+
+function renderMarkets() {
+  const selected = selectAssets(dataset.assets, { view, query: search.value, sort: sort.value, watched, stockVolumeInShares: dataset.mode === 'snapshot', recentOnly: recent.checked });
+  const stockCount = dataset.assets.filter(asset => asset.market === 'stock').length;
+  const movers = selected.filter(asset => Number.isFinite(asset.change));
+  const leader = movers.reduce((best, asset) => !best || asset.change > best.change ? asset : best, null);
+  if (view === 'crypto') {
+    const recentPairs = selected.filter(asset => signals(asset).includes('Pair under 48 hours old')).length;
+    setMetrics([['Tokens', selected.length], ['Recent pairs', recentPairs], ['Strongest move', leader ? change(leader.change) : '—']]);
+  } else if (view === 'all') {
+    setMetrics([['Stocks tracked', stockCount], ['Crypto tracked', dataset.assets.length - stockCount], ['Watchlist', watched.size]]);
+  } else {
+    setMetrics([['Assets shown', selected.length], ['Advancing', movers.filter(asset => asset.change > 0).length], ['Strongest move', leader ? change(leader.change) : '—']]);
+  }
+  byId('result-count').textContent = selected.length + (selected.length === 1 ? ' asset' : ' assets');
+  if (!selected.length) {
+    const message = view === 'watch' && !watched.size ? 'Select a star to add an asset to your watchlist.' : 'No assets match this view or search.';
+    results.replaceChildren(el('p', message, 'empty'));
+    return;
+  }
+  const { wrapper, body } = table(['Asset', 'Venue', 'Price', 'Change', 'Volume', 'Watch'], 'asset-table');
+  const visible = selected.slice(0, 100);
+  for (const asset of visible) {
+    const row = body.insertRow();
+    const name = action(asset.symbol, () => showAsset(asset), 'asset');
+    name.append(el('small', asset.name));
+    row.insertCell().append(name);
+    const values = [venue(asset), price(asset.price), change(asset.change), volume(asset)];
+    for (const [index, name] of ['market', 'price', 'change', 'volume'].entries()) {
+      const cell = row.insertCell();
+      cell.className = name + '-col';
+      if (name === 'change' && Number.isFinite(asset.change)) cell.classList.add(asset.change < 0 ? 'negative' : 'positive');
+      cell.textContent = name === 'volume' ? 'Vol. ' + values[index] : values[index];
+    }
+    const tracked = watched.has(asset.id);
+    const watch = action(tracked ? '★' : '☆', () => {
+      if (!watched.delete(asset.id)) watched.add(asset.id);
+      if (save(keys.watch, [...watched])) byId('notice').textContent = watched.has(asset.id) ? 'Tracking ' + asset.symbol + '.' : 'Removed ' + asset.symbol + '.';
+      render();
+      const replacement = [...results.querySelectorAll('.watch')].find(button => button.dataset.id === asset.id);
+      (replacement ?? search).focus();
+      if (replacement) {
+        animate(replacement, [
+          { transform: 'scale(.90)' },
+          { transform: 'scale(1.12)', offset: .48 },
+          { transform: 'scale(1)' }
+        ], 270);
+      }
+    }, 'watch');
+    watch.dataset.id = asset.id;
+    watch.setAttribute('aria-label', 'Watch ' + asset.symbol);
+    watch.setAttribute('aria-pressed', String(tracked));
+    const cell = row.insertCell();
+    cell.className = 'watch-col';
+    cell.append(watch);
+  }
+  results.replaceChildren(wrapper);
+  if (selected.length > visible.length) results.append(el('p', 'Showing the first 100 results. Search by symbol or name to narrow the list.', 'empty'));
+}
+
+function filingRow(filing) {
+  const row = el('article', undefined, 'filing');
+  const text = el('div');
+  text.append(el('h3', filing.symbol + ' · ' + filing.form), el('p', [filing.title, filing.category, filing.date].filter(Boolean).join(' · ')));
+  row.append(text);
+  const link = external('View SEC filing', filing.url, 'www.sec.gov');
+  if (link) row.append(link);
+  return row;
+}
+
+function renderFilings() {
+  const query = search.value.trim().toLowerCase();
+  const displayed = dataset.filings.filter(filing => [filing.symbol, filing.form, filing.title, filing.category].join(' ').toLowerCase().includes(query));
+  setMetrics([['Filings shown', displayed.length], ['Registrations', displayed.filter(item => item.category === 'Registration').length], ['Company updates', displayed.filter(item => item.category === 'Company update').length]]);
+  byId('result-count').textContent = displayed.length + ' filings';
+  results.replaceChildren(...displayed.slice(0, 100).map(filingRow));
+  if (!displayed.length) results.append(el('p', 'No filings match this search.', 'empty'));
+  if (displayed.length > 100) results.append(el('p', 'Showing the latest 100 matching filings.', 'empty'));
+}
+
+function choice(label, options, preferred) {
+  const wrapper = el('label', label);
+  const select = el('select');
+  for (const [value, name] of options) {
+    const option = el('option', name);
+    option.value = value;
+    select.append(option);
+  }
+  if (preferred && options.some(([value]) => value === preferred)) select.value = preferred;
+  wrapper.append(select);
+  return { wrapper, select };
+}
+
+function renderPaper() {
+  const trades = read(tradesKey(), []);
+  const account = paperAccount(trades, dataset.assets);
+  setMetrics([['Paper cash', money(account.cash)], ['Account value', money(account.equity)], ['Open positions', account.holdings.length]]);
+  byId('result-count').textContent = 'Fills use the displayed snapshot price. Orders are simulated.';
+  const section = el('div', undefined, 'paper');
+  const form = el('form', undefined, 'form');
+  const eligible = dataset.assets.filter(asset => asset.price > 0);
+  const asset = choice('Asset', eligible.map(item => [item.id, item.symbol + ' · ' + venue(item)]), tradeDraft.id);
+  const side = choice('Side', [['buy', 'Buy'], ['sell', 'Sell']], tradeDraft.side);
+  const quantity = el('input');
+  quantity.type = 'number';
+  quantity.min = '0.0001';
+  quantity.step = '0.0001';
+  quantity.value = tradeDraft.quantity ?? '1';
+  quantity.required = true;
+  const label = el('label', 'Quantity');
+  label.append(quantity);
+  const submit = el('button', 'Simulate trade', 'primary');
+  submit.disabled = eligible.length === 0;
+  form.append(asset.wrapper, side.wrapper, label, submit);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    tradeDraft = { id: asset.select.value, side: side.select.value, quantity: quantity.value };
+    try {
+      const current = read(tradesKey(), []);
+      const trade = makePaperTrade({ account: paperAccount(current, dataset.assets), asset: locate(tradeDraft.id), side: tradeDraft.side, quantity: tradeDraft.quantity });
+      if (!save(tradesKey(), [...current, trade])) throw new Error('Paper trade storage is unavailable.');
+      tradeError = '';
+      byId('notice').textContent = 'Simulated ' + trade.side + ' recorded for ' + trade.symbol + '.';
+    } catch (error) {
+      tradeError = error.message;
+    }
+    render();
+    results.querySelector('form button')?.focus();
+  });
+  const status = el('p', tradeError, 'negative');
+  if (tradeError) status.setAttribute('role', 'alert');
+  section.append(form, status, el('h3', 'Open positions'));
+  if (account.holdings.length) {
+    const { wrapper, body } = table(['Asset', 'Quantity', 'Cost basis', 'Market value']);
+    for (const position of account.holdings) {
+      const row = body.insertRow();
+      for (const value of [position.symbol, quantityFormat.format(position.units / 10_000), money(position.cost), money(position.value)]) row.insertCell().textContent = value;
+    }
+    section.append(wrapper);
+  } else section.append(el('p', 'You have no open positions.'));
+  section.append(el('h3', 'Recent simulated fills'));
+  if (trades.length) {
+    const history = el('ol', undefined, 'paper-history');
+    for (const trade of trades.slice(-10).reverse()) {
+      const timestamp = new Date(trade.date).toLocaleString();
+      history.append(el('li', [trade.side.toUpperCase(), quantityFormat.format(trade.units / 10_000), trade.symbol, 'at ' + price(trade.price), '· ' + timestamp].join(' ')));
+    }
+    section.append(history);
+  } else section.append(el('p', 'Your simulated orders will appear here.'));
+  results.replaceChildren(section);
+}
+
+function openDialog(title, ...content) {
+  const heading = el('h2', title);
+  heading.id = 'dialog-title';
+  dialogContent.replaceChildren(heading, ...content);
+  if (!dialog.open) dialog.showModal();
+}
+
+function showAsset(asset) {
+  const summary = el('dl');
+  const facts = [['Venue', venue(asset)], ['Price', price(asset.price)], ['Change', change(asset.change)], ['Volume', volume(asset)]];
+  if (asset.market === 'crypto') facts.push(['Pool liquidity', price(asset.liquidity)]);
+  if (asset.quotedAt) facts.push(['Quote time', new Date(asset.quotedAt).toLocaleString()]);
+  if (asset.feed) facts.push(['Quote feed', asset.feed.toUpperCase()]);
+  if (asset.address) facts.push(['Token address', asset.address]);
+  for (const [label, value] of facts) {
+    const pair = el('div');
+    pair.append(el('dt', label), el('dd', value));
+    summary.append(pair);
+  }
+  const flags = el('section', undefined, 'dialog-section');
+  flags.append(el('h3', 'Research flags'));
+  const evidence = researchEvidence(asset, dataset.filings);
+  const riskFlags = evidence.flags;
+  if (evidence.shareHistory) {
+    const { current, currentDate, previous, previousDate } = evidence.shareHistory;
+    flags.append(el('p', quantityFormat.format(previous) + ' shares on ' + previousDate + ' and ' + quantityFormat.format(current) + ' shares on ' + currentDate + ', as reported in SEC filings. Review issuance and split history to explain the change.'));
+  }
+  if (dataset.filings.some(filing => filing.assetId === asset.id && filing.category === 'Offering')) riskFlags.push('Prospectus supplement on file. Review the terms and share count.');
+  if (riskFlags.length) {
+    const list = el('ul');
+    list.append(...riskFlags.map(flag => el('li', flag)));
+    flags.append(list);
+  } else flags.append(el('p', 'No configured flags match this snapshot.'));
+  const checks = el('section', undefined, 'dialog-section');
+  checks.append(el('h3', 'Research checklist'));
+  const checklist = el('ul');
+  checklist.append(...evidence.checks.map(item => el('li', item)));
+  checks.append(checklist);
+  const brief = el('section', undefined, 'dialog-section');
+  if (dataset.mode === 'snapshot') loadBrief(asset.id, brief);
+  const records = dataset.filings.filter(filing => filing.assetId === asset.id).slice(0, 3);
+  const filings = el('section', undefined, 'dialog-section');
+  if (records.length) filings.append(el('h3', 'Latest filings'), ...records.map(filingRow));
+  const source = external('View pair on DEX Screener', asset.url, 'dexscreener.com');
+  if (source) flags.append(source);
+  const noteLabel = el('label', 'Research note', 'dialog-section');
+  const note = el('textarea');
+  note.maxLength = 3000;
+  note.rows = 3;
+  note.value = notes.get(asset.id) ?? '';
+  noteLabel.append(note);
+  const noteState = el('p');
+  noteState.setAttribute('role', 'status');
+  const saveNote = action('Save note', () => {
+    const next = new Map(read(keys.notes, []));
+    if (note.value.trim()) next.set(asset.id, note.value.trim());
+    else next.delete(asset.id);
+    if (save(keys.notes, [...next])) {
+      notes.clear();
+      for (const [id, text] of next) notes.set(id, text);
+      noteState.textContent = 'Note saved.';
+    } else noteState.textContent = 'Could not save this note.';
+  });
+  const paper = action('Open in paper lab', () => {
+    tradeDraft.id = asset.id;
+    dialog.close();
+    if (location.hash === '#paper') render();
+    else location.hash = 'paper';
+  });
+  openDialog(asset.symbol + ' · ' + asset.name, summary, flags, filings, checks, brief, noteLabel, saveNote, noteState, paper);
+}
+
+async function api(path, options) {
+  const response = await fetch(path, { ...options, signal: AbortSignal.timeout(14_000) });
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error('This feature requires the OndaPulse backend.');
+  }
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'This service is temporarily unavailable.');
+  return data;
+}
+
+async function loadBrief(id, section) {
+  try {
+    const data = await api('./api/research?' + new URLSearchParams({ id }));
+    section.append(el('h3', 'Cached AI brief'), el('p', data.summary),
+      el('p', 'Generated ' + new Date(data.generatedAt).toLocaleString()));
+  } catch {
+    // The deterministic checklist is available for every asset.
+  }
+}
+
+function renderSync() {
+  const status = el('p');
+  status.setAttribute('role', 'status');
+  const controls = el('div', undefined, 'top-actions');
+  let revision;
+  let remote;
+  const run = async callback => {
+    for (const button of controls.children) button.disabled = true;
+    try {
+      await callback();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      load.disabled = false;
+      use.disabled = !remote;
+      sync.disabled = revision === undefined;
+    }
+  };
+  const load = action('Check saved workspace', () => run(async () => {
+    remote = await api('./api/workspace');
+    revision = remote.revision;
+    status.textContent = 'Account has ' + remote.watch.length + ' saved assets and ' + remote.notes.length + ' notes.';
+  }));
+  const use = action('Use account copy in this browser', () => {
+    if (!save(keys.watch, remote.watch) || !save(keys.notes, remote.notes)) {
+      status.textContent = 'Browser storage could not save the account copy.';
+      return;
+    }
+    watched.clear();
+    for (const id of remote.watch) watched.add(id);
+    notes.clear();
+    for (const [id, note] of remote.notes) notes.set(id, note);
+    render();
+    status.textContent = 'Account copy loaded in this browser.';
+  });
+  const sync = action('Replace account copy', () => run(async () => {
+    remote = await api('./api/workspace', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ revision, watch: read(keys.watch, []), notes: read(keys.notes, []) })
+    });
+    revision = remote.revision;
+    status.textContent = 'Browser watchlist and notes saved to your account.';
+  }));
+  use.disabled = true;
+  sync.disabled = true;
+  controls.append(load, use, sync);
+  openDialog('Sync watchlist and notes', el('p', 'Choose which copy to keep. Loading the account copy replaces local watchlist entries and notes.'), controls, status);
+}
+
+function renderSwap() {
+  const form = el('form', undefined, 'swap-form');
+  const chain = choice('Network', [['1', 'Ethereum'], ['8453', 'Base'], ['42161', 'Arbitrum'], ['10', 'Optimism'], ['137', 'Polygon']]);
+  form.append(chain.wrapper);
+  for (const [name, title, pattern] of [
+    ['sellToken', 'Sell token contract', '0x[0-9a-fA-F]{40}'],
+    ['buyToken', 'Buy token contract', '0x[0-9a-fA-F]{40}'],
+    ['sellAmount', 'Sell amount in base units', '[1-9][0-9]{0,77}']
+  ]) {
+    const label = el('label', title);
+    const input = el('input');
+    input.name = name;
+    input.pattern = pattern;
+    input.required = true;
+    input.autocomplete = 'off';
+    if (name === 'sellAmount') input.inputMode = 'numeric';
+    label.append(input);
+    form.append(label);
+  }
+  chain.select.name = 'chainId';
+  const submit = el('button', 'Get estimate', 'primary');
+  const status = el('p');
+  status.setAttribute('role', 'status');
+  form.append(submit, status);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    submit.disabled = true;
+    status.textContent = 'Fetching estimate…';
+    try {
+      const data = await api('./api/swap/price?' + new URLSearchParams(new FormData(form)));
+      status.textContent = data.liquidityAvailable
+        ? 'Estimated buy amount: ' + data.buyAmount + ' base units. Retrieved ' + new Date(data.retrievedAt).toLocaleTimeString() + '.'
+        : 'No liquidity was returned for this pair.';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  openDialog('Swap estimate', el('p', 'Compare an indicative price for two token contracts on the same network.'), form);
+}
+
+function renderWallet() {
+  const body = el('div');
+  const message = el('p');
+  message.setAttribute('role', 'status');
+  if (accountAddress) {
+    body.append(el('p', accountAddress, 'wallet-address'), action('Disconnect from OndaPulse', () => {
+      accountAddress = undefined;
+      walletProvider?.removeListener?.('accountsChanged', walletChanged);
+      byId('wallet').textContent = 'Wallet';
+      renderWallet();
+    }));
+  } else if (window.ethereum?.request) {
+    const connect = action('Connect browser wallet', async () => {
+      connect.disabled = true;
+      try {
+        const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+        if (!/^0x[a-f0-9]{40}$/i.test(accounts?.[0] ?? '')) throw new Error('Unsupported address');
+        accountAddress = accounts[0];
+        walletProvider = window.ethereum;
+        walletProvider.removeListener?.('accountsChanged', walletChanged);
+        walletProvider.on?.('accountsChanged', walletChanged);
+        updateWallet();
+      } catch {
+        message.textContent = 'Wallet connection was declined or unavailable.';
+        connect.disabled = false;
+      }
+    });
+    body.append(el('p', 'Share your public address using an Ethereum-compatible wallet.'), connect, message);
+  } else {
+    body.append(el('p', 'Open OndaPulse in an Ethereum-compatible wallet browser or install a wallet extension to connect.'));
+  }
+  openDialog('Wallet connection', body);
+}
+
+function walletChanged(accounts) {
+  if (!accountAddress) return;
+  accountAddress = /^0x[a-f0-9]{40}$/i.test(accounts?.[0] ?? '') ? accounts[0] : undefined;
+  updateWallet();
+}
+
+function updateWallet() {
+  byId('wallet').textContent = accountAddress ? accountAddress.slice(0, 6) + '…' + accountAddress.slice(-4) : 'Wallet';
+  if (dialog.open && byId('dialog-title')?.textContent === 'Wallet connection') renderWallet();
+}
+
+function render() {
+  const [title, description, resultsTitle] = views[view];
+  byId('page-title').textContent = title;
+  byId('page-description').textContent = description;
+  byId('results-title').textContent = resultsTitle;
+  search.closest('label').hidden = view === 'paper';
+  byId('sort-label').hidden = view === 'paper' || view === 'filings';
+  byId('recent-label').hidden = !['all', 'stock', 'crypto'].includes(view);
+  for (const anchor of document.querySelectorAll('nav a')) {
+    if (anchor.hash === '#' + view) anchor.setAttribute('aria-current', 'page');
+    else anchor.removeAttribute('aria-current');
+  }
+  if (view === 'paper') renderPaper();
+  else if (view === 'filings') renderFilings();
+  else renderMarkets();
+  byId('data-state').textContent = dataset.mode === 'snapshot'
+    ? 'Snapshot · ' + new Date(dataset.generatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+    : 'Sample market data';
+  const delayed = Object.entries(dataset.sources ?? {}).filter(([, status]) => status === 'rejected').map(([source]) => source);
+  byId('footer').textContent = dataset.mode === 'snapshot'
+    ? 'Provider snapshots may be delayed. Watchlists, notes, and paper activity are saved in this browser.' + (delayed.length ? ' Latest refresh unavailable for ' + delayed.join(' and ') + '.' : '')
+    : 'Sample prices, volumes, and filings are for preview. Watchlists, notes, and sample paper activity are saved in this browser.';
+}
+
+function route() {
+  const key = location.hash.slice(1);
+  view = Object.hasOwn(views, key) ? key : 'all';
+  search.value = '';
+  recent.checked = false;
+  tradeError = '';
+  sort.value = view === 'crypto' ? 'newest' : view === 'all' ? 'symbol' : 'volume';
+  render();
+  animateView();
+}
+
+async function loadSnapshot() {
+  try {
+    const response = await fetch('./api/market', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return;
+    const payload = await response.json();
+    if (payload.mode !== 'snapshot' || !Number.isFinite(Date.parse(payload.generatedAt)) || !Array.isArray(payload.assets) || !payload.assets.length || !Array.isArray(payload.filings)) return;
+    dataset = payload;
+    tradeDraft = {};
+    render();
+  } catch {
+    // A static deployment can run entirely from sample data.
+  }
+}
+
+if (new URLSearchParams(location.search).has('embedded')) document.querySelector('.compare-link').hidden = true;
+byId('workspace-sync').addEventListener('click', renderSync);
+byId('swap').addEventListener('click', renderSwap);
+byId('wallet').addEventListener('click', renderWallet);
+window.addEventListener('hashchange', route);
+search.addEventListener('input', render);
+sort.addEventListener('change', render);
+recent.addEventListener('change', render);
+window.addEventListener('storage', event => {
+  if (event.key === keys.watch) {
+    watched.clear();
+    for (const id of read(keys.watch, [])) watched.add(id);
+    if (dialog.open) return;
+    render();
+  }
+  if (event.key === keys.notes) {
+    notes.clear();
+    for (const [id, text] of read(keys.notes, [])) notes.set(id, text);
+  }
+});
+route();
+loadSnapshot();

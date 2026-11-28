@@ -1,0 +1,120 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import pg from 'pg';
+import { assetId, getSubject, validateWorkspace, readWorkspace, writeWorkspace } from './workspace.js';
+import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
+
+const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
+const staticTypes = new Map([
+  ['index.html', 'text/html'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
+  ['app.js', 'application/javascript'], ['data.js', 'application/javascript'], ['research.js', 'application/javascript']
+]);
+
+function reply(response, status, type, data, cache = 'no-store') {
+  response.writeHead(status, {
+    'Content-Type': type + '; charset=utf-8',
+    'Cache-Control': cache,
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+  });
+  response.end(data);
+}
+
+async function market() {
+  if (!pool) return null;
+  const { rows } = await pool.query('SELECT * FROM market_snapshots');
+  const full = rows.find(row => row.kind === 'full');
+  if (!full) return null;
+  const intraday = rows.find(row => row.kind === 'intraday' && row.parent_generated_at?.getTime() === full.generated_at.getTime());
+  const updated = new Map((intraday?.payload.assets ?? []).filter(asset => asset.price > 0).map(asset => [asset.id, asset]));
+  return {
+    mode: 'snapshot',
+    generatedAt: full.generated_at.toISOString(),
+    intradayAt: intraday?.generated_at.toISOString() ?? null,
+    assets: full.payload.assets.map(asset => updated.has(asset.id) ? { ...asset, ...updated.get(asset.id) } : asset),
+    filings: full.payload.filings,
+    sources: full.payload.sources
+  };
+}
+
+function json(response, status, data, cache) {
+  return reply(response, status, 'application/json', JSON.stringify(data), cache);
+}
+
+async function readBody(request) {
+  let size = 0;
+  const buffers = [];
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > 524_288) {
+      request.resume();
+      return null;
+    }
+    buffers.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(buffers).toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+const service = createServer(async (request, response) => {
+  try {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    const path = url.pathname;
+    const method = request.method;
+    const subject = getSubject(request, process.env.WORKSPACE_PROXY_SECRET);
+    if (path === '/api/workspace') {
+      if (!pool || !process.env.WORKSPACE_PROXY_SECRET) return json(response, 503, { error: 'Account sync is unavailable.' });
+      if (!subject) return json(response, 401, { error: 'Sign in through the workspace authentication gateway.' });
+      if (method === 'GET') return json(response, 200, await readWorkspace(pool, subject));
+      if (method !== 'PUT') return json(response, 405, { error: 'Method not allowed.' });
+      if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') return json(response, 403, { error: 'A same-origin request is required.' });
+      if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) return json(response, 415, { error: 'Send JSON.' });
+      const workspace = validateWorkspace(await readBody(request));
+      if (!workspace) return json(response, 400, { error: 'Workspace data is invalid or exceeds its limits.' });
+      const saved = await writeWorkspace(pool, subject, workspace);
+      return saved ? json(response, 200, saved) : json(response, 409, { error: 'Workspace changed on another device. Load the latest version first.' });
+    }
+    if (method !== 'GET') return json(response, 405, { error: 'Method not allowed.' });
+    if (path === '/api/health') {
+      if (pool) await pool.query('SELECT 1');
+      return json(response, 200, { status: 'ok', database: Boolean(pool) });
+    }
+    if (path === '/api/market') {
+      const snapshot = await market();
+      return json(response, snapshot ? 200 : 503, snapshot ?? { error: 'Market snapshot unavailable' }, snapshot ? 'public, max-age=60' : 'no-store');
+    }
+    if (path === '/api/research') {
+      const id = url.searchParams.get('id');
+      if (!assetId(id)) return json(response, 400, { error: 'Invalid asset ID.' });
+      if (!pool) return json(response, 503, { error: 'Research storage is unavailable.' });
+      const { rows } = await pool.query('SELECT generated_at, brief FROM research_briefs WHERE asset_id = $1', [id]);
+      return rows.length
+        ? json(response, 200, { ...rows[0].brief, generatedAt: rows[0].generated_at.toISOString() }, 'public, max-age=60')
+        : json(response, 404, { error: 'No cached research brief for this asset.' });
+    }
+    if (path === '/api/swap/price') {
+      if (!pool || !process.env.ZEROX_API_KEY) return json(response, 503, { error: 'Swap estimates are unavailable in this deployment.' });
+      if (!subject) return json(response, 401, { error: 'Sign in to request swap estimates.' });
+      if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') return json(response, 403, { error: 'A same-origin request is required.' });
+      const input = parseSwap(url.searchParams);
+      if (!input) return json(response, 400, { error: 'Provide a supported chain, two different token addresses, and an amount in base units.' });
+      if (!await reserveQuote(pool, subject)) return json(response, 429, { error: 'The daily estimate limit has been reached.' });
+      return json(response, 200, await getSwapPrice(input, process.env.ZEROX_API_KEY));
+    }
+    if (path.startsWith('/api/')) return json(response, 404, { error: 'Unknown API route.' });
+    const file = path === '/' ? 'index.html' : path.slice(1);
+    if (!staticTypes.has(file)) return reply(response, 404, 'text/plain', 'Not found');
+    const body = await readFile(new URL('../dist/' + file, import.meta.url));
+    return reply(response, 200, staticTypes.get(file), body);
+  } catch (error) {
+    console.error(error.code ?? error.name);
+    return reply(response, 503, 'application/json', '{"error":"Service temporarily unavailable"}');
+  }
+});
+
+service.listen(Number(process.env.PORT ?? 3000), process.env.BIND_ADDRESS ?? '127.0.0.1');
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => service.close(() => pool?.end()));

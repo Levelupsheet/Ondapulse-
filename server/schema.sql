@@ -1,0 +1,31 @@
+CREATE TABLE IF NOT EXISTS market_snapshots (
+  kind text PRIMARY KEY CHECK (kind IN ('full','intraday')),
+  generated_at timestamptz NOT NULL,
+  parent_generated_at timestamptz,
+  payload jsonb NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS research_briefs (
+  asset_id text PRIMARY KEY,
+  input_key text NOT NULL,
+  generated_at timestamptz NOT NULL DEFAULT now(),
+  brief jsonb NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS research_budget (
+  month date PRIMARY KEY,
+  reserved_microusd bigint NOT NULL CHECK (reserved_microusd >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS user_workspaces (
+  subject text PRIMARY KEY,
+  revision integer NOT NULL DEFAULT 1,
+  payload jsonb NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS quote_daily_usage (
+  day date NOT NULL,
+  scope text NOT NULL,
+  requests integer NOT NULL CHECK (requests >= 0),
+  PRIMARY KEY (day, scope)
+);

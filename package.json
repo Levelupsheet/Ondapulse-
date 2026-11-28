@@ -1,0 +1,13 @@
+{
+  "name": "ondapulse",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server/service.js",
+    "scan": "node server/scan.js",
+    "research": "node server/research-job.js"
+  },
+  "dependencies": {
+    "pg": "^8.16.3"
+  }
+}

@@ -1,0 +1,55 @@
+# Deploy OndaPulse alongside LevelUp Pro on EC2
+
+This install targets systemd on Linux, system-wide Node.js 24 and npm, and a reachable PostgreSQL database dedicated to OndaPulse. It uses service account `ondapulse`, release directories under `/opt/ondapulse`, and loopback port `3197`. Check that the port is free before the first install. Keep your existing web server and LevelUp Pro deployment in place during staging.
+
+## Deploy the release
+
+Copy the release archive to EC2, extract it into an empty directory, and run the installer from there. You can also run the installer from a clean checkout of the desired commit.
+
+```bash
+mkdir -p ~/ondapulse-release
+tar -xzf ondapulse-ec2.tar.gz -C ~/ondapulse-release
+cd ~/ondapulse-release
+sudo bash deploy/ec2/deploy.sh
+```
+
+The first run creates `/etc/ondapulse/ondapulse.env` with root-only permissions and exits. Open it on EC2 using `sudoedit /etc/ondapulse/ondapulse.env`. Set `DATABASE_URL` to a dedicated PostgreSQL database and login with permission to create tables in its schema. Add Alpaca credentials and a `SEC_USER_AGENT` with organization and contact email for stock scans and EDGAR. Optional settings for AI, swap estimates and account sync are described in the [project README](../../README.md). Supply URL-encoded credentials in the database connection URI. Keep this file out of Git.
+
+Rerun the same installer. It installs the locked dependencies, initializes the schema, starts OndaPulse, and checks its PostgreSQL connection. A failed startup attempts to restore the previous release. The installer keeps releases available under `/opt/ondapulse/releases`.
+
+```bash
+curl -fsS http://127.0.0.1:3197/api/health
+sudo systemctl start ondapulse-job@full.service
+curl -fsS http://127.0.0.1:3197/api/market | head -c 500
+sudo systemctl start ondapulse-job@intraday.service
+sudo systemctl enable --now ondapulse-full.timer ondapulse-intraday.timer
+sudo systemctl list-timers 'ondapulse-*'
+```
+
+Run the timer commands once the first full and intraday runs pass. The full job runs every six hours. The intraday job refreshes up to 100 ranked stocks every 15 minutes. The full job runs cached AI research after the scan when its credentials and budget are configured. Use a single scheduler for these jobs.
+
+For troubleshooting, inspect `sudo journalctl -u ondapulse.service`, `sudo journalctl -u ondapulse-job@full.service`, or `sudo journalctl -u ondapulse-job@intraday.service`.
+
+## Stage it before moving the domain
+
+To inspect the loopback service without a public DNS or firewall change, start an SSH tunnel from your computer:
+
+```bash
+ssh -N -L 3197:127.0.0.1:3197 YOUR_EC2_LOGIN@YOUR_EC2_HOST
+```
+
+Open `http://127.0.0.1:3197`. Verify live snapshot labeling, discovery, filings, and the phone layout. The loopback test requires your existing EC2 SSH access.
+
+For an externally reachable staging site, adapt the included Nginx template if the instance uses Nginx. Use a separate hostname and your existing HTTPS certificate issuance process. Add the hostname to DNS, validate the config with `sudo nginx -t`, then reload Nginx. If the instance uses a different web server, proxy the staging hostname to `127.0.0.1:3197` there. Only the HTTPS proxy should be publicly reachable.
+
+The included proxy strips incoming account identity headers. Synced accounts and swap estimates require an authenticated gateway that verifies each user and injects those headers from a trusted connection. Keep staging account sync and estimates disabled until the gateway is integrated.
+
+Once staging passes, back up the existing web server config and LevelUp Pro data before changing the `sheethole.net` virtual host. Domain rollback consists of restoring its prior virtual host configuration and reloading the web server.
+
+## Build a release from Git
+
+```bash
+bash deploy/ec2/package.sh /tmp/ondapulse-ec2.tar.gz
+```
+
+This packages the tracked application and deployment files at the current commit. The archive excludes credentials, Git metadata, and installed dependencies.

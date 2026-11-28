@@ -1,0 +1,22 @@
+[Unit]
+Description=OndaPulse market research site
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ondapulse
+Group=ondapulse
+WorkingDirectory=/opt/ondapulse/current
+EnvironmentFile=/etc/ondapulse/ondapulse.env
+ExecStart=/usr/bin/env PORT=3197 BIND_ADDRESS=127.0.0.1 @NODE@ server/service.js
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
