@@ -2,6 +2,7 @@ async function showAccount() {
   const response = await fetch('./api/auth/session');
   if (!response.ok) throw new Error();
   const session = await response.json();
+  document.querySelector('#data-export').hidden = !session.signedIn;
   const failed = new URLSearchParams(location.search).get('signin') === 'failed';
   document.querySelector('#signin').hidden = !session.googleEnabled || session.signedIn;
   document.querySelector('#signout').hidden = !session.googleSession;

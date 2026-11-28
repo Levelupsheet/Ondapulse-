@@ -4,6 +4,7 @@ import pg from 'pg';
 import { assetId, getSubject, validateWorkspace, readWorkspace, writeWorkspace } from './workspace.js';
 import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
 
+import { exportAccountData } from './account-data.js';
 import { investmentEntries, recordInvestment, summarizeInvestments } from './investments.js';
 import { saveAlert } from './alerts.js';
 import { radarEvents } from './radar.js';
@@ -78,7 +79,8 @@ const service = createServer(async (request, response) => {
     const portfolioPath = ['/api/portfolio', '/api/portfolio/import'].includes(path);
     const alertsPath = ['/api/alerts', '/api/notifications'].includes(path);
     const investmentsPath = path === '/api/investments';
-    const protectedPath = investmentsPath || portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
+    const exportPath = path === '/api/account/export';
+    const protectedPath = exportPath || investmentsPath || portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
     const googleSubject = protectedPath ? await google?.subject(request) : null;
     const subject = googleSubject ?? getSubject(request, process.env.WORKSPACE_PROXY_SECRET);
     if (path === '/api/auth/session' && method === 'GET') return json(response, 200, { googleEnabled: Boolean(google), signedIn: Boolean(subject), googleSession: Boolean(googleSubject) });
@@ -89,6 +91,13 @@ const service = createServer(async (request, response) => {
     if (path.startsWith('/api/auth/')) {
       if (!google) return json(response, 503, { error: 'Google sign-in is unavailable.' });
       return await google.handle(request, response, url);
+    }
+    if (exportPath) {
+      if (method !== 'GET') return json(response, 405, { error: 'Method not allowed.' });
+      if (!pool) return json(response, 503, { error: 'Account export is unavailable.' });
+      if (!subject) return json(response, 401, { error: 'Sign in to export your account data.' });
+      response.setHeader('Content-Disposition', 'attachment; filename="ondapulse-account.json"');
+      return json(response, 200, await exportAccountData(pool, subject));
     }
     if (investmentsPath) {
       if (!pool) return json(response, 503, { error: 'Investment history is unavailable.' });

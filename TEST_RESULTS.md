@@ -8,3 +8,5 @@
 OndaScore unit tests run with node --test and cover missing inputs and independence of risk from opportunity.
 
 Investment unit tests cover FIFO allocation, partial sales, fee treatment, malformed dates, precision, oversells and absent quotes. PostgreSQL integration covers unauthorized access, concurrent duplicate retries, rollback of an oversell, realized and hypothetical comparison, and cross-account isolation.
+
+Account export integration verifies authentication, no-store attachment headers, inclusion of the expected account records, and isolation across two subjects.

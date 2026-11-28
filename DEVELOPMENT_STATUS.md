@@ -49,3 +49,7 @@ PR #1 is the integration branch. The shared engine now has an opt-in five-minute
 ### Investment transactions
 
 Accounts can record purchases, partial sales, dividends and fees in the PostgreSQL investment ledger and view open lots, realized results and cached if-held comparisons. Oversells roll back and duplicate retries are idempotent. Transactions do not modify imported or manually entered holdings. Corrections, broker imports, transfers, corporate actions and historical comparison charts remain open.
+
+### Account data portability
+
+Signed-in users can download the PostgreSQL account data from Account. The JSON includes synced workspace, holdings, investment transactions, price targets, notifications and membership. Session tokens and credentials are excluded. Browser-only unsynced data, account deletion and retention workflows remain separate.
