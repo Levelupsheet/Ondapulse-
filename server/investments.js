@@ -13,13 +13,15 @@ const rounded = (numerator, denominator) => (numerator + denominator / 2n) / den
 
 export function validateEntry(value) {
   const { id, side, date, quantity, amount, fee = '0' } = value ?? {};
-  if (!assetId(id) || !/^(stock|crypto):/.test(id) || !['buy', 'sell', 'dividend'].includes(side) ||
+  if (!assetId(id) || !/^(stock|crypto):/.test(id) || !['buy', 'sell', 'dividend', 'transfer_in', 'transfer_out'].includes(side) ||
       typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const day = new Date(date);
   if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== date || day > new Date()) return null;
   const dollars = /^\d{1,12}(\.\d{1,2})?$/;
-  if (typeof amount !== 'string' || !dollars.test(amount) || decimal(amount, 2) <= 0n ||
+  if (typeof amount !== 'string' || !dollars.test(amount) || (side !== 'transfer_out' && decimal(amount, 2) <= 0n) ||
       typeof fee !== 'string' || !dollars.test(fee)) return null;
+  if (side.startsWith('transfer_') && (decimal(fee, 2) !== 0n ||
+      (side === 'transfer_out' && decimal(amount, 2) !== 0n))) return null;
   if (side !== 'buy' && decimal(fee, 2) > decimal(amount, 2)) return null;
   if (side === 'dividend') return { id, side, date, amount, fee, quantity: '0' };
   if (typeof quantity !== 'string' || !/^\d{1,12}(\.\d{1,8})?$/.test(quantity) || decimal(quantity, 8) <= 0n) return null;
@@ -35,8 +37,8 @@ export function summarizeInvestments(entries, quotes = new Map()) {
     const units = decimal(entry.quantity, 8);
     const lots = positions.get(entry.id) ?? [];
     positions.set(entry.id, lots);
-    if (entry.side === 'buy') lots.push({ units, basis: gross + fee, date: entry.date });
-    if (entry.side === 'sell') {
+    if (['buy', 'transfer_in'].includes(entry.side)) lots.push({ units, basis: gross + fee, date: entry.date });
+    if (['sell', 'transfer_out'].includes(entry.side)) {
       let remaining = units;
       let basis = 0n;
       const acquired = [];
@@ -51,7 +53,11 @@ export function summarizeInvestments(entries, quotes = new Map()) {
         remaining -= used;
         if (!lot.units) lots.shift();
       }
-      if (remaining) throw new RangeError('Sale exceeds the holdings recorded on that date.');
+      if (remaining) throw new RangeError('Sale or transfer exceeds the holdings recorded on that date.');
+      if (entry.side === 'transfer_out') {
+        history.push({ ...entry, acquired, basisCents: basis.toString() });
+        continue;
+      }
       const proceeds = gross - fee;
       const price = quotes.get(entry.id);
       const scaled = Number.isFinite(price) && price > 0
@@ -63,7 +69,7 @@ export function summarizeInvestments(entries, quotes = new Map()) {
         hypotheticalReturnBasisPoints: returnBasisPoints?.toString() ?? null, basisCents: basis.toString(), proceedsCents: proceeds.toString(),
         realizedCents: (proceeds - basis).toString(), heldCents: held?.toString() ?? null,
         differenceCents: held === null ? null : (held - proceeds).toString() });
-    } else history.push({ ...entry, netCents: (entry.side === 'buy' ? gross + fee : gross - fee).toString() });
+    } else history.push({ ...entry, netCents: (['buy', 'transfer_in'].includes(entry.side) ? gross + fee : gross - fee).toString() });
   }
   const open = [...positions].filter(([, lots]) => lots.length).map(([id, lots]) => ({
     id, quantity: quantityText(lots.reduce((total, lot) => total + lot.units, 0n)),

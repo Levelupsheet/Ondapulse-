@@ -59,3 +59,5 @@ Audited investment corrections now record the prior entry, reject stale revision
 Checkpoint 13 now has a public Investing Academy with six searchable lessons, quizzes and browser-local progress. Expanded content, synced progress, onboarding and the help center remain open.
 
 The public help center includes searchable workflow guidance and direct links to the existing routes. Account now links to a membership comparison with proposed prices and current entitlement limits. Checkout, feedback intake and automated brokerage connections remain pending.
+
+Manual investment transfers now record incoming basis and remove FIFO basis for outgoing quantities without recognizing sale proceeds. Transfer entries are records of external activity and do not move assets. Automatic matching, transfer fees, split adjustments and broker imports remain open. Further checkpoint development targets main.

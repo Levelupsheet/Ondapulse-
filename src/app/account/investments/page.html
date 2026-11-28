@@ -7,10 +7,10 @@
 <section id="editor" hidden><h2>Record a transaction</h2>
 <form id="entry" class="swap-form">
 <label>Asset ID <input name="id" placeholder="stock:AAPL" maxlength="150" required></label>
-<label>Type <select name="side"><option value="buy">Purchase</option><option value="sell">Sale</option><option value="dividend">Dividend</option></select></label>
+<label>Type <select name="side"><option value="buy">Purchase</option><option value="sell">Sale</option><option value="dividend">Dividend</option><option value="transfer_in">Transfer in</option><option value="transfer_out">Transfer out</option></select></label>
 <label>Date <input type="date" name="date" required></label>
 <label>Quantity <input name="quantity" inputmode="decimal" required></label>
-<label>Gross amount in USD <input name="amount" inputmode="decimal" required></label>
+<label><span id="amount-label">Gross amount in USD</span> <input name="amount" inputmode="decimal" required></label>
 <label>Fees in USD <input name="fee" inputmode="decimal" value="0" required></label>
 <button id="save-entry">Record transaction</button><button type="button" id="cancel-edit" hidden>Cancel correction</button></form></section>
 <section><h2>Open investments</h2><div id="positions"></div></section>

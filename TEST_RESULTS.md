@@ -14,3 +14,5 @@ Account export integration verifies authentication, no-store attachment headers,
 Correction integration checks cover rejected oversells after edits, cross-account denial, stale revisions, preserved idempotency of original transaction retries, recalculated proceeds/basis results and export of the audit trail.
 
 Academy page and script passed local HTTP smoke checks. Quiz visual interaction remains pending browser acceptance.
+
+Manual transfer tests cover inbound basis, outbound FIFO removal, prevention of unsupported proceeds, and insufficient quantities.

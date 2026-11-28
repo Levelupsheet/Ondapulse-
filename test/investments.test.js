@@ -27,3 +27,14 @@ test('does not invent if-held values when cached quotes are missing', () => {
   const result = summarizeInvestments([entry('buy', '2020-01-01', '1', '1'), entry('sell', '2020-01-02', '1', '2')]);
   assert.equal(result.history[0].heldCents, null);
 });
+
+test('records incoming basis and removes outgoing FIFO basis without recognizing a sale', () => {
+  const received = entry('transfer_in', '2020-01-01', '2', '19.00');
+  const sent = entry('transfer_out', '2020-01-02', '1', '0');
+  const result = summarizeInvestments([received, sent]);
+  assert.equal(result.history[0].basisCents, '950');
+  assert.equal(result.history[0].realizedCents, undefined);
+  assert.equal(result.open[0].basisCents, '950');
+  assert.equal(entry('transfer_out', '2020-01-02', '1', '1'), null);
+  assert.throws(() => summarizeInvestments([sent]), RangeError);
+});

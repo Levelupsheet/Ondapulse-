@@ -50,6 +50,7 @@ async function load() {
         }
       }
     }
+    if (item.side === 'transfer_out') line(section, 'Transferred cost basis ' + money(item.basisCents));
     const correct = document.createElement('button');
     correct.type = 'button';
     correct.textContent = 'Correct transaction';
@@ -81,13 +82,21 @@ function resetForm() {
 cancelEdit.addEventListener('click', resetForm);
 form.addEventListener('input', () => { requestId = undefined; });
 form.elements.side.addEventListener('change', () => {
-  const dividend = form.elements.side.value === 'dividend';
+  const side = form.elements.side.value;
+  const dividend = side === 'dividend';
+  const transfer = side.startsWith('transfer_');
+  const outgoing = side === 'transfer_out';
+  document.querySelector('#amount-label').textContent = side === 'transfer_in' ? 'Total transferred cost basis in USD' : 'Gross amount in USD';
+  form.elements.amount.disabled = outgoing;
+  form.elements.amount.closest('label').hidden = outgoing;
+  form.elements.fee.disabled = transfer;
+  form.elements.fee.closest('label').hidden = transfer;
   form.elements.quantity.disabled = dividend;
   form.elements.quantity.closest('label').hidden = dividend;
 });
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  const fields = Object.fromEntries(new FormData(form));
+  const fields = { amount: '0', fee: '0', ...Object.fromEntries(new FormData(form)) };
   requestId ??= crypto.randomUUID();
   const correction = editing;
   saveButton.disabled = true;
