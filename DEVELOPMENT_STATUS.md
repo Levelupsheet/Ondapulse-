@@ -25,3 +25,11 @@ Local frontend build and Node syntax checks, and fixture-backed PostgreSQL tests
 ## Deployment gate
 
 Follow the [EC2 guide](deploy/ec2/README.md). Stage on an isolated HTTPS origin with OndaPulse-specific roles and services. Production www.sheethole.net cutover remains gated on real staging acceptance and rehearsed rollback. Keep LevelUp Pro files, database and virtual host intact.
+
+## Portfolio and deployment batch
+
+The launch-readiness branch is the base for this batch. Manual holdings use a separate PostgreSQL ledger scoped by the verified account, with bounded quantities and costs and optimistic revision checks. CSV import requires an active OndaPro or OndaPro Connect entitlement and accepts the documented OndaPulse holdings format. The tier prices are configured in the backend. Entitlements are provisioned in PostgreSQL for staging, with Stripe billing and automated brokerage connections still pending. Paper fills remain available through the existing trade history and sync features.
+
+The EC2 installer now targets /var/www/ondapulse. The on-host rollback helper switches between installed OndaPulse releases and restores the starting release on a failed health check. The environment template now specifies a $5 monthly AI reservation budget. The key remains unset until approved and provisioned. The live domain and LevelUp Pro data have not been modified.
+
+Provider boundaries for the next integration batch are documented in [the EC2 guide](deploy/ec2/README.md). Items still missing include an authenticated admin interface, internal research credits, the education and legal pages, independent IPO dates, pre-DEX and Virtuals feeds, sector and 10x research views, portfolio performance across providers, and broker and wallet transaction reconciliation. Existing research dialogs and the responsive preview remain the visual baseline.

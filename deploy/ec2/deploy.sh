@@ -11,7 +11,7 @@ fail() {
 
 source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 deploy_dir="$source_dir/deploy/ec2"
-app_root=/opt/ondapulse
+app_root=/var/www/ondapulse
 env_file=/etc/ondapulse/ondapulse.env
 node_bin=${ONDAPULSE_NODE_BIN:-/usr/bin/node}
 npm_bin=${ONDAPULSE_NPM_BIN:-/usr/bin/npm}

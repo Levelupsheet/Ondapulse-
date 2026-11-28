@@ -4,13 +4,14 @@ import pg from 'pg';
 import { assetId, getSubject, validateWorkspace, readWorkspace, writeWorkspace } from './workspace.js';
 import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
 
+import { readPortfolio, writePortfolio } from './portfolio.js';
 import { googleAuth } from './google.js';
 
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
 const google = googleAuth(process.env, pool);
 const staticTypes = new Map([
   ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
-  ['account.html', 'text/html'], ['history.html', 'text/html'], ['history.js', 'application/javascript'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
+  ['account.html', 'text/html'], ['portfolio.html', 'text/html'], ['portfolio.js', 'application/javascript'], ['history.html', 'text/html'], ['history.js', 'application/javascript'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
   ['app.js', 'application/javascript'], ['data.js', 'application/javascript'], ['research.js', 'application/javascript']
 ]);
 
@@ -69,7 +70,8 @@ const service = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const path = url.pathname;
     const method = request.method;
-    const protectedPath = ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
+    const portfolioPath = ['/api/portfolio', '/api/portfolio/import'].includes(path);
+    const protectedPath = portfolioPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
     const googleSubject = protectedPath ? await google?.subject(request) : null;
     const subject = googleSubject ?? getSubject(request, process.env.WORKSPACE_PROXY_SECRET);
     if (path === '/api/auth/session' && method === 'GET') return json(response, 200, { googleEnabled: Boolean(google), signedIn: Boolean(subject), googleSession: Boolean(googleSubject) });
@@ -80,6 +82,17 @@ const service = createServer(async (request, response) => {
     if (path.startsWith('/api/auth/')) {
       if (!google) return json(response, 503, { error: 'Google sign-in is unavailable.' });
       return await google.handle(request, response, url);
+    }
+    if (portfolioPath) {
+      if (!pool) return json(response, 503, { error: 'Portfolio storage is unavailable.' });
+      if (!subject) return json(response, 401, { error: 'Sign in to access your portfolio.' });
+      const csv = path.endsWith('/import');
+      if (!csv && method === 'GET') return json(response, 200, await readPortfolio(pool, subject));
+      if (method !== (csv ? 'POST' : 'PUT')) return json(response, 405, { error: 'Method not allowed.' });
+      if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') return json(response, 403, { error: 'A same-origin request is required.' });
+      if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) return json(response, 415, { error: 'Send JSON.' });
+      const result = await writePortfolio(pool, subject, await readBody(request), csv);
+      return json(response, result.status, result.portfolio ?? { error: result.error });
     }
     if (path === '/api/workspace') {
       if (!pool || (!google && !process.env.WORKSPACE_PROXY_SECRET)) return json(response, 503, { error: 'Account sync is unavailable.' });
