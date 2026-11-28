@@ -66,3 +66,37 @@ CREATE TABLE IF NOT EXISTS market_price_observations (
 );
 
 CREATE INDEX IF NOT EXISTS market_price_observations_time ON market_price_observations (observed_at);
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'market_snapshots'::regclass
+      AND conname = 'market_snapshots_kind_check' AND pg_get_constraintdef(oid) NOT LIKE '%crypto%') THEN
+    ALTER TABLE market_snapshots DROP CONSTRAINT market_snapshots_kind_check;
+    ALTER TABLE market_snapshots ADD CONSTRAINT market_snapshots_kind_check CHECK (kind IN ('full','intraday','crypto'));
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'market_job_health'::regclass
+      AND conname = 'market_job_health_kind_check' AND pg_get_constraintdef(oid) NOT LIKE '%crypto%') THEN
+    ALTER TABLE market_job_health DROP CONSTRAINT market_job_health_kind_check;
+    ALTER TABLE market_job_health ADD CONSTRAINT market_job_health_kind_check CHECK (kind IN ('full','intraday','crypto'));
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS stock_catalog (
+  provider_id text PRIMARY KEY,
+  symbol text NOT NULL,
+  exchange text NOT NULL,
+  details jsonb NOT NULL,
+  first_observed_at timestamptz NOT NULL DEFAULT now(),
+  last_observed_at timestamptz NOT NULL DEFAULT now(),
+  active_in_feed boolean NOT NULL DEFAULT true
+);
+
+CREATE INDEX IF NOT EXISTS stock_catalog_symbol ON stock_catalog(symbol);
+CREATE TABLE IF NOT EXISTS stock_catalog_events (
+  provider_id text NOT NULL REFERENCES stock_catalog(provider_id),
+  observed_at timestamptz NOT NULL DEFAULT now(),
+  kind text NOT NULL CHECK (kind IN ('symbol_change','exchange_change','feed_exit','feed_return')),
+  before_value text,
+  after_value text,
+  PRIMARY KEY (provider_id, observed_at, kind)
+);

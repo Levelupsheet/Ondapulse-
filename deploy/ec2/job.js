@@ -27,8 +27,9 @@ switch (process.argv[2]) {
     }
     break;
   case 'intraday':
-    run('server/scan.js', ['intraday']);
+  case 'crypto':
+    run('server/scan.js', [process.argv[2]]);
     break;
   default:
-    throw new Error('Expected migrate, full, or intraday.');
+    throw new Error('Expected migrate, full, intraday, or crypto.');
 }

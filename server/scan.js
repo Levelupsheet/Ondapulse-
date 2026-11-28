@@ -1,9 +1,11 @@
 import pg from 'pg';
 import { readFile } from 'node:fs/promises';
-import { discoverCrypto, discoverFilings, quoteStocks, stockUniverse } from './providers.js';
+import { discoverCrypto, discoverFilings, refreshCrypto, quoteStocks, stockUniverse } from './providers.js';
+
+import { updateStockCatalog } from './catalog.js';
 
 const kind = process.argv[2];
-if (!['full', 'intraday'].includes(kind)) throw new Error('Usage: npm run scan -- full|intraday');
+if (!['full', 'intraday', 'crypto'].includes(kind)) throw new Error('Usage: npm run scan -- full|intraday|crypto');
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
@@ -35,7 +37,12 @@ async function scan() {
   const result = await client.query("SELECT * FROM market_snapshots WHERE kind = 'full'");
   const parent = result.rows[0];
   let payload;
-  if (kind === 'intraday') {
+  if (kind === 'crypto') {
+    if (!parent) throw new Error('Run a full scan first.');
+    const assets = await refreshCrypto(parent.payload.assets);
+    if (!assets.length) throw new Error('Crypto refresh returned no priced tracked assets.');
+    payload = { assets, sources: { crypto: 'fulfilled' } };
+  } else if (kind === 'intraday') {
     if (!parent) throw new Error('Run a full scan first.');
     const stocks = rank(parent.payload.assets);
     payload = { assets: await quoteStocks(stocks.map(({ id, market, symbol, name, exchange, firstSeen }) => ({ id, market, symbol, name, exchange, firstSeen }))) };
@@ -45,6 +52,7 @@ async function scan() {
     const universe = (await stockUniverse()).map(asset => ({ ...asset, firstSeen: previous.has(asset.id) ? previous.get(asset.id).firstSeen : parent ? now : undefined }));
     const assets = await quoteStocks(universe);
     if (!assets.some(asset => asset.price > 0)) throw new Error('Alpaca returned no priced stocks.');
+    await updateStockCatalog(client, universe);
     const ranked = rank(assets);
     const [crypto, filings] = await Promise.allSettled([discoverCrypto(), discoverFilings([...new Map([...assets.filter(asset => asset.firstSeen && now - asset.firstSeen < 7 * 86_400_000).slice(0, 25), ...ranked.slice(0, 25)].map(asset => [asset.id, asset])).values()])]);
     const sources = { stocks: 'updated', crypto: crypto.status, filings: filings.status };
@@ -65,7 +73,7 @@ async function scan() {
      VALUES ($1, now(), $2, $3)
      ON CONFLICT (kind) DO UPDATE SET generated_at = excluded.generated_at,
        parent_generated_at = excluded.parent_generated_at, payload = excluded.payload`,
-    [kind, kind === 'intraday' ? parent.generated_at : null, JSON.stringify(payload)]
+    [kind, kind === 'full' ? null : parent.generated_at, JSON.stringify(payload)]
   );
   const observed = payload.assets.filter(asset => Number.isFinite(asset.price) && asset.price > 0 &&
     (asset.market !== 'crypto' || payload.sources?.crypto === 'fulfilled'))

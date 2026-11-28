@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh tracked OndaPulse crypto prices every five minutes
+
+[Timer]
+OnCalendar=*-*-* *:02/5:00 UTC
+Unit=ondapulse-job@crypto.service
+
+[Install]
+WantedBy=timers.target

@@ -46,6 +46,7 @@ const views = {
   all: ['Market overview', 'Compare the latest available stock and crypto snapshots.', 'Discover assets'],
   stock: ['Stock discovery', 'Explore US equities, compare moves, and review recent filings.', 'US equities'],
   crypto: ['Crypto discovery', 'Check trading activity, pool liquidity, and recent pairs.', 'Tokens and pairs'],
+  radar: ['OndaRadar', 'Track SEC registration evidence and provider-observed listings.', 'Listing and registration evidence'],
   listings: ['Listing discovery', 'Stocks first seen in the provider universe this week. Use SEC filings and exchange records to verify listing dates.', 'Recently detected stocks'],
   filings: ['SEC filings', 'Browse filing metadata for registration, financial reports, and company updates.', 'Recent filings'],
   watch: ['Watchlist', 'Keep your research targets and notes in one place.', 'Saved assets'],
@@ -259,6 +260,30 @@ function filingRow(filing) {
   const link = external('View SEC filing', filing.url, 'www.sec.gov');
   if (link) row.append(link);
   return row;
+}
+
+async function renderRadar() {
+  const target = el('div', undefined, 'filings');
+  results.replaceChildren(target);
+  setMetrics([['Source', 'SEC EDGAR'], ['Verified IPO calendar', 'Unavailable'], ['Pre-DEX coverage', 'Unavailable']]);
+  byId('result-count').textContent = 'Registration filings do not establish a trading date.';
+  target.append(el('p', 'Loading cached radar evidence…', 'empty'));
+  try {
+    const data = await api('./api/radar');
+    target.replaceChildren();
+    const term = search.value.trim().toLowerCase();
+    for (const item of data.filings.filter(filing => [filing.symbol, filing.name, filing.form].some(field =>
+      field?.toLowerCase().includes(term))).slice(0, 100)) {
+      const row = el('section', undefined, 'filing');
+      const content = el('div');
+      content.append(el('h3', item.symbol + ' · ' + item.form), el('p', item.date + ' · ' + item.status));
+      row.append(content);
+      const link = external('Read SEC filing', item.url, 'www.sec.gov');
+      if (link) row.append(link);
+      target.append(row);
+    }
+    if (!target.childElementCount) target.append(el('p', 'No matching registration evidence in the cached scan.', 'empty'));
+  } catch (error) { target.replaceChildren(el('p', error.message, 'empty')); }
 }
 
 function renderFilings() {
@@ -878,7 +903,7 @@ function render() {
   byId('page-description').textContent = description;
   byId('results-title').textContent = resultsTitle;
   search.closest('label').hidden = ['paper', 'alerts'].includes(view);
-  byId('sort-label').hidden = ['paper', 'filings', 'alerts'].includes(view);
+  byId('sort-label').hidden = ['paper', 'filings', 'alerts', 'radar'].includes(view);
   byId('chain-label').hidden = view !== 'crypto';
   byId('recent-label').hidden = !['all', 'stock', 'crypto'].includes(view);
   for (const anchor of document.querySelectorAll('nav a')) {
@@ -887,6 +912,7 @@ function render() {
   }
   if (view === 'paper') renderPaper();
   else if (view === 'filings') renderFilings();
+  else if (view === 'radar') renderRadar();
   else if (view === 'alerts') renderAlerts();
   else renderMarkets();
   byId('data-state').textContent = dataset.mode === 'snapshot'

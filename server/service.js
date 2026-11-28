@@ -4,6 +4,7 @@ import pg from 'pg';
 import { assetId, getSubject, validateWorkspace, readWorkspace, writeWorkspace } from './workspace.js';
 import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
 
+import { radarEvents } from './radar.js';
 import { readPortfolio, writePortfolio } from './portfolio.js';
 import { googleAuth } from './google.js';
 
@@ -32,10 +33,12 @@ async function market() {
   const full = rows.find(row => row.kind === 'full');
   if (!full) return null;
   const intraday = rows.find(row => row.kind === 'intraday' && row.parent_generated_at?.getTime() === full.generated_at.getTime());
-  const updated = new Map((intraday?.payload.assets ?? []).filter(asset => asset.price > 0).map(asset => [asset.id, asset]));
+  const crypto = rows.find(row => row.kind === 'crypto' && row.parent_generated_at?.getTime() === full.generated_at.getTime());
+  const updated = new Map([...(intraday?.payload.assets ?? []), ...(crypto?.payload.assets ?? [])].filter(asset => asset.price > 0).map(asset => [asset.id, asset]));
   return {
     mode: 'snapshot',
     generatedAt: full.generated_at.toISOString(),
+    cryptoAt: crypto?.generated_at.toISOString() ?? null,
     intradayAt: intraday?.generated_at.toISOString() ?? null,
     assets: full.payload.assets.map(asset => updated.has(asset.id) ? { ...asset, ...updated.get(asset.id) } : asset),
     filings: full.payload.filings,
@@ -122,6 +125,11 @@ const service = createServer(async (request, response) => {
     if (path === '/api/market') {
       const snapshot = await market();
       return json(response, snapshot ? 200 : 503, snapshot ?? { error: 'Market snapshot unavailable' }, snapshot ? 'public, max-age=60' : 'no-store');
+    }
+    if (path === '/api/radar') {
+      const snapshot = await market();
+      return snapshot ? json(response, 200, radarEvents(snapshot), 'public, max-age=60')
+        : json(response, 503, { error: 'Radar coverage is unavailable.' });
     }
     if (path === '/api/market/history') {
       const id = url.searchParams.get('id');

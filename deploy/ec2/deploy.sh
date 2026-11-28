@@ -98,7 +98,7 @@ for unit in ondapulse.service ondapulse-job@.service; do
   sed "s|@NODE@|$node_bin|g" "$deploy_dir/$unit" > "/etc/systemd/system/$unit"
   chmod 0644 "/etc/systemd/system/$unit"
 done
-for timer in ondapulse-full.timer ondapulse-intraday.timer; do
+for timer in ondapulse-full.timer ondapulse-intraday.timer ondapulse-crypto.timer; do
   install -m 0644 "$deploy_dir/$timer" "/etc/systemd/system/$timer"
 done
 systemctl daemon-reload

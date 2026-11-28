@@ -28,15 +28,18 @@ function alpacaHeaders() {
 export async function stockUniverse() {
   const data = await get(stockRest + '/v2/assets?status=active&asset_class=us_equity', alpacaHeaders());
   return data.filter(item => item.exchange !== 'OTC').map(item => ({
-    id: 'stock:' + item.symbol, market: 'stock', symbol: item.symbol, name: item.name, exchange: item.exchange
+    id: 'stock:' + item.symbol, market: 'stock', symbol: item.symbol, name: item.name, exchange: item.exchange, providerId: item.id ?? null,
+    securityType: item.type ?? null
   }));
 }
 
 export function applyStockQuote(asset, snapshot, feed) {
   const price = number(snapshot?.latestTrade?.p) ?? number(snapshot?.dailyBar?.c);
+  const bid = number(snapshot?.latestQuote?.bp);
+  const ask = number(snapshot?.latestQuote?.ap);
   return {
     ...asset,
-    price,
+    price, spread: ask >= bid && bid > 0 ? ask - bid : null,
     change: change(price, number(snapshot?.prevDailyBar?.c)),
     volume: number(snapshot?.dailyBar?.v),
     quotedAt: snapshot?.latestTrade?.t ?? snapshot?.dailyBar?.t ?? null,
@@ -58,14 +61,16 @@ export async function quoteStocks(universe) {
 }
 
 export function selectPair(profile, pairs) {
-  const match = pairs.filter(pair => pair.baseToken?.address === profile.tokenAddress && number(pair.priceUsd) > 0);
+  const sameAddress = address => profile.chainId === 'solana' ? address === profile.tokenAddress
+    : address?.toLowerCase() === profile.tokenAddress.toLowerCase();
+  const match = pairs.filter(pair => sameAddress(pair.baseToken?.address) && number(pair.priceUsd) > 0);
   const pair = match.sort((a, b) => (number(b.liquidity?.usd) ?? 0) - (number(a.liquidity?.usd) ?? 0))[0];
   if (!pair) return null;
   return {
     id: 'crypto:' + profile.chainId + ':' + profile.tokenAddress, market: 'crypto',
     symbol: pair.baseToken.symbol, name: pair.baseToken.name, address: profile.tokenAddress,
     chain: profile.chainId, venueId: pair.dexId ?? null, url: pair.url, price: number(pair.priceUsd), change: number(pair.priceChange?.h24),
-    volume: number(pair.volume?.h24), liquidity: number(pair.liquidity?.usd), createdAt: number(pair.pairCreatedAt)
+    volume: number(pair.volume?.h24), marketCap: number(pair.marketCap), fdv: number(pair.fdv), liquidity: number(pair.liquidity?.usd), createdAt: number(pair.pairCreatedAt)
   };
 }
 
@@ -88,9 +93,34 @@ export async function discoverCrypto() {
   return results;
 }
 
+export async function refreshCrypto(previous) {
+  const groups = new Map();
+  const tracked = previous.filter(asset => asset.market === 'crypto' && asset.address)
+    .sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0)).slice(0, 100);
+  for (const asset of tracked) {
+    const group = groups.get(asset.chain) ?? [];
+    group.push(asset);
+    groups.set(asset.chain, group);
+  }
+  const updated = [];
+  for (const [chain, group] of groups) {
+    for (let offset = 0; offset < group.length; offset += 30) {
+      const batch = group.slice(offset, offset + 30);
+      const pairs = await get(dex + '/tokens/v1/' + encodeURIComponent(chain) + '/' +
+        batch.map(asset => encodeURIComponent(asset.address)).join(','));
+      for (const asset of batch) {
+        const next = selectPair({ chainId: chain, tokenAddress: asset.address }, pairs);
+        if (next) updated.push(next);
+      }
+    }
+  }
+  return updated;
+}
+
 const forms = new Map([
   ['S-1', ['Securities registration', 'Registration']], ['S-1/A', ['Amended securities registration', 'Registration']],
   ['F-1', ['Foreign issuer registration', 'Registration']], ['F-1/A', ['Amended foreign issuer registration', 'Registration']],
+  ['EFFECT', ['Notice of effectiveness', 'Registration']],
   ['424B4', ['Final prospectus', 'Registration']], ['424B5', ['Prospectus supplement', 'Offering']],
   ['8-K', ['Current report', 'Company update']], ['6-K', ['Foreign issuer report', 'Company update']],
   ['10-K', ['Annual report', 'Financial statement']], ['10-Q', ['Quarterly report', 'Financial statement']]
