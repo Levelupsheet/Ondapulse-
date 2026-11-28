@@ -44,6 +44,39 @@ export function signals(asset, now = Date.now()) {
   return flags;
 }
 
+export function paperTradesKey(mode) {
+  return 'ondapulse.trades.v1' + (mode === 'snapshot' ? '.snapshot' : '');
+}
+
+function remainingCost(position, remaining) {
+  return remaining > 0 ? Math.round(position.cost * remaining / position.units) : 0;
+}
+
+export function paperTradeHistory(trades, assets) {
+  const quotes = new Map(assets.map(asset => [asset.id, asset]));
+  const holdings = new Map();
+  return trades.map(trade => {
+    const position = holdings.get(trade.id) ?? { units: 0, cost: 0 };
+    const quote = quotes.get(trade.id);
+    if (trade.side === 'buy') {
+      holdings.set(trade.id, { units: position.units + trade.units, cost: position.cost + trade.cents });
+      return { ...trade, invested: trade.cents };
+    }
+    const remaining = position.units - trade.units;
+    const cost = remainingCost(position, remaining);
+    holdings.set(trade.id, { units: remaining, cost });
+    const invested = position.cost - cost;
+    const marked = Math.round(quote?.price * trade.units / 100);
+    const heldValue = quote?.price > 0 && Number.isSafeInteger(marked) ? marked : null;
+    return {
+      ...trade, invested, realized: trade.cents - invested, heldValue,
+      difference: heldValue === null ? null : heldValue - trade.cents,
+      latestPrice: heldValue === null ? null : quote.price,
+      quotedAt: quote?.quotedAt
+    };
+  });
+}
+
 export function paperAccount(trades, assets, startingCents = 1_000_000) {
   let cash = startingCents;
   const positions = new Map();
@@ -54,7 +87,7 @@ export function paperAccount(trades, assets, startingCents = 1_000_000) {
       cash -= trade.cents;
     } else {
       const remaining = position.units - trade.units;
-      const cost = remaining > 0 ? Math.round(position.cost * remaining / position.units) : 0;
+      const cost = remainingCost(position, remaining);
       if (remaining > 0) positions.set(trade.id, { units: remaining, cost });
       else positions.delete(trade.id);
       cash += trade.cents;

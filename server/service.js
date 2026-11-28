@@ -10,7 +10,7 @@ const google = googleAuth(process.env);
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
 const staticTypes = new Map([
   ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
-  ['account.html', 'text/html'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
+  ['account.html', 'text/html'], ['history.html', 'text/html'], ['history.js', 'application/javascript'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
   ['app.js', 'application/javascript'], ['data.js', 'application/javascript'], ['research.js', 'application/javascript']
 ]);
 
@@ -117,7 +117,7 @@ const service = createServer(async (request, response) => {
       return json(response, 200, await getSwapPrice(input, process.env.ZEROX_API_KEY));
     }
     if (path.startsWith('/api/')) return json(response, 404, { error: 'Unknown API route.' });
-    const routes = { '/': 'index.html', '/start': 'start.html', '/dashboard': 'dashboard.html' };
+    const routes = { '/': 'index.html', '/start': 'start.html', '/dashboard': 'dashboard.html', '/account/history': 'history.html' };
     const file = Object.hasOwn(routes, path) ? routes[path] : path.slice(1);
     if (!staticTypes.has(file)) return reply(response, 404, 'text/plain', 'Not found');
     const body = await readFile(new URL('../dist/' + file, import.meta.url));

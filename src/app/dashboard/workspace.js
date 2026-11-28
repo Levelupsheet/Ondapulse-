@@ -1,5 +1,5 @@
 import { researchEvidence } from './research.js';
-import { demo, selectAssets, signals, paperAccount, makePaperTrade } from './data.js';
+import { demo, selectAssets, signals, paperAccount, makePaperTrade, paperTradesKey } from './data.js';
 
 const byId = id => document.getElementById(id);
 const search = byId('search');
@@ -26,7 +26,7 @@ const views = {
   watch: ['Watchlist', 'Keep your research targets and notes in one place.', 'Saved assets'],
   paper: ['Paper lab', 'Practice position sizing and track simulated fills.', 'Paper account']
 };
-const keys = { watch: 'ondapulse.watchlist.v1', notes: 'ondapulse.notes.v1', trades: 'ondapulse.trades.v1' };
+const keys = { watch: 'ondapulse.watchlist.v1', notes: 'ondapulse.notes.v1' };
 const watched = new Set(read(keys.watch, []));
 const notes = new Map(read(keys.notes, []));
 let dataset = demo;
@@ -140,7 +140,7 @@ const price = value => Number.isFinite(value) ? usd.format(value) : '—';
 const change = value => Number.isFinite(value) ? percent.format(value / 100) : '—';
 const money = cents => cents === null ? 'Unavailable' : cash.format(cents / 100);
 const venue = asset => asset.market === 'stock' ? (asset.exchange ?? 'US equity') : (asset.chain ?? 'Crypto');
-const tradesKey = () => keys.trades + (dataset.mode === 'snapshot' ? '.snapshot' : '');
+const tradesKey = () => paperTradesKey(dataset.mode);
 const locate = id => dataset.assets.find(asset => asset.id === id);
 
 function volume(asset) {
