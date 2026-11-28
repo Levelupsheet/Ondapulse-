@@ -39,10 +39,3 @@ logout.addEventListener('click', async () => {
   catch { state.textContent = 'Could not confirm sign-out. Please retry.'; }
   finally { logout.disabled = false; }
 });
-document.querySelector('#launch').addEventListener('click', event => {
-  const frame = document.createElement('iframe');
-  frame.title = 'Thirdweb crypto swap';
-  frame.src = 'https://thirdweb.com/bridge/swap-widget';
-  document.querySelector('#exchange').replaceChildren(frame);
-  event.currentTarget.hidden = true;
-});

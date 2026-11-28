@@ -29,3 +29,127 @@ CREATE TABLE IF NOT EXISTS quote_daily_usage (
   requests integer NOT NULL CHECK (requests >= 0),
   PRIMARY KEY (day, scope)
 );
+
+CREATE TABLE IF NOT EXISTS account_sessions (
+  token_hash text PRIMARY KEY,
+  subject text NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS account_sessions_expiry ON account_sessions (expires_at);
+
+CREATE TABLE IF NOT EXISTS account_memberships (
+  subject text PRIMARY KEY,
+  plan text NOT NULL CHECK (plan IN ('pro', 'connect')),
+  expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS account_portfolios (
+  subject text PRIMARY KEY,
+  revision integer NOT NULL DEFAULT 1,
+  holdings jsonb NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS market_job_health (
+  kind text PRIMARY KEY CHECK (kind IN ('full','intraday')),
+  last_started_at timestamptz NOT NULL,
+  last_finished_at timestamptz,
+  last_success_at timestamptz,
+  outcome text NOT NULL CHECK (outcome IN ('running','success','failed'))
+);
+
+CREATE TABLE IF NOT EXISTS market_price_observations (
+  asset_id text NOT NULL,
+  observed_at timestamptz NOT NULL,
+  price double precision NOT NULL CHECK (price > 0),
+  PRIMARY KEY (asset_id, observed_at)
+);
+
+CREATE INDEX IF NOT EXISTS market_price_observations_time ON market_price_observations (observed_at);
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'market_snapshots'::regclass
+      AND conname = 'market_snapshots_kind_check' AND pg_get_constraintdef(oid) NOT LIKE '%crypto%') THEN
+    ALTER TABLE market_snapshots DROP CONSTRAINT market_snapshots_kind_check;
+    ALTER TABLE market_snapshots ADD CONSTRAINT market_snapshots_kind_check CHECK (kind IN ('full','intraday','crypto'));
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'market_job_health'::regclass
+      AND conname = 'market_job_health_kind_check' AND pg_get_constraintdef(oid) NOT LIKE '%crypto%') THEN
+    ALTER TABLE market_job_health DROP CONSTRAINT market_job_health_kind_check;
+    ALTER TABLE market_job_health ADD CONSTRAINT market_job_health_kind_check CHECK (kind IN ('full','intraday','crypto'));
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS stock_catalog (
+  provider_id text PRIMARY KEY,
+  symbol text NOT NULL,
+  exchange text NOT NULL,
+  details jsonb NOT NULL,
+  first_observed_at timestamptz NOT NULL DEFAULT now(),
+  last_observed_at timestamptz NOT NULL DEFAULT now(),
+  active_in_feed boolean NOT NULL DEFAULT true
+);
+
+CREATE INDEX IF NOT EXISTS stock_catalog_symbol ON stock_catalog(symbol);
+CREATE TABLE IF NOT EXISTS stock_catalog_events (
+  provider_id text NOT NULL REFERENCES stock_catalog(provider_id),
+  observed_at timestamptz NOT NULL DEFAULT now(),
+  kind text NOT NULL CHECK (kind IN ('symbol_change','exchange_change','feed_exit','feed_return')),
+  before_value text,
+  after_value text,
+  PRIMARY KEY (provider_id, observed_at, kind)
+);
+
+CREATE TABLE IF NOT EXISTS account_price_alerts (
+  subject text NOT NULL,
+  asset_id text NOT NULL,
+  direction text NOT NULL CHECK (direction IN ('above','below')),
+  target numeric NOT NULL CHECK (target > 0),
+  was_met boolean NOT NULL DEFAULT false,
+  last_notified_at timestamptz,
+  PRIMARY KEY (subject,asset_id)
+);
+CREATE INDEX IF NOT EXISTS account_price_alerts_asset ON account_price_alerts(asset_id);
+
+CREATE TABLE IF NOT EXISTS account_notifications (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  subject text NOT NULL,
+  asset_id text NOT NULL,
+  direction text NOT NULL,
+  target numeric NOT NULL,
+  observed_price double precision NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  read_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS account_notifications_subject ON account_notifications(subject,id DESC);
+
+CREATE TABLE IF NOT EXISTS asset_score_history (
+  asset_id text NOT NULL,
+  observed_at timestamptz NOT NULL,
+  scan_kind text NOT NULL,
+  score jsonb NOT NULL,
+  PRIMARY KEY (asset_id,observed_at,scan_kind)
+);
+CREATE INDEX IF NOT EXISTS asset_score_history_time ON asset_score_history(observed_at);
+
+CREATE TABLE IF NOT EXISTS investment_transactions (
+  subject text NOT NULL,
+  request_id uuid NOT NULL,
+  entry jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (subject,request_id)
+);
+CREATE INDEX IF NOT EXISTS investment_transactions_subject_date
+  ON investment_transactions(subject,(entry->>'date'),created_at,request_id);
+
+CREATE TABLE IF NOT EXISTS investment_corrections (
+  subject text NOT NULL,
+  transaction_id uuid NOT NULL,
+  corrected_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  prior_entry jsonb NOT NULL,
+  PRIMARY KEY(subject, transaction_id, corrected_at),
+  FOREIGN KEY(subject, transaction_id) REFERENCES investment_transactions(subject, request_id) ON DELETE CASCADE
+);
+
+ALTER TABLE investment_transactions ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1;

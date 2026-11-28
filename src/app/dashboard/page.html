@@ -10,29 +10,37 @@
 </head>
 <body>
 <div class="shell">
-<aside class="sidebar">
+<aside class="sidebar" id="sidebar">
 <a class="brand" href="./index.html"><span class="mark" aria-hidden="true">∿</span> Onda<span>Pulse</span></a>
+<button id="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar">☰</button>
 <nav aria-label="Workspace">
 <a href="#all"><span aria-hidden="true">◈</span> Overview</a>
 <a href="#stock"><span aria-hidden="true">↗</span> Stocks</a>
 <a href="#crypto"><span aria-hidden="true">◇</span> Crypto</a>
+<a href="#radar"><span aria-hidden="true">◉</span> OndaRadar</a>
+<a href="#listings"><span aria-hidden="true">↗</span> Listings</a>
 <a href="#filings"><span aria-hidden="true">≡</span> Filings</a>
 <a href="#watch"><span aria-hidden="true">☆</span> Watchlist</a>
+<a href="#alerts"><span aria-hidden="true">♧</span> Alerts</a>
+<a href="./academy.html"><span aria-hidden="true">▤</span> Academy</a>
 <a href="#paper"><span aria-hidden="true">◎</span> Paper lab</a>
 </nav>
 <a class="compare-link" href="./compare.html">Desktop + phone</a>
 </aside>
 <main>
-<header class="top"><span class="data-state" id="data-state">Sample market data</span><div class="top-actions"><a href="./account.html">Account</a><button type="button" id="workspace-sync">Sync</button><button type="button" id="swap">Swap estimate</button><button type="button" id="wallet">Wallet</button></div></header>
+<header class="top"><span class="data-state" id="data-state">Sample market data</span><div class="top-actions"><button type="button" id="notifications">Notifications</button><details class="account-menu"><summary>Account</summary><div><a href="./account.html">Account settings</a><a href="./portfolio.html">Investment portfolio</a><a href="./history.html">Trade history</a></div></details><button type="button" id="workspace-sync">Sync</button><button type="button" id="swap">Swap estimate</button><button type="button" id="wallet">Wallet</button></div></header>
+<form class="global-search" id="global-search" role="search"><label for="global-query">Find an asset</label><input id="global-query" type="search" placeholder="Search stocks and crypto" required><button>Search</button></form>
 <section class="hero">
 <div><p class="eyebrow">RESEARCH WORKSPACE</p><h1 id="page-title">Market overview</h1><p id="page-description">Track momentum across stocks and crypto.</p></div>
-<svg viewBox="0 0 450 150" aria-hidden="true"><defs><linearGradient id="wave" x1="0%" x2="0%" y1="0%" y2="100%"><stop stop-color="#46edc1" stop-opacity=".36"/><stop offset="1" stop-color="#46edc1" stop-opacity="0"/></linearGradient></defs><path d="M0 140 37 125 70 132 103 101 128 111 156 83 188 99 221 64 256 77 287 47 320 64 354 30 386 42 420 17 450 3V150H0Z" class="wave-fill" fill="url(#wave)"/><path d="M0 140 37 125 70 132 103 101 128 111 156 83 188 99 221 64 256 77 287 47 320 64 354 30 386 42 420 17 450 3" class="wave-line" pathLength="1" fill="none" stroke="#46edc1" stroke-width="2"/><circle class="wave-point" cx="420" cy="17" r="3.2" fill="#baffed"/></svg>
+<svg viewBox="0 0 450 150" aria-hidden="true"><defs><linearGradient id="wave" x1="0%" x2="0%" y1="0%" y2="100%"><stop stop-color="#61e7ff" stop-opacity=".36"/><stop offset="1" stop-color="#61e7ff" stop-opacity="0"/></linearGradient></defs><path d="M0 140 37 125 70 132 103 101 128 111 156 83 188 99 221 64 256 77 287 47 320 64 354 30 386 42 420 17 450 3V150H0Z" class="wave-fill" fill="url(#wave)"/><path d="M0 140 37 125 70 132 103 101 128 111 156 83 188 99 221 64 256 77 287 47 320 64 354 30 386 42 420 17 450 3" class="wave-line" pathLength="1" fill="none" stroke="#61e7ff" stroke-width="2"/><circle class="wave-point" cx="420" cy="17" r="3.2" fill="#d9f7ff"/></svg>
 </section>
+<section id="terminal" class="terminal" aria-label="Market terminal" hidden></section>
 <section class="metrics" id="metrics" aria-label="Market summary"></section>
+<section id="priorities" class="priorities" aria-label="Market priorities" hidden></section>
 <section class="panel" id="workspace" aria-label="Research results">
 <div class="toolbar" id="toolbar">
 <div><h2 id="results-title">Discover assets</h2><p id="result-count" aria-live="polite"></p></div>
-<div class="filters"><label>Search<input id="search" type="search" placeholder="Symbol, name, or address" autocomplete="off"></label><label id="sort-label">Sort by<select id="sort"><option value="volume">Volume</option><option value="change">24h change</option><option value="symbol">Symbol</option><option value="newest">Recently seen</option></select></label><label id="recent-label"><input type="checkbox" id="recent"> Recent only</label></div>
+<div class="filters"><label>Search<input id="search" type="search" placeholder="Symbol, name, or address" autocomplete="off"></label><label id="sort-label">Sort by<select id="sort"><option value="volume">Volume</option><option value="change">24h change</option><option value="symbol">Symbol</option><option value="newest">Recently seen</option></select></label><label id="chain-label" hidden>Network<select id="chain"><option value="">All networks</option><option value="base">Base</option><option value="solana">Solana</option></select></label><label id="recent-label"><input type="checkbox" id="recent"> Recent only</label></div>
 </div>
 <div id="results"></div>
 </section>

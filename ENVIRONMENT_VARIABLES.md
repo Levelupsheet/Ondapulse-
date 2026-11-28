@@ -1,0 +1,23 @@
+# Environment variables
+
+Use the root-owned 0600 OndaPulse service environment file. Keep credentials out of Git, frontend code and support logs.
+
+| Variable | Requirement and purpose |
+| --- | --- |
+| DATABASE_URL | Required for production, migrations and scanners. OndaPulse-only PostgreSQL role/database. |
+| ALPACA_KEY_ID, ALPACA_SECRET_KEY | Required for stock scans. Use dedicated market-data credentials. |
+| ALPACA_FEED | Default iex. Confirm entitlement and redistribution for any replacement. |
+| SEC_USER_AGENT | Required for EDGAR requests. Organization and contact address. |
+| GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET | Required for Google login in authenticated staging/production. |
+| ONDAPULSE_PUBLIC_ORIGIN | Exact external HTTPS origin for OAuth callback and cookie flow. |
+| ONDAPULSE_SESSION_SECRET | Independent random secret of at least 32 characters. |
+| ONDAPULSE_REQUIRE_LOGIN | Set 1 for restricted dashboard access. |
+| WORKSPACE_PROXY_SECRET | Optional trusted gateway alternative. Keep loopback access and strip client identity headers. |
+| OPENAI_API_KEY | Optional dedicated project key for cached research. Blank disables the scheduled research job. |
+| AI_MONTHLY_BUDGET_USD | Set 5 for initial monthly reservation budget. |
+| MAGIC_PUBLISHABLE_KEY | Optional public provider key for embedded wallet UI. Restrict allowed origins. |
+| ZEROX_API_KEY | Optional authenticated indicative estimates. Execution remains disabled. |
+| BIND_ADDRESS, PORT | Loopback and 3197 on EC2. |
+| ONDAPULSE_NODE_BIN, ONDAPULSE_NPM_BIN | Installer overrides for absolute Node/npm paths. |
+
+Jupiter, Stripe, brokerage, email and browser push credentials are not consumed by current code. Add their exact keys and rotation instructions only when the integrations are implemented.

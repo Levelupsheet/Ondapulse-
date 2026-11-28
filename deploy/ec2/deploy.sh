@@ -11,7 +11,7 @@ fail() {
 
 source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 deploy_dir="$source_dir/deploy/ec2"
-app_root=/opt/ondapulse
+app_root=/var/www/ondapulse
 env_file=/etc/ondapulse/ondapulse.env
 node_bin=${ONDAPULSE_NODE_BIN:-/usr/bin/node}
 npm_bin=${ONDAPULSE_NPM_BIN:-/usr/bin/npm}
@@ -98,7 +98,7 @@ for unit in ondapulse.service ondapulse-job@.service; do
   sed "s|@NODE@|$node_bin|g" "$deploy_dir/$unit" > "/etc/systemd/system/$unit"
   chmod 0644 "/etc/systemd/system/$unit"
 done
-for timer in ondapulse-full.timer ondapulse-intraday.timer; do
+for timer in ondapulse-full.timer ondapulse-intraday.timer ondapulse-crypto.timer; do
   install -m 0644 "$deploy_dir/$timer" "/etc/systemd/system/$timer"
 done
 systemctl daemon-reload

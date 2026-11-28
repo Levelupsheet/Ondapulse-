@@ -1,16 +1,41 @@
+import { scoreAsset } from './score.js';
 import { researchEvidence } from './research.js';
 import { demo, selectAssets, signals, paperAccount, makePaperTrade, paperTradesKey } from './data.js';
 
 const byId = id => document.getElementById(id);
 const search = byId('search');
 const sort = byId('sort');
+const chain = byId('chain');
+let visibleCount = 100;
 const recent = byId('recent');
 const results = byId('results');
 const dialog = byId('dialog');
 const assetDialog = byId('asset-dialog');
 let assetTrigger;
+let activeAssetId;
+let terminalAssetId;
+let terminalDataset;
+function assetLocation() {
+  return new URL(location.href);
+}
+function syncAssetLocation() {
+  const id = assetLocation().searchParams.get('asset');
+  if (!id) {
+    if (assetDialog.open) assetDialog.close();
+    return;
+  }
+  const asset = locate(id);
+  if (asset && (!assetDialog.open || activeAssetId !== id)) showAsset(asset, null, false);
+}
 let watchChangedInDialog = false;
 assetDialog.addEventListener('close', () => {
+  if (assetDialog.open) return;
+  const url = assetLocation();
+  if (url.searchParams.get('asset') === activeAssetId) {
+    url.searchParams.delete('asset');
+    history.replaceState(null, '', url);
+  }
+  activeAssetId = null;
   if (watchChangedInDialog) render();
   watchChangedInDialog = false;
   const trigger = assetTrigger?.isConnected ? assetTrigger
@@ -22,11 +47,14 @@ const views = {
   all: ['Market overview', 'Compare the latest available stock and crypto snapshots.', 'Discover assets'],
   stock: ['Stock discovery', 'Explore US equities, compare moves, and review recent filings.', 'US equities'],
   crypto: ['Crypto discovery', 'Check trading activity, pool liquidity, and recent pairs.', 'Tokens and pairs'],
+  radar: ['OndaRadar', 'Track SEC registration evidence and provider-observed listings.', 'Listing and registration evidence'],
+  listings: ['Listing discovery', 'Stocks first seen in the provider universe this week. Use SEC filings and exchange records to verify listing dates.', 'Recently detected stocks'],
   filings: ['SEC filings', 'Browse filing metadata for registration, financial reports, and company updates.', 'Recent filings'],
   watch: ['Watchlist', 'Keep your research targets and notes in one place.', 'Saved assets'],
+  alerts: ['Price alerts', 'Review targets against the latest cached market snapshot.', 'Saved price alerts'],
   paper: ['Paper lab', 'Practice position sizing and track simulated fills.', 'Paper account']
 };
-const keys = { watch: 'ondapulse.watchlist.v1', notes: 'ondapulse.notes.v1' };
+const keys = { watch: 'ondapulse.watchlist.v1', notes: 'ondapulse.notes.v1', alerts: 'ondapulse.alerts.v1' };
 const watched = new Set(read(keys.watch, []));
 const notes = new Map(read(keys.notes, []));
 let dataset = demo;
@@ -158,7 +186,7 @@ function setMetrics(items) {
 }
 
 function renderMarkets() {
-  const selected = selectAssets(dataset.assets, { view, query: search.value, sort: sort.value, watched, stockVolumeInShares: dataset.mode === 'snapshot', recentOnly: recent.checked });
+  const selected = selectAssets(dataset.assets, { view: view === 'listings' ? 'stock' : view, query: search.value, sort: sort.value, watched, chain: view === 'crypto' ? chain.value : '', stockVolumeInShares: dataset.mode === 'snapshot', recentOnly: recent.checked || view === 'listings' });
   const stockCount = dataset.assets.filter(asset => asset.market === 'stock').length;
   const movers = selected.filter(asset => Number.isFinite(asset.change));
   const leader = movers.reduce((best, asset) => !best || asset.change > best.change ? asset : best, null);
@@ -177,7 +205,7 @@ function renderMarkets() {
     return;
   }
   const { wrapper, body } = table(['Asset', 'Venue', 'Price', 'Change', 'Volume', 'Watch'], 'asset-table');
-  const visible = selected.slice(0, 100);
+  const visible = selected.slice(0, visibleCount);
   for (const asset of visible) {
     const row = body.insertRow();
     const name = action(asset.symbol, () => showAsset(asset, name), 'asset');
@@ -218,7 +246,11 @@ function renderMarkets() {
     cell.append(watch);
   }
   results.replaceChildren(wrapper);
-  if (selected.length > visible.length) results.append(el('p', 'Showing the first 100 results. Search by symbol or name to narrow the list.', 'empty'));
+  if (selected.length > visible.length) results.append(action('Show 100 more assets', () => {
+    visibleCount += 100;
+    render();
+    results.querySelectorAll('.asset')[visible.length]?.focus();
+  }));
 }
 
 function filingRow(filing) {
@@ -229,6 +261,30 @@ function filingRow(filing) {
   const link = external('View SEC filing', filing.url, 'www.sec.gov');
   if (link) row.append(link);
   return row;
+}
+
+async function renderRadar() {
+  const target = el('div', undefined, 'filings');
+  results.replaceChildren(target);
+  setMetrics([['Source', 'SEC EDGAR'], ['Verified IPO calendar', 'Unavailable'], ['Pre-DEX coverage', 'Unavailable']]);
+  byId('result-count').textContent = 'Registration filings do not establish a trading date.';
+  target.append(el('p', 'Loading cached radar evidence…', 'empty'));
+  try {
+    const data = await api('./api/radar');
+    target.replaceChildren();
+    const term = search.value.trim().toLowerCase();
+    for (const item of data.filings.filter(filing => [filing.symbol, filing.name, filing.form].some(field =>
+      field?.toLowerCase().includes(term))).slice(0, 100)) {
+      const row = el('section', undefined, 'filing');
+      const content = el('div');
+      content.append(el('h3', item.symbol + ' · ' + item.form), el('p', item.date + ' · ' + item.status));
+      row.append(content);
+      const link = external('Read SEC filing', item.url, 'www.sec.gov');
+      if (link) row.append(link);
+      target.append(row);
+    }
+    if (!target.childElementCount) target.append(el('p', 'No matching registration evidence in the cached scan.', 'empty'));
+  } catch (error) { target.replaceChildren(el('p', error.message, 'empty')); }
 }
 
 function renderFilings() {
@@ -313,6 +369,90 @@ function renderPaper() {
   results.replaceChildren(section);
 }
 
+function renderAlerts() {
+  const alerts = read(keys.alerts, []);
+  let metCount = 0;
+  const list = el('div');
+  for (const alert of alerts) {
+    const card = el('section', undefined, 'dialog-section');
+    const asset = dataset.mode === 'snapshot' ? locate(alert.id) : null;
+    const quoted = asset?.price > 0;
+    const met = quoted && (alert.direction === 'above' ? asset.price >= alert.target : asset.price <= alert.target);
+    if (met) metCount++;
+    const condition = alert.direction === 'above' ? 'at or above ' : 'at or below ';
+    card.append(el('h3', alert.symbol + ' ' + condition + price(alert.target)),
+      el('p', quoted ? (met ? 'Target met · ' : 'Waiting · ') + price(asset.price) : 'Quote unavailable'),
+      action('Remove alert', () => {
+        if (save(keys.alerts, read(keys.alerts, []).filter(item => item.id !== alert.id))) render();
+        else byId('notice').textContent = 'Could not remove the alert.';
+      }));
+    list.append(card);
+  }
+  setMetrics([['Saved targets', alerts.length], ['Targets met', metCount]]);
+  byId('result-count').textContent = 'Targets update when you load a market snapshot.';
+  const synced = el('section', undefined, 'paper');
+  synced.append(el('h3', 'Synced targets'));
+  results.replaceChildren(alerts.length ? list : el('p', 'Open an asset from a market snapshot to save a price alert.'), synced);
+  api('./api/alerts').then(({ items }) => {
+    if (!items.length) synced.append(el('p', 'No synced targets yet.'));
+    for (const item of items) {
+      const button = action('Remove ' + item.id, async () => {
+        try {
+          await api('./api/alerts?' + new URLSearchParams({ id: item.id }), { method: 'DELETE' });
+          if (view === 'alerts') render();
+        } catch (error) { byId('notice').textContent = error.message; }
+      });
+      synced.append(el('p', item.id + ' · ' + item.direction + ' ' + price(Number(item.target))), button);
+    }
+  }).catch(error => synced.append(el('p', error.message)));
+}
+
+function alertForm(asset) {
+  const form = el('form', undefined, 'dialog-section swap-form');
+  const direction = choice('Trigger when price is', [['above', 'At or above'], ['below', 'At or below']]);
+  const label = el('label', 'Target price in USD');
+  const input = el('input');
+  input.type = 'number';
+  input.required = true;
+  input.step = 'any';
+  input.min = '0';
+  label.append(input);
+  const status = el('p');
+  status.setAttribute('role', 'status');
+  const existing = read(keys.alerts, []).find(alert => alert.id === asset.id);
+  if (existing) {
+    input.value = existing.target;
+    direction.select.value = existing.direction;
+  }
+  const sync = action('Save to account', async () => {
+    if (!form.reportValidity()) return;
+    sync.disabled = true;
+    try {
+      await api('./api/alerts', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: asset.id, direction: direction.select.value, target: Number(input.value) }) });
+      status.textContent = 'Synced alert saved. Shared scans will evaluate the target.';
+    } catch (error) { status.textContent = error.message; }
+    finally { sync.disabled = false; }
+  });
+  form.append(direction.wrapper, label, el('button', 'Save in this browser'), sync, status);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const target = Number(input.value);
+    if (!Number.isFinite(target) || target <= 0) {
+      status.textContent = 'Enter a positive target price.';
+      return;
+    }
+    const alerts = read(keys.alerts, []).filter(alert => alert.id !== asset.id);
+    if (alerts.length >= 100) {
+      status.textContent = 'Remove a saved alert before adding another.';
+      return;
+    }
+    alerts.push({ id: asset.id, symbol: asset.symbol, direction: direction.select.value, target });
+    status.textContent = save(keys.alerts, alerts) ? 'Alert saved in this browser.' : 'Could not save the alert.';
+  });
+  return form;
+}
+
 function openDialog(title, ...content) {
   const heading = el('h2', title);
   heading.id = 'dialog-title';
@@ -320,7 +460,13 @@ function openDialog(title, ...content) {
   if (!dialog.open) dialog.showModal();
 }
 
-function showAsset(asset, trigger) {
+function showAsset(asset, trigger, updateLocation = true) {
+  if (updateLocation) {
+    const url = assetLocation();
+    url.searchParams.set('asset', asset.id);
+    history.pushState(null, '', url);
+  }
+  activeAssetId = asset.id;
   assetTrigger = trigger;
   byId('asset-dialog-title').textContent = asset.symbol + ' · ' + asset.name;
   byId('asset-dialog-market').textContent = (asset.market === 'stock' ? 'Stock' : 'Crypto') +
@@ -328,8 +474,12 @@ function showAsset(asset, trigger) {
   const summary = el('dl');
   const facts = [['Venue', venue(asset)], ['Price', price(asset.price)], ['Change', change(asset.change)], ['Volume', volume(asset)]];
   if (asset.market === 'crypto') facts.push(['Pool liquidity', price(asset.liquidity)]);
+  if (!asset.quotedAt && dataset.mode === 'snapshot') facts.push(['Snapshot collected', new Date(dataset.generatedAt).toLocaleString()]);
   if (asset.quotedAt) facts.push(['Quote time', new Date(asset.quotedAt).toLocaleString()]);
   if (asset.feed) facts.push(['Quote feed', asset.feed.toUpperCase()]);
+  if (asset.venueId) facts.push(['DEX venue', asset.venueId]);
+  if (asset.createdAt) facts.push(['Pool created', new Date(asset.createdAt).toLocaleString()]);
+  if (asset.firstSeen) facts.push(['First seen in provider feed', new Date(asset.firstSeen).toLocaleString()]);
   if (asset.address) facts.push(['Token address', asset.address]);
   for (const [label, value] of facts) {
     const pair = el('div');
@@ -350,6 +500,16 @@ function showAsset(asset, trigger) {
     list.append(...riskFlags.map(flag => el('li', flag)));
     flags.append(list);
   } else flags.append(el('p', 'No configured flags match this snapshot.'));
+  if (asset.market === 'crypto') flags.append(el('p', 'Verified circulating supply and holder concentration are unavailable.'));
+  const score = el('details', undefined, 'dialog-section');
+  const measures = asset.score ?? scoreAsset(asset, evidence);
+  const showMeasure = value => value === null ? 'Insufficient data' : value + '/100';
+  score.append(el('summary', 'OndaScore · ' + showMeasure(measures.opportunity)),
+    el('p', 'Market evidence model ' + measures.version + '. Risk and confidence are independent.'));
+  for (const [label, key] of [['Momentum', 'momentum'], ['Liquidity', 'liquidity'], ['Catalyst evidence', 'catalyst'],
+    ['Long-term potential', 'longTerm'], ['Fundamentals', 'fundamentals'], ['Observed risk flags', 'risk'], ['Data confidence', 'confidence']]) {
+    score.append(el('p', label + ' · ' + showMeasure(measures[key])));
+  }
   const checks = el('section', undefined, 'dialog-section');
   checks.append(el('h3', 'Research checklist'));
   const checklist = el('ul');
@@ -357,11 +517,15 @@ function showAsset(asset, trigger) {
   checks.append(checklist);
   const brief = el('section', undefined, 'dialog-section');
   if (dataset.mode === 'snapshot') loadBrief(asset.id, brief);
+  else brief.append(el('p', 'Cached AI research is unavailable in sample mode.'));
+  const chart = el('section', undefined, 'price-chart');
+  chart.append(el('h3', 'Historical prices'));
+  if (dataset.mode === 'snapshot') loadPriceChart(asset.id, chart);
+  else chart.append(el('p', 'Historical market prices are unavailable in sample mode.'));
   const records = dataset.filings.filter(filing => filing.assetId === asset.id).slice(0, 3);
   const filings = el('section', undefined, 'dialog-section');
   if (records.length) filings.append(el('h3', 'Latest filings'), ...records.map(filingRow));
   const source = external('View pair on DEX Screener', asset.url, 'dexscreener.com');
-  if (source) flags.append(source);
   const noteLabel = el('label', 'Research note', 'dialog-section');
   const note = el('textarea');
   note.maxLength = 3000;
@@ -380,12 +544,15 @@ function showAsset(asset, trigger) {
       noteState.textContent = 'Note saved.';
     } else noteState.textContent = 'Could not save this note.';
   });
-  const paper = action('Open in paper lab', () => {
-    tradeDraft.id = asset.id;
+  const openPaper = side => {
+    tradeDraft = { id: asset.id, side };
+    const url = assetLocation();
+    url.searchParams.delete('asset');
+    history.replaceState(null, '', url);
     assetDialog.close();
     if (location.hash === '#paper') render();
     else location.hash = 'paper';
-  });
+  };
   const watchStatus = el('p');
   watchStatus.setAttribute('role', 'status');
   const watch = action('', () => {
@@ -406,18 +573,28 @@ function showAsset(asset, trigger) {
   }
   updateWatch();
   const actions = el('div', undefined, 'asset-dialog-actions');
-  actions.append(watch, paper);
+  const portfolio = el('a', 'Manage holdings', 'text-link');
+  portfolio.href = './portfolio.html?' + new URLSearchParams({ asset: asset.id });
+  actions.append(watch, action('Paper buy', () => openPaper('buy')), action('Paper sell', () => openPaper('sell')), portfolio);
+  if (asset.market === 'crypto') actions.append(action('Swap estimate', () => {
+    assetDialog.close();
+    renderSwap();
+  }));
+  if (source) actions.append(source);
 
   const navigation = el('nav', undefined, 'asset-dialog-nav');
   navigation.setAttribute('aria-label', 'Asset details');
   const sections = [
-    ['Overview', [summary, flags]],
+    ['Overview', [chart, summary, score]],
     ['Research', [checks, brief]],
+    ['Risk', [flags]],
     ['Notes', [noteLabel, saveNote, noteState]]
   ];
+  if (asset.market === 'crypto') sections.push(['Catalysts', [el('p', 'Verified crypto news and catalyst coverage is unavailable.')]]);
+  if (dataset.mode === 'snapshot') sections.push(['Price alert', [alertForm(asset)]]);
   if (asset.market === 'stock') {
     if (!records.length) filings.append(el('p', 'No recent filings in this dataset.'));
-    sections.splice(2, 0, ['Filings', [filings]]);
+    sections.splice(2, 0, ['Filings & catalysts', [filings, el('p', 'External news coverage is unavailable.')]]);
   }
   const panels = el('div');
   for (const [index, [label, contents]] of sections.entries()) {
@@ -436,7 +613,7 @@ function showAsset(asset, trigger) {
     navigation.append(button);
   }
   byId('asset-dialog-content').replaceChildren(actions, watchStatus, navigation, panels);
-  assetDialog.showModal();
+  if (!assetDialog.open) assetDialog.showModal();
 }
 
 async function api(path, options) {
@@ -449,13 +626,64 @@ async function api(path, options) {
   return data;
 }
 
+async function loadPriceChart(id, section) {
+  const state = el('p', 'Loading recorded prices…');
+  state.setAttribute('role', 'status');
+  section.append(state);
+  try {
+    const { points } = await api('./api/market/history?' + new URLSearchParams({ id }));
+    if (points.length < 2) {
+      state.textContent = 'Waiting for at least two recorded market observations.';
+      return;
+    }
+    const values = points.map(point => point.price);
+    const low = Math.min(...values);
+    const span = Math.max(...values) - low;
+    const first = Date.parse(points[0].time);
+    const duration = Date.parse(points.at(-1).time) - first;
+    const coords = points.map(point => [10 + 580 * (Date.parse(point.time) - first) / duration,
+      span ? 148 - 136 * (point.price - low) / span : 80]);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 600 160');
+    svg.setAttribute('aria-hidden', 'true');
+    const line = document.createElementNS(svg.namespaceURI, 'polyline');
+    line.setAttribute('points', coords.map(pair => pair.join(',')).join(' '));
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', 'var(--accent)');
+    line.setAttribute('stroke-width', '2');
+    const marker = document.createElementNS(svg.namespaceURI, 'circle');
+    marker.setAttribute('r', '4');
+    marker.setAttribute('fill', 'var(--violet)');
+    svg.append(line, marker);
+    const slider = el('input');
+    slider.type = 'range';
+    slider.min = '0';
+    slider.max = String(points.length - 1);
+    slider.value = slider.max;
+    slider.setAttribute('aria-label', 'Select recorded price observation');
+    const readout = el('output');
+    function update() {
+      const point = points[Number(slider.value)];
+      const [x, y] = coords[Number(slider.value)];
+      marker.setAttribute('cx', x);
+      marker.setAttribute('cy', y);
+      readout.textContent = new Date(point.time).toLocaleString() + ' · ' + price(point.price);
+      slider.setAttribute('aria-valuetext', readout.textContent);
+    }
+    slider.addEventListener('input', update);
+    update();
+    state.textContent = 'Recorded market observations over the past 30 days';
+    section.append(svg, slider, readout);
+  } catch { state.textContent = 'Historical prices are temporarily unavailable.'; }
+}
+
 async function loadBrief(id, section) {
   try {
     const data = await api('./api/research?' + new URLSearchParams({ id }));
     section.append(el('h3', 'Cached AI brief'), el('p', data.summary),
       el('p', 'Generated ' + new Date(data.generatedAt).toLocaleString()));
   } catch {
-    // The deterministic checklist is available for every asset.
+    section.append(el('p', 'No cached AI brief is available for this asset.'));
   }
 }
 
@@ -480,7 +708,7 @@ function renderSync() {
   const load = action('Check saved workspace', () => run(async () => {
     remote = await api('./api/workspace');
     revision = remote.revision;
-    status.textContent = 'Account has ' + remote.watch.length + ' saved assets and ' + remote.notes.length + ' notes.';
+    status.textContent = 'Account has ' + remote.watch.length + ' saved assets and ' + remote.notes.length + ' notes and ' + (remote.paperTrades?.length ?? 0) + ' paper fills.';
   }));
   const use = action('Use account copy in this browser', () => {
     if (!save(keys.watch, remote.watch) || !save(keys.notes, remote.notes)) {
@@ -492,21 +720,24 @@ function renderSync() {
     notes.clear();
     for (const [id, note] of remote.notes) notes.set(id, note);
     render();
-    status.textContent = 'Account copy loaded in this browser.';
+    const fillsSaved = !remote.paperTrades || save(paperTradesKey('snapshot'), remote.paperTrades);
+    if (view === 'paper') render();
+    status.textContent = fillsSaved ? 'Account copy loaded in this browser.'
+      : 'Watchlist and notes were copied. Paper fills could not be saved.';
   });
   const sync = action('Replace account copy', () => run(async () => {
     remote = await api('./api/workspace', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ revision, watch: read(keys.watch, []), notes: read(keys.notes, []) })
+      body: JSON.stringify({ revision, watch: read(keys.watch, []), notes: read(keys.notes, []), paperTrades: read(paperTradesKey('snapshot'), []) })
     });
     revision = remote.revision;
-    status.textContent = 'Browser watchlist and notes saved to your account.';
+    status.textContent = 'Browser watchlist, notes, and market-snapshot paper fills saved to your account.';
   }));
   use.disabled = true;
   sync.disabled = true;
   controls.append(load, use, sync);
-  openDialog('Sync watchlist and notes', el('p', 'Choose which copy to keep. Loading the account copy replaces local watchlist entries and notes.'), controls, status);
+  openDialog('Sync workspace', el('p', 'Choose which copy to keep. Loading the account copy replaces local watchlist entries, notes, and saved market-snapshot paper fills. Sample fills stay in this browser.'), controls, status);
 }
 
 function renderSwap() {
@@ -599,13 +830,106 @@ function updateWallet() {
   if (dialog.open && byId('dialog-title')?.textContent === 'Wallet connection') renderWallet();
 }
 
+function renderTerminal() {
+  const root = byId('terminal');
+  root.hidden = view !== 'all';
+  if (root.hidden || terminalDataset === dataset) return;
+  terminalDataset = dataset;
+  const paper = paperAccount(read(tradesKey(), []), dataset.assets);
+  const marketAssets = dataset.assets.filter(asset => asset.price > 0);
+  const marketLeaders = [...marketAssets].sort((a, b) =>
+    Math.abs(b.change ?? 0) - Math.abs(a.change ?? 0) || a.symbol.localeCompare(b.symbol)).slice(0, 6);
+  const featured = locate(terminalAssetId) ?? marketLeaders[0];
+  const assets = el('section', undefined, 'terminal-pane terminal-assets');
+  const balance = el('div', undefined, 'terminal-balance');
+  balance.append(el('p', 'Paper portfolio'), el('strong', money(paper.equity)),
+    el('p', money(paper.cash) + ' simulated cash'));
+  const shortcuts = el('nav', undefined, 'terminal-shortcuts');
+  shortcuts.setAttribute('aria-label', 'Portfolio shortcuts');
+  for (const [label, href] of [['Holdings', './portfolio.html'], ['Paper Lab', '#paper'], ['Alerts', '#alerts']]) {
+    const link = el('a', label);
+    link.href = href;
+    shortcuts.append(link);
+  }
+  assets.append(balance, shortcuts, el('h2', 'Active markets'));
+  const marketList = el('div', undefined, 'terminal-market-list');
+  const chartPane = el('section', undefined, 'terminal-pane terminal-chart');
+  const actions = el('section', undefined, 'terminal-pane terminal-actions');
+
+  function select(asset, trigger) {
+    terminalAssetId = asset.id;
+    for (const button of marketList.children) button.setAttribute('aria-pressed', String(button.dataset.id === asset.id));
+    const heading = el('div', undefined, 'terminal-quote');
+    heading.append(el('h2', asset.symbol + ' · ' + venue(asset)), el('strong', price(asset.price)),
+      el('span', change(asset.change), asset.change < 0 ? 'negative' : 'positive'));
+    const chart = el('div', undefined, 'price-chart terminal-plot');
+    if (dataset.mode === 'snapshot') loadPriceChart(asset.id, chart);
+    else chart.append(el('p', 'Historical prices appear when market observations are available.'));
+    chartPane.replaceChildren(heading, chart);
+
+    const status = el('p', dataset.mode === 'snapshot' ? 'Latest stored market snapshot' : 'Sample quotes');
+    actions.replaceChildren(el('h2', asset.symbol + ' workspace'), status,
+      action('Open research', event => showAsset(asset, event.currentTarget)),
+      action('Paper buy', () => openTerminalPaper(asset, 'buy')),
+      action('Paper sell', () => openTerminalPaper(asset, 'sell')));
+    trigger?.focus();
+  }
+  function openTerminalPaper(asset, side) {
+    tradeDraft = { id: asset.id, side };
+    location.hash = 'paper';
+  }
+  for (const asset of marketLeaders) {
+    const item = action('', event => select(asset, event.currentTarget));
+    item.dataset.id = asset.id;
+    const name = el('span');
+    name.append(el('strong', asset.symbol), el('small', asset.name));
+    const quote = el('span');
+    quote.append(el('strong', price(asset.price)), el('small', change(asset.change), asset.change < 0 ? 'negative' : 'positive'));
+    item.append(name, quote);
+    marketList.append(item);
+  }
+  assets.append(marketList);
+  if (featured) select(featured);
+  else chartPane.append(el('p', 'No priced assets in this dataset.'));
+  root.replaceChildren(assets, chartPane, actions);
+}
+
+function renderPriorities() {
+  const region = byId('priorities');
+  region.hidden = view !== 'all';
+  if (region.hidden) return;
+  const recentAsset = dataset.assets.find(asset => signals(asset).some(flag => /^(First seen|Pair under)/.test(flag)));
+  const warning = dataset.assets.find(asset => asset.shareHistory?.current > asset.shareHistory?.previous ||
+    (asset.market === 'crypto' && Number.isFinite(asset.liquidity) && asset.liquidity < 50_000));
+  const filing = dataset.filings[0];
+  const paper = paperAccount(read(tradesKey(), []), dataset.assets);
+  const cards = [
+    ['Recent discovery', recentAsset ? recentAsset.symbol + ' · ' + venue(recentAsset) : 'No recent listings or pairs in this snapshot.', '#listings', 'Browse listings'],
+    ['Market catalysts', filing ? filing.symbol + ' · ' + filing.title : 'No recent filing metadata available.', '#filings', 'Review filings'],
+    ['Risk watch', warning ? warning.symbol + ' · Research flag detected' : 'No prioritized share-count or liquidity flags.', '#watch', 'Open watchlist'],
+    ['Paper portfolio', paper.holdings.length ? money(paper.equity) + ' · ' + paper.holdings.length + ' open positions' : 'No simulated positions.', '#paper', 'Open Paper Lab']
+  ];
+  region.replaceChildren(...cards.map(([title, text, href, label], index) => {
+    const card = el('section');
+    const asset = index === 0 ? recentAsset : index === 2 ? warning : null;
+    const link = el('a', label, 'text-link');
+    link.href = href;
+    card.append(el('h2', title), el('p', text),
+      asset ? action('Research ' + asset.symbol, event => showAsset(asset, event.currentTarget)) : link);
+    return card;
+  }));
+}
+
 function render() {
   const [title, description, resultsTitle] = views[view];
+  renderTerminal();
+  renderPriorities();
   byId('page-title').textContent = title;
   byId('page-description').textContent = description;
   byId('results-title').textContent = resultsTitle;
-  search.closest('label').hidden = view === 'paper';
-  byId('sort-label').hidden = view === 'paper' || view === 'filings';
+  search.closest('label').hidden = ['paper', 'alerts'].includes(view);
+  byId('sort-label').hidden = ['paper', 'filings', 'alerts', 'radar'].includes(view);
+  byId('chain-label').hidden = view !== 'crypto';
   byId('recent-label').hidden = !['all', 'stock', 'crypto'].includes(view);
   for (const anchor of document.querySelectorAll('nav a')) {
     if (anchor.hash === '#' + view) anchor.setAttribute('aria-current', 'page');
@@ -613,6 +937,8 @@ function render() {
   }
   if (view === 'paper') renderPaper();
   else if (view === 'filings') renderFilings();
+  else if (view === 'radar') renderRadar();
+  else if (view === 'alerts') renderAlerts();
   else renderMarkets();
   byId('data-state').textContent = dataset.mode === 'snapshot'
     ? 'Snapshot · ' + new Date(dataset.generatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
@@ -626,10 +952,13 @@ function render() {
 function route() {
   const key = location.hash.slice(1);
   view = Object.hasOwn(views, key) ? key : 'all';
+  if (view === 'all') terminalDataset = null;
+  visibleCount = 100;
+  chain.value = '';
   search.value = '';
   recent.checked = false;
   tradeError = '';
-  sort.value = view === 'crypto' ? 'newest' : view === 'all' ? 'symbol' : 'volume';
+  sort.value = ['crypto', 'listings'].includes(view) ? 'newest' : view === 'all' ? 'symbol' : 'volume';
   render();
   animateView();
 }
@@ -640,7 +969,10 @@ async function loadSnapshot() {
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return;
     const payload = await response.json();
     if (payload.mode !== 'snapshot' || !Number.isFinite(Date.parse(payload.generatedAt)) || !Array.isArray(payload.assets) || !payload.assets.length || !Array.isArray(payload.filings)) return;
+    const wasSample = dataset.mode === 'sample';
     dataset = payload;
+    if (wasSample && assetDialog.open && locate(activeAssetId)) showAsset(locate(activeAssetId), assetTrigger, false);
+    syncAssetLocation();
     tradeDraft = {};
     render();
   } catch {
@@ -652,10 +984,66 @@ if (new URLSearchParams(location.search).has('embedded')) document.querySelector
 byId('workspace-sync').addEventListener('click', renderSync);
 byId('swap').addEventListener('click', renderSwap);
 byId('wallet').addEventListener('click', renderWallet);
-window.addEventListener('hashchange', route);
-search.addEventListener('input', render);
-sort.addEventListener('change', render);
-recent.addEventListener('change', render);
+window.addEventListener('hashchange', () => { route(); syncAssetLocation(); });
+window.addEventListener('popstate', syncAssetLocation);
+byId('sidebar-toggle').addEventListener('click', event => {
+  const shell = document.querySelector('.shell');
+  const collapsed = shell.dataset.sidebar !== 'collapsed';
+  shell.dataset.sidebar = collapsed ? 'collapsed' : 'expanded';
+  event.currentTarget.setAttribute('aria-expanded', String(!collapsed));
+  event.currentTarget.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+});
+byId('global-search').addEventListener('submit', event => {
+  event.preventDefault();
+  const query = byId('global-query').value.trim();
+  if (!query) return;
+  history.pushState(null, '', '#all');
+  route();
+  search.value = query;
+  render();
+  search.focus();
+});
+byId('notifications').addEventListener('click', () => {
+  const notices = el('div', undefined, 'notification-list');
+  for (const alert of read(keys.alerts, [])) {
+    const asset = dataset.mode === 'snapshot' ? locate(alert.id) : null;
+    if (asset?.price > 0 && (alert.direction === 'above' ? asset.price >= alert.target : asset.price <= alert.target)) {
+      notices.append(el('p', alert.symbol + ' reached ' + price(alert.target) + ' · Snapshot ' + price(asset.price)));
+    }
+  }
+  if (!notices.childElementCount) notices.append(el('p', 'No saved targets met in the current market snapshot.'));
+  const alerts = el('a', 'Manage alerts', 'text-link');
+  alerts.href = '#alerts';
+  alerts.addEventListener('click', () => dialog.close());
+  const accountNotices = el('section', undefined, 'notification-list');
+  accountNotices.append(el('h3', 'Synced history'));
+  openDialog('Notifications', notices, accountNotices, alerts);
+  api('./api/notifications').then(({ items }) => {
+    if (!items.length) accountNotices.append(el('p', 'No synced notifications yet.'));
+    for (const item of items) {
+      const message = el('p', item.asset_id + ' · ' + price(item.observed_price) + ' · ' + new Date(item.created_at).toLocaleString());
+      accountNotices.append(message);
+      if (!item.read_at) {
+        const mark = action('Mark read', async () => {
+          try {
+            await api('./api/notifications?' + new URLSearchParams({ id: item.id }), { method: 'PUT' });
+            mark.textContent = 'Read';
+            mark.disabled = true;
+          } catch (error) { message.textContent = error.message; }
+        });
+        accountNotices.append(mark);
+      }
+    }
+  }).catch(error => accountNotices.append(el('p', error.message)));
+});
+function updateMarketFilters() {
+  visibleCount = 100;
+  render();
+}
+search.addEventListener('input', updateMarketFilters);
+sort.addEventListener('change', updateMarketFilters);
+chain.addEventListener('change', updateMarketFilters);
+recent.addEventListener('change', updateMarketFilters);
 window.addEventListener('storage', event => {
   if (event.key === keys.watch) {
     watched.clear();
@@ -673,4 +1061,5 @@ window.addEventListener('storage', event => {
   }
 });
 route();
+syncAssetLocation();
 loadSnapshot();

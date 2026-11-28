@@ -14,7 +14,7 @@ Use Node 24 and a PostgreSQL database. Install dependencies with `npm ci`. Confi
 | `SEC_USER_AGENT` | Organization and contact email for EDGAR requests |
 | `PORT`, `BIND_ADDRESS` | HTTP listener. Defaults to `127.0.0.1:3000` |
 
-Run `npm run scan -- full` to initialize the schema and write the first snapshot. Run `npm run scan -- intraday` for the follow-up refresh. Start the UI with `npm start`. Put it behind an HTTPS reverse proxy and use a staging hostname for validation before switching traffic.
+Run `npm run scan -- full` to initialize the schema and write the first snapshot. Run `npm run scan -- intraday` for the follow-up refresh. Run `npm run build` before running the scans or starting the UI with `npm start`. Put it behind an HTTPS reverse proxy and use a staging hostname for validation before switching traffic.
 
 Use one shared scheduler for the application. Set its timezone to UTC and provide the environment variables to both jobs. Example cron entries for an installation in `/srv/ondapulse` with Node/npm in PATH:
 
@@ -31,13 +31,13 @@ Provider references: [Alpaca assets](https://docs.alpaca.markets/us/reference/ge
 
 Paper trades use snapshot prices and local browser storage. Sample and provider-data paper accounts are independent. The wallet connection requests a public EVM address from an injected provider and stores it in page memory.
 
-Production launch still requires provider credentials and feed coverage validation, PostgreSQL hosting and scheduled runs, staging verification, and access to the existing host and DNS for the domain cutover. AI research and its shared spend cap, automated dilution analysis, embedded wallet onboarding, swap execution, and cross-device storage remain future work.
+Production launch still requires provider credentials and feed coverage validation, PostgreSQL hosting and scheduled runs, staging verification, and access to the existing host and DNS for the domain cutover. See [development status](DEVELOPMENT_STATUS.md) for the current integration and validation gaps.
 
 ## Research, account sync, and swap estimates
 
 Run `npm run research` after a full scan. Set `OPENAI_API_KEY` and `AI_MONTHLY_BUDGET_USD` to enable the background job. It processes up to 10 changed briefs per run, reserves $0.01 per attempted request against the UTC monthly application budget, and keeps reservations for failed or ambiguous requests. Use a dedicated OpenAI project and verify current provider pricing and usage before launch. The read API serves cached briefs. The browser always has an evidence checklist and does not call OpenAI.
 
-For multi-device watchlist and note sync, place the Node service behind an authentication gateway that verifies your identity provider's sessions. Have the gateway strip incoming `X-OndaPulse-User` and `X-OndaPulse-Proxy-Secret` headers, then inject a stable issuer-scoped subject and a shared random secret of at least 32 characters into authenticated requests to the private origin. Set the same secret as `WORKSPACE_PROXY_SECRET` on the Node service. Keep the origin on loopback or a private network reachable only by that gateway. Account writes require JSON and a matching revision. Paper portfolios stay local.
+Google-authenticated accounts can sync watchlists, notes, and market-snapshot paper fills. For installations using an external identity gateway, place the Node service behind an authentication gateway that verifies your identity provider's sessions. Have the gateway strip incoming `X-OndaPulse-User` and `X-OndaPulse-Proxy-Secret` headers, then inject a stable issuer-scoped subject and a shared random secret of at least 32 characters into authenticated requests to the private origin. Set the same secret as `WORKSPACE_PROXY_SECRET` on the Node service. Keep the origin on loopback or a private network reachable only by that gateway. Account writes require JSON and a matching revision. Sample paper fills stay local.
 
 Set `ZEROX_API_KEY` for authenticated indicative EVM prices. Estimates use token contract addresses and base units, with per-account and global daily limits. Embedded wallet onboarding, Solana estimates, transaction assembly, approvals, and swap execution remain pending.
 
@@ -46,7 +46,7 @@ Set `ZEROX_API_KEY` for authenticated indicative EVM prices. Estimates use token
 | `/api/health` | GET | Service and database availability |
 | `/api/market` | GET | Cached PostgreSQL market snapshot |
 | `/api/research?id=...` | GET | Cached research brief |
-| `/api/workspace` | GET, PUT | Verified account through the gateway |
+| `/api/workspace` | GET, PUT | Verified Google or gateway account |
 | `/api/swap/price` | GET | Verified account and 0x server credentials |
 
 The EDGAR scanner also reads reported common shares outstanding when available from Company Facts. It displays two dated observations and flags an increase as a research lead. Splits and other corporate actions may affect the comparison. Data coverage varies by issuer.
@@ -57,7 +57,7 @@ See [the EC2 deployment guide](deploy/ec2/README.md) for the release installer, 
 
 ## Wallet access
 
-Open Wallet → Open email wallet and swaps. To enable email sign-in, set MAGIC_PUBLISHABLE_KEY in the service environment and allow your HTTPS origin in the Magic dashboard. Email wallet authentication and workspace account sync use separate sessions. The swap panel opens thirdweb on demand and uses its own wallet selection and transaction approval.
+Open Wallet → Open email wallet and swaps. To enable email sign-in, set MAGIC_PUBLISHABLE_KEY in the service environment and allow your HTTPS origin in the Magic dashboard. Email wallet authentication and workspace account sync use separate sessions. The wallet page links to indicative swap estimates in the market workspace.
 
 ## Site structure
 

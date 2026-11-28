@@ -1,0 +1,9 @@
+# Launch checklist
+
+1. Review and merge the tested PR. Build with npm ci and npm run build, then package the selected commit using deploy/ec2/package.sh.
+2. Verify EC2 capacity, isolated PostgreSQL ownership, database backup restore, HTTPS staging, loopback port 3197, and the existing LevelUp Pro backup and virtual-host configuration.
+3. Fill /etc/ondapulse/ondapulse.env using ENVIRONMENT_VARIABLES.md. Install on staging with sudo bash deploy/ec2/deploy.sh. The installer applies server/schema.sql via the OndaPulse migration job.
+4. Run an authenticated browser session and check full and intraday scanner runs plus optional tracked-crypto coverage. Enable the crypto timer only after its staging check and provider allowance approval. Run deploy/ec2/verify.mjs against staging.
+5. Verify desktop, mobile, accessibility, market licensing, costs, privacy docs, and isolated reset/rollback. Record the prior OndaPulse release SHA. Rehearse deploy/ec2/rollback.sh on staging.
+6. Stage the candidate Nginx mapping for www.sheethole.net while saving the existing LevelUp Pro mapping. Validate Nginx. Wait for explicit cutover approval before installing the new mapping or reloading production.
+7. On domain rollback, restore the archived LevelUp Pro mapping and validate before proxy reload. On OndaPulse software rollback, run the rollback helper with the previous installed SHA. Restore backups through the isolated OndaPulse database procedure only when data recovery is needed.

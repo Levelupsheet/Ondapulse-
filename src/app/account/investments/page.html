@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Investment history | OndaPulse</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./wallet.css"><script type="module" src="./investments.js"></script></head>
+<body><main class="wallet-center"><a href="./account.html">← Account</a><h1>Investment history</h1>
+<p>Record transactions you made elsewhere. This ledger is separate from manually entered holdings and Paper Lab.</p>
+<p id="status" role="status">Loading history…</p>
+<section id="editor" hidden><h2>Record a transaction</h2>
+<form id="entry" class="swap-form">
+<label>Asset ID <input name="id" placeholder="stock:AAPL" maxlength="150" required></label>
+<label>Type <select name="side"><option value="buy">Purchase</option><option value="sell">Sale</option><option value="dividend">Dividend</option></select></label>
+<label>Date <input type="date" name="date" required></label>
+<label>Quantity <input name="quantity" inputmode="decimal" required></label>
+<label>Gross amount in USD <input name="amount" inputmode="decimal" required></label>
+<label>Fees in USD <input name="fee" inputmode="decimal" value="0" required></label>
+<button id="save-entry">Record transaction</button><button type="button" id="cancel-edit" hidden>Cancel correction</button></form></section>
+<section><h2>Open investments</h2><div id="positions"></div></section>
+<section><h2>Transaction history</h2><p>If held uses cached market prices and excludes future fees and distributions.</p><div id="records"></div></section>
+</main></body></html>

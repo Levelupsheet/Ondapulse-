@@ -15,7 +15,29 @@ export function validateWorkspace(value) {
   if (!Array.isArray(value.watch) || value.watch.length > 250 || value.watch.some(id => !assetId(id))) return null;
   if (!Array.isArray(value.notes) || value.notes.length > 100 || value.notes.some(entry =>
     !Array.isArray(entry) || entry.length !== 2 || !assetId(entry[0]) || typeof entry[1] !== 'string' || entry[1].length > 3000)) return null;
-  return { revision: value.revision, payload: { watch: [...new Set(value.watch)], notes: [...new Map(value.notes)] } };
+  const payload = { watch: [...new Set(value.watch)], notes: [...new Map(value.notes)] };
+  if (value.paperTrades !== undefined) {
+    if (!Array.isArray(value.paperTrades) || value.paperTrades.length > 1500) return null;
+    const positions = new Map();
+    let cash = 1_000_000;
+    payload.paperTrades = [];
+    for (const item of value.paperTrades) {
+      if (!item) return null;
+      const { id, symbol, side, units, cents, price, date } = item;
+      if (!assetId(id) || typeof symbol !== 'string' || !symbol.length || symbol.length > 64 ||
+          !['buy', 'sell'].includes(side) || !Number.isSafeInteger(units) || units <= 0 ||
+          !Number.isSafeInteger(cents) || cents <= 0 || !Number.isFinite(price) || price <= 0 ||
+          cents !== Math.round(price * units / 10_000 * 100) || typeof date !== 'string' ||
+          date.length > 30 || !Number.isFinite(Date.parse(date))) return null;
+      const delta = side === 'buy' ? 1 : -1;
+      const position = (positions.get(id) ?? 0) + delta * units;
+      cash -= delta * cents;
+      if (position < 0 || cash < 0 || !Number.isSafeInteger(position) || !Number.isSafeInteger(cash)) return null;
+      positions.set(id, position);
+      payload.paperTrades.push({ id, symbol, side, units, cents, price, date });
+    }
+  }
+  return { revision: value.revision, payload };
 }
 
 export async function readWorkspace(pool, subject) {
@@ -25,7 +47,7 @@ export async function readWorkspace(pool, subject) {
 
 export async function writeWorkspace(pool, subject, { revision, payload }) {
   const result = revision === 0
-    ? await pool.query('INSERT INTO user_workspaces(subject,payload) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING revision', [subject, JSON.stringify(payload)])
-    : await pool.query('UPDATE user_workspaces SET payload=$2,revision=revision+1 WHERE subject=$1 AND revision=$3 RETURNING revision', [subject, JSON.stringify(payload), revision]);
-  return result.rowCount ? { revision: result.rows[0].revision, ...payload } : null;
+    ? await pool.query('INSERT INTO user_workspaces(subject,payload) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING revision,payload', [subject, JSON.stringify(payload)])
+    : await pool.query('UPDATE user_workspaces SET payload=payload || $2::jsonb,revision=revision+1 WHERE subject=$1 AND revision=$3 RETURNING revision,payload', [subject, JSON.stringify(payload), revision]);
+  return result.rowCount ? { revision: result.rows[0].revision, ...result.rows[0].payload } : null;
 }
