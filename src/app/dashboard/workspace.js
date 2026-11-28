@@ -389,7 +389,21 @@ function renderAlerts() {
   }
   setMetrics([['Saved targets', alerts.length], ['Targets met', metCount]]);
   byId('result-count').textContent = 'Targets update when you load a market snapshot.';
-  results.replaceChildren(alerts.length ? list : el('p', 'Open an asset from a market snapshot to save a price alert.'));
+  const synced = el('section', undefined, 'paper');
+  synced.append(el('h3', 'Synced targets'));
+  results.replaceChildren(alerts.length ? list : el('p', 'Open an asset from a market snapshot to save a price alert.'), synced);
+  api('./api/alerts').then(({ items }) => {
+    if (!items.length) synced.append(el('p', 'No synced targets yet.'));
+    for (const item of items) {
+      const button = action('Remove ' + item.id, async () => {
+        try {
+          await api('./api/alerts?' + new URLSearchParams({ id: item.id }), { method: 'DELETE' });
+          if (view === 'alerts') render();
+        } catch (error) { byId('notice').textContent = error.message; }
+      });
+      synced.append(el('p', item.id + ' · ' + item.direction + ' ' + price(Number(item.target))), button);
+    }
+  }).catch(error => synced.append(el('p', error.message)));
 }
 
 function alertForm(asset) {
@@ -409,7 +423,17 @@ function alertForm(asset) {
     input.value = existing.target;
     direction.select.value = existing.direction;
   }
-  form.append(direction.wrapper, label, el('button', 'Save price alert'), status);
+  const sync = action('Save to account', async () => {
+    if (!form.reportValidity()) return;
+    sync.disabled = true;
+    try {
+      await api('./api/alerts', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: asset.id, direction: direction.select.value, target: Number(input.value) }) });
+      status.textContent = 'Synced alert saved. Shared scans will evaluate the target.';
+    } catch (error) { status.textContent = error.message; }
+    finally { sync.disabled = false; }
+  });
+  form.append(direction.wrapper, label, el('button', 'Save in this browser'), sync, status);
   form.addEventListener('submit', event => {
     event.preventDefault();
     const target = Number(input.value);
@@ -990,7 +1014,26 @@ byId('notifications').addEventListener('click', () => {
   const alerts = el('a', 'Manage alerts', 'text-link');
   alerts.href = '#alerts';
   alerts.addEventListener('click', () => dialog.close());
-  openDialog('Notifications', notices, alerts);
+  const accountNotices = el('section', undefined, 'notification-list');
+  accountNotices.append(el('h3', 'Synced history'));
+  openDialog('Notifications', notices, accountNotices, alerts);
+  api('./api/notifications').then(({ items }) => {
+    if (!items.length) accountNotices.append(el('p', 'No synced notifications yet.'));
+    for (const item of items) {
+      const message = el('p', item.asset_id + ' · ' + price(item.observed_price) + ' · ' + new Date(item.created_at).toLocaleString());
+      accountNotices.append(message);
+      if (!item.read_at) {
+        const mark = action('Mark read', async () => {
+          try {
+            await api('./api/notifications?' + new URLSearchParams({ id: item.id }), { method: 'PUT' });
+            mark.textContent = 'Read';
+            mark.disabled = true;
+          } catch (error) { message.textContent = error.message; }
+        });
+        accountNotices.append(mark);
+      }
+    }
+  }).catch(error => accountNotices.append(el('p', error.message)));
 });
 function updateMarketFilters() {
   visibleCount = 100;

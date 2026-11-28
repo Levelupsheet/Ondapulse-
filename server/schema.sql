@@ -100,3 +100,26 @@ CREATE TABLE IF NOT EXISTS stock_catalog_events (
   after_value text,
   PRIMARY KEY (provider_id, observed_at, kind)
 );
+
+CREATE TABLE IF NOT EXISTS account_price_alerts (
+  subject text NOT NULL,
+  asset_id text NOT NULL,
+  direction text NOT NULL CHECK (direction IN ('above','below')),
+  target numeric NOT NULL CHECK (target > 0),
+  was_met boolean NOT NULL DEFAULT false,
+  last_notified_at timestamptz,
+  PRIMARY KEY (subject,asset_id)
+);
+CREATE INDEX IF NOT EXISTS account_price_alerts_asset ON account_price_alerts(asset_id);
+
+CREATE TABLE IF NOT EXISTS account_notifications (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  subject text NOT NULL,
+  asset_id text NOT NULL,
+  direction text NOT NULL,
+  target numeric NOT NULL,
+  observed_price double precision NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  read_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS account_notifications_subject ON account_notifications(subject,id DESC);

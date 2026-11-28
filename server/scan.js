@@ -2,6 +2,7 @@ import pg from 'pg';
 import { readFile } from 'node:fs/promises';
 import { discoverCrypto, discoverFilings, refreshCrypto, quoteStocks, stockUniverse } from './providers.js';
 
+import { evaluatePriceAlerts } from './alerts.js';
 import { updateStockCatalog } from './catalog.js';
 
 const kind = process.argv[2];
@@ -83,6 +84,7 @@ async function scan() {
      SELECT id, COALESCE(quoted_at, now()), price
      FROM jsonb_to_recordset($1::jsonb) AS record(id text, price double precision, quoted_at timestamptz)
      ON CONFLICT DO NOTHING`, [JSON.stringify(observed)]);
+  await evaluatePriceAlerts(client, observed.filter(quote => !quote.quoted_at || Date.parse(quote.quoted_at) >= Date.now() - 8 * 3_600_000));
   if (kind === 'full') await client.query("DELETE FROM market_price_observations WHERE observed_at < now() - interval '30 days'");
   console.info(kind + ' market snapshot saved.');
 }

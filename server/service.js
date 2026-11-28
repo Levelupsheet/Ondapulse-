@@ -4,6 +4,7 @@ import pg from 'pg';
 import { assetId, getSubject, validateWorkspace, readWorkspace, writeWorkspace } from './workspace.js';
 import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
 
+import { saveAlert } from './alerts.js';
 import { radarEvents } from './radar.js';
 import { readPortfolio, writePortfolio } from './portfolio.js';
 import { googleAuth } from './google.js';
@@ -74,7 +75,8 @@ const service = createServer(async (request, response) => {
     const path = url.pathname;
     const method = request.method;
     const portfolioPath = ['/api/portfolio', '/api/portfolio/import'].includes(path);
-    const protectedPath = portfolioPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
+    const alertsPath = ['/api/alerts', '/api/notifications'].includes(path);
+    const protectedPath = portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
     const googleSubject = protectedPath ? await google?.subject(request) : null;
     const subject = googleSubject ?? getSubject(request, process.env.WORKSPACE_PROXY_SECRET);
     if (path === '/api/auth/session' && method === 'GET') return json(response, 200, { googleEnabled: Boolean(google), signedIn: Boolean(subject), googleSession: Boolean(googleSubject) });
@@ -85,6 +87,33 @@ const service = createServer(async (request, response) => {
     if (path.startsWith('/api/auth/')) {
       if (!google) return json(response, 503, { error: 'Google sign-in is unavailable.' });
       return await google.handle(request, response, url);
+    }
+    if (alertsPath) {
+      if (!pool) return json(response, 503, { error: 'Notification storage is unavailable.' });
+      if (!subject) return json(response, 401, { error: 'Sign in to access synced alerts.' });
+      const alerts = path === '/api/alerts';
+      if (method === 'GET') {
+        const result = await pool.query(alerts
+          ? 'SELECT asset_id AS id,direction,target FROM account_price_alerts WHERE subject=$1 ORDER BY asset_id'
+          : 'SELECT id,asset_id,direction,target,observed_price,created_at,read_at FROM account_notifications WHERE subject=$1 ORDER BY id DESC LIMIT 100', [subject]);
+        return json(response, 200, { items: result.rows });
+      }
+      if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') return json(response, 403, { error: 'A same-origin request is required.' });
+      if (alerts && method === 'DELETE' && assetId(url.searchParams.get('id'))) {
+        await pool.query('DELETE FROM account_price_alerts WHERE subject=$1 AND asset_id=$2', [subject,url.searchParams.get('id')]);
+        return json(response, 200, { ok: true });
+      }
+      if (!alerts && method === 'PUT' && /^\d{1,18}$/.test(url.searchParams.get('id') ?? '')) {
+        await pool.query('UPDATE account_notifications SET read_at=COALESCE(read_at,now()) WHERE subject=$1 AND id=$2', [subject,url.searchParams.get('id')]);
+        return json(response, 200, { ok: true });
+      }
+      if (alerts && method === 'PUT') {
+        if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) return json(response, 415, { error: 'Send JSON.' });
+        const status = await saveAlert(pool, subject, await readBody(request));
+        return json(response, status, status === 200 ? { ok: true }
+          : { error: status === 409 ? 'Your synced alert limit is reached.' : 'Invalid price alert.' });
+      }
+      return json(response, 405, { error: 'Method not allowed.' });
     }
     if (portfolioPath) {
       if (!pool) return json(response, 503, { error: 'Portfolio storage is unavailable.' });
