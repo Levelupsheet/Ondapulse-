@@ -57,3 +57,5 @@ Signed-in users can download the PostgreSQL account data from Account. The JSON 
 Audited investment corrections now record the prior entry, reject stale revisions, and rerun FIFO before committing. Corrections that would invalidate a later sale roll back. The account export includes correction history.
 
 Checkpoint 13 now has a public Investing Academy with six searchable lessons, quizzes and browser-local progress. Expanded content, synced progress, onboarding and the help center remain open.
+
+The public help center includes searchable workflow guidance and direct links to the existing routes. Account now links to a membership comparison with proposed prices and current entitlement limits. Checkout, feedback intake and automated brokerage connections remain pending.
