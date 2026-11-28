@@ -65,3 +65,7 @@ Manual investment transfers now record incoming basis and remove FIFO basis for 
 ### Checkpoints 12 and 13
 
 Paper Lab now shows simulated realized and unrealized results, return, sell-fill win rate, average gains and losses, and profit factor. Historical strategy backtests and benchmark comparisons remain open. Signed-in users can sync Academy completions across devices or explicitly add their browser progress to their account. The account data download includes Academy progress. Onboarding and expanded curriculum remain open.
+
+### Checkpoints 14–16
+
+The admin status endpoint and read-only Operations page expose scan outcomes, source status, market coverage, active membership count and the AI reservation total. Admin access uses a database allowlist and returns aggregate operational data only. The service sends same-origin framing and a restrictive permissions policy. The EC2 preflight script reports host resource and service information before installation. Live staging, browser acceptance and the cutover remain outstanding.

@@ -76,3 +76,9 @@ For staging installations previously under /opt/ondapulse, record the old releas
 - [0x AllowanceHolder](https://docs.0x.org/docs/introduction/quickstart/swap-tokens-with-0x-swap-api) is the candidate for Ethereum and Base execution, with approval targets distinct from the transaction destination. Jupiter is the candidate for Solana. Both need quote-expiry, fee, slippage, balance, signing and route validation before enabling execution.
 - [Stripe subscriptions](https://docs.stripe.com/api/subscriptions) can feed the local expiring membership table through signature-verified, idempotent webhooks. Checkout, cancellation and webhook processing are pending, and the OndaPulse app currently does not bill users.
 - [SnapTrade daily sync](https://docs.snaptrade.com/docs/syncing) is the candidate for read-only brokerage connections on Connect. Account consent, connection revocation, duplicate transaction handling and commercial terms need review before activation.
+
+### Operations and host review
+
+Run `bash deploy/ec2/preflight.sh` on EC2 to report CPU, memory, filesystem capacity, port 3197 listeners and scanner timers. Review the output with the existing service load. Make a verified backup of both LevelUp Pro and the isolated OndaPulse database before staging changes. Use the existing rollback procedure and retain a copy of the current Nginx virtual host.
+
+Operations is read-only at /admin.html. A database operator can grant a verified OndaPulse account access by inserting its exact authenticated subject into account_admins. Delete the corresponding row to revoke access. Leave this table empty until the intended administrator's subject has been verified.

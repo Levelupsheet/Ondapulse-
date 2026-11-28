@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 
 const base = new URL(process.argv[2] ?? 'http://127.0.0.1:3197');
+const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname);
+assert(loopback || base.protocol === 'https:', 'Remote staging verification requires HTTPS');
 const allowGuest = process.argv.includes('--allow-guest');
 const get = path => fetch(new URL(path, base), { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
 const required = async path => {
@@ -21,7 +23,10 @@ assert(snapshot.assets.some(asset => asset.market === 'stock' && asset.price > 0
 assert(snapshot.assets.some(asset => asset.market === 'crypto' && asset.price > 0), 'Priced crypto data required');
 assert(Date.parse(snapshot.generatedAt) > Date.now() - 8 * 3_600_000, 'Stale full scan');
 assert(Date.parse(snapshot.intradayAt) > Date.now() - 35 * 60_000, 'Stale intraday scan');
-assert.equal((await get('/api/workspace')).status, 401, 'Workspace authentication');
+for (const path of ['/api/workspace', '/api/account/export', '/api/portfolio', '/api/investments',
+  '/api/alerts', '/api/notifications', '/api/academy/progress', '/api/admin/status']) {
+  assert.equal((await get(path)).status, 401, path + ' authentication');
+}
 if (!allowGuest) {
   assert.equal((await (await required('/api/auth/session')).json()).googleEnabled, true, 'Google configuration');
   for (const path of ['/dashboard', '/dashboard.html', '/account/history', '/history.html']) {

@@ -18,3 +18,5 @@ Academy page and script passed local HTTP smoke checks. Quiz visual interaction 
 Manual transfer tests cover inbound basis, outbound FIFO removal, prevention of unsupported proceeds, and insufficient quantities.
 
 Academy PostgreSQL tests cover anonymous access, lesson validation, concurrent idempotent writes, account isolation and export. Paper performance unit coverage includes partial sales, gains and losses, profit factor and missing quotes.
+
+Checkpoint 14 integration verified that Operations denies unauthenticated and unauthorized subjects, only exposes aggregate data to a granted role, rejects mutation, and immediately checks revocation on a new request. The staged verifier now checks authentication for all account data endpoints listed in the script and requires HTTPS for remote hosts.

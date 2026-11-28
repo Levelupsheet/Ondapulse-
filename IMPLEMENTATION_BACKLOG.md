@@ -15,6 +15,6 @@ Resume on main. PR #1 was merged. Build with npm ci and npm run build. Apply the
 | 11 Monetization | Partial, credentials required | Add sandbox Stripe checkout, signed idempotent event ingestion and reconciliation with expiring entitlements. Add billing portal and configurable feature limits. Existing CSV/alert permissions use verified server entitlements. |
 | 12 Performance | Partial | Add configurable simulation accounts, order constraints, benchmark series and reproducible point-in-time backtests. Paper Lab includes simulated fill performance metrics. |
 | 13 Education | Partial | Public Academy has six searchable lessons, quizzes and local progress. Add the expanded curriculum, optional onboarding, glossary and feedback intake. |
-| 14 Admin | Partial | Add privileged roles, audit trail, user and provider health controls, AI usage/cost summaries, job review and rate-limited enqueue operations. |
+| 14 Admin | Partial | Add audit trail, user and provider health controls, AI usage/cost summaries, job review and rate-limited enqueue operations. |
 | 15 QA | Partial | Build, database and fixture tests pass. Add visual and accessibility E2E, dependency and licensing reviews, account deletion, retention and legal review of drafts. |
-| 16 Deployment | Partial, environment access required | Complete capacity and isolation checks, staging, backup restore and rollback rehearsal. Obtain explicit approval before any domain cutover. |
+| 16 Deployment | Partial, environment access required | Complete host preflight review and isolation checks, staging, backup restore and rollback rehearsal. Obtain explicit approval before any domain cutover. |

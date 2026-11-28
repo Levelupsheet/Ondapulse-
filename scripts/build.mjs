@@ -16,6 +16,8 @@ const files = {
   'academy.html': 'app/academy/page.html',
   'lessons.js': 'app/academy/lessons.js',
   'academy.js': 'app/academy/academy.js',
+  'admin.html': 'app/admin/page.html',
+  'admin.js': 'app/admin/admin.js',
   'account.html': 'app/account/page.html',
   'portfolio.html': 'app/account/portfolio/page.html',
   'portfolio.js': 'app/account/portfolio/portfolio.js',

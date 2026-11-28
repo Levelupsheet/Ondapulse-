@@ -160,3 +160,8 @@ CREATE TABLE IF NOT EXISTS academy_progress (
   completed_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(subject,lesson_id)
 );
+
+CREATE TABLE IF NOT EXISTS account_admins (
+  subject text PRIMARY KEY,
+  granted_at timestamptz NOT NULL DEFAULT now()
+);
