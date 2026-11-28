@@ -13,6 +13,8 @@ const files = {
   'account.html': 'app/account/page.html',
   'portfolio.html': 'app/account/portfolio/page.html',
   'portfolio.js': 'app/account/portfolio/portfolio.js',
+  'investments.html': 'app/account/investments/page.html',
+  'investments.js': 'app/account/investments/investments.js',
   'history.html': 'app/account/history/page.html',
   'history.js': 'app/account/history/history.js',
   'account.js': 'app/account/account.js',

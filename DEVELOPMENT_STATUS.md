@@ -45,3 +45,7 @@ The existing dashboard now uses collapsible desktop navigation, a touch-scrollab
 ## Checkpoints 3–16 continuation
 
 PR #1 is the integration branch. The shared engine now has an opt-in five-minute tracked-crypto timer, an Alpaca identity catalog with observed symbol/exchange/feed changes, quote spreads and DEX valuation metadata where supplied. OndaRadar serves cached SEC registration evidence with explicit unverified listing status. Versioned OndaScore records evidence-based dimensions for 90 days. Missing fundamentals, long-term evidence and verified listing dates remain unavailable. In-app price alerts are now persisted per account and evaluated inside the scan transaction with crossing deduplication and a one-hour cooldown. See the [remaining backlog](IMPLEMENTATION_BACKLOG.md), [test results](TEST_RESULTS.md) and [launch checklist](LAUNCH_CHECKLIST.md).
+
+### Investment transactions
+
+Accounts can record purchases, partial sales, dividends and fees in the PostgreSQL investment ledger and view open lots, realized results and cached if-held comparisons. Oversells roll back and duplicate retries are idempotent. Transactions do not modify imported or manually entered holdings. Corrections, broker imports, transfers, corporate actions and historical comparison charts remain open.

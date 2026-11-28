@@ -6,3 +6,5 @@
 - Live OAuth, external data coverage, billing, wallet, browser acceptance and EC2 procedures remain separate staging checks. The available Chromium launcher cannot locate its executable.
 
 OndaScore unit tests run with node --test and cover missing inputs and independence of risk from opportunity.
+
+Investment unit tests cover FIFO allocation, partial sales, fee treatment, malformed dates, precision, oversells and absent quotes. PostgreSQL integration covers unauthorized access, concurrent duplicate retries, rollback of an oversell, realized and hypothetical comparison, and cross-account isolation.

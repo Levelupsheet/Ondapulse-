@@ -132,3 +132,13 @@ CREATE TABLE IF NOT EXISTS asset_score_history (
   PRIMARY KEY (asset_id,observed_at,scan_kind)
 );
 CREATE INDEX IF NOT EXISTS asset_score_history_time ON asset_score_history(observed_at);
+
+CREATE TABLE IF NOT EXISTS investment_transactions (
+  subject text NOT NULL,
+  request_id uuid NOT NULL,
+  entry jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (subject,request_id)
+);
+CREATE INDEX IF NOT EXISTS investment_transactions_subject_date
+  ON investment_transactions(subject,(entry->>'date'),created_at,request_id);
