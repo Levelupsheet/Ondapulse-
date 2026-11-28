@@ -165,3 +165,19 @@ CREATE TABLE IF NOT EXISTS account_admins (
   subject text PRIMARY KEY,
   granted_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS finance_accounts (
+  subject text NOT NULL,
+  id uuid NOT NULL,
+  name text NOT NULL,
+  category text NOT NULL CHECK (category IN ('bank','brokerage','crypto','wallet','retirement','debt')),
+  PRIMARY KEY(subject,id)
+);
+CREATE TABLE IF NOT EXISTS finance_balance_observations (
+  subject text NOT NULL,
+  account_id uuid NOT NULL,
+  balance_date date NOT NULL,
+  cents bigint NOT NULL CHECK (cents >= 0),
+  PRIMARY KEY(subject,account_id,balance_date),
+  FOREIGN KEY(subject,account_id) REFERENCES finance_accounts(subject,id) ON DELETE CASCADE
+);

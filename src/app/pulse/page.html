@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Morning Pulse | OndaPulse</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./pulse.css"><script type="module" src="./pulse.js"></script></head>
+<body class="pulse"><main><h1>Morning Pulse</h1><p id="status" role="status">Loading your briefing…</p><a id="sign-in" class="text-link" href="./account.html" hidden>Sign in to open your briefing</a>
+<div id="briefing" hidden>
+<section class="pulse-worth"><h2>Tracked net worth</h2><strong id="net-worth"></strong><p id="daily"></p><p id="coverage"></p></section>
+<section><h2>Tracked accounts</h2><p>Enter USD balances by account. Include each balance only once. Brokerage and wallet positions elsewhere in OndaPulse are not added automatically.</p>
+<div id="accounts"></div>
+<details><summary>Add a balance</summary>
+<form id="balance" class="swap-form">
+<label>Tracked account<select name="id"><option value="">New account</option></select></label>
+<label>Display name<input name="name" maxlength="80" required></label>
+<label>Category<select name="category"><option value="bank">Bank</option><option value="brokerage">Brokerage</option><option value="crypto">Crypto exchange</option><option value="wallet">Wallet</option><option value="retirement">Retirement</option><option value="debt">Debt</option></select></label>
+<label>Balance date<input name="date" type="date" required></label>
+<label>USD balance or debt owed<input name="balance" inputmode="decimal" required></label>
+<button>Save balance</button></form></details></section>
+<section><h2>Watchlist moves</h2><p id="snapshot"></p><div id="watchlist"></div><a class="text-link" href="./dashboard.html#watch">Manage watchlist</a></section>
+<section><h2>Watchlist SEC filings</h2><div id="filings"></div></section>
+<section><h2>Net worth history</h2><p>Up to 30 days, using the most recent recorded balance on each date. Dates without a balance for every currently tracked account are excluded.</p><div id="trend"></div></section>
+</div></main>
+<nav class="pulse-nav" aria-label="Primary"><a aria-current="page" href="./pulse.html">Home</a><a href="./dashboard.html">Discover</a><a href="./portfolio.html">Portfolio</a><a href="./dashboard.html#filings">Filings</a><a href="./account.html">Account</a></nav>
+</body></html>

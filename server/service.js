@@ -4,6 +4,7 @@ import pg from 'pg';
 import { assetId, getSubject, validateWorkspace, readWorkspace, writeWorkspace } from './workspace.js';
 import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
 
+import { accountId, manualTrend, morningMarkets, parseManualBalance, readManualAccounts, saveManualBalance, totals } from './finance.js';
 import { adminStatus } from './admin.js';
 import { lessons } from '../dist/lessons.js';
 import { exportAccountData } from './account-data.js';
@@ -16,7 +17,7 @@ import { googleAuth } from './google.js';
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
 const google = googleAuth(process.env, pool);
 const staticTypes = new Map([
-  ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
+  ['pulse.html', 'text/html'], ['pulse.js', 'application/javascript'], ['pulse.css', 'text/css'], ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
   ['help.html', 'text/html'], ['help.js', 'application/javascript'], ['membership.html', 'text/html'], ['academy.html', 'text/html'], ['academy.js', 'application/javascript'], ['lessons.js', 'application/javascript'], ['admin.html', 'text/html'], ['admin.js', 'application/javascript'], ['account.html', 'text/html'], ['portfolio.html', 'text/html'], ['investments.html', 'text/html'], ['investments.js', 'application/javascript'], ['portfolio.js', 'application/javascript'], ['history.html', 'text/html'], ['history.js', 'application/javascript'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
   ['app.js', 'application/javascript'], ['data.js', 'application/javascript'], ['score.js', 'application/javascript'], ['research.js', 'application/javascript']
 ]);
@@ -88,7 +89,8 @@ const service = createServer(async (request, response) => {
     const exportPath = path === '/api/account/export';
     const academyPath = path === '/api/academy/progress';
     const adminPath = path === '/api/admin/status';
-    const protectedPath = adminPath || academyPath || exportPath || investmentsPath || portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
+    const financePath = ['/api/finance/accounts', '/api/finance/pulse'].includes(path);
+    const protectedPath = financePath || adminPath || academyPath || exportPath || investmentsPath || portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
     const googleSubject = protectedPath ? await google?.subject(request) : null;
     const subject = googleSubject ?? getSubject(request, process.env.WORKSPACE_PROXY_SECRET);
     if (path === '/api/auth/session' && method === 'GET') return json(response, 200, { googleEnabled: Boolean(google), signedIn: Boolean(subject), googleSession: Boolean(googleSubject) });
@@ -99,6 +101,32 @@ const service = createServer(async (request, response) => {
     if (path.startsWith('/api/auth/')) {
       if (!google) return json(response, 503, { error: 'Google sign-in is unavailable.' });
       return await google.handle(request, response, url);
+    }
+    if (financePath) {
+      if (!pool) return json(response, 503, { error: 'Financial tracking is unavailable.' });
+      if (!subject) return json(response, 401, { error: 'Sign in to access Morning Pulse.' });
+      if (method === 'GET') {
+        const accounts = await readManualAccounts(pool, subject);
+        if (path.endsWith('/accounts')) return json(response, 200, { accounts });
+        const [trend, workspace, snapshot] = await Promise.all([
+          manualTrend(pool, subject), readWorkspace(pool, subject), market()
+        ]);
+        return json(response, 200, { accounts, totals: totals(accounts), trend,
+          markets: morningMarkets(snapshot, workspace.watch) });
+      }
+      if (!path.endsWith('/accounts') || !['POST','DELETE'].includes(method)) return json(response, 405, { error: 'Method not allowed.' });
+      if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') return json(response, 403, { error: 'A same-origin request is required.' });
+      if (method === 'DELETE') {
+        const id = url.searchParams.get('id');
+        if (!accountId(id)) return json(response, 400, { error: 'Invalid tracked account.' });
+        const result = await pool.query('DELETE FROM finance_accounts WHERE subject=$1 AND id=$2', [subject,id]);
+        return result.rowCount ? json(response, 200, { ok: true }) : json(response, 404, { error: 'Tracked account unavailable.' });
+      }
+      if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) return json(response, 415, { error: 'Send JSON.' });
+      const balance = parseManualBalance(await readBody(request));
+      if (!balance) return json(response, 400, { error: 'Provide a valid account and dated USD balance.' });
+      const result = await saveManualBalance(pool, subject, balance);
+      return json(response, result.status, result.error ? { error: result.error } : { id: result.id });
     }
     if (adminPath) {
       if (method !== 'GET') return json(response, 405, { error: 'Method not allowed.' });

@@ -22,3 +22,5 @@ Academy PostgreSQL tests cover anonymous access, lesson validation, concurrent i
 Checkpoint 14 integration verified that Operations denies unauthenticated and unauthorized subjects, only exposes aggregate data to a granted role, rejects mutation, and immediately checks revocation on a new request. The staged verifier now checks authentication for all account data endpoints listed in the script and requires HTTPS for remote hosts.
 
 Market-engine unit coverage checks directory classification and missing-value filter behavior. Fixture PostgreSQL coverage checks closed-session skipping and inclusion of newly detected crypto overlay assets.
+
+Morning Pulse unit coverage validates exact cents, invalid dates, debt subtraction and watchlist scoping. Fixture integration checks account authorization, balance updates, history, deletion cascade and data export without external finance credentials.

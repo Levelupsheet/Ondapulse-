@@ -1,8 +1,8 @@
 [Unit]
-Description=Refresh tracked OndaPulse crypto prices every five minutes
+Description=Refresh tracked OndaPulse crypto prices every fifteen minutes
 
 [Timer]
-OnCalendar=*-*-* *:02/5:00 UTC
+OnCalendar=*-*-* *:02/15:00 UTC
 Unit=ondapulse-job@crypto.service
 
 [Install]
