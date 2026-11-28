@@ -33,3 +33,7 @@ The launch-readiness branch is the base for this batch. Manual holdings use a se
 The EC2 installer now targets /var/www/ondapulse. The on-host rollback helper switches between installed OndaPulse releases and restores the starting release on a failed health check. The environment template now specifies a $5 monthly AI reservation budget. The key remains unset until approved and provisioned. The live domain and LevelUp Pro data have not been modified.
 
 Provider boundaries for the next integration batch are documented in [the EC2 guide](deploy/ec2/README.md). Items still missing include an authenticated admin interface, internal research credits, the education and legal pages, independent IPO dates, pre-DEX and Virtuals feeds, sector and 10x research views, portfolio performance across providers, and broker and wallet transaction reconciliation. Existing research dialogs and the responsive preview remain the visual baseline.
+
+## Scanner monitoring
+
+Full and intraday scanner runs now record start, finish, outcome and last successful execution in PostgreSQL. The status API exposes timestamps and outcomes without exposing provider responses. Failed runs preserve the previous successful snapshot. The isolated staging verifier checks both job records as well as the freshness of the cached data and account gating.

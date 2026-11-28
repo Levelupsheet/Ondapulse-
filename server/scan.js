@@ -17,13 +17,20 @@ function activity(asset) {
   return Math.log1p(Math.max(0, asset.price * (asset.volume ?? 0))) + Math.min(10, Math.abs(asset.change ?? 0) / 5);
 }
 
-async function scan() {
+async function lockAndPrepare() {
   const lock = await client.query('SELECT pg_try_advisory_lock(818201) AS obtained');
   if (!lock.rows[0].obtained) {
     console.info('Another market scan is active.');
-    return;
+    return false;
   }
   await client.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
+  await client.query(
+    `INSERT INTO market_job_health(kind,last_started_at,outcome) VALUES($1,now(),'running')
+     ON CONFLICT(kind) DO UPDATE SET last_started_at=now(),last_finished_at=NULL,outcome='running'`, [kind]);
+  return true;
+}
+
+async function scan() {
   if (kind === 'full') await client.query('DELETE FROM account_sessions WHERE expires_at <= now()');
   const result = await client.query("SELECT * FROM market_snapshots WHERE kind = 'full'");
   const parent = result.rows[0];
@@ -64,7 +71,16 @@ async function scan() {
 }
 
 try {
-  await scan();
+  if (await lockAndPrepare()) {
+    try {
+      await scan();
+    } catch (error) {
+      await client.query("UPDATE market_job_health SET last_finished_at=now(),outcome='failed' WHERE kind=$1", [kind]);
+      throw error;
+    }
+    await client.query(
+      "UPDATE market_job_health SET last_finished_at=now(),last_success_at=now(),outcome='success' WHERE kind=$1", [kind]);
+  }
 } finally {
   await client.end();
 }

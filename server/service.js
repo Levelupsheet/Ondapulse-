@@ -113,6 +113,12 @@ const service = createServer(async (request, response) => {
       if (pool) await pool.query('SELECT 1');
       return json(response, 200, { status: 'ok', database: Boolean(pool) });
     }
+    if (path === '/api/market/status') {
+      if (!pool) return json(response, 503, { error: 'Market status is unavailable.' });
+      const { rows } = await pool.query(
+        'SELECT kind,last_started_at,last_finished_at,last_success_at,outcome FROM market_job_health ORDER BY kind');
+      return json(response, 200, { jobs: rows });
+    }
     if (path === '/api/market') {
       const snapshot = await market();
       return json(response, snapshot ? 200 : 503, snapshot ?? { error: 'Market snapshot unavailable' }, snapshot ? 'public, max-age=60' : 'no-store');

@@ -13,6 +13,10 @@ assert.equal((await (await required('/api/health')).json()).database, true, 'Pos
 assert.match(await (await required('/')).text(), /Open dashboard/);
 const snapshot = await (await required('/api/market')).json();
 assert.equal(snapshot.mode, 'snapshot');
+const { jobs } = await (await required('/api/market/status')).json();
+for (const kind of ['full', 'intraday']) {
+  assert(jobs.some(job => job.kind === kind && job.outcome === 'success'), kind + ' scan did not finish successfully');
+}
 assert(snapshot.assets.some(asset => asset.market === 'stock' && asset.price > 0), 'Priced stock data required');
 assert(snapshot.assets.some(asset => asset.market === 'crypto' && asset.price > 0), 'Priced crypto data required');
 assert(Date.parse(snapshot.generatedAt) > Date.now() - 8 * 3_600_000, 'Stale full scan');

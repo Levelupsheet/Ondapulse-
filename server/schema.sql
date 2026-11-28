@@ -49,3 +49,11 @@ CREATE TABLE IF NOT EXISTS account_portfolios (
   revision integer NOT NULL DEFAULT 1,
   holdings jsonb NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS market_job_health (
+  kind text PRIMARY KEY CHECK (kind IN ('full','intraday')),
+  last_started_at timestamptz NOT NULL,
+  last_finished_at timestamptz,
+  last_success_at timestamptz,
+  outcome text NOT NULL CHECK (outcome IN ('running','success','failed'))
+);
