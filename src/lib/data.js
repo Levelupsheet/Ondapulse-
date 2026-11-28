@@ -18,7 +18,7 @@ export const demo = {
   ]
 };
 
-export function selectAssets(assets, { view, query, sort, watched, stockVolumeInShares = false, recentOnly = false }) {
+export function selectAssets(assets, { view, query, sort, watched, stockVolumeInShares = false, recentOnly = false, chain = '' }) {
   const term = query.trim().toLowerCase();
   const turnover = asset => asset.volume == null ? -Infinity : stockVolumeInShares && asset.market === 'stock' ? asset.volume * (asset.price ?? 0) : asset.volume;
   const order = {
@@ -28,9 +28,10 @@ export function selectAssets(assets, { view, query, sort, watched, stockVolumeIn
     newest: (a, b) => (b.createdAt ?? b.firstSeen ?? 0) - (a.createdAt ?? a.firstSeen ?? 0)
   }[sort];
   return assets.filter(asset =>
+    (!chain || asset.chain === chain) &&
     (view === 'all' || (view === 'watch' ? watched.has(asset.id) : asset.market === view)) &&
     (!recentOnly || signals(asset).some(flag => flag.startsWith('First seen') || flag.startsWith('Pair under'))) &&
-    [asset.symbol, asset.name, asset.chain, asset.address].filter(Boolean).join(' ').toLowerCase().includes(term)
+    [asset.symbol, asset.name, asset.chain, asset.venueId, asset.address].filter(Boolean).join(' ').toLowerCase().includes(term)
   ).sort((a, b) => order(a, b) || a.symbol.localeCompare(b.symbol));
 }
 

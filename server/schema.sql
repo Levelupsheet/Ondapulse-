@@ -29,3 +29,11 @@ CREATE TABLE IF NOT EXISTS quote_daily_usage (
   requests integer NOT NULL CHECK (requests >= 0),
   PRIMARY KEY (day, scope)
 );
+
+CREATE TABLE IF NOT EXISTS account_sessions (
+  token_hash text PRIMARY KEY,
+  subject text NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS account_sessions_expiry ON account_sessions (expires_at);

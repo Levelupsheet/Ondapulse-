@@ -1,16 +1,17 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 
 const flowCookie = '__Host-onda-flow';
 const sessionCookie = '__Host-onda-session';
 const callback = '/api/auth/google/callback';
 const age = 60 * 60 * 8;
+const hash = value => createHash('sha256').update(value).digest('base64url');
 const random = () => randomBytes(32).toString('base64url');
 const cookie = (name, value, seconds) => name + '=' + value + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + seconds;
 
-export function googleAuth(env) {
+export function googleAuth(env, pool) {
   const { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, ONDAPULSE_PUBLIC_ORIGIN: origin, ONDAPULSE_SESSION_SECRET: key } = env;
-  if (!id || !secret || !key || key.length < 32 || !origin) return null;
+  if (!pool || !id || !secret || !key || key.length < 32 || !origin) return null;
   const address = new URL(origin);
   if (address.protocol !== 'https:' || address.origin !== origin) throw new Error('Expected an HTTPS origin for OndaPulse');
   const client = new OAuth2Client(id, secret, origin + callback);
@@ -19,8 +20,10 @@ export function googleAuth(env) {
     const value = Buffer.from(JSON.stringify({ ...data, exp: Date.now() + seconds * 1000 })).toString('base64url');
     return cookie(name, value + '.' + mac(name + ':' + value), seconds);
   }
+  const readCookie = (req, name) => (req.headers.cookie ?? '').split(/;\s*/)
+    .find(item => item.startsWith(name + '='))?.slice(name.length + 1);
   function read(req, name) {
-    const raw = (req.headers.cookie ?? '').split(/;\s*/).find(item => item.startsWith(name + '='))?.slice(name.length + 1);
+    const raw = readCookie(req, name);
     if (!raw) return null;
     const [value, signature] = raw.split('.');
     const expected = Buffer.from(mac(name + ':' + value));
@@ -34,25 +37,39 @@ export function googleAuth(env) {
     res.end();
   }
   return {
-    subject(req) { return read(req, sessionCookie)?.sub ?? null; },
+    async subject(req) {
+      const token = readCookie(req, sessionCookie);
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(token ?? '')) return null;
+      const { rows } = await pool.query(
+        'SELECT subject FROM account_sessions WHERE token_hash = $1 AND expires_at > now()', [hash(token)]);
+      return rows[0]?.subject ?? null;
+    },
     async handle(req, res, url) {
       if (req.method === 'GET' && url.pathname === '/api/auth/google') {
         const state = random();
         const nonce = random();
-        const location = client.generateAuthUrl({ scope: ['openid'], state, nonce, prompt: 'select_account' });
-        redirect(res, location, [seal(flowCookie, { state, nonce }, 600)]);
+        const verifier = random();
+        const location = client.generateAuthUrl({ scope: ['openid'], state, nonce, code_challenge: hash(verifier), code_challenge_method: 'S256', prompt: 'select_account' });
+        redirect(res, location, [seal(flowCookie, { state, nonce, verifier }, 600)]);
       } else if (req.method === 'GET' && url.pathname === callback) {
         const flow = read(req, flowCookie);
         const expired = cookie(flowCookie, '', 0);
         try {
           if (!flow || flow.state !== url.searchParams.get('state') || !url.searchParams.get('code')) throw new Error();
-          const { tokens } = await client.getToken(url.searchParams.get('code'));
+          const { tokens } = await client.getToken({ code: url.searchParams.get('code'), codeVerifier: flow.verifier });
           const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: id });
           const claims = ticket.getPayload();
           if (!claims?.sub || claims.nonce !== flow.nonce) throw new Error();
-          redirect(res, '/account.html', [expired, seal(sessionCookie, { sub: 'google:' + claims.sub }, age)]);
+          const token = random();
+          const oldToken = readCookie(req, sessionCookie);
+          await pool.query('INSERT INTO account_sessions (token_hash, subject, expires_at) VALUES ($1, $2, $3)',
+            [hash(token), 'google:' + claims.sub, new Date(Date.now() + age * 1000)]);
+          if (oldToken) await pool.query('DELETE FROM account_sessions WHERE token_hash = $1', [hash(oldToken)]);
+          redirect(res, '/dashboard', [expired, cookie(sessionCookie, token, age)]);
         } catch { redirect(res, '/account.html?signin=failed', [expired]); }
       } else if (req.method === 'POST' && url.pathname === '/api/auth/logout' && req.headers.origin === origin) {
+        const token = readCookie(req, sessionCookie);
+        if (token) await pool.query('DELETE FROM account_sessions WHERE token_hash = $1', [hash(token)]);
         redirect(res, '/account.html', [cookie(sessionCookie, '', 0), cookie(flowCookie, '', 0)]);
       } else { res.writeHead(403, { 'Cache-Control': 'no-store' }); res.end(); }
     }

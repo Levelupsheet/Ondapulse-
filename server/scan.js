@@ -24,6 +24,7 @@ async function scan() {
     return;
   }
   await client.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
+  if (kind === 'full') await client.query('DELETE FROM account_sessions WHERE expires_at <= now()');
   const result = await client.query("SELECT * FROM market_snapshots WHERE kind = 'full'");
   const parent = result.rows[0];
   let payload;

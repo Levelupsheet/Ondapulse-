@@ -42,7 +42,7 @@ Open `http://127.0.0.1:3197`. Verify live snapshot labeling, discovery, filings,
 
 For an externally reachable staging site, adapt the included Nginx template if the instance uses Nginx. Use a separate hostname and your existing HTTPS certificate issuance process. Add the hostname to DNS, validate the config with `sudo nginx -t`, then reload Nginx. If the instance uses a different web server, proxy the staging hostname to `127.0.0.1:3197` there. Only the HTTPS proxy should be publicly reachable.
 
-The included proxy strips incoming account identity headers. Synced accounts and swap estimates require an authenticated gateway that verifies each user and injects those headers from a trusted connection. Keep staging account sync and estimates disabled until the gateway is integrated.
+The included proxy strips incoming account identity headers. Configure Google sign-in below to enable account sync and authenticated swap estimates. The bundled proxy removes identity headers supplied by clients.
 
 Once staging passes, back up the existing web server config and LevelUp Pro data before changing the `sheethole.net` virtual host. Domain rollback consists of restoring its prior virtual host configuration and reloading the web server.
 
@@ -58,4 +58,12 @@ This packages the tracked application and deployment files at the current commit
 
 Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the existing LevelUp Pro Google web OAuth client credentials. Use a separate random ONDAPULSE_SESSION_SECRET (generate with openssl rand -hex 32). Set ONDAPULSE_PUBLIC_ORIGIN to the exact externally served HTTPS origin with no trailing slash. In Google Cloud, add that origin followed by /api/auth/google/callback to the same client's authorized redirect URIs. Keep the existing LevelUp redirect entries. For example, https://sheethole.net/api/auth/google/callback serves the apex domain. Staging and www require their own matching entries when used. Enable HTTPS before testing. Restart the OndaPulse service after configuring its environment.
 
-Open Account, continue with Google, then check Sync from the workspace. Sign out from Account. OndaPulse uses a separate eight-hour session and identifies a Google account by its verified subject. Previously stored gateway workspaces are shared only when the gateway uses the same google:subject identifier. Google sign-in provides workspace access. Wallet authorization remains a separate step.
+Set ONDAPULSE_REQUIRE_LOGIN=1 for authenticated dashboard access. Open Account, continue with Google, then check Sync from the workspace. Existing browser sessions require a fresh sign-in after upgrading to database sessions. Sign out from Account. OndaPulse uses a separate eight-hour session and identifies a Google account by its verified subject. Previously stored gateway workspaces are shared only when the gateway uses the same google:subject identifier. Google sign-in provides workspace access. Wallet authorization remains a separate step.
+
+### Acceptance and rollback
+
+Stage with an isolated OndaPulse PostgreSQL role and database, the OndaPulse environment file, and a staging HTTPS host. Record the output of `readlink /opt/ondapulse/current` before installing a release. Record the LevelUp Pro virtual host path and verify its backup before any future cutover. Confirm the correct provider entitlements and spending limits before configuring service credentials.
+
+After deploying OndaPulse, run `node deploy/ec2/verify.mjs https://staging.sheethole.net` from the checkout. Then verify a real Google login and logout, account isolation with two test users, a full scan and an intraday scan, successful stock and crypto drill-down, wallet onboarding if configured, and phone and desktop rendering. Review service and job logs. Keep the existing production virtual host in service until staging passes. Review the final configuration for https://www.sheethole.net separately, including the Google callback.
+
+To restore the preceding OndaPulse release, verify the recorded release directory exists, stop any active deployment, then atomically replace its current symlink and restart only ondapulse.service. Verify the loopback health endpoint. During a domain rollback, restore the previous virtual host configuration and validate it before reloading the proxy. Rehearse both operations in staging.

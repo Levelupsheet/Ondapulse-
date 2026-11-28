@@ -4,6 +4,8 @@ import { demo, selectAssets, signals, paperAccount, makePaperTrade, paperTradesK
 const byId = id => document.getElementById(id);
 const search = byId('search');
 const sort = byId('sort');
+const chain = byId('chain');
+let visibleCount = 100;
 const recent = byId('recent');
 const results = byId('results');
 const dialog = byId('dialog');
@@ -22,11 +24,13 @@ const views = {
   all: ['Market overview', 'Compare the latest available stock and crypto snapshots.', 'Discover assets'],
   stock: ['Stock discovery', 'Explore US equities, compare moves, and review recent filings.', 'US equities'],
   crypto: ['Crypto discovery', 'Check trading activity, pool liquidity, and recent pairs.', 'Tokens and pairs'],
+  listings: ['Listing discovery', 'Stocks first seen in the provider universe this week. Use SEC filings and exchange records to verify listing dates.', 'Recently detected stocks'],
   filings: ['SEC filings', 'Browse filing metadata for registration, financial reports, and company updates.', 'Recent filings'],
   watch: ['Watchlist', 'Keep your research targets and notes in one place.', 'Saved assets'],
+  alerts: ['Price alerts', 'Review targets against the latest cached market snapshot.', 'Saved price alerts'],
   paper: ['Paper lab', 'Practice position sizing and track simulated fills.', 'Paper account']
 };
-const keys = { watch: 'ondapulse.watchlist.v1', notes: 'ondapulse.notes.v1' };
+const keys = { watch: 'ondapulse.watchlist.v1', notes: 'ondapulse.notes.v1', alerts: 'ondapulse.alerts.v1' };
 const watched = new Set(read(keys.watch, []));
 const notes = new Map(read(keys.notes, []));
 let dataset = demo;
@@ -158,7 +162,7 @@ function setMetrics(items) {
 }
 
 function renderMarkets() {
-  const selected = selectAssets(dataset.assets, { view, query: search.value, sort: sort.value, watched, stockVolumeInShares: dataset.mode === 'snapshot', recentOnly: recent.checked });
+  const selected = selectAssets(dataset.assets, { view: view === 'listings' ? 'stock' : view, query: search.value, sort: sort.value, watched, chain: view === 'crypto' ? chain.value : '', stockVolumeInShares: dataset.mode === 'snapshot', recentOnly: recent.checked || view === 'listings' });
   const stockCount = dataset.assets.filter(asset => asset.market === 'stock').length;
   const movers = selected.filter(asset => Number.isFinite(asset.change));
   const leader = movers.reduce((best, asset) => !best || asset.change > best.change ? asset : best, null);
@@ -177,7 +181,7 @@ function renderMarkets() {
     return;
   }
   const { wrapper, body } = table(['Asset', 'Venue', 'Price', 'Change', 'Volume', 'Watch'], 'asset-table');
-  const visible = selected.slice(0, 100);
+  const visible = selected.slice(0, visibleCount);
   for (const asset of visible) {
     const row = body.insertRow();
     const name = action(asset.symbol, () => showAsset(asset, name), 'asset');
@@ -218,7 +222,11 @@ function renderMarkets() {
     cell.append(watch);
   }
   results.replaceChildren(wrapper);
-  if (selected.length > visible.length) results.append(el('p', 'Showing the first 100 results. Search by symbol or name to narrow the list.', 'empty'));
+  if (selected.length > visible.length) results.append(action('Show 100 more assets', () => {
+    visibleCount += 100;
+    render();
+    results.querySelectorAll('.asset')[visible.length]?.focus();
+  }));
 }
 
 function filingRow(filing) {
@@ -313,6 +321,66 @@ function renderPaper() {
   results.replaceChildren(section);
 }
 
+function renderAlerts() {
+  const alerts = read(keys.alerts, []);
+  let metCount = 0;
+  const list = el('div');
+  for (const alert of alerts) {
+    const card = el('section', undefined, 'dialog-section');
+    const asset = dataset.mode === 'snapshot' ? locate(alert.id) : null;
+    const quoted = asset?.price > 0;
+    const met = quoted && (alert.direction === 'above' ? asset.price >= alert.target : asset.price <= alert.target);
+    if (met) metCount++;
+    const condition = alert.direction === 'above' ? 'at or above ' : 'at or below ';
+    card.append(el('h3', alert.symbol + ' ' + condition + price(alert.target)),
+      el('p', quoted ? (met ? 'Target met · ' : 'Waiting · ') + price(asset.price) : 'Quote unavailable'),
+      action('Remove alert', () => {
+        if (save(keys.alerts, read(keys.alerts, []).filter(item => item.id !== alert.id))) render();
+        else byId('notice').textContent = 'Could not remove the alert.';
+      }));
+    list.append(card);
+  }
+  setMetrics([['Saved targets', alerts.length], ['Targets met', metCount]]);
+  byId('result-count').textContent = 'Targets update when you load a market snapshot.';
+  results.replaceChildren(alerts.length ? list : el('p', 'Open an asset from a market snapshot to save a price alert.'));
+}
+
+function alertForm(asset) {
+  const form = el('form', undefined, 'dialog-section swap-form');
+  const direction = choice('Trigger when price is', [['above', 'At or above'], ['below', 'At or below']]);
+  const label = el('label', 'Target price in USD');
+  const input = el('input');
+  input.type = 'number';
+  input.required = true;
+  input.step = 'any';
+  input.min = '0';
+  label.append(input);
+  const status = el('p');
+  status.setAttribute('role', 'status');
+  const existing = read(keys.alerts, []).find(alert => alert.id === asset.id);
+  if (existing) {
+    input.value = existing.target;
+    direction.select.value = existing.direction;
+  }
+  form.append(direction.wrapper, label, el('button', 'Save price alert'), status);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const target = Number(input.value);
+    if (!Number.isFinite(target) || target <= 0) {
+      status.textContent = 'Enter a positive target price.';
+      return;
+    }
+    const alerts = read(keys.alerts, []).filter(alert => alert.id !== asset.id);
+    if (alerts.length >= 100) {
+      status.textContent = 'Remove a saved alert before adding another.';
+      return;
+    }
+    alerts.push({ id: asset.id, symbol: asset.symbol, direction: direction.select.value, target });
+    status.textContent = save(keys.alerts, alerts) ? 'Alert saved in this browser.' : 'Could not save the alert.';
+  });
+  return form;
+}
+
 function openDialog(title, ...content) {
   const heading = el('h2', title);
   heading.id = 'dialog-title';
@@ -330,6 +398,9 @@ function showAsset(asset, trigger) {
   if (asset.market === 'crypto') facts.push(['Pool liquidity', price(asset.liquidity)]);
   if (asset.quotedAt) facts.push(['Quote time', new Date(asset.quotedAt).toLocaleString()]);
   if (asset.feed) facts.push(['Quote feed', asset.feed.toUpperCase()]);
+  if (asset.venueId) facts.push(['DEX venue', asset.venueId]);
+  if (asset.createdAt) facts.push(['Pool created', new Date(asset.createdAt).toLocaleString()]);
+  if (asset.firstSeen) facts.push(['First seen in provider feed', new Date(asset.firstSeen).toLocaleString()]);
   if (asset.address) facts.push(['Token address', asset.address]);
   for (const [label, value] of facts) {
     const pair = el('div');
@@ -415,6 +486,7 @@ function showAsset(asset, trigger) {
     ['Research', [checks, brief]],
     ['Notes', [noteLabel, saveNote, noteState]]
   ];
+  if (dataset.mode === 'snapshot') sections.push(['Price alert', [alertForm(asset)]]);
   if (asset.market === 'stock') {
     if (!records.length) filings.append(el('p', 'No recent filings in this dataset.'));
     sections.splice(2, 0, ['Filings', [filings]]);
@@ -480,7 +552,7 @@ function renderSync() {
   const load = action('Check saved workspace', () => run(async () => {
     remote = await api('./api/workspace');
     revision = remote.revision;
-    status.textContent = 'Account has ' + remote.watch.length + ' saved assets and ' + remote.notes.length + ' notes.';
+    status.textContent = 'Account has ' + remote.watch.length + ' saved assets and ' + remote.notes.length + ' notes and ' + (remote.paperTrades?.length ?? 0) + ' paper fills.';
   }));
   const use = action('Use account copy in this browser', () => {
     if (!save(keys.watch, remote.watch) || !save(keys.notes, remote.notes)) {
@@ -492,21 +564,24 @@ function renderSync() {
     notes.clear();
     for (const [id, note] of remote.notes) notes.set(id, note);
     render();
-    status.textContent = 'Account copy loaded in this browser.';
+    const fillsSaved = !remote.paperTrades || save(paperTradesKey('snapshot'), remote.paperTrades);
+    if (view === 'paper') render();
+    status.textContent = fillsSaved ? 'Account copy loaded in this browser.'
+      : 'Watchlist and notes were copied. Paper fills could not be saved.';
   });
   const sync = action('Replace account copy', () => run(async () => {
     remote = await api('./api/workspace', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ revision, watch: read(keys.watch, []), notes: read(keys.notes, []) })
+      body: JSON.stringify({ revision, watch: read(keys.watch, []), notes: read(keys.notes, []), paperTrades: read(paperTradesKey('snapshot'), []) })
     });
     revision = remote.revision;
-    status.textContent = 'Browser watchlist and notes saved to your account.';
+    status.textContent = 'Browser watchlist, notes, and market-snapshot paper fills saved to your account.';
   }));
   use.disabled = true;
   sync.disabled = true;
   controls.append(load, use, sync);
-  openDialog('Sync watchlist and notes', el('p', 'Choose which copy to keep. Loading the account copy replaces local watchlist entries and notes.'), controls, status);
+  openDialog('Sync workspace', el('p', 'Choose which copy to keep. Loading the account copy replaces local watchlist entries, notes, and saved market-snapshot paper fills. Sample fills stay in this browser.'), controls, status);
 }
 
 function renderSwap() {
@@ -604,8 +679,9 @@ function render() {
   byId('page-title').textContent = title;
   byId('page-description').textContent = description;
   byId('results-title').textContent = resultsTitle;
-  search.closest('label').hidden = view === 'paper';
-  byId('sort-label').hidden = view === 'paper' || view === 'filings';
+  search.closest('label').hidden = ['paper', 'alerts'].includes(view);
+  byId('sort-label').hidden = ['paper', 'filings', 'alerts'].includes(view);
+  byId('chain-label').hidden = view !== 'crypto';
   byId('recent-label').hidden = !['all', 'stock', 'crypto'].includes(view);
   for (const anchor of document.querySelectorAll('nav a')) {
     if (anchor.hash === '#' + view) anchor.setAttribute('aria-current', 'page');
@@ -613,6 +689,7 @@ function render() {
   }
   if (view === 'paper') renderPaper();
   else if (view === 'filings') renderFilings();
+  else if (view === 'alerts') renderAlerts();
   else renderMarkets();
   byId('data-state').textContent = dataset.mode === 'snapshot'
     ? 'Snapshot · ' + new Date(dataset.generatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
@@ -626,10 +703,12 @@ function render() {
 function route() {
   const key = location.hash.slice(1);
   view = Object.hasOwn(views, key) ? key : 'all';
+  visibleCount = 100;
+  chain.value = '';
   search.value = '';
   recent.checked = false;
   tradeError = '';
-  sort.value = view === 'crypto' ? 'newest' : view === 'all' ? 'symbol' : 'volume';
+  sort.value = ['crypto', 'listings'].includes(view) ? 'newest' : view === 'all' ? 'symbol' : 'volume';
   render();
   animateView();
 }
@@ -653,9 +732,14 @@ byId('workspace-sync').addEventListener('click', renderSync);
 byId('swap').addEventListener('click', renderSwap);
 byId('wallet').addEventListener('click', renderWallet);
 window.addEventListener('hashchange', route);
-search.addEventListener('input', render);
-sort.addEventListener('change', render);
-recent.addEventListener('change', render);
+function updateMarketFilters() {
+  visibleCount = 100;
+  render();
+}
+search.addEventListener('input', updateMarketFilters);
+sort.addEventListener('change', updateMarketFilters);
+chain.addEventListener('change', updateMarketFilters);
+recent.addEventListener('change', updateMarketFilters);
 window.addEventListener('storage', event => {
   if (event.key === keys.watch) {
     watched.clear();

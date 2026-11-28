@@ -16,8 +16,10 @@
 <a href="#all"><span aria-hidden="true">◈</span> Overview</a>
 <a href="#stock"><span aria-hidden="true">↗</span> Stocks</a>
 <a href="#crypto"><span aria-hidden="true">◇</span> Crypto</a>
+<a href="#listings">↗ Listings</a>
 <a href="#filings"><span aria-hidden="true">≡</span> Filings</a>
 <a href="#watch"><span aria-hidden="true">☆</span> Watchlist</a>
+<a href="#alerts">♧ Alerts</a>
 <a href="#paper"><span aria-hidden="true">◎</span> Paper lab</a>
 </nav>
 <a class="compare-link" href="./compare.html">Desktop + phone</a>
@@ -32,7 +34,7 @@
 <section class="panel" id="workspace" aria-label="Research results">
 <div class="toolbar" id="toolbar">
 <div><h2 id="results-title">Discover assets</h2><p id="result-count" aria-live="polite"></p></div>
-<div class="filters"><label>Search<input id="search" type="search" placeholder="Symbol, name, or address" autocomplete="off"></label><label id="sort-label">Sort by<select id="sort"><option value="volume">Volume</option><option value="change">24h change</option><option value="symbol">Symbol</option><option value="newest">Recently seen</option></select></label><label id="recent-label"><input type="checkbox" id="recent"> Recent only</label></div>
+<div class="filters"><label>Search<input id="search" type="search" placeholder="Symbol, name, or address" autocomplete="off"></label><label id="sort-label">Sort by<select id="sort"><option value="volume">Volume</option><option value="change">24h change</option><option value="symbol">Symbol</option><option value="newest">Recently seen</option></select></label><label id="chain-label" hidden>Network<select id="chain"><option value="">All networks</option><option value="base">Base</option><option value="solana">Solana</option></select></label><label id="recent-label"><input type="checkbox" id="recent"> Recent only</label></div>
 </div>
 <div id="results"></div>
 </section>

@@ -64,7 +64,7 @@ export function selectPair(profile, pairs) {
   return {
     id: 'crypto:' + profile.chainId + ':' + profile.tokenAddress, market: 'crypto',
     symbol: pair.baseToken.symbol, name: pair.baseToken.name, address: profile.tokenAddress,
-    chain: profile.chainId, url: pair.url, price: number(pair.priceUsd), change: number(pair.priceChange?.h24),
+    chain: profile.chainId, venueId: pair.dexId ?? null, url: pair.url, price: number(pair.priceUsd), change: number(pair.priceChange?.h24),
     volume: number(pair.volume?.h24), liquidity: number(pair.liquidity?.usd), createdAt: number(pair.pairCreatedAt)
   };
 }

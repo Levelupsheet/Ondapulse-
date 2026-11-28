@@ -6,8 +6,8 @@ import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
 
 import { googleAuth } from './google.js';
 
-const google = googleAuth(process.env);
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
+const google = googleAuth(process.env, pool);
 const staticTypes = new Map([
   ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
   ['account.html', 'text/html'], ['history.html', 'text/html'], ['history.js', 'application/javascript'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
@@ -20,7 +20,7 @@ function reply(response, status, type, data, cache = 'no-store', walletPage = fa
     'Cache-Control': cache,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Content-Security-Policy': (walletPage ? "frame-src https://auth.magic.link https://thirdweb.com; connect-src 'self' https://*.magic.link; " : "") + "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+    'Content-Security-Policy': (walletPage ? "frame-src https://auth.magic.link; connect-src 'self' https://*.magic.link; " : "") + "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
   });
   response.end(data);
 }
@@ -69,8 +69,14 @@ const service = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const path = url.pathname;
     const method = request.method;
-    const subject = google?.subject(request) ?? getSubject(request, process.env.WORKSPACE_PROXY_SECRET);
-    if (path === '/api/auth/session' && method === 'GET') return json(response, 200, { googleEnabled: Boolean(google), signedIn: Boolean(subject), googleSession: Boolean(google?.subject(request)) });
+    const protectedPath = ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
+    const googleSubject = protectedPath ? await google?.subject(request) : null;
+    const subject = googleSubject ?? getSubject(request, process.env.WORKSPACE_PROXY_SECRET);
+    if (path === '/api/auth/session' && method === 'GET') return json(response, 200, { googleEnabled: Boolean(google), signedIn: Boolean(subject), googleSession: Boolean(googleSubject) });
+    if (process.env.ONDAPULSE_REQUIRE_LOGIN === '1' && ['/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path) && !subject) {
+      response.writeHead(303, { Location: '/account.html', 'Cache-Control': 'no-store' });
+      return response.end();
+    }
     if (path.startsWith('/api/auth/')) {
       if (!google) return json(response, 503, { error: 'Google sign-in is unavailable.' });
       return await google.handle(request, response, url);
