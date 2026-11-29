@@ -958,7 +958,7 @@ function render() {
   byId('sort-label').hidden = ['paper', 'filings', 'alerts', 'radar'].includes(view);
   byId('chain-label').hidden = view !== 'crypto';
   byId('recent-label').hidden = !['all', 'stock', 'crypto'].includes(view);
-  for (const anchor of document.querySelectorAll('nav a')) {
+  for (const anchor of document.querySelectorAll('.market-subnav a')) {
     if (anchor.hash === '#' + view) anchor.setAttribute('aria-current', 'page');
     else anchor.removeAttribute('aria-current');
   }

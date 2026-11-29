@@ -1,6 +1,9 @@
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+
+import { desktopNavigation, mobileNavigation } from './navigation.mjs';
 
 const files = {
+  'shell.js': 'app/shell.js',
   'health.html': 'app/health/page.html',
   'health.js': 'app/health/health.js',
   'calculator.js': 'app/health/calculator.js',
@@ -45,6 +48,18 @@ const files = {
 
 const dist = new URL('../dist/', import.meta.url);
 await mkdir(dist, { recursive: true });
-await Promise.all(Object.entries(files).map(([output, source]) =>
-  copyFile(new URL('../src/' + source, import.meta.url), new URL(output, dist))
-));
+const appPages = new Set(['dashboard.html','pulse.html','health.html','portfolio.html','cash-flow.html',
+  'intelligence.html','account.html','investments.html','history.html','wallet.html','admin.html','academy.html','membership.html','help.html']);
+await Promise.all(Object.entries(files).map(async ([output, source]) => {
+  const input = new URL('../src/' + source, import.meta.url);
+  const destination = new URL(output, dist);
+  if (!output.endsWith('.html')) return copyFile(input, destination);
+  let html = (await readFile(input, 'utf8')).replace('</head>', '<script type="module" src="/shell.js"></script></head>');
+  if (appPages.has(output)) {
+    html = html.replace('</body>', mobileNavigation(output) + '</body>');
+    if (output === 'dashboard.html') html = html.replace('<!-- app-navigation -->', desktopNavigation(output));
+    else html = html.replace(/(<body[^>]*>)/, '$1<aside class="app-rail"><a class="brand" href="/pulse.html">Onda<span>Pulse</span></a>' +
+      desktopNavigation(output) + '</aside>').replace(/<body(?: class="([^"]*)")?>/, (_, classes) => '<body class="app-page ' + (classes ?? '') + '">');
+  }
+  await writeFile(destination, html);
+}));

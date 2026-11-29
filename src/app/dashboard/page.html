@@ -13,28 +13,18 @@
 <aside class="sidebar" id="sidebar">
 <a class="brand" href="./index.html"><span class="mark" aria-hidden="true">∿</span> Onda<span>Pulse</span></a>
 <button id="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar">☰</button>
-<nav aria-label="Workspace">
-<a href="./pulse.html"><span aria-hidden="true">◉</span> <span data-pulse-label>Pulse</span></a>
-<a href="#all"><span aria-hidden="true">◈</span> Overview</a>
-<a href="#stock"><span aria-hidden="true">↗</span> Stocks</a>
-<a href="#crypto"><span aria-hidden="true">◇</span> Crypto</a>
-<a href="#radar"><span aria-hidden="true">◉</span> OndaRadar</a>
-<a href="#listings"><span aria-hidden="true">↗</span> Listings</a>
-<a href="./intelligence.html"><span aria-hidden="true">◈</span> Intelligence</a>
-<a href="#filings"><span aria-hidden="true">≡</span> Filings</a>
-<a href="#watch"><span aria-hidden="true">☆</span> Watchlist</a>
-<a href="#alerts"><span aria-hidden="true">♧</span> Alerts</a>
-<a href="./academy.html"><span aria-hidden="true">▤</span> Academy</a>
-<a href="#paper"><span aria-hidden="true">◎</span> Paper lab</a>
-</nav>
+<!-- app-navigation -->
 <a class="compare-link" href="./compare.html">Desktop + phone</a>
 </aside>
 <main>
+<nav class="market-subnav" aria-label="Market views">
+<a href="#all">Overview</a><a href="#stock">Stocks</a><a href="#crypto">Crypto</a><a href="#listings">Listings</a><a href="#filings">Filings</a><a href="#paper">Paper Lab</a>
+</nav>
 <header class="top"><span class="data-state" id="data-state">Loading market data</span><div class="top-actions"><button type="button" id="notifications">Notifications</button><details class="account-menu"><summary>Account</summary><div><a href="./account.html">Account settings</a><a href="./portfolio.html">Investment portfolio</a><a href="./history.html">Trade history</a></div></details><button type="button" id="workspace-sync">Sync</button><button type="button" id="swap">Swap estimate</button><button type="button" id="wallet">Wallet</button></div></header>
 <form class="global-search" id="global-search" role="search"><label for="global-query">Find an asset</label><input id="global-query" type="search" placeholder="Search stocks and crypto" required><button>Search</button></form>
 <section class="hero">
 <div><p class="eyebrow">RESEARCH WORKSPACE</p><h1 id="page-title">Market overview</h1><p id="page-description">Track momentum across stocks and crypto.</p></div>
-<svg viewBox="0 0 450 150" aria-hidden="true"><defs><linearGradient id="wave" x1="0%" x2="0%" y1="0%" y2="100%"><stop stop-color="#61e7ff" stop-opacity=".36"/><stop offset="1" stop-color="#61e7ff" stop-opacity="0"/></linearGradient></defs><path d="M0 140 37 125 70 132 103 101 128 111 156 83 188 99 221 64 256 77 287 47 320 64 354 30 386 42 420 17 450 3V150H0Z" class="wave-fill" fill="url(#wave)"/><path d="M0 140 37 125 70 132 103 101 128 111 156 83 188 99 221 64 256 77 287 47 320 64 354 30 386 42 420 17 450 3" class="wave-line" pathLength="1" fill="none" stroke="#61e7ff" stroke-width="2"/><circle class="wave-point" cx="420" cy="17" r="3.2" fill="#d9f7ff"/></svg>
+<svg viewBox="0 0 450 150" aria-hidden="true"><defs><linearGradient id="wave" x1="0%" x2="0%" y1="0%" y2="100%"><stop stop-color="var(--accent)" stop-opacity=".36"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs><path d="M0 140 37 125 70 132 103 101 128 111 156 83 188 99 221 64 256 77 287 47 320 64 354 30 386 42 420 17 450 3V150H0Z" class="wave-fill" fill="url(#wave)"/><path d="M0 140 37 125 70 132 103 101 128 111 156 83 188 99 221 64 256 77 287 47 320 64 354 30 386 42 420 17 450 3" class="wave-line" pathLength="1" fill="none" stroke="var(--accent)" stroke-width="2"/><circle class="wave-point" cx="420" cy="17" r="3.2" fill="var(--accent)"/></svg>
 </section>
 <section id="terminal" class="terminal" aria-label="Market terminal" hidden></section>
 <section class="metrics" id="metrics" aria-label="Market summary"></section>

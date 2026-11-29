@@ -30,3 +30,5 @@ The budget integration checks concurrent reservations from separate database con
 V2 feed checks include deterministic identifiers, evidence deduplication, unverified listing labels, private price alert isolation, saved evidence after source removal, and account export. Commands include npm run build, node --test, node --check and systemd-analyze calendar. Live integration and browser acceptance are separate.
 
 Manual cash flow checks cover exact cents, malformed dates and transfers, concurrent identical retries, mismatched idempotency key reuse, rejection of cross-account references, monthly category math, transfer exclusion, and export. Run npm run build and node --test, then the isolated PostgreSQL HTTP fixtures.
+
+Approved UI smoke at 390px and 1440px used Chromium and a local app server with a mocked Pulse response. Verified primary navigation, mobile More, light theme persistence, interactive chart keyboard input and page-width containment for Pulse, Markets, Settings, Financial Health, Portfolio, Cash Flow and Intelligence. Inspected rendered Pulse screenshots at both widths. Real iPhone, OAuth and staged data validation are separate.

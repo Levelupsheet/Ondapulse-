@@ -3,7 +3,8 @@
 <title>Pulse | OndaPulse</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./pulse.css"><script type="module" src="./pulse.js"></script><script type="module" src="./pulse-period.js"></script></head>
 <body class="pulse"><main><h1 data-pulse-label data-pulse-title>Pulse</h1><p id="status" role="status">Loading your briefing…</p><a id="sign-in" class="text-link" href="./account.html" hidden>Sign in to open your briefing</a>
 <div id="briefing" hidden>
-<section class="pulse-worth"><h2>Tracked net worth</h2><a class="text-link" href="./health.html">Credit and debt health</a><strong id="net-worth"></strong><p id="daily"></p><p id="coverage"></p></section>
+<section class="pulse-worth"><h2>Tracked net worth</h2><a class="text-link" href="./health.html">Credit and debt health</a><strong id="net-worth"></strong><p id="daily"></p><p id="coverage"></p><div id="worth-chart"></div></section>
+<div id="balance-summary" class="balance-summary" aria-label="Tracked balance categories"></div>
 <section><h2>Tracked accounts</h2><a class="text-link" href="./cash-flow.html">Transactions and cash flow</a><p>Enter USD balances by account. Include each balance only once. Brokerage and wallet positions elsewhere in OndaPulse are not added automatically.</p>
 <div id="accounts"></div>
 <details><summary>Add a balance</summary>
@@ -18,5 +19,5 @@
 <section><h2>Watchlist SEC filings</h2><div id="filings"></div></section>
 <section><h2>Net worth history</h2><p>Up to 30 days, using the most recent recorded balance on each date. Dates without a balance for every currently tracked account are excluded.</p><div id="trend"></div></section>
 </div></main>
-<nav class="pulse-nav" aria-label="Primary"><a aria-current="page" href="./pulse.html">Home</a><a href="./dashboard.html">Discover</a><a href="./portfolio.html">Portfolio</a><a href="./intelligence.html">Intelligence</a><a href="./account.html">Account</a></nav>
+
 </body></html>

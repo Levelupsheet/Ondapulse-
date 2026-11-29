@@ -10,3 +10,5 @@ Audited GitHub main at af36678 against the existing checkout and reviewed source
 - **Requires owner approval:** provider purchases, financial execution, and production domain cutover.
 
 The manual cash-flow batch adds account-scoped income, expenses and paired transfers, exact-cent monthly totals and expense categories, and account export. Internal transfers are excluded from income and expenses. Rows are independent of the dated balance ledger. The history view displays the latest 100 items per month and totals cover all entries.
+
+The approved design baseline now powers a shared palette and navigation shell, with persistent light/dark/system appearance and a Pulse net-worth chart and category cards based on account data. Chromium rendering passed at 390px and 1440px using local HTTP and fixture data. See DESIGN_SYSTEM.md.

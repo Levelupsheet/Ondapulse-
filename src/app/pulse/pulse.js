@@ -33,8 +33,68 @@ function fieldState() {
 }
 form.elements.id.addEventListener('change', fieldState);
 
+function worthChart(points) {
+  const chart = byId('worth-chart');
+  chart.replaceChildren();
+  if (points.length < 2) return;
+  const values = points.map(point => BigInt(point.net_worth));
+  const min = values.reduce((a,b) => a < b ? a : b);
+  const extent = values.reduce((a,b) => a > b ? a : b) - min;
+  const coords = values.map((value,index) => [8 + 584 * index / (values.length - 1),
+    extent ? 104 - Number((value - min) * 96n / extent) : 56]);
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 600 112');
+  svg.setAttribute('aria-hidden','true');
+  const line = document.createElementNS(ns,'polyline');
+  line.setAttribute('points',coords.map(pair => pair.join(',')).join(' '));
+  line.setAttribute('fill','none');
+  line.setAttribute('stroke','var(--accent)');
+  line.setAttribute('stroke-width','3');
+  const marker = document.createElementNS(ns,'circle');
+  marker.setAttribute('r','5');
+  marker.setAttribute('fill','var(--accent)');
+  svg.append(line,marker);
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = points.length - 1;
+  slider.value = slider.max;
+  slider.setAttribute('aria-label','Choose a recorded net worth date');
+  const result = document.createElement('output');
+  function update() {
+    const index = Number(slider.value);
+    const [x,y] = coords[index];
+    marker.setAttribute('cx',x);
+    marker.setAttribute('cy',y);
+    result.textContent = points[index].date + ' · ' + usd(points[index].net_worth);
+    slider.setAttribute('aria-valuetext',result.textContent);
+  }
+  slider.addEventListener('input',update);
+  update();
+  chart.append(svg,slider,result);
+}
+
+function balanceSummary(accounts) {
+  const groups = [
+    ['Cash', ['bank']], ['Investments', ['brokerage','retirement']],
+    ['Crypto', ['crypto','wallet']], ['Debt', ['debt']]
+  ];
+  const container = byId('balance-summary');
+  container.replaceChildren();
+  for (const [label,categories] of groups) {
+    const selected = accounts.filter(account => categories.includes(account.category));
+    const card = document.createElement('section');
+    text(card,label,'h2');
+    text(card,selected.length ? usd(selected.reduce((total,account) => total + BigInt(account.cents),0n).toString()) : 'Untracked','strong');
+    container.append(card);
+  }
+}
+
 async function load() {
   const data = await request('./api/finance/pulse');
+  worthChart(data.trend);
+  balanceSummary(data.accounts);
   byId('net-worth').textContent = usd(data.totals.netWorth);
   const [previous, latest] = data.trend.slice(-2);
   byId('daily').textContent = latest

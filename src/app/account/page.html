@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Account | OndaPulse</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./wallet.css"><script defer src="./account.js"></script></head>
-<body><main class="wallet-center"><a href="./dashboard.html">← Market workspace</a><h1>Your account</h1>
+<body><main class="wallet-center"><a href="./dashboard.html">← Market workspace</a><h1>Your account</h1><section><h2>Appearance</h2><label for="theme-choice">Theme</label> <select id="theme-choice"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select></section>
 <section><h2>Workspace access</h2><p role="status" id="status">Checking your session…</p>
 <a href="./api/auth/google" id="signin" hidden>Continue with Google</a>
 <form action="./api/auth/logout" method="post" hidden id="signout"><button>Sign out of OndaPulse</button></form></section><section><h2>Share and coin history</h2><a href="./history.html">View paper trade history</a></section><section><h2>Investment portfolio</h2><a href="./portfolio.html">Manage holdings</a></section><p><a href="./investments.html">Investment transactions</a></p><section id="data-export" hidden><h2>Account data</h2><a href="./api/account/export" download>Download account data</a><p>Includes data saved to your account. Unsynced browser data stays in this browser.</p></section><nav aria-label="Account resources" class="top-actions"><a href="./membership.html">Membership</a><a href="./help.html">Help center</a></nav><p><a href="./admin.html" id="operations-link" hidden>Operations and budget</a></p></main></body></html>
