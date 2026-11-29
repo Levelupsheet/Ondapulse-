@@ -1,0 +1,4 @@
+# SheeTy Universe
+The standalone public portal in ecosystem/ needs only a static file server. Stage it on an isolated origin. The launcher currently points to the legacy production hostname. Before assigning that hostname to the portal, verify the new education origin and change the launcher to prevent a self-link.
+
+Finance retains its existing Node/PostgreSQL service. Education retains its Next.js/Prisma app and independent data. Preserve existing OAuth subjects, cookie names, databases, service files and assets through staging. The portal requires no credentials or access to product databases. Proposed identity linking, membership, rewards and optional wallets remain pending. The combined recurring ceiling is $100 with a $5 finance AI limit. Actual combined bills and EC2 capacity still need verification.

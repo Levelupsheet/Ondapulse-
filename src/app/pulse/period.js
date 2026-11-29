@@ -10,7 +10,7 @@ if (typeof document !== 'undefined') {
   function updatePulseLabels() {
     const label = pulseLabel(new Date().getHours());
     for (const element of labels) element.textContent = label;
-    if (heading) document.title = label + ' | OndaPulse';
+    if (heading) document.title = label + ' | OndaSheeT';
   }
   updatePulseLabels();
   setInterval(updatePulseLabels, 30_000);

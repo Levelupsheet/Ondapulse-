@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cash flow | OndaPulse</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./wallet.css"><script type="module" src="./cash-flow.js"></script></head>
+<title>Cash flow | OndaSheeT</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./wallet.css"><script type="module" src="./cash-flow.js"></script></head>
 <body><main class="wallet-center"><a href="./pulse.html">← Pulse</a><h1>Transactions and cash flow</h1>
 <p id="cash-status" role="status">Loading cash flow…</p><a id="cash-login" href="./account.html" hidden>Sign in</a>
 <div id="cash-content" hidden>
@@ -12,7 +12,7 @@
 <label id="cash-destination">Destination account<select name="destination" required></select></label>
 <label>Date<input name="date" type="date" required></label><label>Amount in USD<input name="amount" inputmode="decimal" required></label>
 <label>Category<input name="category" maxlength="40"></label><label>Memo<input name="memo" maxlength="200"></label><button>Record transaction</button></form></section>
-<section><h2>Import transactions</h2><p>Use the OndaPulse CSV format. Give each transaction a unique UUID and reuse it when retrying an import.</p>
+<section><h2>Import transactions</h2><p>Use the OndaSheeT CSV format. Give each transaction a unique UUID and reuse it when retrying an import.</p>
 <details><summary>CSV columns and account IDs</summary><p><code>id,account,destination,date,kind,amount,category,memo</code></p>
 <p>Use YYYY-MM-DD dates, USD amounts, and income, expense, or transfer for kind. Leave destination empty for income and expenses.</p><div id="cash-account-ids"></div></details>
 <form id="cash-import" class="swap-form" hidden><label>CSV file <input type="file" name="file" accept=".csv,text/csv" required></label><button>Import CSV</button></form></section>

@@ -54,7 +54,7 @@ export function matchesMarketFilters(asset, filters) {
 
 export function signals(asset, now = Date.now()) {
   const flags = [];
-  if (asset.market === 'stock' && asset.firstSeen && now >= asset.firstSeen && now - asset.firstSeen < 7 * 24 * hour) flags.push('First seen by OndaPulse in the past week');
+  if (asset.market === 'stock' && asset.firstSeen && now >= asset.firstSeen && now - asset.firstSeen < 7 * 24 * hour) flags.push('First seen by OndaSheeT in the past week');
   if (asset.market === 'stock' && asset.price > 0 && asset.price < 5) flags.push('Price under $5');
   if (asset.market === 'crypto' && Number.isFinite(asset.liquidity) && asset.liquidity < 50_000) flags.push('Pool liquidity under $50K');
   if (asset.market === 'crypto' && asset.createdAt && now >= asset.createdAt && now - asset.createdAt < 48 * hour) flags.push('Pair under 48 hours old');

@@ -646,7 +646,7 @@ function showAsset(asset, trigger, updateLocation = true) {
 async function api(path, options) {
   const response = await fetch(path, { ...options, signal: AbortSignal.timeout(14_000) });
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('This feature requires the OndaPulse backend.');
+    throw new Error('This feature requires the OndaSheeT backend.');
   }
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'This service is temporarily unavailable.');
@@ -814,7 +814,7 @@ function renderWallet() {
   const message = el('p');
   message.setAttribute('role', 'status');
   if (accountAddress) {
-    body.append(el('p', accountAddress, 'wallet-address'), action('Disconnect from OndaPulse', () => {
+    body.append(el('p', accountAddress, 'wallet-address'), action('Disconnect from OndaSheeT', () => {
       accountAddress = undefined;
       walletProvider?.removeListener?.('accountsChanged', walletChanged);
       byId('wallet').textContent = 'Wallet';
@@ -838,7 +838,7 @@ function renderWallet() {
     });
     body.append(el('p', 'Share your public address using an Ethereum-compatible wallet.'), connect, message);
   } else {
-    body.append(el('p', 'Open OndaPulse in an Ethereum-compatible wallet browser or install a wallet extension to connect.'));
+    body.append(el('p', 'Open OndaSheeT in an Ethereum-compatible wallet browser or install a wallet extension to connect.'));
   }
   const center = el('a', 'Open email wallet and swaps');
   center.href = './wallet.html';

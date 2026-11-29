@@ -58,7 +58,7 @@ await Promise.all(Object.entries(files).map(async ([output, source]) => {
   if (appPages.has(output)) {
     html = html.replace('</body>', mobileNavigation(output) + '</body>');
     if (output === 'dashboard.html') html = html.replace('<!-- app-navigation -->', desktopNavigation(output));
-    else html = html.replace(/(<body[^>]*>)/, '$1<aside class="app-rail"><a class="brand" href="/pulse.html">Onda<span>Pulse</span></a>' +
+    else html = html.replace(/(<body[^>]*>)/, '$1<aside class="app-rail"><a class="brand" href="/pulse.html">Onda<span>SheeT</span></a>' +
       desktopNavigation(output) + '</aside>').replace(/<body(?: class="([^"]*)")?>/, (_, classes) => '<body class="app-page ' + (classes ?? '') + '">');
   }
   await writeFile(destination, html);

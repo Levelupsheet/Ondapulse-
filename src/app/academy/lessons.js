@@ -3,7 +3,7 @@ export const lessons = [
     'The bid is a quoted buying price and the ask is a quoted selling price. The difference is the spread. Market orders prioritize execution, and fills may differ from the displayed quote. Limit orders set a price boundary and may go unfilled.',
     'Which order type sets a maximum purchase price?', ['Market buy', 'Limit buy'], 1],
   ['ipo', 'IPOs and newly observed listings',
-    'A registration filing describes securities and offering terms. It can precede pricing, trading, amendments, or withdrawal. OndaPulse first-observed dates indicate when a provider feed first showed an asset.',
+    'A registration filing describes securities and offering terms. It can precede pricing, trading, amendments, or withdrawal. OndaSheeT first-observed dates indicate when a provider feed first showed an asset.',
     'What does first observed describe?', ['Feed detection', 'Verified first trade'], 0],
   ['fundamentals', 'Stocks, ETFs, and dilution',
     'A stock represents an ownership interest in a company. An ETF is a fund that trades on an exchange. If a company issues new shares, an unchanged share count can represent a smaller ownership percentage. Review split history and issuance terms when comparing reported counts.',
