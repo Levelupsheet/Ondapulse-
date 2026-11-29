@@ -6,6 +6,7 @@ import { parseSwap, reserveQuote, getSwapPrice } from './swap.js';
 
 import { parseCreditScore, parseDebtTerms, readFinancialHealth } from './financial-health.js';
 import { accountId, manualTrend, morningMarkets, parseManualBalance, readManualAccounts, saveManualBalance, totals } from './finance.js';
+import { importCashTransactions, parseCashImport } from './cash-import.js';
 import { parseCashTransaction, readCashFlow, recordCashTransaction } from './cash-flow.js';
 import { readIntelligence } from './intelligence.js';
 import { adminStatus, isAdminEmail } from './admin.js';
@@ -95,7 +96,8 @@ const service = createServer(async (request, response) => {
     const financePath = ['/api/finance/accounts', '/api/finance/pulse'].includes(path);
     const healthPath = ['/api/health-finance','/api/health-finance/scores','/api/health-finance/debts'].includes(path);
     const intelligencePath = path === '/api/intelligence';
-    const cashFlowPath = path === '/api/finance/cash-flow';
+    const cashImportPath = path === '/api/finance/cash-flow/import';
+    const cashFlowPath = cashImportPath || path === '/api/finance/cash-flow';
     const protectedPath = cashFlowPath || intelligencePath || healthPath || financePath || adminPath || academyPath || exportPath || investmentsPath || portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
     const googleSession = protectedPath ? await google?.session(request) : null;
     const googleSubject = googleSession?.subject;
@@ -113,16 +115,34 @@ const service = createServer(async (request, response) => {
     if (cashFlowPath) {
       if (!pool) return json(response, 503, { error: 'Cash flow is unavailable.' });
       if (!subject) return json(response, 401, { error: 'Sign in to access your cash flow.' });
-      if (method === 'GET') {
+      if (!cashImportPath && method === 'GET') {
         const month = url.searchParams.get('month') ?? new Date().toISOString().slice(0,7);
         if (!/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/.test(month)) return json(response, 400, { error: 'Select a valid month.' });
         const [accounts, report] = await Promise.all([readManualAccounts(pool, subject), readCashFlow(pool, subject, month)]);
         return json(response, 200, { month, accounts, ...report });
       }
-      if (method !== 'POST') return json(response, 405, { error: 'Method not allowed.' });
+      if (method !== 'POST' && (method !== 'PATCH' || cashImportPath)) return json(response, 405, { error: 'Method not allowed.' });
       if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') return json(response, 403, { error: 'A same-origin request is required.' });
       if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) return json(response, 415, { error: 'Send JSON.' });
-      const fields = parseCashTransaction(await readBody(request));
+      const input = await readBody(request);
+      if (method === 'PATCH') {
+        if (!accountId(input?.id) || typeof input.category !== 'string' || input.category.trim().length > 40 ||
+            (input.category.length > 0 && input.category.trim().length === 0)) {
+          return json(response, 400, { error: 'Enter a category up to 40 characters, or clear it to restore the original.' });
+        }
+        const result = await pool.query(
+          "UPDATE finance_transactions SET category_override=$3 WHERE subject=$1 AND id=$2 AND kind<>'transfer'",
+          [subject,input.id,input.category.trim() || null]);
+        return result.rowCount ? json(response, 200, { ok: true }) : json(response, 404, { error: 'Transaction unavailable for categorization.' });
+      }
+      if (cashImportPath) {
+        let entries;
+        try { entries = parseCashImport(input?.csv); }
+        catch (error) { return json(response, 400, { error:error.message }); }
+        const result = await importCashTransactions(pool, subject, entries);
+        return json(response, result.status, result.error ? { error:result.error } : { created:result.created, existing:result.existing });
+      }
+      const fields = parseCashTransaction(input);
       if (!fields) return json(response, 400, { error: 'Enter a valid dated transaction and amount.' });
       const status = await recordCashTransaction(pool, subject, fields);
       return json(response, status, status < 300 ? { ok: true } :

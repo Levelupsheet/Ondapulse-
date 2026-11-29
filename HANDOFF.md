@@ -7,3 +7,5 @@ Run npm ci, npm run build and node --test. Apply schema and rerun HTTP fixtures 
 Manual cash flow is now implemented in server/cash-flow.js, the finance_transactions schema, /api/finance/cash-flow, src/app/cash-flow, the Pulse link and account export. Next implement an idempotent CSV import for this transaction ledger and add cash-flow categorization edits. Verify a bulk import against existing exact-cent calculations and account-scope restrictions.
 
 Approved UI work adds DESIGN_SYSTEM.md, shared navigation in scripts/navigation.mjs, browser preference in src/app/shell.js, palette in src/app/globals.css and the net worth chart in src/app/pulse. Browser smoke passed at desktop and phone viewport sizes. PWA and live browser acceptance remain open.
+
+Cash import and category edits are implemented in server/cash-import.js, server/cash-flow.js, the cash-flow API and src/app/cash-flow. Next priorities are budget categories and savings goals, and shared iPhone install navigation once the staging HTTPS origin is available. Keep licensed feed and live account validation separate. The $100 operating cap and admin permissions are unchanged.

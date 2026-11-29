@@ -32,7 +32,7 @@ export async function recordCashTransaction(pool, subject, fields) {
 export async function readCashFlow(pool, subject, month) {
   const { rows: [result] } = await pool.query(`
     WITH entries AS (
-      SELECT id,account_id,destination_id,occurred_on,kind,category,cents,memo FROM finance_transactions
+      SELECT id,account_id,destination_id,occurred_on,kind,COALESCE(category_override,category) AS category,cents,memo FROM finance_transactions
       WHERE subject=$1 AND occurred_on >= $2::date AND occurred_on < $2::date + interval '1 month'
     ), categories AS (
       SELECT category,sum(cents)::text AS cents FROM entries WHERE kind='expense' GROUP BY category

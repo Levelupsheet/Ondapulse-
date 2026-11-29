@@ -248,3 +248,6 @@ CREATE TABLE IF NOT EXISTS finance_transactions (
   CHECK (destination_id IS DISTINCT FROM account_id)
 );
 CREATE INDEX IF NOT EXISTS finance_transactions_month ON finance_transactions(subject,occurred_on DESC,id);
+
+ALTER TABLE finance_transactions ADD COLUMN IF NOT EXISTS category_override text
+  CHECK (category_override IS NULL OR length(category_override) BETWEEN 1 AND 40);

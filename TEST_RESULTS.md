@@ -32,3 +32,5 @@ V2 feed checks include deterministic identifiers, evidence deduplication, unveri
 Manual cash flow checks cover exact cents, malformed dates and transfers, concurrent identical retries, mismatched idempotency key reuse, rejection of cross-account references, monthly category math, transfer exclusion, and export. Run npm run build and node --test, then the isolated PostgreSQL HTTP fixtures.
 
 Approved UI smoke at 390px and 1440px used Chromium and a local app server with a mocked Pulse response. Verified primary navigation, mobile More, light theme persistence, interactive chart keyboard input and page-width containment for Pulse, Markets, Settings, Financial Health, Portfolio, Cash Flow and Intelligence. Inspected rendered Pulse screenshots at both widths. Real iPhone, OAuth and staged data validation are separate.
+
+Cash CSV tests cover quoted values, duplicate keys and malformed rows. PostgreSQL fixtures verify atomic rollback, original payload idempotency after category edits, amount/category totals and cross-user import and category isolation.

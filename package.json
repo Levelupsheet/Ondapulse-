@@ -9,6 +9,7 @@
     "build": "node scripts/build.mjs"
   },
   "dependencies": {
+    "csv-parse": "7.0.3",
     "google-auth-library": "11.3.4",
     "magic-sdk": "33.14.0",
     "pg": "^8.16.3"

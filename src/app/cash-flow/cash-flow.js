@@ -1,6 +1,7 @@
 const byId = id => document.getElementById(id);
 const month = byId('cash-month');
 const form = byId('cash-entry');
+const importForm = byId('cash-import');
 const status = byId('cash-status');
 const format = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 let requestId;
@@ -46,9 +47,42 @@ async function load() {
   transactions.replaceChildren();
   for (const category of data.categories) row(categories, category.category + ' · ' + money(category.cents));
   const names = new Map(data.accounts.map(account => [account.id, account.name]));
-  for (const entry of data.transactions) row(transactions, [entry.occurred_on, entry.kind, money(entry.cents),
-    names.get(entry.account_id) + (entry.destination_id ? ' → ' + names.get(entry.destination_id) : ''),
-    entry.category, entry.memo].filter(Boolean).join(' · '));
+  for (const entry of data.transactions) {
+    row(transactions, [entry.occurred_on, entry.kind, money(entry.cents),
+      names.get(entry.account_id) + (entry.destination_id ? ' → ' + names.get(entry.destination_id) : ''),
+      entry.category, entry.memo].filter(Boolean).join(' · '));
+    if (entry.kind === 'transfer') continue;
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = 'Edit category';
+    const edit = document.createElement('form');
+    edit.className = 'top-actions';
+    const label = document.createElement('label');
+    label.textContent = 'Category ';
+    const field = document.createElement('input');
+    field.value = entry.category;
+    field.maxLength = 40;
+    field.placeholder = 'Clear to restore original';
+    const button = document.createElement('button');
+    button.textContent = 'Save category';
+    label.append(field);
+    edit.append(label,button);
+    edit.addEventListener('submit', async event => {
+      event.preventDefault();
+      button.disabled = true;
+      try {
+        await request('', { method:'PATCH', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({ id:entry.id, category:field.value.trim() }) });
+        await load();
+        status.textContent = 'Category updated.';
+        status.tabIndex = -1;
+        status.focus();
+      } catch (error) { showError(error); }
+      finally { button.disabled = false; }
+    });
+    details.append(summary,edit);
+    transactions.append(details);
+  }
   if (!data.transaction_count) row(transactions, 'No transactions recorded for this month.');
   if (data.transaction_count > 100) row(transactions, 'Showing 100 of ' + data.transaction_count + ' transactions.');
   for (const key of ['account','destination']) {
@@ -57,7 +91,11 @@ async function load() {
     if (names.has(selection)) form.elements[key].value = selection;
   }
   destinationState();
+  const accountIds = byId('cash-account-ids');
+  accountIds.replaceChildren();
+  for (const account of data.accounts) row(accountIds, account.name + ' · ' + account.id);
   form.hidden = !data.accounts.length;
+  importForm.hidden = !data.accounts.length;
   byId('cash-content').hidden = false;
   status.textContent = '';
 }
@@ -79,6 +117,24 @@ form.addEventListener('submit', async event => {
     form.elements.memo.value = '';
     await load();
     status.textContent = 'Transaction recorded.';
+  } catch (error) { showError(error); }
+  finally { button.disabled = false; }
+});
+importForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const file = importForm.elements.file.files[0];
+  if (!file || file.size > 128000) {
+    showError(new Error('Choose a CSV file no larger than 128 KB.'));
+    return;
+  }
+  const button = importForm.querySelector('button');
+  button.disabled = true;
+  try {
+    const data = await request('/import', { method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ csv:await file.text() }) });
+    importForm.reset();
+    await load();
+    status.textContent = data.created + ' imported · ' + data.existing + ' already present';
   } catch (error) { showError(error); }
   finally { button.disabled = false; }
 });

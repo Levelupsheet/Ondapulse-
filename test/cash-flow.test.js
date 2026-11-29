@@ -17,3 +17,12 @@ test('transfers require distinct source and destination accounts', () => {
   assert.equal(parseCashTransaction({ ...input, destination: other }), null);
   assert.equal(parseCashTransaction({ ...input, kind: 'transfer', destination: other })[5], 'Transfer');
 });
+
+test('CSV import accepts quoted text and rejects repeated transaction IDs', async () => {
+  const { parseCashImport,cashImportHeader } = await import('../server/cash-import.js');
+  const sample = other + ',' + account + ',,2020-01-01,expense,12.13,Food,"Milk, eggs"';
+  const [parsed] = parseCashImport(cashImportHeader + '\r\n' + sample);
+  assert.deepEqual(parsed.entry.slice(-2),['1213','Milk, eggs']);
+  assert.throws(() => parseCashImport(cashImportHeader + '\n' + sample + '\n' + sample),/Repeated/);
+  assert.throws(() => parseCashImport(cashImportHeader + '\ninvalid,row'),/eight columns/);
+});

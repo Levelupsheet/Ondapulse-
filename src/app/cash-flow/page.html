@@ -12,4 +12,8 @@
 <label id="cash-destination">Destination account<select name="destination" required></select></label>
 <label>Date<input name="date" type="date" required></label><label>Amount in USD<input name="amount" inputmode="decimal" required></label>
 <label>Category<input name="category" maxlength="40"></label><label>Memo<input name="memo" maxlength="200"></label><button>Record transaction</button></form></section>
+<section><h2>Import transactions</h2><p>Use the OndaPulse CSV format. Give each transaction a unique UUID and reuse it when retrying an import.</p>
+<details><summary>CSV columns and account IDs</summary><p><code>id,account,destination,date,kind,amount,category,memo</code></p>
+<p>Use YYYY-MM-DD dates, USD amounts, and income, expense, or transfer for kind. Leave destination empty for income and expenses.</p><div id="cash-account-ids"></div></details>
+<form id="cash-import" class="swap-form" hidden><label>CSV file <input type="file" name="file" accept=".csv,text/csv" required></label><button>Import CSV</button></form></section>
 <section><h2>Latest transactions in this month</h2><div id="cash-transactions"></div></section></div></main></body></html>

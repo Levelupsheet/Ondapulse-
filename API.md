@@ -15,3 +15,5 @@ The current JSON paths are unversioned. Identity comes from the existing Google 
 | /api/admin/status | Verified allowlisted Google admin only. Aggregates and operating budget. |
 
 GET /api/finance/cash-flow?month=YYYY-MM returns exact cent totals, category totals and the most recent 100 entries. POST accepts an idempotency UUID, account UUID, date, kind, USD amount string and optional category and memo. Transfers also require an owned destination account UUID. Cash-flow entries do not revise balance observations.
+
+POST /api/finance/cash-flow/import accepts a JSON csv string in OndaPulse format. Use id,account,destination,date,kind,amount,category,memo headers and stable UUIDs. A conflicting or inaccessible row rolls back the batch. PATCH /api/finance/cash-flow accepts id and category, with an empty category clearing an override. Transfers retain their dedicated category.
