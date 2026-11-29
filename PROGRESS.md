@@ -14,3 +14,5 @@ The manual cash-flow batch adds account-scoped income, expenses and paired trans
 The approved design baseline now powers a shared palette and navigation shell, with persistent light/dark/system appearance and a Pulse net-worth chart and category cards based on account data. Chromium rendering passed at 390px and 1440px using local HTTP and fixture data. See DESIGN_SYSTEM.md.
 
 Cash Flow supports an OndaPulse-format CSV import for up to 200 transactions per file. The importer is atomic and retries with stable transaction UUIDs are idempotent. Category overrides are scoped to the account, feed monthly summaries, and preserve original import data so the same file can be retried safely after recategorization. No external provider is required.
+
+The public portal uses a build-time application registry, three expandable product rows, and six shared-service descriptions. Product and service disclosures work without JavaScript. Shared services are still in development.

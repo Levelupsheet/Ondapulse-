@@ -34,3 +34,5 @@ Manual cash flow checks cover exact cents, malformed dates and transfers, concur
 Approved UI smoke at 390px and 1440px used Chromium and a local app server with a mocked Pulse response. Verified primary navigation, mobile More, light theme persistence, interactive chart keyboard input and page-width containment for Pulse, Markets, Settings, Financial Health, Portfolio, Cash Flow and Intelligence. Inspected rendered Pulse screenshots at both widths. Real iPhone, OAuth and staged data validation are separate.
 
 Cash CSV tests cover quoted values, duplicate keys and malformed rows. PostgreSQL fixtures verify atomic rollback, original payload idempotency after category edits, amount/category totals and cross-user import and category isolation.
+
+Portal registry batch: node ecosystem/build.mjs and npm run build succeeded; node --test passed 23 tests. Local Chromium exercised the education disclosure and destination, keyboard activation of a shared-service disclosure, product count and page-width containment at 390, 768 and 1440 pixels. External education availability and production DNS were not tested.
