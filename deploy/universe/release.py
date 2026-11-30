@@ -1,0 +1,281 @@
+"""Build pinned product sources and atomically activate a generation on an isolated host."""
+import argparse
+import datetime as dt
+import fcntl
+import hashlib
+import json
+import os
+import stat
+from pathlib import Path
+import re
+import shutil
+import subprocess as sp
+import sys
+import tempfile
+import time
+import urllib.request
+
+REPO = Path(__file__).resolve().parents[2]
+PINS = json.loads((REPO / 'deploy/deployment-manifest.json').read_text())
+APPS = ['portal', 'onda', 'cheat', 'abyss']
+def run(*args, cwd=None, env=None):
+    sp.run(args, cwd=cwd, env=env, check=True)
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1048576), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+def build(app, out, work, config, local):
+    source = work / app
+    pin = PINS['onda' if app == 'portal' else app]
+    revision = pin['revision']
+    if not re.fullmatch('[0-9a-f]{40}', revision):
+        raise ValueError('Expected a pinned commit')
+    # The portal is part of the orchestration checkout and advances with it.
+    if app == 'portal':
+        revision = sp.check_output(['git','rev-parse','HEAD'],cwd=REPO,text=True).strip()
+        if sp.check_output(['git','status','--porcelain','--','ecosystem'],cwd=REPO):
+            raise ValueError('Commit portal changes before packaging')
+        shutil.copytree(REPO/'ecosystem',source)
+    elif app in config.get('verified_tree_cache',{}):
+        tree=pin['tree']
+        mirror=Path(config['verified_tree_cache'][app]).resolve(strict=True)
+        run('git','clone','--quiet','--no-checkout','--no-hardlinks',str(mirror),str(source))
+        if sp.check_output(['git','cat-file','-t',tree],cwd=source,text=True).strip()!='tree':
+            raise ValueError('Missing pinned source tree')
+        run('git','read-tree',tree,cwd=source)
+        run('git','checkout-index','--all',cwd=source)
+    else:
+        run('git','init','-q',str(source))
+        origin = local.get(app) or 'https://github.com/' + pin['repository'] + '.git'
+        run('git','fetch','--quiet','--depth=1',origin,revision,cwd=source)
+        run('git','checkout','--quiet','--detach','FETCH_HEAD',cwd=source)
+        if sp.check_output(['git','rev-parse','HEAD'],cwd=source,text=True).strip()!=revision:
+            raise ValueError('Source commit mismatch')
+    out.mkdir()
+    commands = []
+    def step(*cmd, env=None):
+        run(*cmd,cwd=source,env=env)
+        commands.append(' '.join(cmd))
+    if app == 'portal':
+        step('node','build.mjs',env={**os.environ, **config.get('portal_build',{})})
+        shutil.copy2(REPO/'deploy/universe/portal.mjs',out/'portal.mjs')
+        files=['index.html','universe.css']
+    else:
+        step('npm','ci','--no-audit','--no-fund')
+        if app == 'cheat':
+            step('npm','run','prisma:generate')
+            step('npm','test')
+        step('npm','run','build')
+        if app == 'onda':
+            step('node','--test')
+            step('npm','prune','--omit=dev','--no-audit','--no-fund')
+            files=['server','dist','deploy/ec2/job.js','package.json','package-lock.json','node_modules']
+        elif app == 'abyss':
+            step('npm','test')
+            files=['dist-guest','package.json','server.js']
+        else:
+            files=['.next','public','prisma','package.json','package-lock.json','next.config.mjs','node_modules']
+    for item in files:
+        src, dest = source/item, out/item
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        if src.is_dir():
+            shutil.copytree(src,dest,symlinks=True,ignore=shutil.ignore_patterns('cache') if item=='.next' else None)
+        else:
+            shutil.copy2(src,dest)
+    expected = {'portal':'index.html','onda':'dist/index.html','abyss':'dist-guest/SheeTyGame.html','cheat':'.next/BUILD_ID'}[app]
+    if not (out/expected).stat().st_size:
+        raise ValueError('Missing production entry point')
+    manifest = {'app':app,'commit':revision,'built_utc':dt.datetime.now(dt.timezone.utc).isoformat(),
+                'node':sp.check_output(['node','-v'],text=True).strip(),'steps':commands,
+                'entry':expected,'entry_sha256':digest(out/expected)}
+    migration_files = ([out/'server/schema.sql'] if app=='onda' else sorted((out/'prisma/migrations').glob('*/migration.sql')) if app=='cheat' else [])
+    manifest['migrations']={str(path.relative_to(out)):digest(path) for path in migration_files}
+    manifest['environment']= {'onda':['DATABASE_URL','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','ONDAPULSE_PUBLIC_ORIGIN','ONDAPULSE_SESSION_SECRET'], 'cheat':['DATABASE_URL','AUTH_SECRET','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI'], 'portal':['PORT'], 'abyss':['PORT']}[app]
+    (out/'release.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    archive=out.parent/(app+'.tar.gz')
+    run('tar','-czf',str(archive),'-C',str(out),'.')
+    (out.parent/(app+'.sha256')).write_text(digest(archive)+'  '+archive.name+'\n')
+    return manifest
+
+def link(path, target):
+    temp=path.with_name('.'+path.name+'.next')
+    temp.unlink(missing_ok=True)
+    temp.symlink_to(target)
+    temp.replace(path)
+
+def unit(env,app):
+    return 'sheety-'+env+'-'+app+'.service'
+
+def restart(env,app):
+    run('sudo','-n','systemctl','restart',unit(env,app))
+
+def check(app,conf):
+    url=conf['health'][app]
+    if not (url.startswith('https://') or re.match(r'^http://127\.0\.0\.1:\d+/',url)):
+        raise ValueError('Health endpoint requires HTTPS or loopback')
+    with urllib.request.urlopen(url,timeout=5) as r:
+        data=r.read(1048576)
+        if r.geturl()!=url or r.status!=200:
+            raise ValueError(app+' unexpected response')
+        if app=='onda' and json.loads(data).get('database') is not True:
+            raise ValueError('Finance database unavailable')
+        if app=='abyss' and data.strip()!=b'ok':
+            raise ValueError('Unexpected game health response')
+        if app=='portal' and b'SheeTy Universe' not in data:
+            raise ValueError('Unexpected portal response')
+        if app=='cheat' and b'<html' not in data.lower():
+            raise ValueError('Unexpected education response')
+
+def activate(env, root, target, selected, conf):
+    current=root/'current'
+    old=current.resolve() if current.is_symlink() else None
+    link(current,target)
+    try:
+        for app in selected:
+            restart(env,app)
+        for app in selected:
+            for attempt in range(20):
+                try:
+                    check(app,conf)
+                    break
+                except (OSError,ValueError):
+                    if attempt==19: raise
+                    time.sleep(1)
+    except BaseException:
+        if old: link(current,old)
+        else: current.unlink()
+        for app in selected:
+            if old and (old/app).is_dir():
+                restart(env,app)
+                check(app,conf)
+            else: run('sudo','-n','systemctl','stop',unit(env,app))
+        raise
+    if old: link(root/'previous',old)
+
+def main():
+    p=argparse.ArgumentParser()
+    envs=p.add_mutually_exclusive_group()
+    for name in ['staging','production']: envs.add_argument('--'+name,action='store_true')
+    scope=p.add_mutually_exclusive_group()
+    for name in APPS+['all','shared']: scope.add_argument('--'+name,action='store_true')
+    mode=p.add_mutually_exclusive_group()
+    for name in ['build-only','status','rollback','dry-run']: mode.add_argument('--'+name,action='store_true')
+    p.add_argument('--approve-production',action='store_true')
+    args=p.parse_args()
+    env='production' if args.production else 'staging'
+    root=Path(os.environ.get('UNIVERSE_ROOT','/opt/sheety-universe')).resolve()/env
+    cfg=root/'config/deployment.json'
+    conf=json.loads(cfg.read_text()) if cfg.exists() else {}
+    if args.shared: p.error('Shared identity, rewards and membership services have no deployable release.')
+    apps=next(([a] for a in APPS if getattr(args,a)),APPS.copy())
+    if conf.get('portal_build',{}).get('ABYSS_LAUNCH_ORIGIN') and not conf.get('abyss_public_rights_verified' if args.production else 'abyss_private_staging_verified'):
+        p.error('Abyss portal launch requires release eligibility')
+    if 'abyss' in apps and not conf.get('abyss_public_rights_verified' if args.production else 'abyss_private_staging_verified'):
+        if args.abyss: p.error('Game requires confirmed distribution rights or verified restricted staging.')
+        apps.remove('abyss')
+        print('Abyss excluded by distribution gate.',flush=True)
+    if args.dry_run:
+        print(env,root,apps,PINS);return
+    if args.status:
+        for app in apps:
+            if (root/'current'/app/'release.json').exists():
+                check(app,conf);print(app,'healthy')
+            else: print(app,'undeployed')
+        return
+    if args.production and not args.build_only and not args.approve_production:
+        p.error('Use --production --approve-production only after owner approval')
+    if os.getuid()==0: p.error('Run releases under the dedicated non-root account')
+    os.umask(0o077)
+    root.mkdir(parents=True,exist_ok=True)
+    logs=root/'logs'
+    logs.mkdir(exist_ok=True)
+    def record(event, **fields):
+        with (logs/'deployments.jsonl').open('a') as log:
+            print(json.dumps({'utc':dt.datetime.now(dt.timezone.utc).isoformat(),'event':event,'environment':env,'apps':apps,**fields}),file=log)
+    with (root/'.release.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        record('started',mode='rollback' if args.rollback else 'build' if args.build_only else 'deploy')
+        if args.rollback:
+            if not args.all and any(getattr(args,a) for a in APPS): p.error('Rollback applies to the entire previous generation')
+            target=(root/'previous').resolve(strict=True)
+            old=(root/'current').resolve(strict=True)
+            changed=[a for a in APPS if (target/a).resolve()!=(old/a).resolve()]
+            if any(not (target/a).is_dir() for a in changed):
+                p.error('Previous generation lacks a selected service; operator must retire it explicitly')
+            activate(env,root,target,changed,conf)
+            record('rollback-healthy',generation=target.name)
+            return
+        if not args.build_only:
+            if not shutil.which('setfacl'): p.error('Install ACL tooling for isolated service accounts')
+            for app in apps:
+                if app not in conf.get('health',{}): p.error('Missing health configuration for '+app)
+                if sp.run(['systemctl','cat',unit(env,app)],stdout=sp.DEVNULL).returncode:
+                    p.error('Missing isolated unit '+unit(env,app))
+        release=root/'releases'/dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+        release.mkdir(parents=True)
+        with tempfile.TemporaryDirectory(dir=root) as work:
+            records=[build(a,release/a,Path(work),conf,conf.get('repository_mirrors',{})) for a in apps]
+        (release/'manifest.json').write_text(json.dumps(records,indent=2)+'\n')
+        print('Built',release,flush=True)
+        record('built',generation=release.name)
+        if args.build_only:return
+        for app in APPS:
+            prior=root/'current'/app
+            if app not in apps and prior.is_dir(): (release/app).symlink_to(prior.resolve())
+        backups=root/'backups'
+        backups.mkdir(exist_ok=True)
+        run('tar','-czf',str(backups/(release.name+'-config.tar.gz')),'-C',str(root),'config')
+        if 'cheat' in apps and (root/'data'/'cheat').is_dir():
+            run('tar','-czf',str(backups/(release.name+'-education-data.tar.gz')),'-C',str(root/'data'),'cheat')
+        for app in ['onda','cheat']:
+            if app in apps:
+                service=conf['pg_services'][app]
+                if not re.fullmatch(r'[A-Za-z0-9_-]+',service): raise ValueError('Invalid pg_service name')
+                envfile=root/'config'/(app+'.env')
+                if stat.S_IMODE(envfile.stat().st_mode) & 0o077:
+                    raise ValueError(app+' environment file must be private')
+                # Accept literal single-line assignments to avoid evaluating shell code.
+                database_url=None
+                for line in envfile.read_text().splitlines():
+                    if line.startswith('DATABASE_URL='):
+                        database_url=line.split('=',1)[1].strip().strip('"').strip("'")
+                if not database_url: raise ValueError('Missing '+app+' DATABASE_URL')
+                identity_sql="select concat(current_database(),':',inet_server_addr(),':',inet_server_port(),':',current_user)"
+                profile=sp.check_output(['psql','service='+service,'-XAtw','-v','ON_ERROR_STOP=1','-c',identity_sql])
+                from urllib.parse import urlsplit, parse_qsl, urlencode, urlunsplit
+                parts=urlsplit(database_url)
+                pg_url=urlunsplit(parts._replace(query=urlencode([(k,v) for k,v in parse_qsl(parts.query) if k not in ('schema','connection_limit','pool_timeout')])))
+                actual=sp.check_output(['psql','-XAtw','-v','ON_ERROR_STOP=1','-c',identity_sql],env={**os.environ,'PGDATABASE':pg_url})
+                if actual!=profile: raise ValueError('Dump profile differs from '+app+' runtime database')
+                backup=root/'backups'/(release.name+'-'+app+'.dump')
+                backup.parent.mkdir(exist_ok=True)
+                run(str(REPO/'deploy/universe/backup.sh'),service,str(backup))
+                if not conf.get('schema_verified',{}).get(app)==records[apps.index(app)]['commit']:
+                    raise ValueError('Verify isolated database migrations for '+app+' at the release commit')
+        if 'cheat' in apps:
+            data=root/'data'/'cheat'
+            if not data.is_dir(): raise ValueError('Initialize education data from a verified backup')
+            (release/'cheat'/'data').symlink_to(data)
+        for app in APPS:
+            if not (release/app).is_dir(): continue
+            account='sheety-'+env+'-'+app
+            for parent in [root.parent,root,root/'releases',release]:
+                run('setfacl','-m','u:'+account+':--x',str(parent))
+            if app in apps:
+                run('setfacl','-R','-P','-m','u:'+account+':r-X',str(release/app))
+                if app=='cheat':
+                    run('setfacl','-m','u:'+account+':--x',str(root/'data'))
+                    run('setfacl','-R','-m','u:'+account+':rwX',str(root/'data'/'cheat'))
+        try:
+            activate(env,root,release,apps,conf)
+        except Exception:
+            record('activation-failed',generation=release.name)
+            raise
+        record('local-health-passed',generation=release.name)
+
+if __name__=='__main__':
+    main()

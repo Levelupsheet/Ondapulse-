@@ -17,3 +17,5 @@
 See [checkpoint details](IMPLEMENTATION_BACKLOG.md), [product backlog](PRODUCT_ROADMAP.md) and [blockers](BLOCKERS.md).
 
 CP5 now has source. Verify all six levels and boss transitions, validate touch controls on physical devices, inventory asset rights, then complete authenticated and replay-resistant leaderboard work.
+
+V1.3 next: run host discovery, confirm capacities and restore drills, stage isolated services and test HTTPS, OAuth and reboot persistence. Continue shared identity and membership integration separately; the parent launcher supports configured verified destinations.

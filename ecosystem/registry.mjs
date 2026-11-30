@@ -14,8 +14,14 @@ export const services = [
 ];
 
 export function educationLauncher(portalOrigin, educationOrigin) {
-  const permitted = ['https://www.sheethole.net', 'https://cheat.sheethole.net'];
+  const permitted = ['https://www.sheethole.net', 'https://cheat.sheethole.net', 'https://cheat-staging.sheethole.net'];
   if (!permitted.includes(educationOrigin)) throw new Error('Unknown education origin');
   if (new URL(portalOrigin).origin === educationOrigin) throw new Error('Portal cannot launch itself');
   return educationOrigin + '/';
+}
+
+export function productLauncher(product, origin) {
+  if (!origin) return null;
+  if (!['onda','abyss'].includes(product) || !['https://' + product + '.sheethole.net', 'https://' + product + '-staging.sheethole.net'].includes(origin)) throw new Error('Unexpected product destination');
+  return origin + '/';
 }

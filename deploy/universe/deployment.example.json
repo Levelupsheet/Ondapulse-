@@ -1,0 +1,8 @@
+{
+  "abyss_private_staging_verified": false,
+  "abyss_public_rights_verified": false,
+  "portal_build": {"PORTAL_ORIGIN":"https://www-staging.sheethole.net","EDUCATION_ORIGIN":"https://www.sheethole.net"},
+  "health": {"portal":"http://127.0.0.1:4310/","onda":"http://127.0.0.1:4311/api/health","cheat":"http://127.0.0.1:4312/","abyss":"http://127.0.0.1:4313/healthz"},
+  "pg_services":{"onda":"onda_staging","cheat":"cheat_staging"},
+  "schema_verified":{}
+}

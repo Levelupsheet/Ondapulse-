@@ -7,3 +7,5 @@
 5. Verify desktop, mobile, accessibility, market licensing, costs, privacy docs, and isolated reset/rollback. Record the prior OndaPulse release SHA. Rehearse deploy/ec2/rollback.sh on staging.
 6. Stage the candidate Nginx mapping for www.sheethole.net while saving the existing LevelUp Pro mapping. Validate Nginx. Wait for explicit cutover approval before installing the new mapping or reloading production.
 7. On domain rollback, restore the archived LevelUp Pro mapping and validate before proxy reload. On OndaPulse software rollback, run the rollback helper with the previous installed SHA. Restore backups through the isolated OndaPulse database procedure only when data recovery is needed.
+
+Unified release: verify immutable artifacts and checksums; confirm fresh restore tests for both DBs and education file data; rehearse rollback; verify vhost TLS and renewals, OAuth callbacks, restricted routes, job timers, private data isolation and aggregate spend. Confirm launch rights for every enabled product and explicitly approve live routing.

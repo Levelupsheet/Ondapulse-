@@ -18,3 +18,5 @@ Cash Flow supports an OndaPulse-format CSV import for up to 200 transactions per
 The public portal uses a build-time application registry, three expandable product rows, and six shared-service descriptions. Product and service disclosures work without JavaScript. Shared services are still in development.
 
 Verified the authoritative fork at 05b9fce. Inspected Vite/TypeScript and canvas modules, original assets, Express/PostgreSQL users and claims, and browser-only high scores. Local guest play starts on desktop and emulated mobile. Physical devices, a full campaign and server-backed ranking remain unverified.
+
+V1.3 adds a centralized build and release runner with app selection, immutable source pins, restricted artifacts, local health verification, backup checks and generation rollback. PostgreSQL, TLS and system service activation on the owner's EC2 instance remain unverified.

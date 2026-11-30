@@ -1,0 +1,15 @@
+{
+  "onda": {
+    "repository": "Levelupsheet/Ondapulse-",
+    "revision": "c51a9e1d8e913f3f459a665ba4e2dc58e0cdff03",
+    "tree": "e594424745058aa4712ceda07637e08c04bab894"
+  },
+  "cheat": {
+    "repository": "Levelupsheet/LevelUp",
+    "revision": "6565a606ccd8133cfea5892fd5d6753b782c36b5"
+  },
+  "abyss": {
+    "repository": "Levelupsheet/SheeT",
+    "revision": "2dac080695be9d301b4d3da9cd6f119e50697b9d"
+  }
+}
