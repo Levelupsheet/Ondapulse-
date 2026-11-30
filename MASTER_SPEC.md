@@ -11,3 +11,5 @@ The initial release covers explainable data and research, usable watchlists, cha
 ## Approved visual baseline
 
 Apply the shared palettes, responsive navigation, chart and financial-data presentation in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Use the device theme by default with a user override in Settings. The approved interactive demo establishes design direction. Calculations and source data come from the existing production engines.
+
+V1.1 records Levelupsheet/SheeT as the authoritative public game fork of badcoderiam/sheet. Finance remains Levelupsheet/Ondapulse- and education remains Levelupsheet/LevelUp.

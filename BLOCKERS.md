@@ -10,3 +10,5 @@
 [SEC fair access](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) · [DEX Screener API](https://docs.dexscreener.com/api/reference)
 
 [Alpaca feed and plan coverage](https://docs.alpaca.markets/us/docs/about-market-data-api), [Nasdaq Trader symbol definitions](https://m.nasdaqtrader.com/Trader.aspx?id=SymbolDirDefs), and [GeckoTerminal API access](https://support.coingecko.com/articles/6867086195-does-geckoterminal-have-an-api) document feed details and candidate capabilities. This repository uses Alpaca, EDGAR and DEX Screener, plus opt-in directory enrichment. GeckoTerminal/CoinGecko and blockchain launch sources are not configured. Confirm account-specific contractual rights and pricing before public availability.
+
+The Abyss source-upload blocker is resolved. Before public distribution obtain upstream and third-party art/audio/video permissions or documented grants; no root project license was found. Stage capacity, HTTPS and rollback require host access. Legacy identity and rewards APIs are unsuitable for exposure.

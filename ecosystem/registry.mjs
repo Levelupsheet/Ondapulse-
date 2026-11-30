@@ -1,7 +1,7 @@
 export const products = [
   { id: 'onda', name: 'OndaSheeT', role: 'Financial intelligence', status: 'In development', description: 'Track net worth, discover stocks and cryptocurrencies, and review sourced market research.' },
   { id: 'cheat', name: 'Cheat SheeT', role: 'Education & career development', status: 'Available as LevelUp Pro', description: 'Explore certification practice, career training and technical interviews.' },
-  { id: 'abyss', name: 'SheeTy Abyss', role: 'Gaming & entertainment', status: 'Awaiting original game files', description: 'Space combat, asteroid fields and boss encounters are scheduled for restoration.' }
+  { id: 'abyss', name: 'SheeTy Abyss', role: 'Gaming & entertainment', status: 'Guest game in restoration', description: 'Original game recovered. Guest play is under local testing; public access is pending.' }
 ];
 
 export const services = [

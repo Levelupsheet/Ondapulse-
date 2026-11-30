@@ -15,3 +15,5 @@
 | 36–38 tests, deployment and scaling | 15–16, 11 | Partial. Builds and fixtures pass. Run HTTPS staging, provider and UI acceptance, restore and rollback drill. Billing and provider purchases require approval. |
 
 See [checkpoint details](IMPLEMENTATION_BACKLOG.md), [product backlog](PRODUCT_ROADMAP.md) and [blockers](BLOCKERS.md).
+
+CP5 now has source. Verify all six levels and boss transitions, validate touch controls on physical devices, inventory asset rights, then complete authenticated and replay-resistant leaderboard work.

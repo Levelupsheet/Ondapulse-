@@ -16,3 +16,5 @@ The approved design baseline now powers a shared palette and navigation shell, w
 Cash Flow supports an OndaPulse-format CSV import for up to 200 transactions per file. The importer is atomic and retries with stable transaction UUIDs are idempotent. Category overrides are scoped to the account, feed monthly summaries, and preserve original import data so the same file can be retried safely after recategorization. No external provider is required.
 
 The public portal uses a build-time application registry, three expandable product rows, and six shared-service descriptions. Product and service disclosures work without JavaScript. Shared services are still in development.
+
+Verified the authoritative fork at 05b9fce. Inspected Vite/TypeScript and canvas modules, original assets, Express/PostgreSQL users and claims, and browser-only high scores. Local guest play starts on desktop and emulated mobile. Physical devices, a full campaign and server-backed ranking remain unverified.
