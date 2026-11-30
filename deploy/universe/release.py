@@ -13,7 +13,9 @@ import subprocess as sp
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
+from urllib.parse import urljoin
 
 REPO = Path(__file__).resolve().parents[2]
 PINS = json.loads((REPO / 'deploy/deployment-manifest.json').read_text())
@@ -94,6 +96,7 @@ def build(app, out, work, config, local):
                 'entry':expected,'entry_sha256':digest(out/expected)}
     migration_files = ([out/'server/schema.sql'] if app=='onda' else sorted((out/'prisma/migrations').glob('*/migration.sql')) if app=='cheat' else [])
     manifest['migrations']={str(path.relative_to(out)):digest(path) for path in migration_files}
+    manifest['schema_digest']=hashlib.sha256(json.dumps(manifest['migrations'],sort_keys=True).encode()).hexdigest() if migration_files else None
     manifest['environment']= {'onda':['DATABASE_URL','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','ONDAPULSE_PUBLIC_ORIGIN','ONDAPULSE_SESSION_SECRET'], 'cheat':['DATABASE_URL','AUTH_SECRET','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI'], 'portal':['PORT'], 'abyss':['PORT']}[app]
     (out/'release.json').write_text(json.dumps(manifest,indent=2)+'\n')
     archive=out.parent/(app+'.tar.gz')
@@ -130,29 +133,47 @@ def check(app,conf):
         if app=='cheat' and b'<html' not in data.lower():
             raise ValueError('Unexpected education response')
 
+    boundary={'cheat':('/api/auth/me',401), 'abyss':('/api/claim-ship',410)}
+    if app in boundary:
+        path, expected_status=boundary[app]
+        request_url=urljoin(url,path)
+        try:
+            with urllib.request.urlopen(request_url,timeout=5):
+                raise ValueError(app+' protected endpoint unexpectedly available')
+        except urllib.error.HTTPError as error:
+            if error.code!=expected_status or error.geturl()!=request_url: raise
+            if app=='cheat' and json.load(error).get('authenticated') is not False:
+                raise ValueError('Unexpected education session state')
+
 def activate(env, root, target, selected, conf):
     current=root/'current'
     old=current.resolve() if current.is_symlink() else None
     link(current,target)
+    def wait_healthy(app):
+        for attempt in range(20):
+            try:
+                check(app,conf)
+                return
+            except (OSError, ValueError):
+                if attempt==19: raise
+                time.sleep(1)
     try:
-        for app in selected:
-            restart(env,app)
-        for app in selected:
-            for attempt in range(20):
-                try:
-                    check(app,conf)
-                    break
-                except (OSError,ValueError):
-                    if attempt==19: raise
-                    time.sleep(1)
+        for app in selected: restart(env,app)
+        for app in selected: wait_healthy(app)
     except BaseException:
         if old: link(current,old)
         else: current.unlink()
+        failures=[]
         for app in selected:
-            if old and (old/app).is_dir():
-                restart(env,app)
-                check(app,conf)
-            else: run('sudo','-n','systemctl','stop',unit(env,app))
+            try:
+                if old and (old/app).is_dir():
+                    restart(env,app)
+                    wait_healthy(app)
+                else: run('sudo','-n','systemctl','stop',unit(env,app))
+            except Exception:
+                failures.append(app)
+        if failures:
+            raise RuntimeError('Previous generation needs operator recovery: '+', '.join(failures))
         raise
     if old: link(root/'previous',old)
 
@@ -181,10 +202,14 @@ def main():
     if args.dry_run:
         print(env,root,apps,PINS);return
     if args.status:
+        missing=[]
         for app in apps:
             if (root/'current'/app/'release.json').exists():
                 check(app,conf);print(app,'healthy')
-            else: print(app,'undeployed')
+            else:
+                print(app,'undeployed')
+                missing.append(app)
+        if missing: sys.exit(1)
         return
     if args.production and not args.build_only and not args.approve_production:
         p.error('Use --production --approve-production only after owner approval')
@@ -219,6 +244,7 @@ def main():
         release.mkdir(parents=True)
         with tempfile.TemporaryDirectory(dir=root) as work:
             records=[build(a,release/a,Path(work),conf,conf.get('repository_mirrors',{})) for a in apps]
+        run(str(REPO/'deploy/universe/archive-config.sh'),str(release))
         (release/'manifest.json').write_text(json.dumps(records,indent=2)+'\n')
         print('Built',release,flush=True)
         record('built',generation=release.name)
@@ -254,7 +280,9 @@ def main():
                 backup=root/'backups'/(release.name+'-'+app+'.dump')
                 backup.parent.mkdir(exist_ok=True)
                 run(str(REPO/'deploy/universe/backup.sh'),service,str(backup))
-                if not conf.get('schema_verified',{}).get(app)==records[apps.index(app)]['commit']:
+                record_for_app=records[apps.index(app)]
+                approved=conf.get('schema_verified',{}).get(app)
+                if approved not in {record_for_app['commit'],record_for_app['schema_digest']}:
                     raise ValueError('Verify isolated database migrations for '+app+' at the release commit')
         if 'cheat' in apps:
             data=root/'data'/'cheat'

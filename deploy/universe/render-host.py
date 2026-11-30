@@ -10,8 +10,8 @@ p.add_argument('output',type=Path)
 a=p.parse_args()
 env=a.environment
 root=Path(os.environ['UNIVERSE_ROOT']).resolve()/env
-node=shutil.which('node')
-if not node or not re.fullmatch(r'[\w/.-]+',str(root)) or not re.fullmatch(r'[\w/.-]+',node):
+node=os.environ.get('SERVICE_NODE') or shutil.which('node')
+if not node or not Path(node).is_absolute() or not Path(node).is_file() or not re.fullmatch(r'[\w/.-]+',str(root)) or not re.fullmatch(r'[\w/.-]+',node):
     p.error('Runtime and installation paths must be absolute simple paths')
 a.output.mkdir(parents=True,exist_ok=False)
 ports=dict(zip(['portal','onda','cheat','abyss'],range(4310 if env=='staging' else 4320,4314 if env=='staging' else 4324)))
