@@ -1,0 +1,18 @@
+# Production activation on the existing EC2 host
+
+This runbook assumes the owner approved the public cutover. Execute from a separate checkout as the dedicated deployment account unless a command requires an administrator. Use the release root and Node path verified on the host. Production launches the eligible OndaSheeT and CheaTSheeT apps and Creator Corner from the cinematic portal. Include Abyss only if public distribution rights and host validation are recorded. The standalone shared identity service and points economy still require integration before production activation.
+
+1. Run `bash deploy/discover-server.sh`. Identify the existing www virtual host, LevelUp service, attached database, persistent data and certificate paths. Verify resource headroom and confirm production ports 4320–4323 are free. Do not reuse any port for the private identity resolver.
+2. Before changing routing, archive the current Nginx configuration, legacy service definitions, environment files and LevelUp code and data to private backup storage. Quiesce legacy writers for consistent file and database snapshots. Verify database restore in a separate target and record how to re-enable the old route and service. Keep the existing service available for rollback.
+3. Prepare the independent release root with `deploy/bootstrap-ec2.sh` if missing. Copy `deployment.production.example.json` from this directory to `$UNIVERSE_ROOT/production/config/deployment.json`. Prepare the dedicated database profiles, private environment files, and verified CheaTSheeT data as described in [README.md](README.md). Register the exact HTTPS OAuth callbacks. Leave unapproved billing, data providers and real-money features inactive.
+4. Render with `python3 deploy/universe/render-host.py production /tmp/sheety-production-config` into a fresh directory. Review units and vhosts. As administrator install the isolated services with the verified Node path.
+
+   ```bash
+   sudo env UNIVERSE_ROOT=/opt/sheety-universe SERVICE_NODE=/usr/bin/node \
+     bash deploy/universe/configure-services.sh production portal onda cheat
+   ```
+
+   Grant only the required systemctl restart/stop rights described in the unified release guide. Set up the authorized application DNS records and certificates. Keep the existing www vhost active until the new services pass internal checks.
+5. Run `./build-all.sh --production --all` and verify the emitted checksums. Use the release guide and migrate.sh for reviewed migrations and record the actual verified schema digests in the production configuration. Run `./deploy-all.sh --production --approve-production --all` followed by `./deploy-all.sh --production --status`. This activates the isolated releases and verifies loopback service health. It does not edit DNS or Nginx.
+6. Enable the reviewed production units for boot persistence. Enable the OndaSheeT timers only when provider access and permissions are confirmed, with any duplicate scanner disabled. Verify live Google sign-in and authenticated app flows using the provisioned HTTPS origins. Verify intended routes and certificates, then switch the approved www virtual host from LevelUp to the rendered portal. Run nginx -t before reloading. Check the entrance, each enabled launch and return link on desktop and phone. The full host check also expects the three production market timers to be active when checking OndaSheeT.
+7. If the cutover fails, restore the captured www routing and verify nginx -t before reloading. Verify the legacy service over HTTPS. If an earlier compatible Universe release exists, `./deploy-all.sh --production --approve-production --rollback` can restore that release. Recover database or file data separately after assessing newer writes.
