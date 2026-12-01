@@ -1,3 +1,4 @@
+import { universeAccountForGoogle } from './universe-identity.js';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { isAdminEmail } from './admin.js';
 import { OAuth2Client } from 'google-auth-library';
@@ -42,7 +43,7 @@ export function googleAuth(env, pool) {
       const token = readCookie(req, sessionCookie);
       if (!/^[a-zA-Z0-9_-]{43}$/.test(token ?? '')) return null;
       const { rows } = await pool.query(
-        'SELECT subject,verified_admin_email FROM account_sessions WHERE token_hash = $1 AND expires_at > now()', [hash(token)]);
+        'SELECT subject,verified_admin_email,universe_account_id FROM account_sessions WHERE token_hash = $1 AND expires_at > now()', [hash(token)]);
       return rows[0] ?? null;
     },
     async handle(req, res, url) {
@@ -65,8 +66,9 @@ export function googleAuth(env, pool) {
           const oldToken = readCookie(req, sessionCookie);
           const adminEmail = claims.email_verified === true && isAdminEmail(claims.email, env)
             ? claims.email.trim().toLowerCase() : null;
-          await pool.query('INSERT INTO account_sessions (token_hash, subject, expires_at, verified_admin_email) VALUES ($1, $2, $3, $4)',
-            [hash(token), 'google:' + claims.sub, new Date(Date.now() + age * 1000), adminEmail]);
+          const accountId = await universeAccountForGoogle(tokens.id_token, env);
+          await pool.query('INSERT INTO account_sessions (token_hash, subject, expires_at, verified_admin_email, universe_account_id) VALUES ($1, $2, $3, $4, $5)',
+            [hash(token), 'google:' + claims.sub, new Date(Date.now() + age * 1000), adminEmail, accountId]);
           if (oldToken) await pool.query('DELETE FROM account_sessions WHERE token_hash = $1', [hash(oldToken)]);
           redirect(res, '/dashboard', [expired, cookie(sessionCookie, token, age)]);
         } catch { redirect(res, '/account.html?signin=failed', [expired]); }

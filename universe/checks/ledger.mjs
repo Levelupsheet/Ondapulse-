@@ -6,6 +6,11 @@ if (!process.env.UNIVERSE_TEST_DATABASE_URL) throw Error('Set UNIVERSE_TEST_DATA
 const pool = new pg.Pool({connectionString:process.env.UNIVERSE_TEST_DATABASE_URL});
 try {
   const key=randomUUID();
+  const identify=(app,sub)=>pool.query('SELECT universe.resolve_google($1,$2) AS id',[sub,app]);
+  const links=await Promise.all(['onda','cheat','abyss'].map(app=>identify(app,key+'identity')));
+  assert.equal(new Set(links.map(x=>x.rows[0].id)).size,1);
+  assert.notEqual((await identify('onda',key+'second')).rows[0].id,links[0].rows[0].id);
+  console.log('PASS same Google subject across three products and distinct account isolation');
   const {rows:[account,other]}=await pool.query(
     'INSERT INTO universe.accounts(google_subject) VALUES ($1),($2) RETURNING id',[key,key+'-other']);
   const post=(user,amount,event,bucket='promotional')=>pool.query(

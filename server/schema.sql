@@ -251,3 +251,5 @@ CREATE INDEX IF NOT EXISTS finance_transactions_month ON finance_transactions(su
 
 ALTER TABLE finance_transactions ADD COLUMN IF NOT EXISTS category_override text
   CHECK (category_override IS NULL OR length(category_override) BETWEEN 1 AND 40);
+
+ALTER TABLE account_sessions ADD COLUMN IF NOT EXISTS universe_account_id uuid;

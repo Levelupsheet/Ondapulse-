@@ -103,7 +103,7 @@ const service = createServer(async (request, response) => {
     const googleSubject = googleSession?.subject;
     const adminAllowed = isAdminEmail(googleSession?.verified_admin_email);
     const subject = googleSubject ?? getSubject(request, process.env.WORKSPACE_PROXY_SECRET);
-    if (path === '/api/auth/session' && method === 'GET') return json(response, 200, { googleEnabled: Boolean(google), signedIn: Boolean(subject), googleSession: Boolean(googleSubject), adminAllowed });
+    if (path === '/api/auth/session' && method === 'GET') return json(response, 200, { googleEnabled: Boolean(google), signedIn: Boolean(subject), googleSession: Boolean(googleSubject), universeAccountId: googleSession?.universe_account_id ?? null, adminAllowed });
     if (process.env.ONDAPULSE_REQUIRE_LOGIN === '1' && ['/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path) && !subject) {
       response.writeHead(303, { Location: '/account.html', 'Cache-Control': 'no-store' });
       return response.end();
