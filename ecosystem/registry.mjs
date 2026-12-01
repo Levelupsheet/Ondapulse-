@@ -1,9 +1,9 @@
 export const products = [
-  { id: 'onda', name: 'OndaSheeT', role: 'Financial intelligence', status: 'In development', description: 'Track net worth, discover stocks and cryptocurrencies, and review sourced market research.' },
-  { id: 'cheat', name: 'Cheat SheeT', role: 'Education & career development', status: 'Available as LevelUp Pro', description: 'Explore certification practice, career training and technical interviews.' },
-  { id: 'abyss', name: 'SheeTy Abyss', role: 'Gaming & entertainment', status: 'Guest game in restoration', description: 'Original game recovered. Guest play is under local testing; public access is pending.' }
+  { id:'onda', name:'OndaSheeT', role:'Financial intelligence', tagline:'Stay ahead of the market.', action:'Launch Experience', status:'In development' },
+  { id:'cheat', name:'CheaTSheeT', role:'Learning and career development', tagline:'Knowledge is your weapon.', action:'Launch Experience' },
+  { id:'abyss', name:'SheeTy Abyss', role:'Arcade gaming', tagline:'Enter the abyss. Defy gravity. Survive.', action:'Play Game', status:'Private staging' },
+  { id:'gaming', name:'SheeT Gaming', role:'Creator Corner', tagline:'Clutch moments. Insane plays. Unfiltered gaming.', action:'Explore highlights' }
 ];
-
 export const services = [
   ['SheeT ID', 'Shared sign-in and verified account linking are planned. Use the existing sign-in for each available product.'],
   ['SheeT Wallet', 'Optional ecosystem wallet linking is planned. This portal does not request signatures.'],

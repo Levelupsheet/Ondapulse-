@@ -9,3 +9,7 @@
 7. On domain rollback, restore the archived LevelUp Pro mapping and validate before proxy reload. On OndaPulse software rollback, run the rollback helper with the previous installed SHA. Restore backups through the isolated OndaPulse database procedure only when data recovery is needed.
 
 Unified release: verify immutable artifacts and checksums; confirm fresh restore tests for both DBs and education file data; rehearse rollback; verify vhost TLS and renewals, OAuth callbacks, restricted routes, job timers, private data isolation and aggregate spend. Confirm launch rights for every enabled product and explicitly approve live routing.
+
+## Cinematic portal V1.4
+
+Verify each enabled project opens its actual HTTPS service and returns to the configured portal. Test fallback and licensed video on iPhone, check reduced motion and keyboard entry, verify curated creator embeds, then rehearse rollback before approving public routing.

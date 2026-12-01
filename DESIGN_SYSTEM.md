@@ -19,3 +19,7 @@ Use Inter when available or the native system stack. Shared tokens live in src/a
 The build renders shared desktop and mobile navigation from scripts/navigation.mjs. Desktop includes Home, Markets, Discover, Watchlists, Portfolio, Money, Financial Health, Intelligence, Alerts and Settings. Mobile shows Home, Markets, Discover, Portfolio and More. Markets retains a local view switcher. Use short labels, minimum 44px touch controls, visible focus indicators, safe-area padding and text equivalents for financial states.
 
 Pulse shows tracked net worth, category totals, an interactive historical chart when at least two complete dates exist, watchlist moves and cached filings. Use missing-state copy for unavailable amounts. Use stored observations in charts. Keep manual, cached, delayed and simulated data distinguishable. Use source-linked discovery, understandable risk/confidence, and consistent tabular numerals. Treat the approved prototype as a visual baseline and keep its fictional values out of production. Remaining work includes PWA installation, dashboard customization, market sparklines, richer discovery cards and broader mobile acceptance.
+
+## Cinematic portal V1.4
+
+Use obsidian, platinum and burnt orange for the entrance. Cyan, gold, violet and orange distinguish the four product destinations. Provide a direct skip, remembered preference, keyboard access and reduced-motion behavior. Use the procedural black hole wherever approved footage is unavailable.

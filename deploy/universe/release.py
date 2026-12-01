@@ -17,6 +17,9 @@ import urllib.error
 import urllib.request
 from urllib.parse import urljoin
 
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from navigation import integrate
+
 REPO = Path(__file__).resolve().parents[2]
 PINS = json.loads((REPO / 'deploy/deployment-manifest.json').read_text())
 APPS = ['portal', 'onda', 'cheat', 'abyss']
@@ -65,13 +68,20 @@ def build(app, out, work, config, local):
     if app == 'portal':
         step('node','build.mjs',env={**os.environ, **config.get('portal_build',{})})
         shutil.copy2(REPO/'deploy/universe/portal.mjs',out/'portal.mjs')
-        files=['index.html','universe.css']
+        files=['index.html','gaming.html','universe.css','experience.js','scenes.js']
+        if (source/'horizon.mp4').is_file():
+            if config.get('portal_build',{}).get('PORTAL_VIDEO_RIGHTS_VERIFIED') != 'true':
+                raise ValueError('Verified rights required to package video')
+            files.append('horizon.mp4')
     else:
         step('npm','ci','--no-audit','--no-fund')
+        origin=config.get('portal_build',{}).get('PORTAL_ORIGIN','https://www-staging.sheethole.net')
         if app == 'cheat':
+            integrate(app,source,origin)
             step('npm','run','prisma:generate')
             step('npm','test')
         step('npm','run','build')
+        if app in ('onda','abyss'): integrate(app,source,origin)
         if app == 'onda':
             step('node','--test')
             step('npm','prune','--omit=dev','--no-audit','--no-fund')

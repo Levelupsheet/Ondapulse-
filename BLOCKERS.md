@@ -14,3 +14,7 @@
 The Abyss source-upload blocker is resolved. Before public distribution obtain upstream and third-party art/audio/video permissions or documented grants; no root project license was found. Stage capacity, HTTPS and rollback require host access. Legacy identity and rewards APIs are unsuitable for exposure.
 
 Unified activation requires EC2 inventory, isolated staging service accounts, private config, verified education file data and separate DB profiles with completed restore tests. No shared identity/rewards service is currently deployable. Abyss public distribution remains gated on rights. Supply only discovery output, never secret env files, in chat.
+
+## Cinematic portal V1.4
+
+Confirm distribution rights and identify the approved video before packaging historical black-hole footage. The dark-space clip is the centered candidate. Supply official creator channel URLs and video or uploads-playlist IDs to populate Creator Corner. Public Abyss distribution still requires game and media rights. EC2 capacity, staging TLS, private credentials and cross-product identity remain launch gates.

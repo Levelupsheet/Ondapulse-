@@ -20,3 +20,7 @@ V1.1 supersedes earlier requests for an Abyss upload. Use Levelupsheet/SheeT mai
 Game source fixes are on the authoritative fork at 023c53b. Serve only the guest output during isolated staging. The full multipage build retains historical financial/reward copy and is unsuitable for release. Before exposing any legacy API, enforce server-derived ownership on all claim and wallet operations, remove untrusted claim HTML rendering, and exercise two-user isolation. Review dependency and asset provenance independently of the frontend lockfile.
 
 Resume V1.3 with deploy/universe/README.md. Pinned commits are in deploy/deployment-manifest.json. Start with host discovery and restricted staging. Preserve current live routing. Owner needs read-only repo credentials, separate DB service profiles and restore targets, staging TLS, and a backed-up education data directory. The local portal process test is not an EC2 rollout. Next qualify real service permissions, isolated schemas, callback hosts, worker schedules, backup/rollback and shared identity before production cutover.
+
+## Cinematic portal V1.4
+
+Resume from V1.4 on main. Use deploy/universe/README.md and the versioned portal builder. Use the procedural fallback until video rights are confirmed. Connect the owner’s creator media and verify actual staging origins and reverse navigation. Continue shared identity linking and entitlements before claiming ecosystem-wide sign-in.

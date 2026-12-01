@@ -6,3 +6,7 @@ The installed full scanner timer now specifies America/New_York at midnight, 6 a
 
 ## SheeTy Universe V1.3
 Use the central runner and host instructions in [the unified deployment guide](deploy/universe/README.md). Start on EC2 with `./deploy/discover-server.sh` and then `./deploy-all.sh --dry-run --staging --all`. Preserve existing LevelUp routing until approved. Use deploy/universe/verify-host.sh for post-activation TLS, units and timer checks.
+
+## Cinematic portal V1.4
+
+Use ./build-all.sh --portal to package V1.4. See deploy/universe/README.md for portal_build settings. For a local review extract portal.tar.gz and run PORT=4173 node portal.mjs, then open http://127.0.0.1:4173. Apply restricted staging configuration before activating services.

@@ -15,3 +15,7 @@ Apply the shared palettes, responsive navigation, chart and financial-data prese
 V1.1 records Levelupsheet/SheeT as the authoritative public game fork of badcoderiam/sheet. Finance remains Levelupsheet/Ondapulse- and education remains Levelupsheet/LevelUp.
 
 V1.3 central release orchestration lives with the parent portal in this private repository. Production routing targets www for the portal and separate onda, cheat and abyss origins. Existing database and verified identity boundaries remain in force. Release pins, restricted game distribution and explicit environment selection apply.
+
+## Cinematic portal V1.4
+
+The public entrance uses Beyond the Event Horizon, the headline “One Universe. Infinite Possibilities.” and the tagline “Invest. Learn. Play. Connect.” The four destinations are OndaSheeT, CheaTSheeT, SheeTy Abyss and SheeT Gaming. V1.4 supersedes earlier portal naming and styling.

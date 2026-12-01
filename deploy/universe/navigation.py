@@ -1,0 +1,24 @@
+"""Integrate approved builds with their environment's portal; never edit the source checkout."""
+from pathlib import Path
+
+ORIGINS={'https://www.sheethole.net','https://www-staging.sheethole.net'}
+
+def integrate(app, source, origin):
+    if origin not in ORIGINS:
+        raise ValueError('Expected a verified Universe origin')
+    link=f'<a href="{origin}/#universe" aria-label="Return to SheeTy Universe">← Return to Universe</a>'
+    if app=='cheat':
+        path=source/'src/app/layout.tsx'
+        text=path.read_text()
+        anchor='        {children}'
+        if text.count(anchor)!=1: raise ValueError('Review education layout before integration')
+        path.write_text(text.replace('title: "LevelUp Pro"', 'title: "CheaTSheeT"').replace(anchor,anchor+'\n        <footer style={{padding:"0.8rem 1rem",textAlign:"center"}}>'+link+'</footer>'))
+    else:
+        paths=list((source/'dist').glob('*.html')) if app=='onda' else [source/'dist-guest/SheeTyGame.html']
+        if not paths: raise ValueError('Missing produced pages')
+        for path in paths:
+            text=path.read_text()
+            marker='</body>' if app=='onda' else '<div id="startScreen">'
+            if text.count(marker)!=1: raise ValueError(f'Review return navigation for {path.name}')
+            replacement='<footer>'+link+'</footer>'+marker if app=='onda' else marker+link
+            path.write_text(text.replace(marker,replacement))

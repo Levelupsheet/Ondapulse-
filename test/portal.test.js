@@ -6,7 +6,7 @@ test('education launcher requires an approved origin distinct from the portal', 
   assert.throws(() => educationLauncher('https://www.sheethole.net/path', 'https://www.sheethole.net'));
   assert.throws(() => educationLauncher('https://www.sheethole.net', 'https://unknown.example'));
 });
-test('registry has distinct products and six service descriptions', () => {
-  assert.equal(new Set(products.map(product => product.id)).size, 3);
+test('registry has four distinct products and six service descriptions', () => {
+  assert.equal(new Set(products.map(product => product.id)).size, 4);
   assert.equal(services.filter(([, text]) => text.length > 0).length, 6);
 });

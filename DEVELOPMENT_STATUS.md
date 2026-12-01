@@ -87,3 +87,7 @@ Visible market views check cached PostgreSQL snapshots without invoking provider
 Financial Health adds manual FICO or VantageScore histories, debt terms, utilization, tracked DTI and payoff simulations. Credit records and terms are included in account export. Credit reporting integrations and additional roadmap features remain open. The Operations page and cost API now require a verified Google email allowlist. Existing deployments must update the environment and sign in again.
 
 Pulse now uses the device clock to select Morning before noon, Afternoon from noon to 6 p.m., and Evening from 6 p.m. onward. Labels and the page title refresh while open. All periods use the same cached briefing.
+
+## Cinematic portal V1.4
+
+V1.4 replaces the original static launcher with the cinematic entrance and Creator Corner. Build and browser results are in TEST_RESULTS.md. Restricted staging and live cutover remain outstanding.

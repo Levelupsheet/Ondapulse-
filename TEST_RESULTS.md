@@ -42,3 +42,7 @@ Abyss fork guest build 023c53b: clean dependency installation, TypeScript/Vite g
 V1.3 local verification: finance build and 23 tests, education Next.js production build (116 static pages) and 92 tests, Abyss guest build and 2 tests. Portal activation, successful generation switch, rollback and recovery after injected restart failure exercised real loopback Node processes with a test process manager. Systemd, Nginx, EC2 capacity, protected staging and database restoration are pending target-host checks.
 
 Packaged finance passed the isolated PostgreSQL HTTP integration suite with deterministic providers, including scanning, AI deduplication, portfolio isolation, cash CSV atomicity, export and concurrent budget enforcement. Packaged education returned HTTP 200 for the home page and 401 with authenticated=false for anonymous /api/auth/me. Portal, finance, education and restricted guest-game archives were generated locally and their SHA-256 checksums verified. Finance source came from the pinned content tree in the local mirror; private EC2 checkout still requires a read-only credential.
+
+## Cinematic portal V1.4
+
+node --test passed 25 tests. python3 deploy/universe/test_release.py passed the local portal release/rollback test. Packaged Chromium checks passed at widths 390, 768 and 1440: entrance, card count, education destination, Creator Corner round trip, remembered skip, replay, no horizontal overflow and no uncaught page errors. The 768px run used reduced motion. Physical device and HTTPS staging tests remain pending.
