@@ -46,3 +46,5 @@ Packaged finance passed the isolated PostgreSQL HTTP integration suite with dete
 ## Cinematic portal V1.4
 
 node --test passed 25 tests. python3 deploy/universe/test_release.py passed the local portal release/rollback test. Packaged Chromium checks passed at widths 390, 768 and 1440: entrance, card count, education destination, Creator Corner round trip, remembered skip, replay, no horizontal overflow and no uncaught page errors. The 768px run used reduced motion. Physical device and HTTPS staging tests remain pending.
+
+The unified local staging build completed for all four targets. Pinned OndaSheeT passed 23 tests, CheaTSheeT passed 92 and generated 116 Next.js static pages, and the restricted SheeTy Abyss guest build passed two tests. All five SHA-256 files verified, including the deployment bundle. Started the three packaged product servers on loopback. Each served a homepage linking back to the staging portal. The guest service returned HTTP 410 for the retired claims route. Education produced a CSS compatibility warning. Real account, market-provider, shared SSO, physical-device and EC2 tests are outside this result.
