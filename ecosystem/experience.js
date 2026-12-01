@@ -13,6 +13,26 @@ document.querySelectorAll('.launch,[data-return]').forEach(link=>link.addEventLi
   e.preventDefault();
   if(!document.body.classList.contains('launching')) animateExit(link,link.closest('article') || document.body);
 }));
+const preview = document.querySelector('#project-preview');
+if (preview) {
+  for (const button of document.querySelectorAll('.preview-open')) {
+    button.addEventListener('click', () => {
+      const card = button.closest('.card');
+      preview.querySelector('#preview-role').textContent = card.querySelector('.kicker').textContent;
+      preview.querySelector('#preview-title').textContent = button.textContent;
+      preview.querySelector('#preview-detail').textContent = button.dataset.preview;
+      const action = card.querySelector('.launch,small').cloneNode(true);
+      if (action.matches('a')) action.addEventListener('click', event => {
+        if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || event.button !== 0) return;
+        event.preventDefault();
+        preview.close();
+        animateExit(action, card);
+      });
+      preview.querySelector('#preview-action').replaceChildren(action);
+      preview.showModal();
+    });
+  }
+}
 window.addEventListener('pageshow',()=>{
   document.body.classList.remove('launching','depart');
   document.querySelectorAll('.depart').forEach(el=>el.classList.remove('depart'));

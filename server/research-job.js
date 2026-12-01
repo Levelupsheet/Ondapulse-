@@ -26,7 +26,7 @@ async function summarize(input, key) {
 }
 
 export async function generateResearch(client, { key, budgetUsd, limit = 10 }) {
-  if (!key || !Number.isFinite(budgetUsd) || budgetUsd <= 0 || budgetUsd > 25) throw new Error('Provide OPENAI_API_KEY and an AI_MONTHLY_BUDGET_USD between 0 and 25.');
+  if (!key || !Number.isFinite(budgetUsd) || budgetUsd <= 0 || budgetUsd > 5) throw new Error('Provide OPENAI_API_KEY and an AI_MONTHLY_BUDGET_USD greater than 0 and at most 5.');
   const policy = costPolicy();
   const budget = Math.floor(budgetUsd * 1_000_000);
   if (budget < reservation) return 0;

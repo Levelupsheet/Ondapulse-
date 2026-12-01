@@ -1,8 +1,8 @@
 export const products = [
-  { id:'onda', name:'OndaSheeT', role:'Financial intelligence', tagline:'Stay ahead of the market.', action:'Launch Experience', status:'In development' },
-  { id:'cheat', name:'CheaTSheeT', role:'Learning and career development', tagline:'Knowledge is your weapon.', action:'Launch Experience' },
-  { id:'abyss', name:'SheeTy Abyss', role:'Arcade gaming', tagline:'Enter the abyss. Defy gravity. Survive.', action:'Play Game', status:'Private staging' },
-  { id:'gaming', name:'SheeT Gaming', role:'Creator Corner', tagline:'Clutch moments. Insane plays. Unfiltered gaming.', action:'Explore highlights' }
+  { id:'onda', preview:'Explore stock and crypto research, watchlists and financial health in your private workspace.', name:'OndaSheeT', role:'Financial intelligence', tagline:'Stay ahead of the market.', action:'Launch Experience', status:'In development' },
+  { id:'cheat', preview:'Practice certification questions, train for technical interviews and progress through fantasy battles.', name:'CheaTSheeT', role:'Learning and career development', tagline:'Knowledge is your weapon.', action:'Launch Experience' },
+  { id:'abyss', preview:'Fly the six-stage guest campaign. Guest high scores stay on your device.', name:'SheeTy Abyss', role:'Arcade gaming', tagline:'Enter the abyss. Defy gravity. Survive.', action:'Play Game', status:'Private staging' },
+  { id:'gaming', preview:'Browse Warzone, Apex Legends and Battlefield highlights in Creator Corner.', name:'SheeT Gaming', role:'Creator Corner', tagline:'Clutch moments. Insane plays. Unfiltered gaming.', action:'Explore highlights' }
 ];
 export const services = [
   ['SheeT ID', 'Shared sign-in and verified account linking are planned. Use the existing sign-in for each available product.'],
