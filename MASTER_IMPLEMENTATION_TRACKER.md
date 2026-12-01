@@ -5,7 +5,7 @@
 | CP1 Audit | IN PROGRESS | Three repository heads and prior local release verified. EC2 and existing production databases still need inspection. |
 | CP2 Identity | TESTED | Internal Google proof resolver, per-app credentials, subject mapping and optional OndaSheeT binding. Establish portal sessions, CheaTSheeT integration, privacy controls and live OAuth verification. |
 | CP3 Economy | TESTED | PostgreSQL points buckets, idempotency, concurrent debits and atomic Alpha unlock. Add authenticated wallet and server-authorized payment and reward flows. |
-| CP4 Intelligence | IN PROGRESS | OpenAI and Gemini model discovery fixtures pass. Routing, reservations and dual-model workflow remain open. |
+| CP4 Intelligence | IN PROGRESS | OpenAI and Gemini model discovery fixtures pass. Request cost estimation passed isolated JavaScript checks. Routing, reservations and dual-model workflow remain open. |
 | CP5 Providers | IN PROGRESS | Existing market adapters retained. Account entitlements, commercial licenses and additional adapters remain open. |
 | CP6 Market | IN PROGRESS | Existing shared scanner and scoring preserved. V2 scheduling and verified live coverage remain open. |
 | CP7 Premium | IN PROGRESS | Atomic 24-hour Alpha entitlement implemented. Publication, privacy enforcement across endpoints, Vault and Tracker remain open. |

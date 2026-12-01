@@ -9,3 +9,5 @@ Next implement a private portal OAuth session and CheaTSheeT callback binding us
 The last education security commit is Levelupsheet/LevelUp 1d288b515086e1d0f12bd4ee99a303e64053fea1. It passed 94 tests and built 116 static pages. The release manifest pins that education revision and an earlier V2 finance revision. Advance the finance pin to include the resolver binding after checking the OndaSheeT schema on an isolated copy.
 
 Run npm run build, node --test and python3 deploy/universe/test_release.py. Apply universe/migrations/*.sql in order to a disposable PostgreSQL database, then run universe/checks/ledger.mjs using UNIVERSE_TEST_DATABASE_URL. Keep all schema writes isolated from production. Live OAuth, EC2 capacity and staging TLS require environment access. Financing, game media and provider release approvals remain open.
+
+CP4 now has universe/request-cost.mjs for conservative integer cost estimates. Its four JavaScript fixture assertions passed in isolation. Next connect it to atomic PostgreSQL reservations and run node --test when the execution environment is available.

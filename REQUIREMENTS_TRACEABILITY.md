@@ -5,7 +5,7 @@
 | 1–4, 51–53 | CP1, CP11, CP13 | deploy/universe, ecosystem, deploy/deployment-manifest.json |
 | 5 | CP2 | universe/identity-service.mjs, migrations 001 and 003, server/google.js |
 | 6–10 | CP3 | migrations 001 and 002 and universe/checks/ledger.mjs. Billing and verified reward workflows remain open. |
-| 11–16, 41–43 | CP4 | universe/models.mjs and server/cost.js. Shared routing and dual-model execution remain open. |
+| 11–16, 41–43 | CP4 | universe/models.mjs, universe/request-cost.mjs and server/cost.js. Shared routing and dual-model execution remain open. |
 | 17–20, 27–28, 38, 44 | CP5, CP6 | server/providers.js, server/radar.js. Account-specific permissions and licensing remain gates. |
 | 21–23 | CP6 | server/scan.js, existing scan jobs and scoring tests. |
 | 24–26, 29 | CP7 | Alpha access persistence in migration 002. Server publication and research UI remain open. |
