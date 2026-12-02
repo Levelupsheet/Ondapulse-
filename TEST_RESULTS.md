@@ -56,3 +56,5 @@ The production frontend build and all 30 Node tests passed. The local release an
 ## OndaAI V2.2
 
 V2.2 local checks passed the build, 36 Node tests, local release rollback and disposable PostgreSQL HTTP checks for account isolation, no-store and cross-site protection. Chromium at 390, 768 and 1440 pixels exercised scan submission, unmatched symbol feedback, five-tab navigation and opening the existing asset research modal. The browser run used synthetic stored data and manual symbols.
+
+The unified release builder packaged the pinned V2.2 OndaSheeT commit and the package verifier passed its archive and release-entry checks. EC2 activation was outside this run.
