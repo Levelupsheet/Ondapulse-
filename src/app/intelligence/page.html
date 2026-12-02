@@ -1,10 +1,36 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Intelligence feed | OndaSheeT</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./wallet.css"><script type="module" src="./intelligence.js"></script></head>
-<body><main class="wallet-center"><a href="./pulse.html">← Pulse</a><h1>Intelligence feed</h1>
+<title>OndaAI Intelligence | OndaSheeT</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./wallet.css"><script type="module" src="./intelligence.js"></script><script type="module" src="./onda-scan.js"></script></head>
+<body><main class="wallet-center"><a href="./pulse.html">← Pulse</a><h1>OndaAI Intelligence</h1>
+<nav class="top-actions" aria-label="Intelligence tools"><a href="./dashboard.html#all">Market workspace</a>
+<a href="./dashboard.html#watch">Watchlist</a><a href="./dashboard.html#radar">Launch Radar</a>
+<a href="./health.html">Financial Health</a><a href="./account.html">Account</a></nav>
+<section aria-labelledby="scan-title">
+<h2 id="scan-title">Research scanner</h2>
+<p>Filter the latest shared market snapshot. Results show provider coverage and observed risk evidence.</p>
+<form id="onda-scan" class="intelligence-filters">
+<label>Source <select name="scope"><option value="market">Market snapshot</option><option value="watch">Saved watchlist</option><option value="portfolio">Saved holdings</option><option value="symbols">Verified symbols</option></select></label>
+<label>Market <select name="market"><option value="all">Stocks and crypto</option><option value="stock">Stocks</option><option value="crypto">Crypto</option></select></label>
+<label>Rank by <select name="strategy"><option value="opportunity">Opportunity</option><option value="momentum">Momentum</option><option value="risk">Highest observed risk</option><option value="recent">Newest observation</option></select></label>
+<label>Minimum price (USD) <input name="minPrice" inputmode="decimal"></label>
+<label>Maximum price (USD) <input name="maxPrice" inputmode="decimal"></label>
+<label>Minimum market cap (USD) <input name="minCap" inputmode="decimal"></label>
+<label>Maximum market cap (USD) <input name="maxCap" inputmode="decimal"></label>
+<label>Observation age <select name="recentDays"><option value="">Any time</option><option value="1">Past day</option><option value="7">Past week</option><option value="30">Past month</option></select></label>
+<label>Sector <input name="sector" maxlength="80"></label>
+<label>Industry <input name="industry" maxlength="80"></label>
+<label class="scan-wide">Symbols to review <textarea name="symbols" maxlength="1000" rows="2" placeholder="Separate up to 50 symbols with spaces or commas"></textarea></label>
+<label id="scan-upload" class="scan-wide" hidden>Read symbols from screenshots <input type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+<p id="scan-ocr-note" class="scan-wide" aria-live="polite">Enter symbols manually or paste a reviewed ticker list.</p>
+<label class="scan-wide"><input name="excludeElevated" type="checkbox"> Exclude elevated and unknown risk</label>
+<button type="submit">Scan saved market data</button>
+</form>
+<p id="scan-status" role="status"></p><div id="scan-results" class="intelligence-results"></div>
+</section>
+<section aria-labelledby="event-title"><h2 id="event-title">Intelligence feed</h2>
 <p id="feed-status" role="status">Loading cached events…</p><a id="feed-login" href="./account.html" hidden>Sign in</a>
 <div id="feed" hidden><div class="top-actions">
 <label>Show <select id="feed-filter"><option value="all">All events</option><option value="watch">Watchlist</option><option value="saved">Saved</option><option value="unread">Unread</option></select></label>
 <label>Category <select id="feed-category"><option value="all">All categories</option><option value="filing">SEC filings</option><option value="listing">Observed listings</option><option value="price">Price alerts</option></select></label>
 <label>Asset <input id="feed-asset" type="search" placeholder="Ticker or asset ID"></label>
-</div><div id="feed-events"></div></div></main></body></html>
+</div><div id="feed-events"></div></div></section></main></body></html>

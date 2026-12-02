@@ -8,6 +8,9 @@ import { parseCreditScore, parseDebtTerms, readFinancialHealth } from './financi
 import { accountId, manualTrend, morningMarkets, parseManualBalance, readManualAccounts, saveManualBalance, totals } from './finance.js';
 import { importCashTransactions, parseCashImport } from './cash-import.js';
 import { parseCashTransaction, readCashFlow, recordCashTransaction } from './cash-flow.js';
+import { scanFilters, scanSnapshot } from './onda-scan.js';
+import { scoreAsset } from '../dist/score.js';
+import { researchEvidence } from '../dist/research.js';
 import { readIntelligence } from './intelligence.js';
 import { adminStatus, isAdminEmail } from './admin.js';
 import { lessons } from '../dist/lessons.js';
@@ -21,7 +24,7 @@ import { googleAuth } from './google.js';
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
 const google = googleAuth(process.env, pool);
 const staticTypes = new Map([
-  ['health.html', 'text/html'], ['health.js', 'application/javascript'], ['calculator.js', 'application/javascript'], ['intelligence.html', 'text/html'], ['intelligence.js', 'application/javascript'], ['cash-flow.html', 'text/html'], ['cash-flow.js', 'application/javascript'], ['shell.js', 'application/javascript'], ['pulse.html', 'text/html'], ['pulse.js', 'application/javascript'], ['pulse-period.js', 'application/javascript'], ['pulse.css', 'text/css'], ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
+  ['health.html', 'text/html'], ['health.js', 'application/javascript'], ['calculator.js', 'application/javascript'], ['intelligence.html', 'text/html'], ['intelligence.js', 'application/javascript'], ['onda-scan.js', 'application/javascript'], ['cash-flow.html', 'text/html'], ['cash-flow.js', 'application/javascript'], ['shell.js', 'application/javascript'], ['pulse.html', 'text/html'], ['pulse.js', 'application/javascript'], ['pulse-period.js', 'application/javascript'], ['pulse.css', 'text/css'], ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
   ['help.html', 'text/html'], ['help.js', 'application/javascript'], ['membership.html', 'text/html'], ['academy.html', 'text/html'], ['academy.js', 'application/javascript'], ['lessons.js', 'application/javascript'], ['admin.html', 'text/html'], ['admin.js', 'application/javascript'], ['account.html', 'text/html'], ['portfolio.html', 'text/html'], ['investments.html', 'text/html'], ['investments.js', 'application/javascript'], ['portfolio.js', 'application/javascript'], ['history.html', 'text/html'], ['history.js', 'application/javascript'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
   ['app.js', 'application/javascript'], ['data.js', 'application/javascript'], ['score.js', 'application/javascript'], ['research.js', 'application/javascript']
 ]);
@@ -95,10 +98,11 @@ const service = createServer(async (request, response) => {
     const adminPath = ['/api/admin/status', '/admin.html'].includes(path);
     const financePath = ['/api/finance/accounts', '/api/finance/pulse'].includes(path);
     const healthPath = ['/api/health-finance','/api/health-finance/scores','/api/health-finance/debts'].includes(path);
+    const scanPath = path === '/api/intelligence/scan';
     const intelligencePath = path === '/api/intelligence';
     const cashImportPath = path === '/api/finance/cash-flow/import';
     const cashFlowPath = cashImportPath || path === '/api/finance/cash-flow';
-    const protectedPath = cashFlowPath || intelligencePath || healthPath || financePath || adminPath || academyPath || exportPath || investmentsPath || portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
+    const protectedPath = cashFlowPath || scanPath || intelligencePath || healthPath || financePath || adminPath || academyPath || exportPath || investmentsPath || portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
     const googleSession = protectedPath ? await google?.session(request) : null;
     const googleSubject = googleSession?.subject;
     const adminAllowed = isAdminEmail(googleSession?.verified_admin_email);
@@ -147,6 +151,27 @@ const service = createServer(async (request, response) => {
       const status = await recordCashTransaction(pool, subject, fields);
       return json(response, status, status < 300 ? { ok: true } :
         { error: status === 404 ? 'Tracked account unavailable.' : 'Transaction key already used.' });
+    }
+    if (scanPath) {
+      if (method !== 'POST') return json(response, 405, { error: 'Use POST to filter the cached market.' });
+      if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') {
+        return json(response, 403, { error: 'A same-origin request is required.' });
+      }
+      if (!request.headers['content-type']?.startsWith('application/json')) {
+        return json(response, 415, { error: 'Use JSON for scan criteria.' });
+      }
+      const filter = scanFilters(await readBody(request));
+      if (!filter) return json(response, 400, { error: 'Check the filters and enter up to 50 symbols when using symbol scope.' });
+      if (['watch', 'portfolio'].includes(filter.scope) && !subject) {
+        return json(response, 401, { error: 'Sign in to scan your saved watchlist or holdings.' });
+      }
+      const snapshot = await market();
+      if (!snapshot) return json(response, 503, { error: 'Market snapshot unavailable.' });
+      const workspace = filter.scope === 'watch' ? await readWorkspace(pool, subject) : null;
+      const portfolio = filter.scope === 'portfolio' ? await readPortfolio(pool, subject) : null;
+      return json(response, 200, scanSnapshot(snapshot, filter, {
+        watch: workspace?.watch, holdings: portfolio?.holdings, evidenceFor: researchEvidence, scoreAsset
+      }));
     }
     if (intelligencePath) {
       if (!pool) return json(response, 503, { error: 'Intelligence is unavailable.' });

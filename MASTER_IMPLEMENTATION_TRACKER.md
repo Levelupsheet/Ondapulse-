@@ -16,3 +16,7 @@
 | CP12 Security | IN PROGRESS | Removed education account-ID fallback and restricted preview reward endpoints. Broader audit remains open. |
 | CP13 Deployment | IN PROGRESS | Existing unified scripts and rollback preserved. Shared private service packaging and EC2 validation remain open. |
 | CP14 End-to-end | BLOCKED | Requires restricted HTTPS staging, independent databases and authorized credentials. |
+
+## OndaAI V2.2
+
+V2.2 CP6/CP7 remains IN PROGRESS. The shared snapshot scanner and its primary navigation passed local API and browser checks. Private investor preferences, contribution planning, cross-browser screenshot extraction, unified launch/social coverage and premium research remain open.

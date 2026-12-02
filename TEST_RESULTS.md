@@ -52,3 +52,7 @@ The unified local staging build completed for all four targets. Pinned OndaSheeT
 ## V2 identity and economy continuation
 
 The production frontend build and all 30 Node tests passed. The local release and rollback fixture passed. Applied all three Universe migrations twice on disposable PostgreSQL. Verified identical subjects resolve to the same account across three applications, distinct subjects remain isolated, duplicate ledger events create one entry, concurrent debits cannot overdraw, and Alpha unlocks charge once and expire. The HTTP resolver fixture exercised app authentication, audience checking and rejection of client-supplied account identity. Google provider traffic and EC2 were outside these checks.
+
+## OndaAI V2.2
+
+V2.2 local checks passed the build, 36 Node tests, local release rollback and disposable PostgreSQL HTTP checks for account isolation, no-store and cross-site protection. Chromium at 390, 768 and 1440 pixels exercised scan submission, unmatched symbol feedback, five-tab navigation and opening the existing asset research modal. The browser run used synthetic stored data and manual symbols.

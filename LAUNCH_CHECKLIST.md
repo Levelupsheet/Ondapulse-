@@ -13,3 +13,7 @@ Unified release: verify immutable artifacts and checksums; confirm fresh restore
 ## Cinematic portal V1.4
 
 Verify each enabled project opens its actual HTTPS service and returns to the configured portal. Test fallback and licensed video on iPhone, check reduced motion and keyboard entry, verify curated creator embeds, then rehearse rollback before approving public routing.
+
+## OndaAI V2.2
+
+For V2.2 deploy the pinned OndaSheeT release through the existing pipeline and verify /intelligence.html on HTTPS with two distinct accounts. Confirm market data and freshness labels and verify private scope isolation, warning visibility, research links, and manual symbol fallback. Validate native image extraction on actual target devices before advertising screenshot support.

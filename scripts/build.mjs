@@ -8,6 +8,7 @@ const files = {
   'health.js': 'app/health/health.js',
   'calculator.js': 'app/health/calculator.js',
   'intelligence.html': 'app/intelligence/page.html',
+  'onda-scan.js': 'app/intelligence/scan.js',
   'intelligence.js': 'app/intelligence/intelligence.js',
   'cash-flow.html': 'app/cash-flow/page.html',
   'cash-flow.js': 'app/cash-flow/cash-flow.js',

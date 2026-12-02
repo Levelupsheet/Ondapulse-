@@ -18,3 +18,7 @@ Unified activation requires EC2 inventory, isolated staging service accounts, pr
 ## Cinematic portal V1.4
 
 Confirm distribution rights and identify the approved video before packaging historical black-hole footage. The dark-space clip is the centered candidate. Supply official creator channel URLs and video or uploads-playlist IDs to populate Creator Corner. Public Abyss distribution still requires game and media rights. EC2 capacity, staging TLS, private credentials and cross-product identity remain launch gates.
+
+## OndaAI V2.2
+
+V2.2 browser screenshot extraction currently depends on native TextDetector support. Manual symbol entry remains available. Cross-browser OCR and extraction of prices, quantities and cost basis are pending. Premium model orchestration remains gated on the shared budget and points integration and live provider authorization.

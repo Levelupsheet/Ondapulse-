@@ -14,3 +14,7 @@
 | 45–48 | CP10 | Product repos and cinematic portal links. Cross-app sessions and reward eligibility remain open. |
 | 49–50, 54–55 | CP12, CP14 | Unit tests, disposable PostgreSQL checks and browser fixture results in TEST_RESULTS.md. Live seven-day benchmark pending. |
 | 56–59 | All | Directive, tracker, checkpoint and handoff. See tracker for current state. |
+
+## OndaAI V2.2
+
+V2.2 sections 1–3, 6 and 8. Existing snapshot and research services back server/onda-scan.js and the Intelligence view. The public scan serves deterministic scores and existing warning evidence. Sections 4, 5 and 7 are partial or pending. Browser text recognition is capability-gated. Investor profiles and premium orchestration are pending.
