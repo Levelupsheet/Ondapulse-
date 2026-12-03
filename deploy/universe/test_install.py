@@ -88,7 +88,7 @@ class Installation(unittest.TestCase):
             args=argparse.Namespace(deploy_user=owner.pw_name,public_ip='52.55.247.4',certificate_email='owner@example.test',fresh_install=False,legacy_pm2_name=None,legacy_dir=None,enable_market_scans=False)
             stack.enter_context(patch.object(install,'ROOT',base))
             stack.enter_context(patch.object(install.shutil,'disk_usage',return_value=MagicMock(free=20*1024**3)))
-            for name,value in [('dns_matches',True),('install_dependencies',Path('/usr/bin/node')),('admin_sql','f'),('pg_setup',None),('pg_hba',None),('sql',None),('ensure_services',None),('legacy_preflight',None),('retire_legacy',None),('check',None),('check_public',None),('renewal',None)]:
+            for name,value in [('dns_matches',True),('install_dependencies',Path('/usr/bin/node')),('postgres_unit','postgresql.service'),('admin_sql','f'),('pg_setup',None),('pg_hba',None),('sql',None),('ensure_services',None),('legacy_preflight',None),('retire_legacy',None),('check',None),('check_public',None),('renewal',None)]:
                 stack.enter_context(patch.object(install,name,return_value=value))
             stack.enter_context(patch.object(install,'run',return_value=MagicMock(returncode=0)))
             stack.enter_context(patch.object(install.sp,'run',return_value=MagicMock(returncode=0)))

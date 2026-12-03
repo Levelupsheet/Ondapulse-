@@ -58,6 +58,13 @@ def root_file(path,text,mode=0o644):
         os.replace(name,path)
     finally:Path(name).unlink(missing_ok=True)
 
+def postgres_unit():
+    for name in ['postgresql.service','postgresql-16.service']:
+        state=sp.run(['systemctl','show','-p','LoadState','--value',name],capture_output=True,text=True)
+        if state.returncode==0 and state.stdout.strip()=='loaded':
+            return name
+    raise ValueError('Local PostgreSQL 16 systemd service was not found')
+
 def install_dependencies():
     packages={'git':'git','tar':'tar','unzip':'unzip','rsync':'rsync','setfacl':'acl',
               'curl':'curl','openssl':'openssl','psql':'postgresql16','pg_dump':'postgresql16',
@@ -73,10 +80,9 @@ def install_dependencies():
         if not shutil.which(binary):raise ValueError('Required tool unavailable: '+binary)
     node=Path(shutil.which('node')).resolve()
     if int(result(str(node),'--version').split('.')[0][1:])<22:raise ValueError('Node 22 or newer required')
-    if result('systemctl','show','-p','LoadState','--value','postgresql.service')=='not-found':
-        raise ValueError('Expected the Amazon Linux PostgreSQL systemd service')
+    pgunit=postgres_unit()
     if new_database_service and not Path('/var/lib/pgsql/data/PG_VERSION').is_file() and not any(Path('/var/lib/pgsql').glob('*/data/PG_VERSION')):
-        if sp.run(['systemctl','is-active','--quiet','postgresql.service']).returncode:
+        if sp.run(['systemctl','is-active','--quiet',pgunit]).returncode:
             # The distribution initializer refuses to overwrite an existing cluster.
             run('postgresql-setup','--initdb')
     return node
@@ -312,8 +318,9 @@ def provision(args):
             if len(fields)>3 and fields[3].rsplit(':',1)[-1] in {'4320','4321','4322','4323'}:
                 raise ValueError('A production application port is already occupied: '+fields[3])
     run('systemctl','start','nginx')
+    pgunit=postgres_unit()
     if sp.run(['runuser','-u','postgres','--','psql','-X','-w','-d','postgres','-c','SELECT 1'],stdout=sp.DEVNULL,stderr=sp.DEVNULL).returncode:
-        run('systemctl','start','postgresql')
+        run('systemctl','start',pgunit)
         admin_sql('SELECT 1;')
     legacy_preflight(args,owner)
     root=initialize(ROOT,owner)
@@ -385,7 +392,7 @@ def provision(args):
     conf['public_routing_verified']=True
     private_write(confpath,json.dumps(conf,indent=2)+'\n',owner)
     run('systemctl','enable','nginx')
-    run('systemctl','enable','postgresql')
+    run('systemctl','enable',pgunit)
     for app in APPS:run('systemctl','enable','sheety-production-'+app+'.service')
     retire_legacy(args,owner)
     login_configured=bool(runtime.get('GOOGLE_CLIENT_ID') and runtime.get('GOOGLE_CLIENT_SECRET'))
