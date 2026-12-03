@@ -165,7 +165,7 @@ def build(app, out, work, config, local):
         if (out/'universe-background.mp4').is_file():
             manifest['universe_video_sha256']=digest(out/'universe-background.mp4')
     if app=='abyss':
-        manifest['media_policy']=pin['media_policy']
+        manifest['media_policy']=PINS[app]['media_policy']
     (out/'release.json').write_text(json.dumps(manifest,indent=2)+'\n')
     archive=out.parent/(app+'.tar.gz')
     run('tar','-czf',str(archive),'-C',str(out),'.')

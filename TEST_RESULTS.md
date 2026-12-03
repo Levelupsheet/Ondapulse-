@@ -90,3 +90,8 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 - Chromium desktop 1440×900 and touch/mobile 390×844: both videos played, muted, loop enabled, inline, entrance hotspot remained visible and aligned, entrance pause on reveal, Universe pause on replay, skip and project grid worked. Reduced-motion mobile test loaded neither MP4 and retained the fallback. No browser page errors.
 - Visually inspected both desktop and mobile results. Release regression tests 3/3 passed (including reviewed asset selection, override rights gate and tamper rejection); portal registry tests 2/2 passed. Live EC2 playback, Safari and traffic costs remain unverified.
 - The release builder packaged the actual two videos from a local Git mirror of the original asset-bearing Abyss revision, and both release-manifest hashes matched the reviewed originals.
+
+## Abyss deployment manifest hotfix — 2026-12-03
+- Fixed a stale local variable reference introduced when the product checkout was extracted for shared portal/guest media retrieval. The Abyss release manifest now reads its media policy directly from the pinned product record.
+- Release unit tests: 4/4 passed, including reused-checkout guest package creation, manifest and archive checksum validation. Python compilation passed.
+- Repackaged the existing locally built real Abyss guest assets, performed actual navigation integration, tar packaging and release checksum verification with check-package.py. npm steps were skipped for this packaging-only check; owner reported all three guest tests passed on EC2 before the manifest error. Full production retry remains unverified.

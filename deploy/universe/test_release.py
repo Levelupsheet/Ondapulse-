@@ -48,6 +48,44 @@ class PortalVideos(unittest.TestCase):
                 (source/release.PORTAL_DARK_SPACE).write_bytes(b'tampered')
                 with self.assertRaises(ValueError):release.portal_video_env(root,{}, {})
             
+class AbyssPackaging(unittest.TestCase):
+    def test_reused_abyss_checkout_produces_release_manifest_and_archive(self):
+        import json
+        import tarfile
+        with tempfile.TemporaryDirectory() as dest:
+            root=Path(dest)
+            work=root/'work'
+            source=work/'abyss'
+            source.mkdir(parents=True)
+            # Simulate the checkout retained by the portal build. Only the npm
+            # commands and navigation integration are mocked; actual archive
+            # creation, checksum, metadata and media validation run normally.
+            guest=source/'dist-guest'
+            guest.mkdir()
+            (guest/'SheeTyGame.html').write_text('<html>Guest game</html>')
+            for folder,name in [('Sprites','ship.png'),('Levels','level.jpg'),('Sounds','music.ogg')]:
+                (guest/folder).mkdir()
+                (guest/folder/name).write_bytes(b'fixture')
+            (source/'package.json').write_text('{}')
+            (source/'server.js').write_text('// fixture')
+            out=root/'release'/'abyss'
+            out.parent.mkdir()
+            real_run=release.run
+            def run(*cmd, **kwargs):
+                if cmd[0]=='npm':return
+                return real_run(*cmd,**kwargs)
+            with patch.object(release,'run',side_effect=run), patch.object(release,'integrate'):
+                record=release.build('abyss',out,work,{}, {})
+            self.assertEqual(record['commit'],release.PINS['abyss']['revision'])
+            self.assertEqual(record['media_policy'],release.PINS['abyss']['media_policy'])
+            self.assertEqual(json.loads((out/'release.json').read_text()),record)
+            self.assertEqual(record['entry_sha256'],release.digest(out/'dist-guest'/'SheeTyGame.html'))
+            archive=out.parent/'abyss.tar.gz'
+            self.assertEqual((out.parent/'abyss.sha256').read_text().split()[0],release.digest(archive))
+            with tarfile.open(archive) as handle:
+                self.assertEqual(json.load(handle.extractfile('./release.json')),record)
+                self.assertIsNotNone(handle.getmember('./dist-guest/SheeTyGame.html'))
+
 class PortalSwitch(unittest.TestCase):
     def test_activate_rollback_and_recover_failed_release(self):
         with tempfile.TemporaryDirectory() as dest, socket.socket() as listener:
