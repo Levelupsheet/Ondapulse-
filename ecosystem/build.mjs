@@ -15,6 +15,10 @@ if (env.PORTAL_APPROVED_VIDEO) {
   await copyFile(env.PORTAL_APPROVED_VIDEO,file('horizon.mp4'));
   video='<video id="horizon-video" data-src="/horizon.mp4" muted loop playsinline preload="none"></video>';
 }
+const signInLinks = [
+  links.onda && `<a href="${links.onda}account.html">OndaSheeT account ↗</a>`,
+  links.cheat && `<a href="${links.cheat}api/auth/google/start">CheaTSheeT Google sign-in ↗</a>`
+].filter(Boolean).join(' ');
 const template=await readFile(file('template.html'),'utf8');
-await writeFile(file('index.html'),template.replace('<!--video-->',video).replace('<!--products-->',cards).replace('<!--services-->',services.map(([name,info])=>`<details><summary>${name}</summary><p>${info}</p></details>`).join('')));
+await writeFile(file('index.html'),template.replace('<!--video-->',video).replace('<!--products-->',cards).replace('<!--services-->',services.map(([name,info])=>`<details><summary>${name}</summary><p>${info}</p>${name==='SheeT ID' ? '<div class="account-links">'+signInLinks+'</div>' : ''}</details>`).join('')));
 await writeFile(file('gaming.html'),creatorPage(JSON.parse(env.PORTAL_CREATOR_JSON || '{}')));

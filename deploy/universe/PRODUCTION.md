@@ -59,3 +59,19 @@ The installer validates that the provided directory belongs solely to that named
 ## Verification boundary
 
 The installer orchestration, migration sequence, package builds, loopback health and rollback have local tests. The actual privileged EC2 installation must still be run by the owner or an authorized host administrator. The installer reports a nonzero exit if a required preflight, backup, migration, service or HTTPS check fails.
+
+## Google sign-in on existing installations
+
+In Google Auth Platform, use an OAuth client of type Web application. Register these exact authorized redirect URIs:
+- https://onda.sheethole.net/api/auth/google/callback
+- https://cheat.sheethole.net/api/auth/google/callback
+
+For a testing consent screen, add your Google account as a test user. No API key is needed for OAuth. Keep the client secret private. The two browser sessions remain host-specific; shared SSO and authenticated Abyss rewards are not enabled.
+
+After fast-forwarding the deployment checkout, run as the original non-root deployment user:
+
+```bash
+python3 deploy/universe/configure-google.py
+```
+
+Supply the OAuth client ID and its hidden secret once. This updates the two existing private service environment files, preserves other configuration, and restarts only OndaSheeT and CheaTSheeT. It checks the public HTTPS authorization redirects without following them. If activation fails, the original files are restored and both affected services restarted. A real Google sign-in on both apps is still required to prove consent and token exchange. Initial install also accepts the pair once and reuses an existing complete pair when initializing missing credentials.

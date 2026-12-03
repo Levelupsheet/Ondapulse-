@@ -148,23 +148,32 @@ def initialize(root,owner):
 def env_configuration(root,owner):
     config=root/'config'
     google_id=google_secret=''
-    # Only offer Google configuration if both credentials are missing. All paid
-    # integrations are left inactive. Never print or pass secrets as CLI arguments.
-    existing=config/'onda.env'
-    saved=read_env(existing) if existing.is_file() else {}
-    if sys.stdin.isatty() and not saved.get('GOOGLE_CLIENT_ID'):
+    # Reuse a complete pair already configured on either product, but never
+    # replace a complete app-specific pair silently.
+    saved_pairs=[]
+    for app in ['onda','cheat']:
+        existing=config/(app+'.env')
+        if existing.exists():
+            if existing.is_symlink() or existing.stat().st_mode&0o077:
+                raise ValueError('Environment file must be private')
+            saved=read_env(existing)
+            if saved.get('GOOGLE_CLIENT_ID') and saved.get('GOOGLE_CLIENT_SECRET'):
+                saved_pairs.append((saved['GOOGLE_CLIENT_ID'],saved['GOOGLE_CLIENT_SECRET']))
+    if saved_pairs:
+        google_id,google_secret=saved_pairs[0]
+    elif sys.stdin.isatty():
         print('Optional Google sign-in setup. Press Enter to defer.')
         google_id=input('Google OAuth client ID: ').strip()
         if google_id:google_secret=getpass.getpass('Google OAuth client secret: ').strip()
         if not google_secret:google_id=''
-        if google_id and not re.fullmatch(r'[A-Za-z0-9_.-]+',google_id):raise ValueError('Invalid OAuth client ID')
+        if google_id and not re.fullmatch(r'[A-Za-z0-9_.-]+\.apps\.googleusercontent\.com',google_id):raise ValueError('Invalid OAuth client ID')
         if google_secret and not re.fullmatch(r'[A-Za-z0-9_.-]+',google_secret):raise ValueError('Invalid OAuth client secret')
     for app in ['onda','cheat']:
         file=config/(app+'.env')
         if file.exists():
             if file.is_symlink() or file.stat().st_mode&0o077:raise ValueError('Environment file must be private')
             values=read_env(file)
-            if google_id and not values.get('GOOGLE_CLIENT_ID'):
+            if google_id and not (values.get('GOOGLE_CLIENT_ID') and values.get('GOOGLE_CLIENT_SECRET')):
                 values.update(GOOGLE_CLIENT_ID=google_id,GOOGLE_CLIENT_SECRET=google_secret)
                 if app=='onda':values['ONDAPULSE_REQUIRE_LOGIN']='1'
                 private_write(file,''.join(f'{key}={value}\n' for key,value in values.items()),owner)
