@@ -62,3 +62,11 @@ The unified release builder packaged the pinned V2.2 OndaSheeT commit and the pa
 ## Abyss deployment correction
 
 Abyss fresh dependency installation, build, three Node tests and desktop/touch Chromium smoke passed. Tests cover campaign thresholds, guest service retirement and owner-authorized media. Unified two Python release tests passed including all-app selection with obsolete rights flags false.
+
+### Final owner-authorized asset release
+
+The corrected pinned Abyss build includes 320 media files whose SHA-256 hashes match their originals under public/Sprites, public/Levels and public/Sounds. The original assets replace the intermediate generated-media variant. Desktop and emulated touch Chromium again passed ship selection, game start, firing and countdown. The three Abyss Node tests passed, including all six background files, all fifteen selectable ship appearances, boss artwork, original soundtrack/effects and legacy API retirement.
+
+The full `./build-all.sh --staging --all` workflow completed on a workspace-backed release root with the final manifest. OndaSheeT passed 36 tests, CheaTSheeT passed 94 tests and Abyss passed three. All four application package checks passed. The first rerun exhausted the small temporary filesystem during the game checkout; the workspace-backed retry succeeded. Ensure sufficient free space on EC2 for the original game media, source checkout, installed dependencies, current release and rollback release.
+
+A local activation fixture started all four packaged services on loopback with a disposable PostgreSQL instance, using subprocesses in place of systemd. The real release health checks passed for all apps. An injected Abyss restart failure restored the previous generation and all four services passed health again. The portal links to the staging Abyss host and the game returns to the staging portal. Both environment configurations rendered with dedicated Abyss loopback ports and the staging basic-auth gate. Actual EC2, DNS, HTTPS, provider and cross-application account verification remain outside these tests.
