@@ -36,19 +36,21 @@ def digest(path):
             h.update(chunk)
     return h.hexdigest()
 
-def build(app, out, work, config, local):
-    source = work / app
-    pin = PINS['onda' if app == 'portal' else app]
-    revision = pin['revision']
+# Owner confirmed public website use of this exact video on 2026-12-03.
+PORTAL_NEBULA = 'black-hole-nebula-moewalls-com.mp4'
+PORTAL_NEBULA_SHA256 = '2f6e6bd450a6630a0ec5b1d3c33538b2a899bc0f7e6822eebc15791898cc24ef'
+PORTAL_DARK_SPACE = 'black-hole-dark-space-1-moewalls-com.mp4'
+PORTAL_DARK_SPACE_SHA256 = 'd61bd10a22ed4940538e0f912375cccdfb5cee6a404ea403b824e913fb578963'
+
+def checkout_product(app, source, config, local):
+    pin=PINS[app]
+    revision=pin['revision']
     if not re.fullmatch('[0-9a-f]{40}', revision):
         raise ValueError('Expected a pinned commit')
-    # The portal is part of the orchestration checkout and advances with it.
-    if app == 'portal':
-        revision = sp.check_output(['git','rev-parse','HEAD'],cwd=REPO,text=True).strip()
-        if sp.check_output(['git','status','--porcelain','--','ecosystem'],cwd=REPO):
-            raise ValueError('Commit portal changes before packaging')
-        shutil.copytree(REPO/'ecosystem',source)
-    elif app in config.get('verified_tree_cache',{}):
+    # A portal build may already have checked out Abyss in this private work directory.
+    if source.is_dir():
+        return
+    if app in config.get('verified_tree_cache',{}):
         tree=pin['tree']
         mirror=Path(config['verified_tree_cache'][app]).resolve(strict=True)
         run('git','clone','--quiet','--no-checkout','--no-hardlinks',str(mirror),str(source))
@@ -67,6 +69,36 @@ def build(app, out, work, config, local):
         run('git','checkout','--quiet','--detach','FETCH_HEAD',cwd=source)
         if sp.check_output(['git','rev-parse','HEAD'],cwd=source,text=True).strip()!=revision:
             raise ValueError('Source commit mismatch')
+
+def portal_video_env(work, config, local):
+    settings=dict(config.get('portal_build',{}))
+    # An explicitly configured different asset must satisfy its own rights gate.
+    if settings.get('PORTAL_APPROVED_VIDEO') and settings.get('PORTAL_VIDEO_RIGHTS_VERIFIED') != 'true':
+        raise ValueError('Verified rights required for configured portal video')
+    source=work/'abyss'
+    checkout_product('abyss',source,config,local)
+    def approved(name, checksum):
+        video=source/name
+        if video.is_symlink() or not video.is_file() or digest(video)!=checksum:
+            raise ValueError('Approved portal video is missing or does not match the reviewed asset: '+name)
+        return str(video)
+    if not settings.get('PORTAL_APPROVED_VIDEO'):
+        settings.update(PORTAL_APPROVED_VIDEO=approved(PORTAL_NEBULA,PORTAL_NEBULA_SHA256),
+                        PORTAL_VIDEO_RIGHTS_VERIFIED='true')
+    settings.update(PORTAL_UNIVERSE_VIDEO=approved(PORTAL_DARK_SPACE,PORTAL_DARK_SPACE_SHA256),
+                    PORTAL_UNIVERSE_VIDEO_RIGHTS_VERIFIED='true')
+    return settings
+
+def build(app, out, work, config, local):
+    source=work/app
+    if app=='portal':
+        revision=sp.check_output(['git','rev-parse','HEAD'],cwd=REPO,text=True).strip()
+        if sp.check_output(['git','status','--porcelain','--','ecosystem'],cwd=REPO):
+            raise ValueError('Commit portal changes before packaging')
+        shutil.copytree(REPO/'ecosystem',source)
+    else:
+        revision=PINS[app]['revision']
+        checkout_product(app,source,config,local)
     out.mkdir()
     commands = []
     def step(*cmd, env=None):
@@ -76,13 +108,18 @@ def build(app, out, work, config, local):
         run(*cmd,cwd=source,env=build_env)
         commands.append(' '.join(cmd))
     if app == 'portal':
-        step('node','build.mjs',env={**os.environ, **config.get('portal_build',{})})
+        video_env=portal_video_env(work,config,local)
+        step('node','build.mjs',env=video_env)
         shutil.copy2(REPO/'deploy/universe/portal.mjs',out/'portal.mjs')
         files=['index.html','gaming.html','universe.css','experience.js','scenes.js']
         if (source/'horizon.mp4').is_file():
-            if config.get('portal_build',{}).get('PORTAL_VIDEO_RIGHTS_VERIFIED') != 'true':
+            if video_env.get('PORTAL_VIDEO_RIGHTS_VERIFIED') != 'true':
                 raise ValueError('Verified rights required to package video')
             files.append('horizon.mp4')
+        if (source/'universe-background.mp4').is_file():
+            if video_env.get('PORTAL_UNIVERSE_VIDEO_RIGHTS_VERIFIED') != 'true':
+                raise ValueError('Verified rights required to package Universe video')
+            files.append('universe-background.mp4')
     else:
         step('npm','ci','--no-audit','--no-fund')
         origin=config.get('portal_build',{}).get('PORTAL_ORIGIN','https://www-staging.sheethole.net')
@@ -123,6 +160,10 @@ def build(app, out, work, config, local):
     manifest['migrations']={str(path.relative_to(out)):digest(path) for path in migration_files}
     manifest['schema_digest']=hashlib.sha256(json.dumps(manifest['migrations'],sort_keys=True).encode()).hexdigest() if migration_files else None
     manifest['environment']= {'onda':['DATABASE_URL','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','ONDAPULSE_PUBLIC_ORIGIN','ONDAPULSE_SESSION_SECRET'], 'cheat':['DATABASE_URL','AUTH_SECRET','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI'], 'portal':['PORT'], 'abyss':['PORT']}[app]
+    if app=='portal' and (out/'horizon.mp4').is_file():
+        manifest['background_video_sha256']=digest(out/'horizon.mp4')
+        if (out/'universe-background.mp4').is_file():
+            manifest['universe_video_sha256']=digest(out/'universe-background.mp4')
     if app=='abyss':
         manifest['media_policy']=pin['media_policy']
     (out/'release.json').write_text(json.dumps(manifest,indent=2)+'\n')

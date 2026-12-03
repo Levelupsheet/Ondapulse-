@@ -13,15 +13,20 @@ const routes=new Map(Object.entries({
 }));
 const cache=new Map();
 for(const [path,[file,type]] of routes)cache.set(path,{body:await readFile(new URL(file,root)),type});
-const movie=new URL('horizon.mp4',root);
-const movieSize=(await stat(movie).catch(()=>null))?.size || 0;
+const movies=new Map();
+for(const name of ['horizon.mp4','universe-background.mp4']){
+  const file=new URL(name,root);
+  const size=(await stat(file).catch(()=>null))?.size || 0;
+  if(size)movies.set('/'+name,{file,size});
+}
 http.createServer(async(req,res)=>{
   if(!['GET','HEAD'].includes(req.method))return res.writeHead(405,{Allow:'GET, HEAD'}).end();
   const path=req.url.split('?')[0];
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
   res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'self'; script-src 'self'; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.tiktok.com; frame-ancestors 'none'; base-uri 'none'");
-  if(path==='/horizon.mp4' && movieSize){
+  if(movies.has(path)){
+    const {file:movie,size:movieSize}=movies.get(path);
     const range=req.headers.range;
     let start=0,end=movieSize-1;
     if(range){
@@ -32,7 +37,7 @@ http.createServer(async(req,res)=>{
       if(start>end || start>=movieSize)return res.writeHead(416,{'Content-Range':'bytes */'+movieSize}).end();
       res.setHeader('Content-Range',`bytes ${start}-${end}/${movieSize}`);
     }
-    res.writeHead(range?206:200,{'Content-Type':'video/mp4','Accept-Ranges':'bytes','Content-Length':end-start+1});
+    res.writeHead(range?206:200,{'Content-Type':'video/mp4','Accept-Ranges':'bytes','Content-Length':end-start+1,'Cache-Control':'public, max-age=3600'});
     if(req.method==='HEAD')return res.end();
     try{await pipeline(createReadStream(movie,{start,end}),res);}catch{res.destroy();}
     return;

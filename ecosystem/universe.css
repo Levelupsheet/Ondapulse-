@@ -6,3 +6,21 @@ main,footer{max-width:90rem;margin:auto}main{padding:clamp(1.3rem,4vw,4rem) clam
 
 .preview-open{background:transparent;color:inherit;font:inherit;letter-spacing:inherit;border:0;padding:0;text-align:left;cursor:pointer}.preview-open:focus-visible{outline:2px solid currentColor;outline-offset:4px}
 #project-preview{width:min(29rem,90vw);box-sizing:border-box;border:1px solid #615347;border-radius:1rem;padding:1.6rem;background:#17171c;color:#eee9e5}#project-preview::backdrop{background:rgb(5 5 8 / 85%)}#project-preview form{display:flex;justify-content:flex-end}#project-preview form button{min-height:44px;padding:0 1rem;background:transparent;color:inherit;border:1px solid #655b56;border-radius:2rem}#project-preview h2{font-size:2rem;margin:.25rem 0}#preview-action{margin:1.25rem 0 .5rem}
+
+/* Owner-approved nebula replaces the illustrated horizon when playback succeeds. */
+.cosmos video.playing{opacity:1}
+.cosmos:has(video.playing) :is(.sky,.accretion){visibility:hidden}
+.cosmos:has(video.playing)::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,rgba(5,5,9,.75),transparent 60%),linear-gradient(90deg,rgba(5,5,9,.42),transparent 75%)}
+#entrance:has(video.playing) .target{left:var(--horizon-x,79%);top:var(--horizon-y,27%);width:clamp(8rem,20vw,22rem)}
+#entrance.entering:has(video.playing) .cosmos{transform-origin:var(--horizon-x,79%) var(--horizon-y,27%)}
+#entrance:has(video.playing) .warp{z-index:1;mask-image:radial-gradient(circle at var(--horizon-x,79%) var(--horizon-y,27%),transparent 12%,black 80%)}
+@media(max-width:650px){#entrance:has(video.playing) .target{width:clamp(8rem,42vw,14rem)}}
+
+/* The Universe background stays fixed behind scrolling cards and services. */
+#universe{position:relative;isolation:isolate}
+.universe-backdrop{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.universe-backdrop video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;opacity:0}
+.universe-backdrop video.playing{opacity:1}
+.universe-backdrop:has(video.playing)::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,9,11,.48),rgba(9,9,11,.77)),linear-gradient(90deg,rgba(9,9,11,.20),transparent 50%,rgba(9,9,11,.20))}
+#universe:has(#universe-video.playing) .card{background:linear-gradient(155deg,color-mix(in srgb,var(--wash) 88%,transparent),rgba(18,18,20,.90) 76%);backdrop-filter:blur(5px);border-color:#ffffff35}
+#universe:has(#universe-video.playing) .heading{text-shadow:0 2px 14px #09090b}

@@ -39,7 +39,44 @@ window.addEventListener('pageshow',()=>{
 });
 if(intro){
   const video=document.querySelector('#horizon-video');
+  const universeVideo=document.querySelector('#universe-video');
   const remember=document.querySelector('#remember');
+  // The approved nebula's black hole is near the upper-right of the source.
+  // Align both the hotspot and camera zoom to the visible center after cover cropping.
+  function fitVideo(){
+    if(!video?.videoWidth || !video.videoHeight || intro.hidden)return;
+    const {width:w,height:h}=intro.getBoundingClientRect();
+    if(!w || !h)return;
+    const scale=Math.max(w/video.videoWidth,h/video.videoHeight);
+    const rw=video.videoWidth*scale,rh=video.videoHeight*scale;
+    const desiredX=w*(w<=650?.5:.79),desiredY=h*(w<=650?.27:.28);
+    const x=Math.max(w-rw,Math.min(0,desiredX-.805*rw));
+    const y=Math.max(h-rh,Math.min(0,desiredY-.27*rh));
+    video.style.objectPosition=`${rw>w?100*x/(w-rw):50}% ${rh>h?100*y/(h-rh):50}%`;
+    intro.style.setProperty('--horizon-x',`${100*(x+.805*rw)/w}%`);
+    intro.style.setProperty('--horizon-y',`${100*(y+.27*rh)/h}%`);
+  }
+  function startVideo(){
+    if(!video||intro.hidden||document.hidden||reduced.matches||navigator.connection?.saveData)return;
+    if(!video.getAttribute('src'))video.src=video.dataset.src;
+    video.muted=true;
+    video.play().then(()=>{
+      if(intro.hidden||document.hidden||reduced.matches){video.pause();return;}
+      fitVideo();video.classList.add('playing');
+    }).catch(()=>video.classList.remove('playing'));
+  }
+  function startUniverseVideo(){
+    if(!universeVideo||main.hidden||document.hidden||reduced.matches||navigator.connection?.saveData)return;
+    if(!universeVideo.getAttribute('src'))universeVideo.src=universeVideo.dataset.src;
+    universeVideo.muted=true;
+    universeVideo.play().then(()=>{
+      if(main.hidden||document.hidden||reduced.matches){universeVideo.pause();return;}
+      universeVideo.classList.add('playing');
+    }).catch(()=>universeVideo.classList.remove('playing'));
+  }
+  universeVideo?.addEventListener('error',()=>universeVideo.classList.remove('playing'));
+  video?.addEventListener('loadedmetadata',fitVideo);
+  video?.addEventListener('error',()=>video.classList.remove('playing'));
   try { remember.checked=localStorage.getItem('sheety-skip')==='yes'; } catch {}
   function reveal(focus=true){
     clearTimeout(timer);
@@ -47,6 +84,7 @@ if(intro){
     intro.hidden=true;
     main.hidden=false;
     video?.pause();
+    startUniverseVideo();
     document.body.classList.add('inside');
     if(focus) main.focus({preventScroll:true});
     window.scrollTo(0,0);
@@ -58,10 +96,8 @@ if(intro){
     intro.classList.remove('entering');
     intro.hidden=false;
     main.hidden=true;
-    if(video && !reduced.matches && !navigator.connection?.saveData) {
-      video.src=video.dataset.src;
-      video.play().then(()=>video.classList.add('playing')).catch(()=>video.classList.remove('playing'));
-    }
+    universeVideo?.pause();
+    startVideo();
     window.scrollTo(0,0);
     drawScenes();
   }
@@ -76,7 +112,8 @@ if(intro){
   document.querySelector('#replay').addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'','#entrance');showEntrance();intro.querySelector('.target').focus();});
   remember.addEventListener('change',()=>{try{localStorage.setItem('sheety-skip',remember.checked?'yes':'no');}catch{}});
   window.addEventListener('hashchange',()=>location.hash==='#entrance'?showEntrance():reveal());
-  reduced.addEventListener('change',()=>{if(reduced.matches){video?.pause();if(intro.classList.contains('entering'))enter(true);}});
+  reduced.addEventListener('change',()=>{if(reduced.matches){video?.pause();universeVideo?.pause();video?.classList.remove('playing');universeVideo?.classList.remove('playing');if(intro.classList.contains('entering'))enter(true);}else {startVideo();startUniverseVideo();}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){video?.pause();universeVideo?.pause();}else{startVideo();startUniverseVideo();}});
   if(location.hash==='#universe'||(remember.checked && location.hash!=='#entrance'))reveal(false);else showEntrance();
-  new ResizeObserver(drawScenes).observe(document.documentElement);
+  new ResizeObserver(()=>{drawScenes();fitVideo();}).observe(document.documentElement);
 }

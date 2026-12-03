@@ -23,4 +23,4 @@ Resume V1.3 with deploy/universe/README.md. Pinned commits are in deploy/deploym
 
 ## Cinematic portal V1.4
 
-Resume from V1.4 on main. Use deploy/universe/README.md and the versioned portal builder. Use the procedural fallback until video rights are confirmed. Connect the owner’s creator media and verify actual staging origins and reverse navigation. Continue shared identity linking and entitlements before claiming ecosystem-wide sign-in.
+Resume from V1.4 on main. Use deploy/universe/README.md and the versioned portal builder. Owner approved public website use of the nebula entrance and dark-space Universe videos; standard releases now include both. The procedural fallback remains for reduced motion, data saver, and failed playback. Connect the owner’s creator media and verify actual staging origins and reverse navigation. Continue shared identity linking and entitlements before claiming ecosystem-wide sign-in.

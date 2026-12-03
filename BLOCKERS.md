@@ -17,7 +17,7 @@ Unified activation requires EC2 inventory, isolated staging service accounts, pr
 
 ## Cinematic portal V1.4
 
-Confirm distribution rights and identify the approved video before packaging historical black-hole footage. The dark-space clip is the centered candidate. Supply official creator channel URLs and video or uploads-playlist IDs to populate Creator Corner. The Abyss guest build uses owner-confirmed purchased artwork and audio. EC2 capacity, staging TLS, private credentials and cross-product identity remain launch gates.
+Resolved for the two named black-hole videos: owner confirmed public website usage rights on 2026-12-03. Actual EC2 deployment and HTTPS playback smoke checks remain pending. Supply official creator channel URLs and video or uploads-playlist IDs to populate Creator Corner. The Abyss guest build uses owner-confirmed purchased artwork and audio. EC2 capacity, staging TLS, private credentials and cross-product identity remain launch gates.
 
 ## OndaAI V2.2
 

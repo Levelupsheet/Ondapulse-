@@ -83,3 +83,10 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 - CheaTSheeT: TypeScript check and Next.js production build passed; existing 94 tests passed; new mocked OAuth test passed (canonical HTTPS callback behind loopback proxy, PKCE, state mismatch and absent config).
 - OndaSheeT: existing pinned Google handler verified with local fixture (HTTPS callback, PKCE, nonce, secure flow cookie, invalid callback and missing credentials); no live Google requests executed.
 - Installer/configuration: 4 Python unit tests passed, including preservation of private settings, callback verification and rollback on activation failure. Portal build and two registry tests passed; actual EC2 activation and Google consent/token exchange remain pending owner configuration.
+
+## Cinematic portal video update — 2026-12-03
+- Built the portal locally with both actual, owner-authorized H.264 MP4 files.
+- Verified HTTP byte-range responses (206) for both media paths; source hashes match the recorded asset checksums.
+- Chromium desktop 1440×900 and touch/mobile 390×844: both videos played, muted, loop enabled, inline, entrance hotspot remained visible and aligned, entrance pause on reveal, Universe pause on replay, skip and project grid worked. Reduced-motion mobile test loaded neither MP4 and retained the fallback. No browser page errors.
+- Visually inspected both desktop and mobile results. Release regression tests 3/3 passed (including reviewed asset selection, override rights gate and tamper rejection); portal registry tests 2/2 passed. Live EC2 playback, Safari and traffic costs remain unverified.
+- The release builder packaged the actual two videos from a local Git mirror of the original asset-bearing Abyss revision, and both release-manifest hashes matched the reviewed originals.

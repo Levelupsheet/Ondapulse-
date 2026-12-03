@@ -30,6 +30,24 @@ class Selection(unittest.TestCase):
             self.assertEqual(result.returncode,2)
             self.assertIn('match the deployment environment',result.stderr)
 
+class PortalVideos(unittest.TestCase):
+    def test_both_reviewed_assets_selected_with_one_checkout(self):
+        with tempfile.TemporaryDirectory() as dest:
+            root=Path(dest)
+            source=root/'abyss'
+            source.mkdir()
+            (source/release.PORTAL_NEBULA).write_bytes(b'nebula-fixture')
+            (source/release.PORTAL_DARK_SPACE).write_bytes(b'dark-fixture')
+            with patch.object(release,'checkout_product') as checkout, patch.object(release,'PORTAL_NEBULA_SHA256',release.digest(source/release.PORTAL_NEBULA)), patch.object(release,'PORTAL_DARK_SPACE_SHA256',release.digest(source/release.PORTAL_DARK_SPACE)):
+                settings=release.portal_video_env(root,{}, {})
+                checkout.assert_called_once_with('abyss',source,{}, {})
+                self.assertEqual(settings['PORTAL_APPROVED_VIDEO'],str(source/release.PORTAL_NEBULA))
+                self.assertEqual(settings['PORTAL_UNIVERSE_VIDEO'],str(source/release.PORTAL_DARK_SPACE))
+                with self.assertRaises(ValueError):
+                    release.portal_video_env(root,{'portal_build':{'PORTAL_APPROVED_VIDEO':'other.mp4'}},{})
+                (source/release.PORTAL_DARK_SPACE).write_bytes(b'tampered')
+                with self.assertRaises(ValueError):release.portal_video_env(root,{}, {})
+            
 class PortalSwitch(unittest.TestCase):
     def test_activate_rollback_and_recover_failed_release(self):
         with tempfile.TemporaryDirectory() as dest, socket.socket() as listener:
