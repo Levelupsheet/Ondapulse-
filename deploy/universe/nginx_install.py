@@ -101,6 +101,8 @@ def nginx_files():
 @contextlib.contextmanager
 def reversible_cutover(backup_dir, apex=False):
     originals={}
+    if DEST.is_symlink():
+        raise ValueError('Managed Nginx destination must be a regular file')
     paths=nginx_files()
     if DEST.exists() and DEST not in paths: raise ValueError('Existing managed vhost is outside Nginx include configuration')
     for path in paths:
@@ -134,6 +136,7 @@ def validate_nginx():
 
 def install_nginx(rendered, backup_dir, email, verify, apex=False):
     for path in [WEBROOT.parent,WEBROOT,WEBROOT/'.well-known',WEBROOT/'.well-known/acme-challenge']:
+        if path.is_symlink():raise ValueError('Unexpected symlink in ACME webroot')
         path.mkdir(mode=0o755,parents=True,exist_ok=True)
         os.chmod(path,0o755)
     certificates={host:cert_for(host) for host in [*HOSTS.values(), *(['sheethole.net'] if apex else [])]}

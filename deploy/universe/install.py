@@ -219,7 +219,10 @@ def renewal():
         run('systemctl','enable','--now',name);return
     # Existing cron-based renewal is also acceptable.
     for path in [Path('/etc/crontab'),*Path('/etc/cron.d').glob('*'),*Path('/etc/cron.daily').glob('*')]:
-        if path.is_file() and re.search(r'certbot[^\n]*renew',path.read_text(errors='ignore')):return
+        if path.is_file() and re.search(r'certbot[^\n]*renew',path.read_text(errors='ignore')):
+            if sp.run(['systemctl','is-active','--quiet','crond']).returncode:
+                run('systemctl','enable','--now','crond')
+            return
     for name in ['certbot-renew.timer','certbot.timer']:
         if result('systemctl','show','-p','LoadState','--value',name)!='not-found':
             run('systemctl','enable','--now',name);return
@@ -238,7 +241,7 @@ def legacy_preflight(args,owner):
         if args.legacy_dir or args.legacy_pm2_name:
             raise ValueError('Legacy targets require --fresh-install')
         return
-    if not args.legacy_pm2_name or not re.fullmatch(r'[A-Za-z0-9_.-]+',args.legacy_pm2_name) or args.legacy_pm2_name=='all' or not args.legacy_dir:
+    if not args.legacy_pm2_name or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*',args.legacy_pm2_name) or args.legacy_pm2_name=='all' or not args.legacy_dir:
         raise ValueError('Fresh install requires the exact legacy PM2 name and absolute app directory')
     if legacy_marker().is_file() and json.loads(legacy_marker().read_text())==legacy_key(args,owner):
         return
@@ -325,6 +328,7 @@ def provision(args):
     if confpath.exists():
         conf=json.loads(confpath.read_text())
         if conf.get('managed_install')!=1:raise ValueError('Existing unmanaged deployment configuration requires a distinct migration review')
+        if conf.get('deploy_user',owner.pw_name)!=owner.pw_name:raise ValueError('Use the original deployment account')
         expected=json.loads((REPO/'deploy/universe/deployment.production.example.json').read_text())
         for key,value in expected['portal_build'].items():
             if conf.get('portal_build',{}).get(key)!=value:raise ValueError('Managed production launch URL differs: '+key)
@@ -336,6 +340,7 @@ def provision(args):
                 raise ValueError('Existing unowned database name or role: '+role)
         conf=json.loads((REPO/'deploy/universe/deployment.production.example.json').read_text())
         conf['managed_install']=1
+        conf['deploy_user']=owner.pw_name
         private_write(confpath,json.dumps(conf,indent=2)+'\n',owner)
     env_configuration(root,owner)
     for app in ['onda','cheat']:
@@ -366,14 +371,17 @@ def provision(args):
         backup=Path('/var/lib/sheety-universe/nginx-backups')/dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
         install_nginx(rendered,backup,args.certificate_email,verify,apex)
     runtime=read_env(root/'config/onda.env')
-    if args.enable_market_scans or runtime.get('ONDAPULSE_SCANNERS_ENABLED')=='1':
-        if all(runtime.get(key) for key in ['ALPACA_KEY_ID','ALPACA_SECRET_KEY','SEC_USER_AGENT']):
-            runtime['ONDAPULSE_SCANNERS_ENABLED']='1'
-            private_write(root/'config'/'onda.env',''.join(f'{key}={value}\n' for key,value in runtime.items()),owner)
-            for job in ['full','intraday','crypto']:
-                run('systemctl','enable','--now',f'sheety-production-scan-{job}.timer')
-        else:
-            print('Market timers remain disabled: provider credentials missing')
+    scanners_requested=args.enable_market_scans or runtime.get('ONDAPULSE_SCANNERS_ENABLED')=='1'
+    scanners_enabled=scanners_requested and all(runtime.get(key) for key in ['ALPACA_KEY_ID','ALPACA_SECRET_KEY','SEC_USER_AGENT'])
+    if scanners_enabled:
+        runtime['ONDAPULSE_SCANNERS_ENABLED']='1'
+        private_write(root/'config'/'onda.env',''.join(f'{key}={value}\n' for key,value in runtime.items()),owner)
+        for job in ['full','intraday','crypto']:
+            run('systemctl','enable','--now',f'sheety-production-scan-{job}.timer')
+    else:
+        for job in ['full','intraday','crypto']:
+            run('systemctl','disable','--now',f'sheety-production-scan-{job}.timer')
+        if scanners_requested:print('Market timers remain disabled: provider credentials missing')
     conf['public_routing_verified']=True
     private_write(confpath,json.dumps(conf,indent=2)+'\n',owner)
     run('systemctl','enable','nginx')
@@ -382,18 +390,21 @@ def provision(args):
     retire_legacy(args,owner)
     login_configured=bool(runtime.get('GOOGLE_CLIENT_ID') and runtime.get('GOOGLE_CLIENT_SECRET'))
     print('Google credentials configured:',login_configured)
-    print('Market timers enabled:',runtime.get('ONDAPULSE_SCANNERS_ENABLED')=='1' and all(runtime.get(key) for key in ['ALPACA_KEY_ID','ALPACA_SECRET_KEY','SEC_USER_AGENT']))
+    print('Market timers enabled:',scanners_enabled)
     print('SheeTy Universe production deployment verified')
     for app,host in HOSTS.items():print(app,'https://'+host,'healthy')
     print('Market providers, AI, payments, shared identity and competitive rewards remain conditional on configured integrations.')
     report={'status':'https-verified','origins':{app:'https://'+host for app,host in HOSTS.items()},
             'legacy_retired':args.fresh_install,'release':(root/'current').resolve().name,
-            'shared_identity':'pending','live_billing':'disabled by default','google_credentials_configured':login_configured}
+            'shared_identity':'pending','live_billing':'disabled by default','google_credentials_configured':login_configured,'market_timers_configured':scanners_enabled}
     private_write(root/'logs'/'installation.json',json.dumps(report,indent=2)+'\n',owner)
 
 if __name__=='__main__':
     try:main()
     except (ValueError,sp.CalledProcessError,OSError) as error:
         # Avoid displaying command arguments that may include credentials.
-        print('Installation stopped:',str(error) if isinstance(error,ValueError) else type(error).__name__,file=sys.stderr)
+        if isinstance(error,sp.CalledProcessError):
+            print('Installation stopped:',Path(error.cmd[0]).name,'exited',error.returncode,file=sys.stderr)
+        else:
+            print('Installation stopped:',str(error) if isinstance(error,ValueError) else type(error).__name__,file=sys.stderr)
         sys.exit(1)

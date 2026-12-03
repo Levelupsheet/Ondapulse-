@@ -26,3 +26,7 @@ V2.2 browser screenshot extraction currently depends on native TextDetector supp
 ## Abyss deployment correction
 
 Owner confirmed Abyss source ownership and distribution intent. The absence of a root license is no longer a release blocker. The owner confirmed legal purchase of game assets. Original game sprites, animated backgrounds, effects and soundtrack are included. Unrelated historical web media remains outside the guest package. Remaining Abyss gates are host capacity, isolated HTTPS and secure future shared account/rewards integration.
+
+## Automated EC2 installation
+
+The local installer tests and full application builds pass. Actual host execution remains pending. External prerequisites are the four DNS records pointing to the supplied IP, existing read-only GitHub access and HTTP/HTTPS certificate challenge reachability. The optional Google client must have both production callbacks registered before real sign-in. Market providers and paid features remain gated by their credentials and licensing. No shared identity or competitive rewards production activation is claimed.

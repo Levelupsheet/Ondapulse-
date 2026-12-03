@@ -1,5 +1,6 @@
 """Backup, rehearse and apply migrations for installer-managed databases."""
 import os
+import hashlib
 import re
 import subprocess as sp
 from urllib.parse import urlsplit, urlunsplit
@@ -95,6 +96,7 @@ def ensure_compatible(previous, record, release, old_release=None):
 
 def backup_and_migrate(root, app, release, record, backup, previous):
     live, scratch = database_urls(root, app)
+    validate_migrations(release,record)
     if previous:
         ensure_compatible(previous, record, release, root/'current'/app)
     live_name, scratch_name = db_names(app)
@@ -114,3 +116,12 @@ def backup_and_migrate(root, app, release, record, backup, previous):
         sql(scratch,reset)
     apply(app,release,live)
     print(app+' backup restored and migrations verified',flush=True)
+
+def validate_migrations(release,record):
+    migrations=record.get('migrations')
+    if not migrations:
+        raise ValueError('Database release has no migration inventory')
+    for name,checksum in migrations.items():
+        path=release/name
+        if not path.resolve().is_relative_to(release.resolve()) or hashlib.sha256(path.read_bytes()).hexdigest()!=checksum:
+            raise ValueError('Migration inventory checksum mismatch')

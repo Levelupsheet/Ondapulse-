@@ -58,7 +58,11 @@ def build(app, out, work, config, local):
         run('git','checkout-index','--all',cwd=source)
     else:
         run('git','init','-q',str(source))
-        origin = local.get(app) or 'https://github.com/' + pin['repository'] + '.git'
+        origin = local.get(app)
+        if not origin:
+            upstream=sp.run(['git','config','--get','remote.origin.url'],cwd=REPO,capture_output=True,text=True).stdout.strip()
+            transport='git@github.com:' if upstream.lower().startswith(('git@github.com:','ssh://git@github.com/')) else 'https://github.com/'
+            origin=transport+pin['repository']+'.git'
         run('git','fetch','--quiet','--depth=1',origin,revision,cwd=source)
         run('git','checkout','--quiet','--detach','FETCH_HEAD',cwd=source)
         if sp.check_output(['git','rev-parse','HEAD'],cwd=source,text=True).strip()!=revision:
@@ -275,7 +279,8 @@ def main():
                         raise ValueError('Service inactive')
                     check(app,conf)
                     if conf.get('public_routing_verified'): check_public(app,conf)
-                    print(app,'healthy')
+                    print(app,'healthy',conf['health'][app] if not conf.get('public_routing_verified') else
+                      conf['portal_build'][{'portal':'PORTAL_ORIGIN','onda':'ONDA_LAUNCH_ORIGIN','cheat':'EDUCATION_ORIGIN','abyss':'ABYSS_LAUNCH_ORIGIN'}[app]])
                 except (OSError,ValueError):
                     print(app,'unhealthy');missing.append(app)
             else:
@@ -312,6 +317,7 @@ def main():
                         ensure_compatible(previous,current,old/app,target/app)
             activate(env,root,target,changed,conf)
             record('rollback-healthy',generation=target.name)
+            print('Rollback active and healthy:',target.name)
             return
         if not args.build_only:
             if not shutil.which('setfacl'): p.error('Install ACL tooling for isolated service accounts')

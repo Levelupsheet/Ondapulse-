@@ -36,7 +36,7 @@ class Database(unittest.TestCase):
         scratch=url+'sheety_restore_test_onda_prod'
         def sql(target,statement,**kwargs):
             if kwargs.get('capture'):return target.rsplit('/',1)[1]
-        with patch.object(database,'database_urls',return_value=(live,scratch)),patch.object(database,'sql',side_effect=sql),patch.object(database.sp,'run') as command,patch.object(database,'apply') as apply:
+        with patch.object(database,'database_urls',return_value=(live,scratch)),patch.object(database,'sql',side_effect=sql),patch.object(database,'validate_migrations'),patch.object(database.sp,'run') as command,patch.object(database,'apply') as apply:
             database.backup_and_migrate(Path('/fixture'),'onda',Path('/release'),{},Path('/backup'),None)
             self.assertEqual([call.args[2] for call in apply.call_args_list],[scratch,live])
             self.assertEqual([call.args[0][0] for call in command.call_args_list],['pg_dump','pg_restore','pg_restore'])
