@@ -88,6 +88,11 @@ def build(app, out, work, config, local):
             files=['server','dist','deploy/ec2/job.js','package.json','package-lock.json','node_modules']
         elif app == 'abyss':
             step('npm','test')
+            media_root=source/'dist-guest'
+            for folder, suffix in [('Sprites','.svg'),('Levels','.svg'),('Sounds','.wav')]:
+                paths=list((media_root/folder).iterdir())
+                if not paths or any(not path.is_file() or path.is_symlink() or path.suffix != suffix for path in paths):
+                    raise ValueError('Unexpected Abyss release media in '+folder)
             files=['dist-guest','package.json','server.js']
         else:
             files=['.next','public','prisma','package.json','package-lock.json','next.config.mjs','node_modules']
@@ -108,6 +113,8 @@ def build(app, out, work, config, local):
     manifest['migrations']={str(path.relative_to(out)):digest(path) for path in migration_files}
     manifest['schema_digest']=hashlib.sha256(json.dumps(manifest['migrations'],sort_keys=True).encode()).hexdigest() if migration_files else None
     manifest['environment']= {'onda':['DATABASE_URL','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','ONDAPULSE_PUBLIC_ORIGIN','ONDAPULSE_SESSION_SECRET'], 'cheat':['DATABASE_URL','AUTH_SECRET','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI'], 'portal':['PORT'], 'abyss':['PORT']}[app]
+    if app=='abyss':
+        manifest['media_policy']=pin['media_policy']
     (out/'release.json').write_text(json.dumps(manifest,indent=2)+'\n')
     archive=out.parent/(app+'.tar.gz')
     run('tar','-czf',str(archive),'-C',str(out),'.')
@@ -203,12 +210,14 @@ def main():
     conf=json.loads(cfg.read_text()) if cfg.exists() else {}
     if args.shared: p.error('Shared identity, rewards and membership services have no deployable release.')
     apps=next(([a] for a in APPS if getattr(args,a)),APPS.copy())
-    if conf.get('portal_build',{}).get('ABYSS_LAUNCH_ORIGIN') and not conf.get('abyss_public_rights_verified' if args.production else 'abyss_private_staging_verified'):
-        p.error('Abyss portal launch requires release eligibility')
-    if 'abyss' in apps and not conf.get('abyss_public_rights_verified' if args.production else 'abyss_private_staging_verified'):
-        if args.abyss: p.error('Game requires confirmed distribution rights or verified restricted staging.')
-        apps.remove('abyss')
-        print('Abyss excluded by distribution gate.',flush=True)
+    if 'abyss' in apps:
+        if PINS['abyss'].get('media_policy') != 'original-generated-v1':
+            p.error('Abyss requires the reviewed guest release with generated media')
+        if 'portal' in apps:
+            conf.setdefault('portal_build', {}).setdefault(
+                'ABYSS_LAUNCH_ORIGIN',
+                'https://abyss' + ('-staging' if env=='staging' else '') + '.sheethole.net'
+            )
     if args.dry_run:
         print(env,root,apps,PINS);return
     if args.status:

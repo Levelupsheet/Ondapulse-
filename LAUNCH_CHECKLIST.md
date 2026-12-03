@@ -17,3 +17,7 @@ Verify each enabled project opens its actual HTTPS service and returns to the co
 ## OndaAI V2.2
 
 For V2.2 deploy the pinned OndaSheeT release through the existing pipeline and verify /intelligence.html on HTTPS with two distinct accounts. Confirm market data and freshness labels and verify private scope isolation, warning visibility, research links, and manual symbol fallback. Validate native image extraction on actual target devices before advertising screenshot support.
+
+## Abyss deployment correction
+
+Include Abyss in the all-app build and verify guest health, six stage backdrop files, ship selection, start, flight, audio, return navigation and HTTP 410 for legacy /api routes. Provision the isolated abyss-staging and abyss hostnames, TLS and corresponding systemd units.

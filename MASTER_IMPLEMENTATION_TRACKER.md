@@ -20,3 +20,7 @@
 ## OndaAI V2.2
 
 V2.2 CP6/CP7 remains IN PROGRESS. The shared snapshot scanner and its primary navigation passed local API and browser checks. Private investor preferences, contribution planning, cross-browser screenshot extraction, unified launch/social coverage and premium research remain open.
+
+## Abyss deployment correction
+
+CP10 Abyss guest release with original generated media is implemented. CP13 includes Abyss in all builds. Shared identity, points, achievements and leaderboard integration remain pending.

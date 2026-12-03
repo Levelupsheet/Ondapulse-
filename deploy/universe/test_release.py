@@ -12,6 +12,18 @@ spec=importlib.util.spec_from_file_location('release',Path(__file__).with_name('
 release=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
 
+class Selection(unittest.TestCase):
+    def test_standard_workflow_includes_abyss_in_both_environments(self):
+        with tempfile.TemporaryDirectory() as dest:
+            for environment in ['staging','production']:
+                config=Path(dest)/environment/'config'
+                config.mkdir(parents=True)
+                (config/'deployment.json').write_text('{"abyss_public_rights_verified":false,"abyss_private_staging_verified":false}')
+                output=subprocess.check_output(
+                    ['python3',str(Path(release.__file__)), '--'+environment, '--dry-run','--all'],
+                    env={**os.environ,'UNIVERSE_ROOT':dest},text=True)
+                self.assertIn("['portal', 'onda', 'cheat', 'abyss']",output)
+
 class PortalSwitch(unittest.TestCase):
     def test_activate_rollback_and_recover_failed_release(self):
         with tempfile.TemporaryDirectory() as dest, socket.socket() as listener:

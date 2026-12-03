@@ -15,3 +15,7 @@ CP4 now has universe/request-cost.mjs for conservative integer cost estimates. I
 ## OndaAI V2.2
 
 V2.2 next task: persist the signed-in investor profile and reuse it in the scanner. Follow with browser-independent on-device OCR, recognized asset review and quantity/cost-basis extraction. Keep screenshot bytes out of server requests and avoid writing holdings automatically. Use the scanner API and result-link contract already in place.
+
+## Abyss deployment correction
+
+Abyss deployment correction: deploy/deployment-manifest.json pins the generated-media guest release. --all includes it by default and configures the correct environment launcher. Old blanket rights booleans are obsolete. Check production and staging routes on EC2. Integrate shared identity and server-authoritative achievements before enabling competitive rewards.

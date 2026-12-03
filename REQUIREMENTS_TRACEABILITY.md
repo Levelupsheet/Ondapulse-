@@ -18,3 +18,7 @@
 ## OndaAI V2.2
 
 V2.2 sections 1–3, 6 and 8. Existing snapshot and research services back server/onda-scan.js and the Intelligence view. The public scan serves deterministic scores and existing warning evidence. Sections 4, 5 and 7 are partial or pending. Browser text recognition is capability-gated. Investor profiles and premium orchestration are pending.
+
+## Abyss deployment correction
+
+Abyss correction maps to CP10, CP11, CP12, CP13 and CP14. Review Levelupsheet/SheeT LICENSING.md, tools/release-media.mjs and tests/guest-service.test.mjs. Unified all-app scope, media policy and launcher are in deploy/universe/release.py.

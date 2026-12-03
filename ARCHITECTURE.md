@@ -15,3 +15,7 @@ The V2 Intelligence engine reads SEC filings and provider-observed listings from
 ## OndaAI V2.2
 
 OndaAI adds POST /api/intelligence/scan backed by the existing stored market snapshot. Global and symbol filters are public. Watchlist and portfolio scopes resolve account records on the server and return no-store responses. No new ingestion, AI jobs, ledger charges or schema changes. Cards deep-link into existing asset research modals and the existing event feed remains on the Intelligence page. Browser OCR, where available, reads images locally and submits only the reviewed symbols.
+
+## Abyss deployment correction
+
+Abyss remains an independent guest service on staging loopback port 4313 and production port 4323, proxied respectively at abyss-staging.sheethole.net and abyss.sheethole.net. Its standard all-app package uses generated media and exposes no legacy account, wallet, or claim endpoints.

@@ -1,10 +1,9 @@
 {
-  "abyss_private_staging_verified": false,
-  "abyss_public_rights_verified": false,
   "portal_build": {
     "PORTAL_ORIGIN": "https://www.sheethole.net",
     "EDUCATION_ORIGIN": "https://cheat.sheethole.net",
-    "ONDA_LAUNCH_ORIGIN": "https://onda.sheethole.net"
+    "ONDA_LAUNCH_ORIGIN": "https://onda.sheethole.net",
+    "ABYSS_LAUNCH_ORIGIN": "https://abyss.sheethole.net"
   },
   "health": {
     "portal": "http://127.0.0.1:4320/",
@@ -12,6 +11,9 @@
     "cheat": "http://127.0.0.1:4322/",
     "abyss": "http://127.0.0.1:4323/healthz"
   },
-  "pg_services": {"onda": "onda_production", "cheat": "cheat_production"},
+  "pg_services": {
+    "onda": "onda_production",
+    "cheat": "cheat_production"
+  },
   "schema_verified": {}
 }
