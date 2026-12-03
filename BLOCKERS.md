@@ -11,13 +11,13 @@
 
 [Alpaca feed and plan coverage](https://docs.alpaca.markets/us/docs/about-market-data-api), [Nasdaq Trader symbol definitions](https://m.nasdaqtrader.com/Trader.aspx?id=SymbolDirDefs), and [GeckoTerminal API access](https://support.coingecko.com/articles/6867086195-does-geckoterminal-have-an-api) document feed details and candidate capabilities. This repository uses Alpaca, EDGAR and DEX Screener, plus opt-in directory enrichment. GeckoTerminal/CoinGecko and blockchain launch sources are not configured. Confirm account-specific contractual rights and pricing before public availability.
 
-The Abyss source-upload and original-game authorization blockers are resolved. Historical third-party media is kept outside the generated-media release. Stage capacity, HTTPS and rollback require host access. Legacy identity and rewards APIs are unsuitable for exposure.
+The Abyss source-upload and original-game authorization blockers are resolved. The owner confirmed purchase of the game assets. The guest release includes the original game media. Stage capacity, HTTPS and rollback require host access. Legacy identity and rewards APIs are unsuitable for exposure.
 
 Unified activation requires EC2 inventory, isolated staging service accounts, private config, verified education file data and separate DB profiles with completed restore tests. No shared identity/rewards service is currently deployable. Abyss is included in the standard all-app release. Supply only discovery output, never secret env files, in chat.
 
 ## Cinematic portal V1.4
 
-Confirm distribution rights and identify the approved video before packaging historical black-hole footage. The dark-space clip is the centered candidate. Supply official creator channel URLs and video or uploads-playlist IDs to populate Creator Corner. The Abyss guest build uses original replacement media. EC2 capacity, staging TLS, private credentials and cross-product identity remain launch gates.
+Confirm distribution rights and identify the approved video before packaging historical black-hole footage. The dark-space clip is the centered candidate. Supply official creator channel URLs and video or uploads-playlist IDs to populate Creator Corner. The Abyss guest build uses owner-confirmed purchased artwork and audio. EC2 capacity, staging TLS, private credentials and cross-product identity remain launch gates.
 
 ## OndaAI V2.2
 
@@ -25,4 +25,4 @@ V2.2 browser screenshot extraction currently depends on native TextDetector supp
 
 ## Abyss deployment correction
 
-Owner confirmed Abyss source ownership and distribution intent. The absence of a root license is no longer a release blocker. Historical third-party media is excluded from the generated-media package. Remaining Abyss gates are host capacity, isolated HTTPS and secure future shared account/rewards integration.
+Owner confirmed Abyss source ownership and distribution intent. The absence of a root license is no longer a release blocker. The owner confirmed legal purchase of game assets. Original game sprites, animated backgrounds, effects and soundtrack are included. Unrelated historical web media remains outside the guest package. Remaining Abyss gates are host capacity, isolated HTTPS and secure future shared account/rewards integration.

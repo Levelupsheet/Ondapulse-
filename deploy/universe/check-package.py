@@ -30,4 +30,12 @@ for record in records:
             sys.exit('Entry checksum mismatch for '+app)
         if any(n.startswith(('.git/','data/','config/')) or n in ['.env','.env.local','.env.production'] for n in members):
             sys.exit('Unexpected private directory or configuration in '+app)
+        if app=='abyss':
+            if record.get('media_policy')!='owner-authorized-game-media-v1':
+                sys.exit('Abyss release media policy missing')
+            for folder,suffixes in [('Sprites',('.png','.jpg','.jpeg','.gif')),('Levels',('.png','.jpg','.jpeg','.gif')),('Sounds',('.ogg','.mp4'))]:
+                prefix='dist-guest/'+folder+'/'
+                media=[m for name,m in members.items() if name.startswith(prefix)]
+                if not media or any(not m.isfile() or not m.name.lower().endswith(suffixes) for m in media):
+                    sys.exit('Unexpected Abyss media in '+folder)
     print(app,record['commit'],h.hexdigest())

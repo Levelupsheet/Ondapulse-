@@ -23,6 +23,12 @@ class Selection(unittest.TestCase):
                     ['python3',str(Path(release.__file__)), '--'+environment, '--dry-run','--all'],
                     env={**os.environ,'UNIVERSE_ROOT':dest},text=True)
                 self.assertIn("['portal', 'onda', 'cheat', 'abyss']",output)
+            config=Path(dest)/'staging'/'config'/'deployment.json'
+            config.write_text('{"portal_build":{"ABYSS_LAUNCH_ORIGIN":"https://abyss.sheethole.net"}}')
+            result=subprocess.run(['python3',str(Path(release.__file__)), '--staging','--dry-run','--all'],
+                env={**os.environ,'UNIVERSE_ROOT':dest},capture_output=True,text=True)
+            self.assertEqual(result.returncode,2)
+            self.assertIn('match the deployment environment',result.stderr)
 
 class PortalSwitch(unittest.TestCase):
     def test_activate_rollback_and_recover_failed_release(self):

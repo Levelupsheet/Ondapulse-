@@ -61,4 +61,4 @@ The unified release builder packaged the pinned V2.2 OndaSheeT commit and the pa
 
 ## Abyss deployment correction
 
-Abyss fresh dependency installation, build, three Node tests and desktop/touch Chromium smoke passed. Tests cover campaign thresholds, guest service retirement and generated media. Unified two Python release tests passed including all-app selection with obsolete rights flags false.
+Abyss fresh dependency installation, build, three Node tests and desktop/touch Chromium smoke passed. Tests cover campaign thresholds, guest service retirement and owner-authorized media. Unified two Python release tests passed including all-app selection with obsolete rights flags false.

@@ -1,7 +1,8 @@
 {
   "portal_build": {
     "PORTAL_ORIGIN": "https://www-staging.sheethole.net",
-    "EDUCATION_ORIGIN": "https://www.sheethole.net",
+    "EDUCATION_ORIGIN": "https://cheat-staging.sheethole.net",
+    "ONDA_LAUNCH_ORIGIN": "https://onda-staging.sheethole.net",
     "ABYSS_LAUNCH_ORIGIN": "https://abyss-staging.sheethole.net"
   },
   "health": {

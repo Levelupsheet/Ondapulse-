@@ -89,9 +89,9 @@ def build(app, out, work, config, local):
         elif app == 'abyss':
             step('npm','test')
             media_root=source/'dist-guest'
-            for folder, suffix in [('Sprites','.svg'),('Levels','.svg'),('Sounds','.wav')]:
+            for folder, suffixes in [('Sprites',('.png','.jpg','.jpeg','.gif')),('Levels',('.png','.jpg','.jpeg','.gif')),('Sounds',('.ogg','.mp4'))]:
                 paths=list((media_root/folder).iterdir())
-                if not paths or any(not path.is_file() or path.is_symlink() or path.suffix != suffix for path in paths):
+                if not paths or any(not path.is_file() or path.is_symlink() or path.suffix.lower() not in suffixes for path in paths):
                     raise ValueError('Unexpected Abyss release media in '+folder)
             files=['dist-guest','package.json','server.js']
         else:
@@ -211,13 +211,14 @@ def main():
     if args.shared: p.error('Shared identity, rewards and membership services have no deployable release.')
     apps=next(([a] for a in APPS if getattr(args,a)),APPS.copy())
     if 'abyss' in apps:
-        if PINS['abyss'].get('media_policy') != 'original-generated-v1':
-            p.error('Abyss requires the reviewed guest release with generated media')
+        if PINS['abyss'].get('media_policy') != 'owner-authorized-game-media-v1':
+            p.error('Abyss requires the reviewed owner-authorized guest release')
         if 'portal' in apps:
-            conf.setdefault('portal_build', {}).setdefault(
-                'ABYSS_LAUNCH_ORIGIN',
-                'https://abyss' + ('-staging' if env=='staging' else '') + '.sheethole.net'
-            )
+            portal_build=conf.setdefault('portal_build', {})
+            abyss_origin='https://abyss' + ('-staging' if env=='staging' else '') + '.sheethole.net'
+            if portal_build.get('ABYSS_LAUNCH_ORIGIN') not in (None,'',abyss_origin):
+                p.error('Abyss launch origin must match the deployment environment')
+            portal_build['ABYSS_LAUNCH_ORIGIN']=abyss_origin
     if args.dry_run:
         print(env,root,apps,PINS);return
     if args.status:

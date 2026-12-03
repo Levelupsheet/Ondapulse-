@@ -23,4 +23,4 @@ V2.2 CP6/CP7 remains IN PROGRESS. The shared snapshot scanner and its primary na
 
 ## Abyss deployment correction
 
-CP10 Abyss guest release with original generated media is implemented. CP13 includes Abyss in all builds. Shared identity, points, achievements and leaderboard integration remain pending.
+CP10 Abyss guest release with owner-confirmed purchased media is implemented. CP13 includes Abyss in all builds. Shared identity, points, achievements and leaderboard integration remain pending.

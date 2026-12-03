@@ -21,4 +21,4 @@ V2.2 sections 1–3, 6 and 8. Existing snapshot and research services back serve
 
 ## Abyss deployment correction
 
-Abyss correction maps to CP10, CP11, CP12, CP13 and CP14. Review Levelupsheet/SheeT LICENSING.md, tools/release-media.mjs and tests/guest-service.test.mjs. Unified all-app scope, media policy and launcher are in deploy/universe/release.py.
+Abyss correction maps to CP10, CP11, CP12, CP13 and CP14. Review Levelupsheet/SheeT LICENSING.md, vite.guest.config.js and tests/guest-service.test.mjs. Unified all-app scope, media policy and launcher are in deploy/universe/release.py.

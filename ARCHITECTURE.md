@@ -18,4 +18,4 @@ OndaAI adds POST /api/intelligence/scan backed by the existing stored market sna
 
 ## Abyss deployment correction
 
-Abyss remains an independent guest service on staging loopback port 4313 and production port 4323, proxied respectively at abyss-staging.sheethole.net and abyss.sheethole.net. Its standard all-app package uses generated media and exposes no legacy account, wallet, or claim endpoints.
+Abyss remains an independent guest service on staging loopback port 4313 and production port 4323, proxied respectively at abyss-staging.sheethole.net and abyss.sheethole.net. Its standard all-app package uses owner-authorized media and exposes no legacy account, wallet, or claim endpoints.
