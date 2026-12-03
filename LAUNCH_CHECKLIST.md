@@ -21,3 +21,12 @@ For V2.2 deploy the pinned OndaSheeT release through the existing pipeline and v
 ## Abyss deployment correction
 
 Include Abyss in the all-app build and verify guest health, six stage backdrop files, ship selection, start, flight, audio, return navigation and HTTP 410 for legacy /api routes. Provision the isolated abyss-staging and abyss hostnames, TLS and corresponding systemd units.
+
+## Automated EC2 installer
+
+- Verify the four DNS records resolve to the approved EC2 public IP.
+- Run the privileged install command from the updated private repository. No separate manual dry run is required.
+- Review installer status for all four services, applied and rehearsed migrations, private backups, Nginx configuration, HTTPS and renewal rehearsal.
+- Check the portal links, original purchased Abyss media, disabled legacy APIs, and optional integrations.
+- Verify live Google callbacks after the owner supplies OAuth credentials. Keep unconfigured financial and billing integrations disabled.
+- Use the exact legacy target options only when authorizing PM2 retirement.

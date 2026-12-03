@@ -19,3 +19,7 @@ V2.2 next task: persist the signed-in investor profile and reuse it in the scann
 ## Abyss deployment correction
 
 Abyss deployment correction: deploy/deployment-manifest.json pins the owner-authorized media guest release. --all includes it by default and configures the correct environment launcher. Old blanket rights booleans are obsolete. Check production and staging routes on EC2. Integrate shared identity and server-authoritative achievements before enabling competitive rewards.
+
+## Automated EC2 deployment
+
+Production install entry point: sudo ./deploy-all.sh --install --production --all --approve-production. See deploy/universe/PRODUCTION.md. Installer-managed roles, four databases, private configuration, migration rehearsal, systemd, Nginx, Certbot, health checks and rollback are implemented. The owner must point all four DNS records at the host and have private repository access. Live privileged installation is pending. Education pin includes a corrected migration chain for empty PostgreSQL databases and missing adaptive tables.

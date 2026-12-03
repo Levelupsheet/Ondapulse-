@@ -9,3 +9,5 @@ V2.2 current unit is CP6/CP7. The database-first Intelligence scanner is verifie
 ## Abyss deployment correction
 
 CP10/CP13 update: Abyss is a permanent core component. Guest release selection and isolated host templates updated. Shared services integration and actual host deployment remain open.
+
+CP13 automated installation path implemented. Actual EC2 first installation and HTTPS acceptance remain pending.

@@ -1,5 +1,7 @@
 # Unified releases
 
+For the automated production install and update commands, see [PRODUCTION.md](PRODUCTION.md). The manual staging route below remains available for isolated development.
+
 Run commands from this private repository on a host inspected with `./deploy/discover-server.sh`. Discovery reports listening ports, software, resources and candidate configuration paths without reading credentials. Confirm the existing LevelUp service and backups with its administrator. Never run these scripts inside its live directory. Host package installation, TLS issuance and production routing require separate authorization.
 
 ## First staging setup

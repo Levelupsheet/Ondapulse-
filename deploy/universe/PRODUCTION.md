@@ -1,18 +1,61 @@
-# Production activation on the existing EC2 host
+# Automated production installation
 
-This runbook assumes the owner approved the public cutover. Execute from a separate checkout as the dedicated deployment account unless a command requires an administrator. Use the release root and Node path verified on the host. Production launches the eligible OndaSheeT and CheaTSheeT apps and Creator Corner from the cinematic portal. SheeTy Abyss is a core application and uses the pinned owner-authorized media guest release. Confirm its HTTPS route during host validation. The standalone shared identity service and points economy still require integration before production activation.
+Run from the private OndaSheeT repository on the Amazon Linux 2023 EC2 instance. The installer uses the existing invoking non-root account (normally ec2-user) for repository authentication, npm, build and release work. Systemd uses separate locked runtime accounts for each application. The production release root is `/opt/sheety-universe`.
 
-1. Run `bash deploy/discover-server.sh`. Identify the existing www virtual host, LevelUp service, attached database, persistent data and certificate paths. Verify resource headroom and confirm production ports 4320–4323 are free. Do not reuse any port for the private identity resolver.
-2. Before changing routing, archive the current Nginx configuration, legacy service definitions, environment files and LevelUp code and data to private backup storage. Quiesce legacy writers for consistent file and database snapshots. Verify database restore in a separate target and record how to re-enable the old route and service. Keep the existing service available for rollback.
-3. Prepare the independent release root with `deploy/bootstrap-ec2.sh` if missing. Copy `deployment.production.example.json` from this directory to `$UNIVERSE_ROOT/production/config/deployment.json`. Prepare the dedicated database profiles, private environment files, and verified CheaTSheeT data as described in [README.md](README.md). Register the exact HTTPS OAuth callbacks. Leave unapproved billing, data providers and real-money features inactive.
-4. Render with `python3 deploy/universe/render-host.py production /tmp/sheety-production-config` into a fresh directory. Review units and vhosts. As administrator install the isolated services with the verified Node path.
+## First installation
 
-   ```bash
-   sudo env UNIVERSE_ROOT=/opt/sheety-universe SERVICE_NODE=/usr/bin/node \
-     bash deploy/universe/configure-services.sh production portal onda cheat abyss
-   ```
+Update the deployment checkout to the reviewed main branch and run the new installer:
 
-   Grant only the required systemctl restart/stop rights described in the unified release guide. Set up the authorized application DNS records and certificates. Keep the existing www vhost active until the new services pass internal checks.
-5. Run `./build-all.sh --production --all` and verify the emitted checksums. Use the release guide and migrate.sh for reviewed migrations and record the actual verified schema digests in the production configuration. Run `./deploy-all.sh --production --approve-production --all` followed by `./deploy-all.sh --production --status`. This activates the isolated releases and verifies loopback service health. It does not edit DNS or Nginx.
-6. Enable the reviewed production units for boot persistence. Enable the OndaSheeT timers only when provider access and permissions are confirmed, with any duplicate scanner disabled. Verify live Google sign-in and authenticated app flows using the provisioned HTTPS origins. Verify intended routes and certificates, then switch the approved www virtual host from LevelUp to the rendered portal. Run nginx -t before reloading. Check the entrance, each enabled launch and return link on desktop and phone. The full host check also expects the three production market timers to be active when checking OndaSheeT.
-7. If the cutover fails, restore the captured www routing and verify nginx -t before reloading. Verify the legacy service over HTTPS. If an earlier compatible Universe release exists, `./deploy-all.sh --production --approve-production --rollback` can restore that release. Recover database or file data separately after assessing newer writes.
+```bash
+git pull --ff-only origin main
+sudo ./deploy-all.sh --install --production --all --approve-production
+```
+
+There is no separate manual dry run. The installer checks disk space, ports, dependencies, DNS and database access. On the supplied server, the four DNS names below must resolve to 52.55.247.4. Add any missing A records in the domain's DNS provider. An alternate public address can be supplied with `--public-ip ADDRESS`. Network access from EC2 to GitHub and npm, authenticated read-only access to the private repositories, and inbound HTTP/HTTPS for the certificate challenge are required. The installer does not provision paid infrastructure.
+
+| Service | Production URL | Loopback port |
+| --- | --- | --- |
+| SheeTy Universe and Sheet Gaming | https://www.sheethole.net | 4320 |
+| OndaSheeT | https://onda.sheethole.net | 4321 |
+| CheaTSheeT | https://cheat.sheethole.net | 4322 |
+| SheeTy Abyss | https://abyss.sheethole.net | 4323 |
+
+When the apex sheethole.net resolves to the same IP, the installer also provides its HTTPS redirect to www. An Nginx virtual host containing unrelated domains is retained and requires a targeted configuration review before replacing any mixed block. The script backs up existing managed virtual hosts, checks Nginx syntax, reuses valid certificates by hostname and requests missing certificates through the ACME webroot. It checks renewal with Certbot internally and preserves or enables the renewal schedule. Failed cutover restores the previous Nginx configuration.
+
+Fresh database roles and database passwords are generated automatically. Dedicated databases are `sheety_onda_prod` and `sheety_cheat_prod`. Each also has a dedicated `sheety_restore_test_*` database. The installer provisions scoped SCRAM access over IPv4 loopback, creates private runtime env files, generates application-specific session secrets and installs systemd units and narrowly scoped restart/stop permissions. Existing unrelated PostgreSQL databases, roles and certificates stay intact. The script applies the pinned schema after restoring its backup to the separate test database. Build steps run sequentially with a bounded Node heap. The managed application source checkout and release data are separate.
+
+Google login can be configured interactively during install; press Enter to defer it. Register both callback URLs with the existing Google OAuth client:
+
+- https://onda.sheethole.net/api/auth/google/callback
+- https://cheat.sheethole.net/api/auth/google/callback
+
+The administrator allowlist uses the approved owner account. Market, brokerage, payment and AI integrations stay disabled by default when credentials or approvals are missing. After providing authorized Alpaca credentials and SEC identity in the private OndaSheeT env file, repeat installation with `--enable-market-scans` to activate the existing background timers. The $5 OpenAI application ceiling and $100 overall limit remain in force. Paid credentials are not provisioned automatically. Existing application content administration is available for importing authorized question banks into the fresh education database. Shared identity, points, verified achievements and competitive leaderboards remain pending.
+
+## Repeat deployment, status, rollback
+
+Run as the original non-root deploy account:
+
+```bash
+./deploy-all.sh --production --all --approve-production
+./deploy-all.sh --production --status
+./deploy-all.sh --production --rollback --approve-production
+```
+
+A regular production update fast-forwards a clean main checkout from the authorized GitHub origin, fetches pinned products, tests and builds them, verifies the archives, backs up configurations and persistent education data, rehearses database restore and migrations, switches the release pointer and tests local and public HTTPS health. For an existing release, managed writers are paused during backups and migrations. Failed service or HTTPS checks restore the preceding generation. Automatic schema updates accept compatible additions; rewrites and destructive migrations stop for an explicit recovery decision. Application rollback retains current database records. Database recovery is separate and uses the verified dumps in `/opt/sheety-universe/production/backups`.
+
+The first installation report is at `/opt/sheety-universe/production/logs/installation.json` and subsequent release reports are at `logs/latest-release.json`. The deployment log records generation IDs. Each release includes its pinned source manifest and checksums. The supplied 40 GB disk needs enough free space to retain the previous release, backups, dependencies and temporary checkout. Monitor remaining disk space and retire old release archives only after verifying the current and rollback releases.
+
+## Explicit legacy retirement
+
+To retire the old PM2 application and remove its obsolete app tree from the original location, supply the exact PM2 name and its absolute working directory:
+
+```bash
+sudo ./deploy-all.sh --install --production --all --approve-production --fresh-install \
+  --legacy-pm2-name EXACT_NAME --legacy-dir /absolute/legacy/app
+```
+
+The installer validates that the provided directory belongs solely to that named PM2 application, completes healthy HTTPS cutover, deletes that one PM2 entry and moves its directory into a private retired-legacy directory. It does not delete old database or certificate resources. The original deployment checkout and managed release directories are ineligible legacy targets.
+
+## Verification boundary
+
+The installer orchestration, migration sequence, package builds, loopback health and rollback have local tests. The actual privileged EC2 installation must still be run by the owner or an authorized host administrator. The installer reports a nonzero exit if a required preflight, backup, migration, service or HTTPS check fails.

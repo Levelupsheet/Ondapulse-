@@ -1,10 +1,12 @@
 """Build pinned product sources and atomically activate a generation on an isolated host."""
 import argparse
+import contextlib
 import datetime as dt
 import fcntl
 import hashlib
 import json
 import os
+import pwd
 import stat
 from pathlib import Path
 import re
@@ -19,6 +21,7 @@ from urllib.parse import urljoin
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from navigation import integrate
+from database import backup_and_migrate
 
 REPO = Path(__file__).resolve().parents[2]
 PINS = json.loads((REPO / 'deploy/deployment-manifest.json').read_text())
@@ -63,7 +66,10 @@ def build(app, out, work, config, local):
     out.mkdir()
     commands = []
     def step(*cmd, env=None):
-        run(*cmd,cwd=source,env=env)
+        build_env={**os.environ, 'NODE_OPTIONS':os.environ.get('NODE_OPTIONS','--max-old-space-size=2048'),
+                   'NEXT_TELEMETRY_DISABLED':'1'}
+        if env is not None:build_env.update(env)
+        run(*cmd,cwd=source,env=build_env)
         commands.append(' '.join(cmd))
     if app == 'portal':
         step('node','build.mjs',env={**os.environ, **config.get('portal_build',{})})
@@ -162,6 +168,12 @@ def check(app,conf):
             if app=='cheat' and json.load(error).get('authenticated') is not False:
                 raise ValueError('Unexpected education session state')
 
+def check_public(app,conf):
+    origins={'portal':'PORTAL_ORIGIN','onda':'ONDA_LAUNCH_ORIGIN','cheat':'EDUCATION_ORIGIN','abyss':'ABYSS_LAUNCH_ORIGIN'}
+    origin=conf['portal_build'][origins[app]]
+    path={'portal':'/','onda':'/api/health','cheat':'/','abyss':'/healthz'}[app]
+    check(app,{'health':{app:origin+path}})
+
 def activate(env, root, target, selected, conf):
     current=root/'current'
     old=current.resolve() if current.is_symlink() else None
@@ -169,6 +181,8 @@ def activate(env, root, target, selected, conf):
     def wait_healthy(app):
         for attempt in range(20):
             try:
+                if conf.get('managed_install')==1 and sp.run(['systemctl','is-active','--quiet',unit(env,app)]).returncode:
+                    raise ValueError('Service inactive')
                 check(app,conf)
                 return
             except (OSError, ValueError):
@@ -177,6 +191,8 @@ def activate(env, root, target, selected, conf):
     try:
         for app in selected: restart(env,app)
         for app in selected: wait_healthy(app)
+        if conf.get('public_routing_verified'):
+            for app in selected: check_public(app,conf)
     except BaseException:
         if old: link(current,old)
         else: current.unlink()
@@ -186,6 +202,7 @@ def activate(env, root, target, selected, conf):
                 if old and (old/app).is_dir():
                     restart(env,app)
                     wait_healthy(app)
+                    if conf.get('public_routing_verified'):check_public(app,conf)
                 else: run('sudo','-n','systemctl','stop',unit(env,app))
             except Exception:
                 failures.append(app)
@@ -193,6 +210,34 @@ def activate(env, root, target, selected, conf):
             raise RuntimeError('Previous generation needs operator recovery: '+', '.join(failures))
         raise
     if old: link(root/'previous',old)
+
+@contextlib.contextmanager
+def quiet_writers(env, root, selected, conf):
+    managed=conf.get('managed_install')==1 and (root/'current').is_symlink()
+    stopped_apps=[]
+    stopped_timers=[]
+    try:
+        if managed:
+            if 'onda' in selected:
+                for job in ['full','intraday','crypto']:
+                    timer=f'sheety-{env}-scan-{job}.timer'
+                    if sp.run(['systemctl','is-active','--quiet',timer]).returncode==0:
+                        run('sudo','-n','systemctl','stop',timer)
+                        stopped_timers.append(timer)
+                for job in ['full','intraday','crypto']:
+                    service=f'sheety-{env}-scan-{job}.service'
+                    if sp.run(['systemctl','is-active','--quiet',service]).returncode==0:
+                        run('sudo','-n','systemctl','stop',service)
+            for app in ['onda','cheat']:
+                if app in selected and (root/'current'/app).is_dir():
+                    run('sudo','-n','systemctl','stop',unit(env,app))
+                    stopped_apps.append(app)
+        yield
+    except BaseException:
+        for app in stopped_apps:restart(env,app)
+        raise
+    finally:
+        for timer in stopped_timers:run('sudo','-n','systemctl','restart',timer)
 
 def main():
     p=argparse.ArgumentParser()
@@ -225,7 +270,14 @@ def main():
         missing=[]
         for app in apps:
             if (root/'current'/app/'release.json').exists():
-                check(app,conf);print(app,'healthy')
+                try:
+                    if conf.get('managed_install')==1 and sp.run(['systemctl','is-active','--quiet',unit(env,app)]).returncode:
+                        raise ValueError('Service inactive')
+                    check(app,conf)
+                    if conf.get('public_routing_verified'): check_public(app,conf)
+                    print(app,'healthy')
+                except (OSError,ValueError):
+                    print(app,'unhealthy');missing.append(app)
             else:
                 print(app,'undeployed')
                 missing.append(app)
@@ -251,6 +303,13 @@ def main():
             changed=[a for a in APPS if (target/a).resolve()!=(old/a).resolve()]
             if any(not (target/a).is_dir() for a in changed):
                 p.error('Previous generation lacks a selected service; operator must retire it explicitly')
+            if conf.get('managed_install') == 1:
+                from database import ensure_compatible
+                for app in ['onda','cheat']:
+                    if app in changed:
+                        previous=json.loads((target/app/'release.json').read_text())
+                        current=json.loads((old/app/'release.json').read_text())
+                        ensure_compatible(previous,current,old/app,target/app)
             activate(env,root,target,changed,conf)
             record('rollback-healthy',generation=target.name)
             return
@@ -260,70 +319,98 @@ def main():
                 if app not in conf.get('health',{}): p.error('Missing health configuration for '+app)
                 if sp.run(['systemctl','cat',unit(env,app)],stdout=sp.DEVNULL).returncode:
                     p.error('Missing isolated unit '+unit(env,app))
+        if conf.get('managed_install')==1 and shutil.disk_usage(root).free<5*1024**3:
+            p.error('At least 5 GiB free storage required for a release')
         release=root/'releases'/dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
         release.mkdir(parents=True)
         with tempfile.TemporaryDirectory(dir=root) as work:
-            records=[build(a,release/a,Path(work),conf,conf.get('repository_mirrors',{})) for a in apps]
+            records=[]
+            for app in apps:
+                records.append(build(app,release/app,Path(work),conf,conf.get('repository_mirrors',{})))
+                shutil.rmtree(Path(work)/app)
         run(str(REPO/'deploy/universe/archive-config.sh'),str(release))
         (release/'manifest.json').write_text(json.dumps(records,indent=2)+'\n')
         print('Built',release,flush=True)
         record('built',generation=release.name)
         if args.build_only:return
+        run('python3',str(REPO/'deploy/universe/check-package.py'),str(release))
         for app in APPS:
             prior=root/'current'/app
             if app not in apps and prior.is_dir(): (release/app).symlink_to(prior.resolve())
-        backups=root/'backups'
-        backups.mkdir(exist_ok=True)
-        run('tar','-czf',str(backups/(release.name+'-config.tar.gz')),'-C',str(root),'config')
-        if 'cheat' in apps and (root/'data'/'cheat').is_dir():
-            run('tar','-czf',str(backups/(release.name+'-education-data.tar.gz')),'-C',str(root/'data'),'cheat')
-        for app in ['onda','cheat']:
-            if app in apps:
-                service=conf['pg_services'][app]
-                if not re.fullmatch(r'[A-Za-z0-9_-]+',service): raise ValueError('Invalid pg_service name')
-                envfile=root/'config'/(app+'.env')
-                if stat.S_IMODE(envfile.stat().st_mode) & 0o077:
-                    raise ValueError(app+' environment file must be private')
-                # Accept literal single-line assignments to avoid evaluating shell code.
-                database_url=None
-                for line in envfile.read_text().splitlines():
-                    if line.startswith('DATABASE_URL='):
-                        database_url=line.split('=',1)[1].strip().strip('"').strip("'")
-                if not database_url: raise ValueError('Missing '+app+' DATABASE_URL')
-                identity_sql="select concat(current_database(),':',inet_server_addr(),':',inet_server_port(),':',current_user)"
-                profile=sp.check_output(['psql','service='+service,'-XAtw','-v','ON_ERROR_STOP=1','-c',identity_sql])
-                from urllib.parse import urlsplit, parse_qsl, urlencode, urlunsplit
-                parts=urlsplit(database_url)
-                pg_url=urlunsplit(parts._replace(query=urlencode([(k,v) for k,v in parse_qsl(parts.query) if k not in ('schema','connection_limit','pool_timeout')])))
-                actual=sp.check_output(['psql','-XAtw','-v','ON_ERROR_STOP=1','-c',identity_sql],env={**os.environ,'PGDATABASE':pg_url})
-                if actual!=profile: raise ValueError('Dump profile differs from '+app+' runtime database')
-                backup=root/'backups'/(release.name+'-'+app+'.dump')
-                backup.parent.mkdir(exist_ok=True)
-                run(str(REPO/'deploy/universe/backup.sh'),service,str(backup))
-                record_for_app=records[apps.index(app)]
-                approved=conf.get('schema_verified',{}).get(app)
-                if approved not in {record_for_app['commit'],record_for_app['schema_digest']}:
-                    raise ValueError('Verify isolated database migrations for '+app+' at the release commit')
-        if 'cheat' in apps:
-            data=root/'data'/'cheat'
-            if not data.is_dir(): raise ValueError('Initialize education data from a verified backup')
-            (release/'cheat'/'data').symlink_to(data)
-        for app in APPS:
-            if not (release/app).is_dir(): continue
-            account='sheety-'+env+'-'+app
-            for parent in [root.parent,root,root/'releases',release]:
-                run('setfacl','-m','u:'+account+':--x',str(parent))
-            if app in apps:
-                run('setfacl','-R','-P','-m','u:'+account+':r-X',str(release/app))
-                if app=='cheat':
-                    run('setfacl','-m','u:'+account+':--x',str(root/'data'))
-                    run('setfacl','-R','-m','u:'+account+':rwX',str(root/'data'/'cheat'))
-        try:
-            activate(env,root,release,apps,conf)
-        except Exception:
-            record('activation-failed',generation=release.name)
-            raise
+        with quiet_writers(env,root,apps,conf):
+            backups=root/'backups'
+            backups.mkdir(exist_ok=True)
+            run('tar','-czf',str(backups/(release.name+'-config.tar.gz')),'-C',str(root),'config')
+            if 'cheat' in apps and (root/'data'/'cheat').is_dir():
+                run('tar','-czf',str(backups/(release.name+'-education-data.tar.gz')),'-C',str(root/'data'),'cheat')
+            for app in ['onda','cheat']:
+                if app in apps:
+                    if conf.get('managed_install') == 1:
+                        record_for_app=records[apps.index(app)]
+                        prev=root/'current'/app/'release.json'
+                        previous=json.loads(prev.read_text()) if prev.is_file() else None
+                        backup=root/'backups'/(release.name+'-'+app+'.dump')
+                        backup_and_migrate(root,app,release/app,record_for_app,backup,previous)
+                        continue
+                    service=conf['pg_services'][app]
+                    if not re.fullmatch(r'[A-Za-z0-9_-]+',service): raise ValueError('Invalid pg_service name')
+                    envfile=root/'config'/(app+'.env')
+                    if stat.S_IMODE(envfile.stat().st_mode) & 0o077:
+                        raise ValueError(app+' environment file must be private')
+                    # Accept literal single-line assignments to avoid evaluating shell code.
+                    database_url=None
+                    for line in envfile.read_text().splitlines():
+                        if line.startswith('DATABASE_URL='):
+                            database_url=line.split('=',1)[1].strip().strip('"').strip("'")
+                    if not database_url: raise ValueError('Missing '+app+' DATABASE_URL')
+                    identity_sql="select concat(current_database(),':',inet_server_addr(),':',inet_server_port(),':',current_user)"
+                    profile=sp.check_output(['psql','service='+service,'-XAtw','-v','ON_ERROR_STOP=1','-c',identity_sql])
+                    from urllib.parse import urlsplit, parse_qsl, urlencode, urlunsplit
+                    parts=urlsplit(database_url)
+                    pg_url=urlunsplit(parts._replace(query=urlencode([(k,v) for k,v in parse_qsl(parts.query) if k not in ('schema','connection_limit','pool_timeout')])))
+                    actual=sp.check_output(['psql','-XAtw','-v','ON_ERROR_STOP=1','-c',identity_sql],env={**os.environ,'PGDATABASE':pg_url})
+                    if actual!=profile: raise ValueError('Dump profile differs from '+app+' runtime database')
+                    backup=root/'backups'/(release.name+'-'+app+'.dump')
+                    backup.parent.mkdir(exist_ok=True)
+                    run(str(REPO/'deploy/universe/backup.sh'),service,str(backup))
+                    record_for_app=records[apps.index(app)]
+                    approved=conf.get('schema_verified',{}).get(app)
+                    if approved not in {record_for_app['commit'],record_for_app['schema_digest']}:
+                        raise ValueError('Verify isolated database migrations for '+app+' at the release commit')
+            if 'cheat' in apps:
+                data=root/'data'/'cheat'
+                if not data.is_dir(): raise ValueError('Initialize education data from a verified backup')
+                (release/'cheat'/'data').symlink_to(data)
+            for app in APPS:
+                if not (release/app).is_dir(): continue
+                account='sheety-'+env+'-'+app
+                for parent in [root.parent,root,root/'releases',release]:
+                    run('setfacl','-m','u:'+account+':--x',str(parent))
+                if app in apps:
+                    run('setfacl','-R','-P','-m','u:'+account+':r-X',str(release/app))
+                    if app=='cheat':
+                        run('setfacl','-m','u:'+account+':--x',str(root/'data'))
+                        run('setfacl','-R','-m','u:'+account+':rwX',str(root/'data'/'cheat'))
+                        deploy_user=pwd.getpwuid(os.getuid()).pw_name
+                        run('setfacl','-m','d:u:'+deploy_user+':rwx',str(root/'data'/'cheat'))
+                        cache=release/app/'.next/cache'
+                        cache.mkdir(exist_ok=True)
+                        run('setfacl','-m','u:'+account+':rwx',str(cache))
+            try:
+                activate(env,root,release,apps,conf)
+            except Exception:
+                record('activation-failed',generation=release.name)
+                raise
         record('local-health-passed',generation=release.name)
+        print('Release active:',release.name)
+        for app in apps:
+            print(app,conf['health'][app], 'healthy')
+        if conf.get('managed_install') == 1:
+            report={'release':release.name,'services':apps,'local_health':'passed',
+                    'https_verified':bool(conf.get('public_routing_verified')),
+                    'origins':conf.get('portal_build',{}).keys() and {
+                      key:value for key,value in conf['portal_build'].items() if key.endswith('_ORIGIN')}}
+            (root/'logs'/'latest-release.json').write_text(json.dumps(report,indent=2)+'\n')
 
 if __name__=='__main__':
     main()
