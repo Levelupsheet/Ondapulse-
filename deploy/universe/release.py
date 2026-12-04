@@ -141,7 +141,7 @@ def build(app, out, work, config, local):
                 paths=list((media_root/folder).iterdir())
                 if not paths or any(not path.is_file() or path.is_symlink() or not allowed_abyss_media(folder,path.name) for path in paths):
                     raise ValueError('Unexpected Abyss release media in '+folder)
-            files=['dist-guest','package.json','server.js']
+            files=['dist-guest','package.json','server.js','sheet-auth.js']
         else:
             files=['.next','public','prisma','package.json','package-lock.json','next.config.mjs','node_modules']
     for item in files:

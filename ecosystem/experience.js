@@ -80,6 +80,25 @@ if(intro){
   video?.addEventListener('loadedmetadata',fitVideo);
   video?.addEventListener('error',()=>video.classList.remove('playing'));
   try { remember.checked=localStorage.getItem('sheety-skip')==='yes'; } catch {}
+  async function refreshSheetLogin(){
+    const origin=main.dataset.sheetBroker;
+    if(!origin)return;
+    try{
+      const response=await fetch(origin+'api/auth/sheet/status',{credentials:'include',cache:'no-store'});
+      if(!response.ok)return;
+      const {signedIn}=await response.json();
+      const button=document.querySelector('#login-open');
+      button.textContent=signedIn?'Account ↗':'Log in ↗';
+      const primary=login?.querySelector('.sheet-central-login');
+      if(primary){primary.textContent=signedIn?'Signed in · Choose an app':'Continue with Google ↗';if(signedIn){primary.removeAttribute('href');primary.setAttribute('aria-disabled','true');}else{primary.href=origin+'api/auth/google?return=universe';primary.removeAttribute('aria-disabled');}}
+      const routes={onda:'dashboard.html',cheat:'api/auth/sheet/start',abyss:'api/sheet/login'};
+      for(const [app,path] of Object.entries(routes)){
+        const link=main.querySelector('.'+app+' .launch');
+        if(link){link.dataset.guestHref ||= link.href;link.href=signedIn?new URL('/'+path,link.href).href:link.dataset.guestHref;}
+      }
+    }catch{ /* Guest navigation remains usable. */ }
+  }
+  window.addEventListener('pageshow',()=>{if(!main.hidden)refreshSheetLogin();});
   function reveal(focus=true){
     clearTimeout(timer);
     intro.classList.remove('entering');
@@ -88,6 +107,7 @@ if(intro){
     video?.pause();
     startUniverseVideo();
     document.body.classList.add('inside');
+    refreshSheetLogin();
     if(focus) main.focus({preventScroll:true});
     window.scrollTo(0,0);
     drawScenes();

@@ -70,6 +70,7 @@ class AbyssPackaging(unittest.TestCase):
                 (guest/'Levels'/f'stage{n}.mp4').write_bytes(b'fixture-video')
             (source/'package.json').write_text('{}')
             (source/'server.js').write_text('// fixture')
+            (source/'sheet-auth.js').write_text('// fixture identity module')
             out=root/'release'/'abyss'
             out.parent.mkdir()
             real_run=release.run
@@ -87,6 +88,7 @@ class AbyssPackaging(unittest.TestCase):
             with tarfile.open(archive) as handle:
                 self.assertEqual(json.load(handle.extractfile('./release.json')),record)
                 self.assertIsNotNone(handle.getmember('./dist-guest/SheeTyGame.html'))
+                self.assertIsNotNone(handle.getmember('./sheet-auth.js'))
                 self.assertIsNotNone(handle.getmember('./dist-guest/Levels/stage1.mp4'))
             # Run the exact standalone validation command used in production.
             (out.parent/'manifest.json').write_text(json.dumps([record]))

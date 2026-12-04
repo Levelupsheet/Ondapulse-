@@ -22,8 +22,10 @@ if (env.PORTAL_UNIVERSE_VIDEO) {
   universeVideo='<div class="universe-backdrop" aria-hidden="true"><video id="universe-video" data-src="/universe-background.mp4" muted loop playsinline preload="none" tabindex="-1"></video></div>';
 }
 const signInLinks = [
+  links.onda && `<a class="sheet-central-login" href="${links.onda}api/auth/google?return=universe">Continue with Google ↗</a>`,
   links.onda && `<a class="product-login onda-login" href="${links.onda}account.html"><span class="login-icon">∿</span><span><strong>OndaSheeT</strong><small>Financial intelligence · Account</small></span><span aria-hidden="true">↗</span></a>`,
-  links.cheat && `<a class="product-login cheat-login" href="${links.cheat}dashboard"><span class="login-icon">◇</span><span><strong>CheaTSheeT</strong><small>Learning · Google sign-in</small></span><span aria-hidden="true">↗</span></a>`
+  links.cheat && `<a class="product-login cheat-login" href="${links.cheat}api/auth/sheet/start"><span class="login-icon">◇</span><span><strong>CheaTSheeT</strong><small>Learning · SheeT ID</small></span><span aria-hidden="true">↗</span></a>`,
+  links.abyss && `<a class="product-login abyss-login" href="${links.abyss}api/sheet/login"><span class="login-icon">◈</span><span><strong>SheeTy Abyss</strong><small>Saved ship profile · SheeT ID</small></span><span aria-hidden="true">↗</span></a>`
 ].filter(Boolean).join(' ');
 const creatorConfig=JSON.parse(env.PORTAL_CREATOR_JSON || '{}');
 if(!Array.isArray(creatorConfig.videos))creatorConfig.videos=[];
@@ -31,5 +33,5 @@ if(!creatorConfig.videos.some(v=>v.id==='6FOUe6u3dUA')){
   creatorConfig.videos.unshift({type:'short',id:'6FOUe6u3dUA',title:'Featured SheeT Gaming Short',category:'Featured'});
 }
 const template=await readFile(file('template.html'),'utf8');
-await writeFile(file('index.html'),template.replace('<!--login-options-->',signInLinks).replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo).replace('<!--products-->',cards).replace('<!--services-->',services.map(([name,info])=>`<details><summary>${name}</summary><p>${info}</p>${name==='SheeT ID' ? '<button type="button" class="login-button service-login" data-login-open>Log in ↗</button>' : ''}</details>`).join('')));
+await writeFile(file('index.html'),template.replace('<!--login-options-->',signInLinks).replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo).replace('<!--products-->',cards).replace('<!--services-->',services.map(([name,info])=>`<details><summary>${name}</summary><p>${info}</p>${name==='SheeT ID' ? '<button type="button" class="login-button service-login" data-login-open>Log in ↗</button>' : ''}</details>`).join('')));
 await writeFile(file('gaming.html'),creatorPage(creatorConfig));

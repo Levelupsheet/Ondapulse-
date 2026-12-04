@@ -253,3 +253,33 @@ ALTER TABLE finance_transactions ADD COLUMN IF NOT EXISTS category_override text
   CHECK (category_override IS NULL OR length(category_override) BETWEEN 1 AND 40);
 
 ALTER TABLE account_sessions ADD COLUMN IF NOT EXISTS universe_account_id uuid;
+
+-- SheeT ID: verified identity attributes, short-lived one-use app grants,
+-- and scoped Abyss cosmetic profiles. No finance records are exposed here.
+CREATE TABLE IF NOT EXISTS sheet_identity_profiles (
+  subject text PRIMARY KEY,
+  email text NOT NULL,
+  display_name text NOT NULL,
+  picture text,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS sheet_login_codes (
+  code_hash text PRIMARY KEY,
+  subject text NOT NULL REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+  app text NOT NULL CHECK (app IN ('abyss','cheat')),
+  challenge text NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sheet_login_codes_expiry ON sheet_login_codes(expires_at);
+CREATE TABLE IF NOT EXISTS sheet_abyss_sessions (
+  token_hash text PRIMARY KEY,
+  subject text NOT NULL REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sheet_abyss_sessions_expiry ON sheet_abyss_sessions(expires_at);
+CREATE TABLE IF NOT EXISTS sheet_abyss_profiles (
+  subject text PRIMARY KEY REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+  ship_number integer NOT NULL CHECK (ship_number BETWEEN 1 AND 3),
+  color text NOT NULL CHECK (color IN ('red','green','blue','orange','purple')),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

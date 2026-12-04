@@ -37,3 +37,8 @@ main,footer{max-width:90rem;margin:auto}main{padding:clamp(1.3rem,4vw,4rem) clam
 .product-login:hover{border-color:#ffb574}.product-login strong,.product-login small{display:block}.product-login small{font-size:.78rem;color:#bcb3af}.login-icon{font-size:1.6rem;display:grid;place-items:center;height:2.8rem;border-radius:.65rem;background:#ffffff12;color:#72ede1}.cheat-login .login-icon{color:#fac775}.login-note{font-size:.83rem}
 .creator main{max-width:75rem}.creator-hero{position:relative;padding:clamp(1.1rem,4vw,3rem);border:1px solid #74482d;border-radius:1.2rem;background:radial-gradient(ellipse at 90% 15%,#6a321f,transparent 60%),linear-gradient(140deg,#201823,#111015);margin-bottom:1.5rem}
 .creator-hero h1{font-size:clamp(2.4rem,7vw,5rem);margin:.2rem 0}.creator-hero p{max-width:40ch}.creator .featured{padding:1rem;border:1px solid #ffffff22;border-radius:1rem;background:#141419}.creator .featured figure{margin:0 auto;width:min(100%,340px)}.creator figure iframe{border-radius:.8rem;background:#09090b}.creator figure a{display:inline-block;margin-top:.5rem;color:#ffb574;text-decoration:underline}.creator .category-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem}.creator .category-list section{padding:1rem;margin:0;border:1px solid #ffffff22;border-radius:.85rem;background:#161419}
+
+/* Authentication begins from Choose Your Experience, not the splash. */
+body:not(.inside) #login-open{visibility:hidden}
+.sheet-central-login{display:flex;justify-content:center;align-items:center;min-height:48px;border-radius:.8rem;background:#f6c5a5;color:#20130e;font-weight:800;padding:.65rem}
+.abyss-login .login-icon{color:#e4a3ff}

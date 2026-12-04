@@ -1,3 +1,4 @@
+import { sheetFlow, sheetAuthorizePath, sheetPortalOrigin } from './sheet-id.js';
 import { universeAccountForGoogle } from './universe-identity.js';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { isAdminEmail } from './admin.js';
@@ -48,11 +49,17 @@ export function googleAuth(env, pool) {
     },
     async handle(req, res, url) {
       if (req.method === 'GET' && url.pathname === '/api/auth/google') {
+        const returnUniverse=url.searchParams.get('return')==='universe'&&Boolean(sheetPortalOrigin(origin));
+        if(returnUniverse){
+          const active=await this.session(req);
+          if(active?.subject&&(await pool.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1',[active.subject])).rows[0])return redirect(res,sheetPortalOrigin(origin)+'/#universe',[]);
+        }
         const state = random();
         const nonce = random();
         const verifier = random();
-        const location = client.generateAuthUrl({ scope: ['openid', 'email'], state, nonce, code_challenge: hash(verifier), code_challenge_method: 'S256', prompt: 'select_account' });
-        redirect(res, location, [seal(flowCookie, { state, nonce, verifier }, 600)]);
+        const location = client.generateAuthUrl({ scope: ['openid', 'email', 'profile'], state, nonce, code_challenge: hash(verifier), code_challenge_method: 'S256', prompt: 'select_account' });
+        const handoff = sheetFlow(url.searchParams);
+        redirect(res, location, [seal(flowCookie, { state, nonce, verifier, handoff, returnUniverse }, 600)]);
       } else if (req.method === 'GET' && url.pathname === callback) {
         const flow = read(req, flowCookie);
         const expired = cookie(flowCookie, '', 0);
@@ -61,16 +68,19 @@ export function googleAuth(env, pool) {
           const { tokens } = await client.getToken({ code: url.searchParams.get('code'), codeVerifier: flow.verifier });
           const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: id });
           const claims = ticket.getPayload();
-          if (!claims?.sub || claims.nonce !== flow.nonce) throw new Error();
+          if (!claims?.sub || claims.nonce !== flow.nonce || ((flow.handoff || flow.returnUniverse) && (claims.email_verified !== true || !claims.email || claims.email.length>320))) throw new Error();
           const token = random();
           const oldToken = readCookie(req, sessionCookie);
           const adminEmail = claims.email_verified === true && isAdminEmail(claims.email, env)
             ? claims.email.trim().toLowerCase() : null;
           const accountId = await universeAccountForGoogle(tokens.id_token, env);
+          if (claims.email_verified === true && typeof claims.email === 'string' && claims.email.length <= 320) {
+            await pool.query('INSERT INTO sheet_identity_profiles(subject,email,display_name,picture) VALUES($1,$2,$3,$4) ON CONFLICT(subject) DO UPDATE SET email=EXCLUDED.email,display_name=EXCLUDED.display_name,picture=EXCLUDED.picture,updated_at=now()', ['google:'+claims.sub,claims.email,typeof claims.name==='string'?claims.name.slice(0,200):claims.email,typeof claims.picture==='string'&&claims.picture.startsWith('https://')?claims.picture.slice(0,2048):null]);
+          }
           await pool.query('INSERT INTO account_sessions (token_hash, subject, expires_at, verified_admin_email, universe_account_id) VALUES ($1, $2, $3, $4, $5)',
             [hash(token), 'google:' + claims.sub, new Date(Date.now() + age * 1000), adminEmail, accountId]);
           if (oldToken) await pool.query('DELETE FROM account_sessions WHERE token_hash = $1', [hash(oldToken)]);
-          redirect(res, '/dashboard', [expired, cookie(sessionCookie, token, age)]);
+          redirect(res, flow.handoff ? sheetAuthorizePath(flow.handoff) : flow.returnUniverse ? sheetPortalOrigin(origin)+'/#universe' : '/dashboard', [expired, cookie(sessionCookie, token, age)]);
         } catch { redirect(res, '/account.html?signin=failed', [expired]); }
       } else if (req.method === 'POST' && url.pathname === '/api/auth/logout' && req.headers.origin === origin) {
         const token = readCookie(req, sessionCookie);

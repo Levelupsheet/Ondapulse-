@@ -23,6 +23,9 @@ test('production portal generates visible login modal and direct dashboard launc
     const gaming=await readFile(join(dir,'gaming.html'),'utf8');
     assert.match(html,/<button class="login-button" id="login-open"/);
     assert.match(html,/<dialog id="login-dialog"/);
+    assert.match(html,/api\/auth\/google\?return=universe/);
+    assert.match(html,/https:\/\/abyss\.sheethole\.net\/api\/sheet\/login/);
+    assert.match(html,/data-sheet-broker="https:\/\/onda\.sheethole\.net\/"/);
     assert.match(html,/class="launch" href="https:\/\/cheat\.sheethole\.net\/dashboard"/);
     assert.match(html,/href="https:\/\/onda\.sheethole\.net\/account\.html"/);
     assert.match(gaming,/youtube-nocookie\.com\/embed\/6FOUe6u3dUA/);

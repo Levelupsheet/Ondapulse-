@@ -53,6 +53,11 @@ def apply(app, release, url):
                env=pg_env(url), check=True, stdout=sp.DEVNULL)
         if sql(url, "SELECT to_regclass('market_snapshots') IS NOT NULL AND to_regclass('account_sessions') IS NOT NULL;", capture=True) != 't':
             raise ValueError('OndaSheeT migration verification failed')
+        if 'sheet_identity_profiles' in (release/'server/schema.sql').read_text():
+            required=['sheet_identity_profiles','sheet_login_codes','sheet_abyss_sessions','sheet_abyss_profiles']
+            checks=' AND '.join("to_regclass('"+name+"') IS NOT NULL" for name in required)
+            if sql(url,'SELECT '+checks+';',capture=True)!='t':
+                raise ValueError('SheeT ID schema verification failed')
     else:
         env = {**os.environ,'DATABASE_URL':url}
         command = ['node','node_modules/prisma/build/index.js','migrate']

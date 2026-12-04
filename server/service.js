@@ -20,9 +20,11 @@ import { saveAlert } from './alerts.js';
 import { radarEvents } from './radar.js';
 import { readPortfolio, writePortfolio } from './portfolio.js';
 import { googleAuth } from './google.js';
+import { sheetIdentity } from './sheet-id.js';
 
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
 const google = googleAuth(process.env, pool);
+const sheet = sheetIdentity(pool, google, process.env);
 const staticTypes = new Map([
   ['health.html', 'text/html'], ['health.js', 'application/javascript'], ['calculator.js', 'application/javascript'], ['intelligence.html', 'text/html'], ['intelligence.js', 'application/javascript'], ['onda-scan.js', 'application/javascript'], ['cash-flow.html', 'text/html'], ['cash-flow.js', 'application/javascript'], ['shell.js', 'application/javascript'], ['pulse.html', 'text/html'], ['pulse.js', 'application/javascript'], ['pulse-period.js', 'application/javascript'], ['pulse.css', 'text/css'], ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'],
   ['help.html', 'text/html'], ['help.js', 'application/javascript'], ['membership.html', 'text/html'], ['academy.html', 'text/html'], ['academy.js', 'application/javascript'], ['lessons.js', 'application/javascript'], ['admin.html', 'text/html'], ['admin.js', 'application/javascript'], ['account.html', 'text/html'], ['portfolio.html', 'text/html'], ['investments.html', 'text/html'], ['investments.js', 'application/javascript'], ['portfolio.js', 'application/javascript'], ['history.html', 'text/html'], ['history.js', 'application/javascript'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
@@ -111,6 +113,10 @@ const service = createServer(async (request, response) => {
     if (process.env.ONDAPULSE_REQUIRE_LOGIN === '1' && ['/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path) && !subject) {
       response.writeHead(303, { Location: '/account.html', 'Cache-Control': 'no-store' });
       return response.end();
+    }
+    if (path.startsWith('/api/auth/sheet/')) {
+      if (!sheet) return json(response, 503, {error:'SheeT ID unavailable.'});
+      return await sheet(request,response,url);
     }
     if (path.startsWith('/api/auth/')) {
       if (!google) return json(response, 503, { error: 'Google sign-in is unavailable.' });

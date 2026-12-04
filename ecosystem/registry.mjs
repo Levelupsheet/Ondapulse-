@@ -5,7 +5,7 @@ export const products = [
   { id:'gaming', preview:'Browse Warzone, Apex Legends and Battlefield highlights in Creator Corner.', name:'SheeT Gaming', role:'Creator Corner', tagline:'Clutch moments. Insane plays. Unfiltered gaming.', action:'Explore highlights' }
 ];
 export const services = [
-  ['SheeT ID', 'Shared sign-in and verified account linking are planned. Use the existing sign-in for each available product.'],
+  ['SheeT ID', 'Google sign-in links your OndaSheeT, CheaTSheeT and Abyss sessions through SheeT ID. Private data stays in each app.'],
   ['SheeT Wallet', 'Optional ecosystem wallet linking is planned. This portal does not request signatures.'],
   ['SheeT Rewards', 'Nontransferable SheeT Points and a redemption catalog are planned.'],
   ['SheeT Plus', 'Shared membership is planned. Billing is inactive.'],
