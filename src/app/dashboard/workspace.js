@@ -8,7 +8,8 @@ const sort = byId('sort');
 const chain = byId('chain');
 const marketFilterForm = byId('market-filter-form');
 let marketFilters = {};
-let visibleCount = 100;
+const pageSize = () => matchMedia("(max-width: 860px)").matches ? 20 : 100;
+let visibleCount = pageSize();
 const recent = byId('recent');
 const results = byId('results');
 const dialog = byId('dialog');
@@ -42,13 +43,14 @@ assetDialog.addEventListener('close', () => {
   watchChangedInDialog = false;
   const trigger = assetTrigger?.isConnected ? assetTrigger
     : [...results.querySelectorAll('.asset')].find(button => button.dataset.id === assetTrigger?.dataset.id);
+  if (!trigger) search.closest("details").open = true;
   (trigger ?? search).focus();
 });
 const dialogContent = byId('dialog-content');
 const views = {
-  all: ['Market overview', 'Compare the latest available stock and crypto snapshots.', 'Discover assets'],
-  stock: ['Stock discovery', 'Explore US equities, compare moves, and review recent filings.', 'US equities'],
-  crypto: ['Crypto discovery', 'Check trading activity, pool liquidity, and recent pairs.', 'Tokens and pairs'],
+  all: ['Markets', 'Compare the latest available stock and crypto snapshots.', 'Discover assets'],
+  stock: ['Stocks', 'Explore US equities, compare moves, and review recent filings.', 'US equities'],
+  crypto: ['Crypto', 'Check trading activity, pool liquidity, and recent pairs.', 'Tokens and pairs'],
   radar: ['OndaRadar', 'Track SEC registration evidence and provider-observed listings.', 'Listing and registration evidence'],
   listings: ['Listing discovery', 'Stocks first seen in the provider universe this week. Use SEC filings and exchange records to verify listing dates.', 'Recently detected stocks'],
   filings: ['SEC filings', 'Browse filing metadata for registration, financial reports, and company updates.', 'Recent filings'],
@@ -249,8 +251,8 @@ function renderMarkets() {
     cell.append(watch);
   }
   results.replaceChildren(wrapper);
-  if (selected.length > visible.length) results.append(action('Show 100 more assets', () => {
-    visibleCount += 100;
+  if (selected.length > visible.length) results.append(action('Show ' + pageSize() + ' more assets', () => {
+    visibleCount += pageSize();
     render();
     results.querySelectorAll('.asset')[visible.length]?.focus();
   }));
@@ -982,7 +984,7 @@ function route() {
   const key = location.hash.slice(1);
   view = Object.hasOwn(views, key) ? key : 'all';
   if (view === 'all') terminalDataset = null;
-  visibleCount = 100;
+  visibleCount = pageSize();
   chain.value = '';
   search.value = '';
   recent.checked = false;
@@ -1034,6 +1036,7 @@ byId('global-search').addEventListener('submit', event => {
   route();
   search.value = query;
   render();
+  search.closest("details").open = true;
   search.focus();
 });
 byId('notifications').addEventListener('click', () => {
@@ -1070,7 +1073,7 @@ byId('notifications').addEventListener('click', () => {
   }).catch(error => accountNotices.append(el('p', error.message)));
 });
 function updateMarketFilters() {
-  visibleCount = 100;
+  visibleCount = pageSize();
   render();
 }
 search.addEventListener('input', updateMarketFilters);

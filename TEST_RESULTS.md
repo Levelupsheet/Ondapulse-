@@ -120,3 +120,9 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 - Abyss cosmetic profile persists in dedicated tables using verified subject; a new session retrieves the saved ship. Legacy wallet/claim routes remain disabled. Guest scores and rewards remain unverified and separate.
 - Two broker fixture tests and one Abyss handoff fixture test passed (wrong app/verifier, code replay, account isolation, same-origin mutation, sign-out, status privacy). Portal generated HTML and release suite passed; Onda static build passed. PostgreSQL/Google live flows, Next production build and full Abyss production build pending managed deployment. No browser or physical iPhone end-to-end claim.
 - Additive migration compatibility and schema checksum against the prior main schema passed. CheaTSheeT fixed broker origin configuration checked with Node type stripping; a full mocked Next route regression was added for the deployment test suite (local TypeScript dependencies unavailable).
+
+
+## Native mobile UI revision — 2026-12-04
+- Production frontend build passed. Nine available tests passed (native UI, portal, creator, SheeT ID). Full local suite could not complete: scratch copy lacks server/admin.js imported by Google OAuth test; not a new UI failure.
+- Browser visual review of 390px phone preview: compact market list, net-worth overview, portfolio partial quote coverage, intelligence controls and asset detail modal opening/closing. Desktop navigation rendered after switching to desktop. Preview values are explicit offline fixtures; no live provider, Google account or EC2 validation performed.
+- No database migrations, new provider usage or paid services.

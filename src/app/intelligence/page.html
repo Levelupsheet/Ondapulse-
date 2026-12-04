@@ -1,18 +1,18 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OndaAI Intelligence | OndaSheeT</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./wallet.css"><script type="module" src="./intelligence.js"></script><script type="module" src="./onda-scan.js"></script></head>
-<body><main class="wallet-center"><a href="./pulse.html">← Pulse</a><h1>OndaAI Intelligence</h1>
+<body><main class="wallet-center"><a href="./pulse.html">← Pulse</a><div class="ai-title"><span class="ai-orb" aria-hidden="true">✦</span><div><p class="eyebrow">SHEET INTELLIGENCE</p><h1>OndaAI</h1><p>Research, discovery &amp; risk intelligence</p></div></div>
 <nav class="top-actions" aria-label="Intelligence tools"><a href="./dashboard.html#all">Market workspace</a>
 <a href="./dashboard.html#watch">Watchlist</a><a href="./dashboard.html#radar">Launch Radar</a>
 <a href="./health.html">Financial Health</a><a href="./account.html">Account</a></nav>
 <section aria-labelledby="scan-title">
-<h2 id="scan-title">Research scanner</h2>
+<h2 id="scan-title">Discover opportunities</h2>
 <p>Filter the latest shared market snapshot. Results show provider coverage and observed risk evidence.</p>
 <form id="onda-scan" class="intelligence-filters">
 <label>Source <select name="scope"><option value="market">Market snapshot</option><option value="watch">Saved watchlist</option><option value="portfolio">Saved holdings</option><option value="symbols">Verified symbols</option></select></label>
 <label>Market <select name="market"><option value="all">Stocks and crypto</option><option value="stock">Stocks</option><option value="crypto">Crypto</option></select></label>
 <label>Rank by <select name="strategy"><option value="opportunity">Opportunity</option><option value="momentum">Momentum</option><option value="risk">Highest observed risk</option><option value="recent">Newest observation</option></select></label>
-<label>Minimum price (USD) <input name="minPrice" inputmode="decimal"></label>
+<details class="scan-wide native-filter-details"><summary>Advanced research filters</summary><div class="intelligence-filters"><label>Minimum price (USD) <input name="minPrice" inputmode="decimal"></label>
 <label>Maximum price (USD) <input name="maxPrice" inputmode="decimal"></label>
 <label>Minimum market cap (USD) <input name="minCap" inputmode="decimal"></label>
 <label>Maximum market cap (USD) <input name="maxCap" inputmode="decimal"></label>
@@ -22,7 +22,7 @@
 <label class="scan-wide">Symbols to review <textarea name="symbols" maxlength="1000" rows="2" placeholder="Separate up to 50 symbols with spaces or commas"></textarea></label>
 <label id="scan-upload" class="scan-wide" hidden>Read symbols from screenshots <input type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
 <p id="scan-ocr-note" class="scan-wide" aria-live="polite">Enter symbols manually or paste a reviewed ticker list.</p>
-<label class="scan-wide"><input name="excludeElevated" type="checkbox"> Exclude elevated and unknown risk</label>
+</div></details><label class="scan-wide"><input name="excludeElevated" type="checkbox"> Exclude elevated and unknown risk</label>
 <button type="submit">Scan saved market data</button>
 </form>
 <p id="scan-status" role="status"></p><div id="scan-results" class="intelligence-results"></div>

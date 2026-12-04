@@ -1,0 +1,146 @@
+/* Native-inspired design layer. No provider, account or pricing logic lives here. */
+:root{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif;--native-radius:18px}
+.nav-icon{width:23px;height:23px;flex:none;display:block}
+.native-app-header{display:none}
+.native-brand{color:var(--text)!important;font-size:21px;font-weight:780;letter-spacing:-.055em;display:flex;align-items:center;gap:3px}
+.native-brand>span:last-child{color:var(--accent)}
+.native-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--selected);color:var(--accent);font-size:25px;margin-right:5px}
+.native-quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0 20px}
+.native-quick-actions a{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:14px;font-weight:650;min-height:48px}
+.native-quick-actions span{color:var(--accent)}
+.market-tools{position:relative}
+.market-tools summary{cursor:pointer;list-style:none;font-size:13px;color:var(--accent);min-height:44px;display:flex;align-items:center;white-space:nowrap}
+.market-tools summary::after{content:" ⌄";margin-left:5px}
+.market-tools[open] .top-actions{padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--panel);margin:4px 0}
+.portfolio-summary #portfolio-value{display:block;font-size:clamp(32px,6vw,46px);font-weight:740;letter-spacing:-.06em;line-height:1.2;font-variant-numeric:tabular-nums}
+.portfolio-totals{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+.portfolio-totals small,.portfolio-totals b{display:block}
+.portfolio-totals b{font-variant-numeric:tabular-nums;font-size:19px}
+.wallet-center .holding-row{margin:0;padding:14px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 14px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.holding-row h2{font-size:16px;letter-spacing:-.02em}
+.holding-row p{font-size:12px}
+.holding-row strong{font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
+.holding-row button{grid-column:2;font-size:12px;padding:6px 10px;min-height:44px}
+.wallet-center .portfolio-summary{background:linear-gradient(135deg,var(--panel),var(--selected));border-radius:var(--native-radius)}
+.holding-list{margin:16px 0}
+.ai-title{display:flex;align-items:center;gap:12px;margin:16px 0}
+.ai-title h1{margin:0;font-size:34px}
+.ai-title p{font-size:13px;margin:3px 0}
+.ai-orb{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:18px;background:linear-gradient(140deg,#183647,#332568);color:#8ff5eb;font-size:30px}
+.native-filter-details{border-top:1px solid var(--line);padding-top:10px}
+.native-filter-details summary,.wallet-center details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;font-weight:650;color:var(--accent)}
+.native-filter-details summary::after,.wallet-center details summary::after{content:"⌄";margin-left:auto}
+.native-filter-details[open]>div{margin-top:8px}
+#onda-scan>button{background:var(--accent);color:var(--bg);font-weight:750;min-height:48px;border:0;grid-column:1/-1}
+:root[data-theme=light] #onda-scan>button{color:white}
+.app-desktop-nav a .nav-icon{margin-right:2px}
+.app-desktop-nav a{color:var(--muted)}
+@media(min-width:861px){.app-desktop-nav a[aria-current]{color:var(--accent)}}
+@media(max-width:860px){
+  :root{font-size:16px;line-height:1.42}
+  body{background:var(--bg);-webkit-tap-highlight-color:transparent}
+  .app-page,.market-app{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  .market-app .shell>main,.app-page main,.wallet-center,.pulse main{width:100%;padding:0 max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left));max-width:620px;margin:auto}
+  .market-app .sidebar{display:none}
+  .native-app-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:64px;padding-top:env(safe-area-inset-top);margin-bottom:10px}
+  .native-app-header>div{display:flex;gap:0}
+  .native-app-header>div>a{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--text)}
+  .native-app-header a:active{background:var(--selected)}
+  .app-mobile-nav{grid-template-columns:repeat(5,minmax(0,1fr));background:var(--sidebar);padding:8px max(8px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));box-shadow:0 -2px 20px #0002}
+  .app-mobile-nav>a{color:var(--muted);font-size:10.5px;line-height:1.25;font-weight:600;gap:4px;min-height:49px;position:relative;border-radius:13px}
+  .app-mobile-nav>a[aria-current=page]{color:var(--accent);background:var(--selected)}
+  .app-mobile-nav .nav-icon{width:23px;height:23px}
+  .app-page h1,.market-app .hero h1{font-size:30px;letter-spacing:-.055em;line-height:1.13}
+  .app-page h2{font-size:20px;letter-spacing:-.035em}
+  .app-page main>p,.app-page section>p{font-size:14px}
+  .app-page main>section:not(.portfolio-summary){border-radius:var(--native-radius);margin:16px 0;padding:16px}
+  .app-page .wallet-center>main{min-width:0}
+  .native-quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .native-quick-actions a{font-size:13px}
+  .market-app{background:var(--bg)}
+  .market-app .shell>main{display:flex;flex-direction:column;gap:0}
+  .market-app .market-command-heading{display:none}
+  .market-app .hero{order:1;border:0;background:none;box-shadow:none;border-radius:0;padding:0;margin:0 0 4px;isolation:auto}
+  .market-app .hero svg,.market-app .hero::before,.market-app .hero .eyebrow{display:none}
+  .market-app .hero p:last-child{font-size:13px;margin:0;color:var(--muted)}
+  .market-app .native-app-header{order:0}
+  .market-app .top{order:2;flex-direction:row;align-items:center;margin:0;min-height:44px;gap:6px}
+  .market-app .data-state{font-size:11px;border:0;padding:4px 8px;border-radius:8px;line-height:1.4;overflow-wrap:anywhere}
+  .market-app .global-search{order:3;position:relative;border:1px solid var(--line);background:var(--surface);border-radius:13px;gap:6px;padding:4px;margin:6px 0 12px;flex-wrap:nowrap}
+  .market-app .global-search label{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .market-app .global-search input{background:transparent;border:none;padding:8px;min-height:44px;width:0;font-size:16px}
+  .market-app .global-search button{font-size:13px;background:var(--selected);color:var(--accent);border:0;min-height:44px}
+  .market-app .market-subnav{order:4;background:none;border:0;border-bottom:1px solid var(--line);padding:0;gap:16px;border-radius:0;margin:0 0 12px;scrollbar-width:none;margin-right:-4px}
+  .market-app .market-subnav a{padding:10px 0 12px;border-radius:0;font-size:14px}
+  .market-app .market-subnav a[aria-current]{background:none;box-shadow:inset 0 -2px var(--accent)}
+  .market-app .metrics{order:5;gap:7px;margin-bottom:14px}
+  .market-app .metric{box-shadow:none;border-radius:12px;padding:9px 8px}
+  .market-app .metric span{font-size:11px;line-height:1.25}
+  .market-app .metric strong{font-size:20px;letter-spacing:-.04em;line-height:1.4}
+  .market-app #workspace{order:6;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+  .market-app .toolbar{padding:0 0 10px;gap:7px;border:0}
+  .market-app .toolbar h2{font-size:21px}
+  .market-app .toolbar .filters{gap:6px}
+  .market-app .toolbar input,.market-app .toolbar select{font-size:16px;min-width:0}
+  .market-app #advanced-market-filters{padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+  .market-app .asset-table tr{padding:10px 0;gap:2px 8px;min-height:66px;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center}
+  .market-app .asset-table .asset{font-size:15px;font-weight:700;line-height:1.3;padding:0;min-height:44px}
+  .market-app .asset-table .asset small{font-size:12px;color:var(--muted);font-weight:400;line-height:1.2;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .market-app .asset-table td:first-child{grid-row:1/3}
+  .market-app .asset-table td.market-col{grid-column:1;grid-row:3;font-size:10px;line-height:1;margin-top:-2px}
+  .market-app .asset-table td.price-col{font-size:16px;font-weight:680;align-self:end}
+  .market-app .asset-table td.change-col{font-size:13px;font-weight:650;align-self:start}
+  .market-app .asset-table td.volume-col{grid-row:3;grid-column:2;text-align:right;font-size:10px;line-height:1}
+  .market-app .asset-table td.watch-col{grid-column:3;grid-row:1/4;align-self:center}
+  .market-app .asset-table .watch{min-width:44px;min-height:44px;padding:8px;border:0;background:transparent;font-size:20px;color:var(--muted)}
+  .market-app .asset-table .watch[aria-pressed=true]{color:var(--accent)}
+  .market-app #terminal{order:7;margin-top:22px}
+  .market-app #priorities{order:8}
+  .market-app #notice{order:9}
+  .market-app #footer{order:10}
+  .market-app .terminal-pane{box-shadow:none;background:var(--panel)}
+  .market-app .terminal-plot{min-height:6rem;background:var(--surface)}
+  .market-app .terminal-shortcuts a{font-size:13px}
+  .app-page .wallet-center a{overflow-wrap:anywhere}
+  .intelligence-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .intelligence-filters label{font-size:12px;color:var(--muted)}
+  .intelligence-filters input,.intelligence-filters select,.intelligence-filters textarea{font-size:16px;padding:10px;min-height:44px}
+  #onda-scan>label:first-child{grid-column:1/-1}
+  .app-page .top-actions{gap:6px}
+  .app-page .top-actions>a{font-size:13px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px;display:flex;align-items:center}
+  #briefing section{padding:14px}
+  #briefing .pulse-worth{padding:18px;background:linear-gradient(145deg,var(--panel),var(--selected))}
+  .app-page .balance-summary h2{font-size:13px}
+  .app-page .balance-summary strong{font-size:19px;letter-spacing:-.04em}
+  #asset-dialog[open]{height:auto;max-height:calc(100dvh - env(safe-area-inset-top) - 12px);width:100%;margin:auto 0 0;border-radius:22px 22px 0 0;background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}
+  .asset-dialog-header{padding:16px}
+  #asset-dialog-content{padding:16px}
+  dialog button,dialog input,dialog select{min-height:44px;font-size:16px}
+  .onda-start .start-shell{padding:env(safe-area-inset-top) 18px 25px}
+  .onda-start .start-header{min-height:65px}
+  .onda-start .start-main{margin-top:12px}
+  .onda-start .start-hero{padding:0;background:none;box-shadow:none;border:0;gap:18px}
+  .onda-start .start-main h1{font-size:clamp(34px,9.5vw,44px);line-height:1.05;max-width:15ch}
+  .onda-start .start-lead{font-size:15px;line-height:1.45;margin:12px 0}
+  .onda-start .start-actions{display:grid;grid-template-columns:1fr}
+  .onda-start .start-cta,.onda-start .start-secondary{min-height:48px}
+  .onda-start .start-visual{border-color:var(--line);border-radius:18px;box-shadow:none}
+  .onda-start .start-card{padding:12px;border-radius:14px}
+}
+@media(max-width:359px){.native-brand{font-size:18px}.native-app-header>div>a{width:40px}.native-mark{width:28px;height:28px}.market-app .metric strong{font-size:17px}.app-mobile-nav>a{font-size:10px}.portfolio-totals b{font-size:16px}}
+.native-market-options{min-width:0}
+.native-market-options summary{display:flex;align-items:center;cursor:pointer;color:var(--accent);font-weight:650;min-height:44px;font-size:13px;list-style:none}
+.native-market-options summary::after{content:"⌄";margin-left:6px}
+.native-market-options[open]{flex:1 1 100%}
+.native-market-options[open] .filters{margin-top:8px}
+@media(max-width:860px){
+  .market-app .toolbar{align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .market-app .native-market-options[open] .filters{padding:10px;background:var(--panel);border-radius:12px}
+  .market-app #advanced-market-filters{padding:6px 0;font-size:12px}
+  .market-app .asset-table .asset{min-height:38px}
+  .market-app .hero p:last-child{display:none}
+  .market-app .global-search{margin-bottom:4px}
+  .market-app .market-subnav{margin-bottom:8px}
+  .wallet-center .holding-row{grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:2px 12px}
+  .holding-row strong{max-width:115px;overflow-wrap:anywhere}
+}

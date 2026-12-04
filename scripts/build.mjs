@@ -1,6 +1,6 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 
-import { desktopNavigation, mobileNavigation } from './navigation.mjs';
+import { desktopNavigation, mobileNavigation, mobileHeader } from './navigation.mjs';
 
 const files = {
   'shell.js': 'app/shell.js',
@@ -22,6 +22,7 @@ const files = {
   'dashboard.html': 'app/dashboard/page.html',
   'app.js': 'app/dashboard/workspace.js',
   'style.css': 'app/globals.css',
+  'native.css': 'app/native.css',
   'data.js': 'lib/data.js',
   'score.js': 'lib/score.js',
   'research.js': 'lib/research.js',
@@ -55,9 +56,10 @@ await Promise.all(Object.entries(files).map(async ([output, source]) => {
   const input = new URL('../src/' + source, import.meta.url);
   const destination = new URL(output, dist);
   if (!output.endsWith('.html')) return copyFile(input, destination);
-  let html = (await readFile(input, 'utf8')).replace('</head>', '<script type="module" src="/shell.js"></script></head>');
+  let html = (await readFile(input, 'utf8')).replace(/width=device-width,\s*initial-scale=1(?!,\s*viewport-fit)/g, 'width=device-width,initial-scale=1,viewport-fit=cover').replace('</head>', '<link rel="stylesheet" href="./native.css"><script type="module" src="/shell.js"></script></head>');
   if (appPages.has(output)) {
     html = html.replace('</body>', mobileNavigation(output) + '</body>');
+    html = html.replace(/(<main(?: [^>]*)?>)/, '$1' + mobileHeader());
     if (output === 'dashboard.html') html = html.replace('<!-- app-navigation -->', desktopNavigation(output));
     else html = html.replace(/(<body[^>]*>)/, '$1<aside class="app-rail"><a class="brand" href="/pulse.html">Onda<span>SheeT</span></a>' +
       desktopNavigation(output) + '</aside>').replace(/<body(?: class="([^"]*)")?>/, (_, classes) => '<body class="app-page ' + (classes ?? '') + '">');

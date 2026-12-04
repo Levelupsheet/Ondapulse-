@@ -18,22 +18,24 @@
 </aside>
 <main>
 <div class="market-command-heading"><div><p class="eyebrow">ONDA INTELLIGENCE</p><strong>Market command center</strong></div><a class="market-account-entry" href="./account.html">Account ↗</a></div>
-<nav class="market-subnav" aria-label="Market views">
-<a href="#all">Overview</a><a href="#stock">Stocks</a><a href="#crypto">Crypto</a><a href="#listings">Listings</a><a href="#filings">Filings</a><a href="#paper">Paper Lab</a>
-</nav>
-<header class="top"><span class="data-state" id="data-state">Loading market data</span><div class="top-actions"><button type="button" id="notifications">Notifications</button><details class="account-menu"><summary>Account</summary><div><a href="./account.html">Account settings</a><a href="./portfolio.html">Investment portfolio</a><a href="./history.html">Trade history</a></div></details><button type="button" id="workspace-sync">Sync</button><button type="button" id="swap">Swap estimate</button><button type="button" id="wallet">Wallet</button></div></header>
-<form class="global-search" id="global-search" role="search"><label for="global-query">Find an asset</label><input id="global-query" type="search" placeholder="Search stocks and crypto" required><button>Search</button></form>
+
 <section class="hero">
-<div><p class="eyebrow">RESEARCH WORKSPACE</p><h1 id="page-title">Market overview</h1><p id="page-description">Track momentum across stocks and crypto.</p></div>
+<div><p class="eyebrow">RESEARCH WORKSPACE</p><h1 id="page-title">Markets</h1><p id="page-description">Track momentum across stocks and crypto.</p></div>
 <svg viewBox="0 0 450 150" aria-hidden="true"><defs><linearGradient id="wave" x1="0%" x2="0%" y1="0%" y2="100%"><stop stop-color="var(--accent)" stop-opacity=".36"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs><path d="M0 140 37 125 70 132 103 101 128 111 156 83 188 99 221 64 256 77 287 47 320 64 354 30 386 42 420 17 450 3V150H0Z" class="wave-fill" fill="url(#wave)"/><path d="M0 140 37 125 70 132 103 101 128 111 156 83 188 99 221 64 256 77 287 47 320 64 354 30 386 42 420 17 450 3" class="wave-line" pathLength="1" fill="none" stroke="var(--accent)" stroke-width="2"/><circle class="wave-point" cx="420" cy="17" r="3.2" fill="var(--accent)"/></svg>
 </section>
-<section id="terminal" class="terminal" aria-label="Market terminal" hidden></section>
+<header class="top"><span class="data-state" id="data-state">Loading market data</span><details class="market-tools"><summary>Workspace tools</summary><div class="top-actions"><button type="button" id="notifications">Notifications</button><details class="account-menu"><summary>Account</summary><div><a href="./account.html">Account settings</a><a href="./portfolio.html">Investment portfolio</a><a href="./history.html">Trade history</a></div></details><button type="button" id="workspace-sync">Sync</button><button type="button" id="swap">Swap estimate</button><button type="button" id="wallet">Wallet</button></div></details></header>
+<form class="global-search" id="global-search" role="search"><label for="global-query">Find an asset</label><input id="global-query" type="search" placeholder="Search stocks and crypto" required><button>Search</button></form>
+<nav class="market-subnav" aria-label="Market views">
+<a href="#all">Markets</a><a href="#watch">Watchlist</a><a href="#stock">Stocks</a><a href="#crypto">Crypto</a><a href="#radar">Launches</a><a href="#listings">Listings</a><a href="#filings">Filings</a><a href="#paper">Paper Lab</a>
+</nav>
+
+
 <section class="metrics" id="metrics" aria-label="Market summary"></section>
-<section id="priorities" class="priorities" aria-label="Market priorities" hidden></section>
+
 <section class="panel" id="workspace" aria-label="Research results">
 <div class="toolbar" id="toolbar">
 <div><h2 id="results-title">Discover assets</h2><p id="result-count" aria-live="polite"></p></div>
-<div class="filters"><label>Search<input id="search" type="search" placeholder="Symbol, name, or address" autocomplete="off"></label><label id="sort-label">Sort by<select id="sort"><option value="volume">Volume</option><option value="change">24h change</option><option value="symbol">Symbol</option><option value="newest">Recently seen</option></select></label><label id="chain-label" hidden>Network<select id="chain"><option value="">All networks</option><option value="base">Base</option><option value="solana">Solana</option><option value="ethereum">Ethereum</option></select></label><label id="recent-label"><input type="checkbox" id="recent"> Recent only</label></div>
+<details class="native-market-options"><summary>Filter &amp; sort</summary><div class="filters"><label>Search<input id="search" type="search" placeholder="Symbol, name, or address" autocomplete="off"></label><label id="sort-label">Sort by<select id="sort"><option value="volume">Volume</option><option value="change">24h change</option><option value="symbol">Symbol</option><option value="newest">Recently seen</option></select></label><label id="chain-label" hidden>Network<select id="chain"><option value="">All networks</option><option value="base">Base</option><option value="solana">Solana</option><option value="ethereum">Ethereum</option></select></label><label id="recent-label"><input type="checkbox" id="recent"> Recent only</label></div></details>
 </div>
 <details id="advanced-market-filters"><summary>Advanced market filters</summary>
 <form id="market-filter-form" class="filters">
@@ -50,6 +52,8 @@
 </form><p>Filters exclude assets missing the selected metric. Equity volume is in shares for market snapshots. Token volume is in USD. Sector coverage depends on the provider.</p></details>
 <div id="results"></div>
 </section>
+<section id="terminal" class="terminal" aria-label="Market terminal" hidden></section>
+<section id="priorities" class="priorities" aria-label="Market priorities" hidden></section>
 <p id="notice" role="status"></p>
 <footer id="footer"></footer>
 </main>

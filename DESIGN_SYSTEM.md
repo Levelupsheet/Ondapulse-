@@ -23,3 +23,7 @@ Pulse shows tracked net worth, category totals, an interactive historical chart 
 ## Cinematic portal V1.4
 
 Use obsidian, platinum and burnt orange for the entrance. Cyan, gold, violet and orange distinguish the four product destinations. Provide a direct skip, remembered preference, keyboard access and reduced-motion behavior. Use the procedural black hole wherever approved footage is unavailable.
+
+
+## Native mobile revision (2026-12-04)
+Use familiar native-finance conventions, not a copy of Investing.com. Preserve OndaSheeT teal, midnight navy and optional light theme. Primary five-tab navigation uses consistent SVG icons; direct market, watchlist and account access is in the mobile app header. Show compact quotes before the optional terminal, collapse filters and workspace tools, use safe-area insets and bottom-sheet asset details. Portfolio values are explicitly partial when quotes are missing; recorded cost and priced-holding P/L are separate. Keep the prior data, authorization and cost boundaries unchanged. App Store-style visual target is not an App Store submission or native binary.
