@@ -95,3 +95,9 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 - Fixed a stale local variable reference introduced when the product checkout was extracted for shared portal/guest media retrieval. The Abyss release manifest now reads its media policy directly from the pinned product record.
 - Release unit tests: 4/4 passed, including reused-checkout guest package creation, manifest and archive checksum validation. Python compilation passed.
 - Repackaged the existing locally built real Abyss guest assets, performed actual navigation integration, tar packaging and release checksum verification with check-package.py. npm steps were skipped for this packaging-only check; owner reported all three guest tests passed on EC2 before the manifest error. Full production retry remains unverified.
+
+## Abyss mobile performance — 2026-12-03 Eastern
+- Stage background runtime payload reduced from 157.43 MB of animated GIFs to 2.10 MB of H.264 loops (five unique clips). Original assets retained; optimized versions and audio-only soundtrack are prebuilt, no EC2 encoder needed.
+- 5/5 guest tests passed including Safari byte ranges, optimized media, campaign thresholds and controller behavior. TypeScript and Vite production build passed.
+- Chromium 390×844 touch emulation: active video, Fire, no level GIF downloads, and reduced-motion static fallback verified; approximately 60.2 rAF callbacks/sec in a four-second local sample. Physical iPhone frame rate not yet measured.
+- Release tests 4/4 passed including exact stage-video allowlist and rejection of unapproved video filenames. Real optimized guest archive and check-package.py passed (packaging-only rehearsal). EC2 deployment and long campaign playthrough pending.

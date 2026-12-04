@@ -66,6 +66,7 @@ class AbyssPackaging(unittest.TestCase):
             for folder,name in [('Sprites','ship.png'),('Levels','level.jpg'),('Sounds','music.ogg')]:
                 (guest/folder).mkdir()
                 (guest/folder/name).write_bytes(b'fixture')
+            (guest/'Levels'/'stage1.mp4').write_bytes(b'fixture-video')
             (source/'package.json').write_text('{}')
             (source/'server.js').write_text('// fixture')
             out=root/'release'/'abyss'
@@ -85,6 +86,10 @@ class AbyssPackaging(unittest.TestCase):
             with tarfile.open(archive) as handle:
                 self.assertEqual(json.load(handle.extractfile('./release.json')),record)
                 self.assertIsNotNone(handle.getmember('./dist-guest/SheeTyGame.html'))
+                self.assertIsNotNone(handle.getmember('./dist-guest/Levels/stage1.mp4'))
+            (guest/'Levels'/'unapproved.mp4').write_bytes(b'fixture')
+            with patch.object(release,'run',side_effect=run), patch.object(release,'integrate'), self.assertRaisesRegex(ValueError,'Unexpected Abyss release media'):
+                release.build('abyss',out.parent/'rejected',work,{}, {})
 
 class PortalSwitch(unittest.TestCase):
     def test_activate_rollback_and_recover_failed_release(self):

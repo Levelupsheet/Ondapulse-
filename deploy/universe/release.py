@@ -138,7 +138,7 @@ def build(app, out, work, config, local):
             media_root=source/'dist-guest'
             for folder, suffixes in [('Sprites',('.png','.jpg','.jpeg','.gif')),('Levels',('.png','.jpg','.jpeg','.gif')),('Sounds',('.ogg','.mp4'))]:
                 paths=list((media_root/folder).iterdir())
-                if not paths or any(not path.is_file() or path.is_symlink() or path.suffix.lower() not in suffixes for path in paths):
+                if not paths or any(not path.is_file() or path.is_symlink() or (path.suffix.lower() not in suffixes and not (folder=='Levels' and re.fullmatch(r'stage[1-5]\.mp4',path.name))) for path in paths):
                     raise ValueError('Unexpected Abyss release media in '+folder)
             files=['dist-guest','package.json','server.js']
         else:
