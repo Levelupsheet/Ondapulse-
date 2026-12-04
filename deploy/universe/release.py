@@ -22,6 +22,7 @@ from urllib.parse import urljoin
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from navigation import integrate
 from database import backup_and_migrate
+from media_policy import ABYSS_MEDIA_POLICY, ABYSS_MEDIA_SUFFIXES, allowed_abyss_media
 
 REPO = Path(__file__).resolve().parents[2]
 PINS = json.loads((REPO / 'deploy/deployment-manifest.json').read_text())
@@ -136,9 +137,9 @@ def build(app, out, work, config, local):
         elif app == 'abyss':
             step('npm','test')
             media_root=source/'dist-guest'
-            for folder, suffixes in [('Sprites',('.png','.jpg','.jpeg','.gif')),('Levels',('.png','.jpg','.jpeg','.gif')),('Sounds',('.ogg','.mp4'))]:
+            for folder in ABYSS_MEDIA_SUFFIXES:
                 paths=list((media_root/folder).iterdir())
-                if not paths or any(not path.is_file() or path.is_symlink() or (path.suffix.lower() not in suffixes and not (folder=='Levels' and re.fullmatch(r'stage[1-5]\.mp4',path.name))) for path in paths):
+                if not paths or any(not path.is_file() or path.is_symlink() or not allowed_abyss_media(folder,path.name) for path in paths):
                     raise ValueError('Unexpected Abyss release media in '+folder)
             files=['dist-guest','package.json','server.js']
         else:
@@ -301,7 +302,7 @@ def main():
     if args.shared: p.error('Shared identity, rewards and membership services have no deployable release.')
     apps=next(([a] for a in APPS if getattr(args,a)),APPS.copy())
     if 'abyss' in apps:
-        if PINS['abyss'].get('media_policy') != 'owner-authorized-game-media-v1':
+        if PINS['abyss'].get('media_policy') != ABYSS_MEDIA_POLICY:
             p.error('Abyss requires the reviewed owner-authorized guest release')
         if 'portal' in apps:
             portal_build=conf.setdefault('portal_build', {})

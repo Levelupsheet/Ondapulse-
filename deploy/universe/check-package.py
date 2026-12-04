@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import sys
 import tarfile
+from media_policy import ABYSS_MEDIA_POLICY, ABYSS_MEDIA_SUFFIXES, allowed_abyss_media
 if len(sys.argv)!=2:
     sys.exit('Usage: python3 check-package.py RELEASE_DIRECTORY')
 release=Path(sys.argv[1])
@@ -31,11 +32,11 @@ for record in records:
         if any(n.startswith(('.git/','data/','config/')) or n in ['.env','.env.local','.env.production'] for n in members):
             sys.exit('Unexpected private directory or configuration in '+app)
         if app=='abyss':
-            if record.get('media_policy')!='owner-authorized-game-media-v1':
+            if record.get('media_policy')!=ABYSS_MEDIA_POLICY:
                 sys.exit('Abyss release media policy missing')
-            for folder,suffixes in [('Sprites',('.png','.jpg','.jpeg','.gif')),('Levels',('.png','.jpg','.jpeg','.gif')),('Sounds',('.ogg','.mp4'))]:
+            for folder in ABYSS_MEDIA_SUFFIXES:
                 prefix='dist-guest/'+folder+'/'
-                media=[m for name,m in members.items() if name.startswith(prefix)]
-                if not media or any(not m.isfile() or not m.name.lower().endswith(suffixes) for m in media):
+                media=[(name[len(prefix):],m) for name,m in members.items() if name.startswith(prefix)]
+                if not media or any(not m.isfile() or not allowed_abyss_media(folder,name) for name,m in media):
                     sys.exit('Unexpected Abyss media in '+folder)
     print(app,record['commit'],h.hexdigest())

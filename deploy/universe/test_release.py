@@ -66,7 +66,8 @@ class AbyssPackaging(unittest.TestCase):
             for folder,name in [('Sprites','ship.png'),('Levels','level.jpg'),('Sounds','music.ogg')]:
                 (guest/folder).mkdir()
                 (guest/folder/name).write_bytes(b'fixture')
-            (guest/'Levels'/'stage1.mp4').write_bytes(b'fixture-video')
+            for n in range(1,6):
+                (guest/'Levels'/f'stage{n}.mp4').write_bytes(b'fixture-video')
             (source/'package.json').write_text('{}')
             (source/'server.js').write_text('// fixture')
             out=root/'release'/'abyss'
@@ -87,6 +88,19 @@ class AbyssPackaging(unittest.TestCase):
                 self.assertEqual(json.load(handle.extractfile('./release.json')),record)
                 self.assertIsNotNone(handle.getmember('./dist-guest/SheeTyGame.html'))
                 self.assertIsNotNone(handle.getmember('./dist-guest/Levels/stage1.mp4'))
+            # Run the exact standalone validation command used in production.
+            (out.parent/'manifest.json').write_text(json.dumps([record]))
+            validator=Path(release.__file__).with_name('check-package.py')
+            result=subprocess.run(['python3',str(validator),str(out.parent)],capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            # Even if someone repackages with a matching checksum, an unknown
+            # filename must be rejected by the archive validator independently.
+            (out/'dist-guest'/'Levels'/'unapproved.mp4').write_bytes(b'fixture')
+            subprocess.run(['tar','-czf',str(archive),'-C',str(out),'.'],check=True)
+            (out.parent/'abyss.sha256').write_text(release.digest(archive)+'  '+archive.name+'\n')
+            result=subprocess.run(['python3',str(validator),str(out.parent)],capture_output=True,text=True)
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn('Unexpected Abyss media in Levels',result.stderr)
             (guest/'Levels'/'unapproved.mp4').write_bytes(b'fixture')
             with patch.object(release,'run',side_effect=run), patch.object(release,'integrate'), self.assertRaisesRegex(ValueError,'Unexpected Abyss release media'):
                 release.build('abyss',out.parent/'rejected',work,{}, {})

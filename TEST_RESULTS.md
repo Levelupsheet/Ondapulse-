@@ -101,3 +101,8 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 - 5/5 guest tests passed including Safari byte ranges, optimized media, campaign thresholds and controller behavior. TypeScript and Vite production build passed.
 - Chromium 390×844 touch emulation: active video, Fire, no level GIF downloads, and reduced-motion static fallback verified; approximately 60.2 rAF callbacks/sec in a four-second local sample. Physical iPhone frame rate not yet measured.
 - Release tests 4/4 passed including exact stage-video allowlist and rejection of unapproved video filenames. Real optimized guest archive and check-package.py passed (packaging-only rehearsal). EC2 deployment and long campaign playthrough pending.
+
+## Abyss package validator consistency hotfix — 2026-12-03 Eastern
+- EC2 reported 5/5 game tests passed and a completed build; the independent archive validator rejected the newly approved level MP4s before activation.
+- Both build-time and archive-time validators now share the exact same media policy, including only stage1.mp4 through stage5.mp4 in Levels. Existing regular-file and media restrictions remain enforced.
+- Release tests 4/4 passed. The Abyss fixture now creates all five stage videos, runs actual tar packaging and the exact production check-package.py subprocess successfully, then repackages an unapproved video with a correct checksum and verifies rejection. Python compilation passed. Live EC2 retry remains pending.
