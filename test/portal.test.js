@@ -10,3 +10,22 @@ test('registry has four distinct products and six service descriptions', () => {
   assert.equal(new Set(products.map(product => product.id)).size, 4);
   assert.equal(services.filter(([, text]) => text.length > 0).length, 6);
 });
+
+test('production portal generates visible login modal and direct dashboard launch plus configured creator Short', async () => {
+  const {mkdtemp,cp,readFile,rm}=await import('node:fs/promises');
+  const {tmpdir}=await import('node:os');const {join}=await import('node:path');
+  const {execFileSync}=await import('node:child_process');
+  const dir=await mkdtemp(join(tmpdir(),'sheety-portal-'));
+  try{
+    await cp(new URL('../ecosystem/',import.meta.url),dir,{recursive:true});
+    execFileSync(process.execPath,['build.mjs'],{cwd:dir,env:{...process.env,PORTAL_ORIGIN:'https://www.sheethole.net',EDUCATION_ORIGIN:'https://cheat.sheethole.net',ONDA_LAUNCH_ORIGIN:'https://onda.sheethole.net',ABYSS_LAUNCH_ORIGIN:'https://abyss.sheethole.net',PORTAL_CREATOR_JSON:'{}',PORTAL_APPROVED_VIDEO:'',PORTAL_UNIVERSE_VIDEO:''}});
+    const html=await readFile(join(dir,'index.html'),'utf8');
+    const gaming=await readFile(join(dir,'gaming.html'),'utf8');
+    assert.match(html,/<button class="login-button" id="login-open"/);
+    assert.match(html,/<dialog id="login-dialog"/);
+    assert.match(html,/class="launch" href="https:\/\/cheat\.sheethole\.net\/dashboard"/);
+    assert.match(html,/href="https:\/\/onda\.sheethole\.net\/account\.html"/);
+    assert.match(gaming,/youtube-nocookie\.com\/embed\/6FOUe6u3dUA/);
+    assert.match(gaming,/youtube\.com\/watch\?v=6FOUe6u3dUA/);
+  }finally{await rm(dir,{recursive:true,force:true});}
+});

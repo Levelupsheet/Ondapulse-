@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.error import HTTPError
@@ -110,6 +111,41 @@ def apply(paths, client, secret, restart_app=restart, verify_app=verify):
             except Exception: print('Rollback restart failed for '+app+'; inspect service status.')
         raise
 
+def diagnose():
+    """Print only the OAuth client and callback actually sent by the public sites.
+    The client ID is public. Never print the redirect's state, nonce or tokens."""
+    failed=False
+    for app, origin in ORIGINS.items():
+        try:
+            with build_opener(NoRedirect()).open(origin+START[app],timeout=10):
+                print(app+': did not redirect to Google')
+                failed=True
+        except HTTPError as error:
+            url=urlsplit(error.headers.get('Location',''))
+            if error.code not in (302,303,307,308) or (url.scheme,url.netloc)!=('https','accounts.google.com'):
+                print(app+': login request unavailable (HTTP '+str(error.code)+')')
+                failed=True
+                continue
+            values=parse_qs(url.query)
+            client=values.get('client_id',[''])[0]
+            redirect=values.get('redirect_uri',[''])[0]
+            if re.fullmatch(r'[A-Za-z0-9_.-]+\.apps\.googleusercontent\.com',client):
+                print(app+' OAuth client ID: '+client)
+            else:
+                print(app+': invalid OAuth client ID')
+                failed=True
+            expected=origin+CALLBACK
+            print(app+' expected authorized redirect URI: '+expected)
+            if redirect==expected:
+                print(app+': callback SENT correctly; register this exact URI on the Google OAuth client above.')
+            else:
+                print(app+': callback mismatch in server configuration; run configure-google.py.')
+                failed=True
+        except OSError:
+            print(app+': HTTPS request unavailable')
+            failed=True
+    if failed:raise SystemExit(1)
+
 def main():
     if os.getuid() == 0:
         raise ValueError('Run as the original non-root deployment account, not sudo.')
@@ -130,7 +166,10 @@ def main():
     print('Complete sign-in on each application to verify Google consent, callback and session.')
 
 if __name__ == '__main__':
-    try: main()
+    try:
+        if sys.argv[1:]==["--diagnose"]: diagnose()
+        elif not sys.argv[1:]: main()
+        else: raise SystemExit("Usage: configure-google.py [--diagnose]")
     except (Exception, KeyboardInterrupt):
         # Provider errors and command output can contain confidential data.
         raise SystemExit('Google configuration did not complete. Check prerequisites and service status; changed files were restored if activation failed.')

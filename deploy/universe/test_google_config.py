@@ -20,6 +20,23 @@ class ConfigTests(unittest.TestCase):
         url='https://accounts.google.com/o/oauth2/v2/auth?'+urlencode(dict(client_id=CLIENT,redirect_uri=g.ORIGINS['onda']+g.CALLBACK,state='test'))
         g.verify_location(url,'onda',CLIENT)
         with self.assertRaises(ValueError):g.verify_location(url,'cheat',CLIENT)
+    def test_diagnose_prints_callbacks_without_state_or_secrets(self):
+        import contextlib,io
+        from unittest.mock import patch
+        from urllib.parse import urlencode
+        from urllib.error import HTTPError
+        class Opener:
+            def open(self,url,timeout):
+                app='onda' if 'onda.' in url else 'cheat'
+                target='https://accounts.google.com/o/oauth2/v2/auth?'+urlencode(dict(client_id=CLIENT,redirect_uri=g.ORIGINS[app]+g.CALLBACK,state='private-state',nonce='private-nonce'))
+                raise HTTPError(url,302,'redirect',{'Location':target},None)
+        output=io.StringIO()
+        with patch.object(g,'build_opener',return_value=Opener()),contextlib.redirect_stdout(output):
+            g.diagnose()
+        self.assertIn(g.ORIGINS['onda']+g.CALLBACK,output.getvalue())
+        self.assertIn(g.ORIGINS['cheat']+g.CALLBACK,output.getvalue())
+        self.assertNotIn('private-state',output.getvalue())
+        self.assertNotIn('private-nonce',output.getvalue())
     def test_rollback(self):
         with tempfile.TemporaryDirectory() as temp:
             paths={app:pathlib.Path(temp)/(app+'.env') for app in g.ORIGINS}

@@ -1,4 +1,4 @@
-const categories = ['Call of Duty / Warzone','Apex Legends','Battlefield'];
+const categories = ['Featured','Call of Duty / Warzone','Apex Legends','Battlefield'];
 const safe = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 export function creatorPage(config = {}) {
   const follow = [];
@@ -16,9 +16,10 @@ export function creatorPage(config = {}) {
       else if (v.type==='tiktok' && /^\d{15,25}$/.test(v.id)) url='https://www.tiktok.com/player/v1/'+v.id;
       else throw Error('Invalid creator video');
       if (!v.title) throw Error('Video title required');
-      return '<figure class="'+(['short','tiktok'].includes(v.type)?'vertical':'wide')+'"><iframe loading="lazy" title="'+safe(v.title)+'" src="'+url+'" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe><figcaption>'+safe(v.title)+'</figcaption></figure>';
+      const original=['youtube','short'].includes(v.type)?'https://www.youtube.com/watch?v='+v.id:v.type==='playlist'?'https://www.youtube.com/playlist?list='+v.id:null;
+      return '<figure class="'+(['short','tiktok'].includes(v.type)?'vertical':'wide')+'"><iframe loading="lazy" title="'+safe(v.title)+'" src="'+url+'" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe><figcaption>'+safe(v.title)+'</figcaption>'+(original?'<a href="'+original+'" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a>':'')+'</figure>';
     });
-    return '<section><h2>'+category+'</h2>'+(items.length?'<div class="carousel">'+items.join('')+'</div>':'<p>Highlights coming soon.</p>')+'</section>';
+    return '<section'+(category==='Featured'?' class="featured"':'')+'><h2>'+category+'</h2>'+(items.length?'<div class="carousel">'+items.join('')+'</div>':'<p>Highlights coming soon.</p>')+'</section>';
   });
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SheeT Gaming · Creator Corner</title><link rel="stylesheet" href="/universe.css"><script type="module" src="/experience.js"></script></head><body class="creator"><header><a class="brand" data-return href="/#universe">← Return to Universe</a></header><main><p class="kicker">Creator Corner</p><h1>SheeT Gaming</h1><p>Clutch moments. Insane plays. Unfiltered gaming.</p>'+follow.join(' ')+groups.join('')+'</main></body></html>';
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SheeT Gaming · Creator Corner</title><link rel="stylesheet" href="/universe.css"><script type="module" src="/experience.js"></script></head><body class="creator"><header><a class="brand" data-return href="/#universe">← Return to Universe</a></header><main><div class="creator-hero"><p class="kicker">Creator Corner · Video highlights</p><h1>SheeT Gaming</h1><p>Clutch moments. Insane plays. Unfiltered gaming.</p>'+follow.join(' ')+'</div>'+groups[0]+'<div class="category-list">'+groups.slice(1).join('')+'</div>'+'</main></body></html>';
 }
