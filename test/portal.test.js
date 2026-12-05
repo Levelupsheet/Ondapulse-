@@ -61,6 +61,13 @@ test('configured horizon video never includes legacy splash artwork; no-video bu
     assert.match(html,/<video id="horizon-video"/);
     assert.match(html,/class="horizon-loading"/);
     assert.match(html,/Preparing the Universe/);
+    assert.match(html,/class="loader-orbit" aria-hidden="true"/);
+    assert.match(html,/class="loader-pulse second"/);
+    assert.match(html,/class="loader-indicator" aria-hidden="true"/);
+    const css=await readFile(join(dir,'universe.css'),'utf8');
+    assert.match(css,/horizon-orbit-spin/);
+    assert.match(css,/var\(--wash\) 40%,transparent/);
+    assert.match(css,/rgba\(18,18,20,\.62\)/);
     assert.doesNotMatch(html,/<canvas class="sky"|<div class="accretion"/);
     assert.match(html,/class="enter" href="#universe"/);
     build('');html=await readFile(join(dir,'index.html'),'utf8');

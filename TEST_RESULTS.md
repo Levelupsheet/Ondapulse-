@@ -147,3 +147,7 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 
 ## 2026-12-05 — Condensed Universe services and $SheeT disclaimer
 - Four portal tests passed: three customer-facing expandable services, no redundant SheeT ID service, exact owner-provided disclaimer visible outside the token disclosure, contract-address Coming soon state with no fabricated address/link, copyright footer, login and application launch links, and video/no-video build behavior. Mobile service links stack and footer has safe-area padding. No token launch, wallet connection, payment, or provider changes.
+
+
+## 2026-12-05 — Cinematic loader motion and translucent experience cards
+- Four portal regression tests passed. Configured-video build includes decorative orbital rings, pulse rings and loading indicator; reduced-motion rule preserved, no-video fallback unchanged. Experience card tint reduced from 88% to 40% and lower dark fill from 90% to 62%; removed backdrop blur, reduced video overlay and added local text contrast. Existing timeout, skip, and video reveal logic unchanged. Actual approved-video appearance on iPhone remains a post-deployment visual check.
