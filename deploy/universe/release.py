@@ -285,6 +285,46 @@ def quiet_writers(env, root, selected, conf):
     finally:
         for timer in stopped_timers:run('sudo','-n','systemctl','restart',timer)
 
+def prepare_cheat_data(data, account):
+    """Grant access only to deployment-owned entries; service-owned files already
+    have owner access and cannot have their ACL modified by the deployment user.
+    Validate the persistent tree before applying any ACLs. Never follow links."""
+    deploy_uid=os.getuid()
+    deploy_user=pwd.getpwuid(deploy_uid).pw_name
+    service_uid=pwd.getpwnam(account).pw_uid
+    if service_uid in (0,deploy_uid):
+        raise ValueError('Expected distinct non-root education service account')
+    data=Path(data)
+    entries=[]
+    def inspect(path):
+        info=path.lstat()
+        is_dir=stat.S_ISDIR(info.st_mode)
+        if not is_dir and (not stat.S_ISREG(info.st_mode) or info.st_nlink!=1):
+            raise ValueError('Unexpected link or special file in education data: '+str(path))
+        if info.st_uid not in (deploy_uid,service_uid):
+            raise ValueError('Unexpected owner in education data; review ownership before deploying: '+str(path))
+        if not os.access(path,os.R_OK|(os.X_OK if is_dir else 0)):
+            raise ValueError('Deployment account cannot read education data for backups: '+str(path))
+        if info.st_uid==service_uid:
+            required=stat.S_IRUSR|stat.S_IWUSR|(stat.S_IXUSR if is_dir else 0)
+            if info.st_mode & required != required:
+                raise ValueError('Education service owner lacks required access: '+str(path))
+        entries.append((path,info.st_uid,is_dir))
+    inspect(data)
+    if not entries[0][2] or entries[0][1]!=deploy_uid:
+        raise ValueError('Education data root must be a deployment-owned directory')
+    def walk_error(error):
+        raise error
+    for parent,dirs,files in os.walk(data,followlinks=False,onerror=walk_error):
+        for name in dirs+files:
+            inspect(Path(parent)/name)
+    for path,uid,is_dir in entries:
+        if uid==service_uid:
+            continue
+        run('setfacl','-m','u:'+account+':'+('rwx' if is_dir else 'rw-'),str(path))
+        if is_dir:
+            run('setfacl','-m','d:u:'+deploy_user+':rwx,d:u:'+account+':rwx',str(path))
+
 def main():
     p=argparse.ArgumentParser()
     envs=p.add_mutually_exclusive_group()
@@ -390,6 +430,7 @@ def main():
             backups.mkdir(exist_ok=True)
             run('tar','-czf',str(backups/(release.name+'-config.tar.gz')),'-C',str(root),'config')
             if 'cheat' in apps and (root/'data'/'cheat').is_dir():
+                prepare_cheat_data(root/'data'/'cheat','sheety-'+env+'-cheat')
                 run('tar','-czf',str(backups/(release.name+'-education-data.tar.gz')),'-C',str(root/'data'),'cheat')
             for app in ['onda','cheat']:
                 if app in apps:
@@ -438,9 +479,6 @@ def main():
                     run('setfacl','-R','-P','-m','u:'+account+':r-X',str(release/app))
                     if app=='cheat':
                         run('setfacl','-m','u:'+account+':--x',str(root/'data'))
-                        run('setfacl','-R','-m','u:'+account+':rwX',str(root/'data'/'cheat'))
-                        deploy_user=pwd.getpwuid(os.getuid()).pw_name
-                        run('setfacl','-m','d:u:'+deploy_user+':rwx',str(root/'data'/'cheat'))
                         cache=release/app/'.next/cache'
                         cache.mkdir(exist_ok=True)
                         run('setfacl','-m','u:'+account+':rwx',str(cache))

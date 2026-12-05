@@ -155,4 +155,56 @@ class PortalSwitch(unittest.TestCase):
                 if process:
                     process.terminate()
                     process.wait()
+
+
+class EducationDataACL(unittest.TestCase):
+    def test_repeat_deploy_does_not_change_service_owned_subscription_files(self):
+        from types import SimpleNamespace
+        import stat
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            sub=root/'user-subscriptions.json'
+            meta=root/'user-subscription-meta.json'
+            sub.write_text('{"retained":true}')
+            meta.write_text('{"retained":true}')
+            own=root/'operator-created.json'
+            own.write_text('{}')
+            deploy_uid=os.getuid()
+            service_uid=deploy_uid+100
+            original=Path.lstat
+            def ownership(path):
+                result=original(path)
+                return SimpleNamespace(st_mode=result.st_mode|stat.S_IRUSR|stat.S_IWUSR,
+                    st_uid=service_uid if path in (sub,meta) else deploy_uid, st_nlink=result.st_nlink)
+            with patch.object(Path,'lstat',ownership), patch.object(release.pwd,'getpwnam',return_value=SimpleNamespace(pw_uid=service_uid)), patch.object(release,'run') as run:
+                release.prepare_cheat_data(root,'sheety-production-cheat')
+            calls=[call.args for call in run.call_args_list]
+            self.assertTrue(any(str(root)==call[-1] and 'd:u:' in call[2] for call in calls))
+            self.assertTrue(any(str(own)==call[-1] and 'rw-' in call[2] for call in calls))
+            self.assertFalse(any(call[-1] in (str(sub),str(meta)) for call in calls))
+            self.assertEqual(sub.read_text(),'{"retained":true}')
+            self.assertEqual(meta.read_text(),'{"retained":true}')
+
+    def test_rejects_foreign_owner_or_symlink_before_any_acl_change(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            target=root/'foreign.json'
+            target.write_text('{}')
+            deploy_uid=os.getuid()
+            original=Path.lstat
+            def foreign(path):
+                result=original(path)
+                return SimpleNamespace(st_mode=result.st_mode,st_uid=deploy_uid+200 if path==target else deploy_uid,st_nlink=result.st_nlink)
+            with patch.object(Path,'lstat',foreign), patch.object(release.pwd,'getpwnam',return_value=SimpleNamespace(pw_uid=deploy_uid+100)), patch.object(release,'run') as run:
+                with self.assertRaisesRegex(ValueError,'Unexpected owner'):
+                    release.prepare_cheat_data(root,'sheety-production-cheat')
+                run.assert_not_called()
+            link=root/'link.json'
+            link.symlink_to(target)
+            with patch.object(release.pwd,'getpwnam',return_value=SimpleNamespace(pw_uid=deploy_uid+100)), patch.object(release,'run') as run:
+                with self.assertRaisesRegex(ValueError,'Unexpected link'):
+                    release.prepare_cheat_data(root,'sheety-production-cheat')
+                run.assert_not_called()
+
 if __name__=='__main__': unittest.main()

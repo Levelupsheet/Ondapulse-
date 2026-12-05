@@ -139,3 +139,7 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 - Full Next.js/Abyss builds, approved real-video playback, actual Google login and iPhone Safari remain deployment verification gates. Missing educational pools are intentionally not populated with fabricated questions; user-facing copy says coming soon.
 
 - Final HTTP smoke check: fixed a static-route syntax defect before delivery, verified the corrected portal serves the icon as image/svg+xml with same-origin CSP, loads the branded loader and serves the video with byte-range support. Added syntax regression coverage.
+
+
+## Repeat deployment ACL correction
+- Six release regression tests passed, including mixed deployment/service-owned subscription JSON files left unchanged, rejection of foreign owners and symlinks before ACL mutation, package checks, portal fallback and rollback. Python compilation passed. Real EC2 ownership and POSIX ACL execution remain pending rerun (the local fixture mocks ACL commands).
