@@ -44,6 +44,9 @@ test('production portal generates visible login modal and direct dashboard launc
     assert.match(html,/data-sheet-broker="https:\/\/onda\.sheethole\.net\/"/);
     assert.match(html,/class="launch" href="https:\/\/cheat\.sheethole\.net\/dashboard"/);
     assert.match(html,/href="https:\/\/onda\.sheethole\.net\/account\.html"/);
+    assert.match(gaming,/Arc Raiders · SheeT Gaming/);
+    assert.equal((gaming.match(/youtube-nocookie\.com\/embed\/6FOUe6u3dUA/g)||[]).length,1);
+    assert.match(gaming,/Meet the creators/);
     assert.match(gaming,/youtube-nocookie\.com\/embed\/6FOUe6u3dUA/);
     assert.match(gaming,/youtube\.com\/watch\?v=6FOUe6u3dUA/);
   }finally{await rm(dir,{recursive:true,force:true});}
@@ -111,4 +114,19 @@ test('desktop loader has a minimum dwell without delaying mobile, skip or reduce
   assert.match(js,/if\(skip \|\| reduced.matches\)finish\(\)/);
   assert.match(js,/motionDuration\(1200,520\)/);
   assert.match(js,/motionDuration\(1200,850\)/);
+});
+
+
+test('Creator Corner supports two operator-configured additional public creators and rejects unsafe links',async()=>{
+  const {creatorPage}=await import('../ecosystem/creator.mjs');
+  const first={name:'Creator One',youtube:'https://www.youtube.com/@creator-one',videos:[{type:'short',id:'abcdefghijk',title:'Example clip',category:'Arc Raiders'}]};
+  const second={name:'Creator Two',youtube:'https://www.youtube.com/@creator-two'};
+  const html=creatorPage({creators:[first,second]});
+  assert.match(html,/Creator One/);
+  assert.match(html,/Creator Two/);
+  assert.match(html,/youtube-nocookie\.com\/embed\/abcdefghijk/);
+  assert.throws(()=>creatorPage({creators:[first,second,{name:'Third'}]}),/Maximum/);
+  assert.throws(()=>creatorPage({creators:[{...first,youtube:'https://evil.example/@creator'}]}),/Invalid creator channel/);
+  assert.throws(()=>creatorPage({creators:[first,first]}),/duplicate/);
+  assert.match(creatorPage({creators:[{name:'<script>'}]}),/&lt;script&gt;/);
 });

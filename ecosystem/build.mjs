@@ -29,9 +29,9 @@ const signInLinks = [
 ].filter(Boolean).join(' ');
 const creatorConfig=JSON.parse(env.PORTAL_CREATOR_JSON || '{}');
 if(!Array.isArray(creatorConfig.videos))creatorConfig.videos=[];
-if(!creatorConfig.videos.some(v=>v.id==='6FOUe6u3dUA')){
-  creatorConfig.videos.unshift({type:'short',id:'6FOUe6u3dUA',title:'Featured SheeT Gaming Short',category:'Featured'});
-}
+const arcClip=creatorConfig.videos.find(v=>v.id==='6FOUe6u3dUA');
+if(arcClip)Object.assign(arcClip,{type:'short',category:'Arc Raiders',featured:true});
+else creatorConfig.videos.unshift({type:'short',id:'6FOUe6u3dUA',title:'Arc Raiders · SheeT Gaming',category:'Arc Raiders',featured:true});
 const template=await readFile(file('template.html'),'utf8');
 await writeFile(file('index.html'),template.replace('<!--login-options-->',signInLinks).replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->',video ? '' : '<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo).replace('<!--products-->',cards).replace('<!--services-->',services.map(([name,info])=>`<details${name==='$SheeT' ? ' id="sheet-token"' : ''}><summary>${name}</summary><p>${info}</p>${name==='$SheeT' ? '<div class="token-contract"><strong>Contract address (CA)</strong><span class="token-coming-soon">Coming soon</span></div>' : ''}</details>`).join('')));
 await writeFile(file('gaming.html'),creatorPage(creatorConfig));

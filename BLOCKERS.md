@@ -30,3 +30,5 @@ Owner confirmed Abyss source ownership and distribution intent. The absence of a
 ## Automated EC2 installation
 
 The local installer tests and full application builds pass. Actual host execution remains pending. External prerequisites are the four DNS records pointing to the supplied IP, existing read-only GitHub access and HTTP/HTTPS certificate challenge reachability. The optional Google client must have both production callbacks registered before real sign-in. Market providers and paid features remain gated by their credentials and licensing. No shared identity or competitive rewards production activation is claimed.
+
+- Creator Corner: additional public creator profiles can be configured in PORTAL_CREATOR_JSON.creators (up to two entries, name, optional youtube/tiktok, videos). Account-based creator approval, consent to publish profile, and YouTube channel authorization/sync still require implementation and owner-approved accounts; ordinary Google login is not channel authorization.

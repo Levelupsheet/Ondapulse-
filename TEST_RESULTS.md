@@ -163,3 +163,5 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 - Onda public HTML is held behind a static Coming Soon preview by default; account and authorized operations paths and backend APIs/identity broker remain available. Explicit environment ONDA_PUBLIC_WORKSPACE=true restores public workspace when release readiness is established. No database migration or paid service changes.
 
 - Desktop loader timing (2026-12-05): eight portal/prelaunch tests passed, including desktop minimum 1.5s splash dwell, 1.2s transit, mobile timings, reduced-motion and skip guards, and warm video preparation. Node syntax check passed. Timing assertions are source-level; real desktop/iPhone playback and EC2 release remain unverified.
+
+- Creator Corner redesign (2026-12-05): nine portal/prelaunch tests passed, including Arc Raiders categorization, single embed, two additional operator-configured public profiles, unsafe link and duplicate-name rejection. Live YouTube playback, Google-to-creator linking and mobile visual checks not verified.
