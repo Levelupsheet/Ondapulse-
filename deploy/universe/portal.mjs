@@ -9,7 +9,8 @@ const routes=new Map(Object.entries({
   '/gaming.html':['gaming.html','text/html; charset=utf-8'],
   '/experience.js':['experience.js','text/javascript'],
   '/scenes.js':['scenes.js','text/javascript'],
-  '/universe.css':['universe.css','text/css'],\n  '/universe-icon.svg':['universe-icon.svg','image/svg+xml']
+  '/universe.css':['universe.css','text/css'],
+  '/universe-icon.svg':['universe-icon.svg','image/svg+xml']
 }));
 const cache=new Map();
 for(const [path,[file,type]] of routes)cache.set(path,{body:await readFile(new URL(file,root)),type});
@@ -47,3 +48,4 @@ http.createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':asset.type});
   res.end(req.method==='HEAD'?undefined:asset.body);
 }).listen(Number(process.env.PORT),'127.0.0.1');
+
