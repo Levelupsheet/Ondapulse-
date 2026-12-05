@@ -36,6 +36,9 @@ test('production portal generates visible login modal and direct dashboard launc
     assert.doesNotMatch(section,/<a\s/);
     assert.match(gaming,/© 2026 SheeTy Universe/);
     assert.match(html,/<dialog id="login-dialog"/);
+    assert.match(html,/id="universe-transit"/);
+    assert.match(html,/Preview · Coming soon/);
+    assert.match(gaming,/href="\/#return"/);
     assert.match(html,/api\/auth\/google\?return=universe/);
     assert.match(html,/https:\/\/abyss\.sheethole\.net\/api\/sheet\/login/);
     assert.match(html,/data-sheet-broker="https:\/\/onda\.sheethole\.net\/"/);

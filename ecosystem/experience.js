@@ -3,10 +3,23 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const intro=document.querySelector('#entrance');
 const main=document.querySelector('#universe');
 let timer;
+const transit=document.querySelector('#universe-transit');
+let transitTimer;
+function showTransit(message){
+  if(!transit||reduced.matches)return;
+  transit.querySelector('[data-transit-message]').textContent=message;
+  transit.hidden=false;
+}
+function hideTransit(){clearTimeout(transitTimer);if(transit)transit.hidden=true;document.body.classList.remove('launching');}
+function returningToUniverse(){
+  if(!main||main.hidden||reduced.matches)return;
+  showTransit('Returning to the Universe…');
+  transitTimer=setTimeout(hideTransit,850);
+}
 function animateExit(link, element) {
-  element.classList.add('depart');
   document.body.classList.add('launching');
-  setTimeout(()=>location.assign(link.href), reduced.matches?0:900);
+  showTransit(link.hasAttribute('data-return')?'Returning to the Universe…':'Entering your experience…');
+  setTimeout(()=>location.assign(link.href), reduced.matches?0:520);
 }
 document.querySelectorAll('.launch,[data-return]').forEach(link=>link.addEventListener('click',e=>{
   if(e.altKey || e.ctrlKey || e.shiftKey || e.metaKey || e.button!==0) return;
@@ -35,7 +48,8 @@ if (preview) {
     });
   }
 }
-window.addEventListener('pageshow',()=>{
+window.addEventListener('pageshow',event=>{
+  if(event.persisted){hideTransit();if(main&&!main.hidden)returningToUniverse();}
   document.body.classList.remove('launching','depart');
   document.querySelectorAll('.depart').forEach(el=>el.classList.remove('depart'));
 });
@@ -127,7 +141,7 @@ if(intro){
       }else{button.textContent='Log in ↗';button.removeAttribute('aria-label');}
       const primary=login?.querySelector('.sheet-central-login');
       if(primary){primary.textContent=signedIn?'Signed in · Choose an app':'Continue with Google ↗';if(signedIn){primary.removeAttribute('href');primary.setAttribute('aria-disabled','true');}else{primary.href=origin+'api/auth/google?return=universe';primary.removeAttribute('aria-disabled');}}
-      const routes={onda:'dashboard.html',cheat:'api/auth/sheet/start',abyss:'api/sheet/login'};
+      const routes={onda:'',cheat:'api/auth/sheet/start',abyss:'api/sheet/login'};
       for(const [app,path] of Object.entries(routes)){
         const link=main.querySelector('.'+app+' .launch');
         if(link){link.dataset.guestHref ||= link.href;link.href=signedIn?new URL('/'+path,link.href).href:link.dataset.guestHref;}
@@ -172,9 +186,11 @@ if(intro){
   for(const selector of ['.target','.enter','.skip'])intro.querySelector(selector).addEventListener('click',e=>{e.preventDefault();enter(selector==='.skip');});
   document.querySelector('#replay').addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'','#entrance');showEntrance();if(e.detail===0)intro.querySelector('.enter').focus({preventScroll:true});});
   remember.addEventListener('change',()=>{try{localStorage.setItem('sheety-skip',remember.checked?'yes':'no');}catch{}});
-  window.addEventListener('hashchange',()=>location.hash==='#entrance'?showEntrance():reveal());
+  window.addEventListener('hashchange',()=>{if(location.hash==='#entrance')showEntrance();else {const returning=location.hash==='#return';if(returning)history.replaceState(null,'','#universe');reveal();if(returning)returningToUniverse();}});
   reduced.addEventListener('change',()=>{if(reduced.matches){settleEntrance();video?.pause();universeVideo?.pause();video?.classList.remove('playing');universeVideo?.classList.remove('playing','has-frame');if(intro.classList.contains('entering'))enter(true);}else {startVideo();startUniverseVideo();}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){video?.pause();universeVideo?.pause();}else{startVideo();startUniverseVideo();}});
-  if(location.hash==='#universe'||(remember.checked && location.hash!=='#entrance'))reveal(false);else showEntrance();
+  const isReturning=location.hash==='#return' || (location.hash==='#universe' && performance.getEntriesByType('navigation')[0]?.type==='back_forward');
+  if(isReturning){history.replaceState(null,'','#universe');reveal(false);returningToUniverse();}
+  else if(location.hash==='#universe'||(remember.checked && location.hash!=='#entrance'))reveal(false);else showEntrance();
   new ResizeObserver(()=>{drawScenes();fitVideo();}).observe(document.documentElement);
 }

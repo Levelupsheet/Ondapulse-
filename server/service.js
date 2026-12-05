@@ -26,6 +26,7 @@ const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.
 const google = googleAuth(process.env, pool);
 const sheet = sheetIdentity(pool, google, process.env);
 const staticTypes = new Map([
+  ['coming-soon.html','text/html'],
   ['health.html', 'text/html'], ['health.js', 'application/javascript'], ['calculator.js', 'application/javascript'], ['intelligence.html', 'text/html'], ['intelligence.js', 'application/javascript'], ['onda-scan.js', 'application/javascript'], ['cash-flow.html', 'text/html'], ['cash-flow.js', 'application/javascript'], ['shell.js', 'application/javascript'], ['pulse.html', 'text/html'], ['pulse.js', 'application/javascript'], ['pulse-period.js', 'application/javascript'], ['pulse.css', 'text/css'], ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'], ['native.css', 'text/css'],
   ['help.html', 'text/html'], ['help.js', 'application/javascript'], ['membership.html', 'text/html'], ['academy.html', 'text/html'], ['academy.js', 'application/javascript'], ['lessons.js', 'application/javascript'], ['admin.html', 'text/html'], ['admin.js', 'application/javascript'], ['account.html', 'text/html'], ['portfolio.html', 'text/html'], ['investments.html', 'text/html'], ['investments.js', 'application/javascript'], ['portfolio.js', 'application/javascript'], ['history.html', 'text/html'], ['history.js', 'application/javascript'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
   ['app.js', 'application/javascript'], ['data.js', 'application/javascript'], ['score.js', 'application/javascript'], ['research.js', 'application/javascript']
@@ -398,7 +399,8 @@ const service = createServer(async (request, response) => {
     }
     if (path.startsWith('/api/')) return json(response, 404, { error: 'Unknown API route.' });
     const routes = { '/': 'index.html', '/start': 'start.html', '/dashboard': 'dashboard.html', '/account/history': 'history.html' };
-    const file = Object.hasOwn(routes, path) ? routes[path] : path.slice(1);
+    let file = Object.hasOwn(routes, path) ? routes[path] : path.slice(1);
+    if (process.env.ONDA_PUBLIC_WORKSPACE !== 'true' && staticTypes.get(file)==='text/html' && !['account.html','coming-soon.html'].includes(file) && !(file==='admin.html'&&adminAllowed)) file='coming-soon.html';
     if (!staticTypes.has(file)) return reply(response, 404, 'text/plain', 'Not found');
     const body = await readFile(new URL('../dist/' + file, import.meta.url));
     return reply(response, 200, staticTypes.get(file), body, 'no-store', file === 'wallet.html');

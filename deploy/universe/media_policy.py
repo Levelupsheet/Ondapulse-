@@ -17,5 +17,7 @@ def allowed_abyss_media(folder, name):
     """
     if folder not in ABYSS_MEDIA_SUFFIXES or not name or '/' in name or '\\' in name:
         return False
+    if folder == 'Sounds' and name.lower().startswith(('sonic.','sonic-audio.')):
+        return False
     return (PurePosixPath(name).suffix.lower() in ABYSS_MEDIA_SUFFIXES[folder]
             or (folder == 'Levels' and name in ABYSS_STAGE_VIDEOS))

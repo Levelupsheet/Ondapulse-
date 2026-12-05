@@ -155,3 +155,9 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 
 ## 2026-12-05 — Warm Universe video during splash
 - Five portal tests passed, including source guards for early preload after splash playback, preload at entrance activation, first decoded frame visibility, save-data/reduced-motion checks and no offscreen playback. JavaScript syntax check passed. Existing splash animation and skip timing unchanged. No extra media assets or provider costs. Safari's actual buffering behavior depends on device/network and remains to be checked on the deployed phone.
+
+
+## 2026-12-05 — Abyss menu and soundtrack, portal transitions, OndaSheeT prelaunch
+- Ten targeted tests passed: portal build/preview and return state, public prelaunch guard, signed-in cosmetic ship picker, menu backdrop eligibility, and bounded existing sound effects. Onda frontend build and relevant JS syntax checks passed. Abyss full media build and real-browser playback/Google session not run because complete original assets are unavailable in this local checkout.
+- Abyss uses all 15 existing cosmetic variants for signed-in selection; save remains server-authorized and scores remain local. Old soundtrack files are excluded by build, server and release checks without deleting repository history. No change to claims/rewards or gameplay mechanics.
+- Onda public HTML is held behind a static Coming Soon preview by default; account and authorized operations paths and backend APIs/identity broker remain available. Explicit environment ONDA_PUBLIC_WORKSPACE=true restores public workspace when release readiness is established. No database migration or paid service changes.

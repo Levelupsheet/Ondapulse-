@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { desktopNavigation, mobileNavigation, mobileHeader } from './navigation.mjs';
 
 const files = {
+  'coming-soon.html': 'app/coming-soon/page.html',
   'shell.js': 'app/shell.js',
   'health.html': 'app/health/page.html',
   'health.js': 'app/health/health.js',
@@ -55,7 +56,7 @@ const appPages = new Set(['dashboard.html','pulse.html','health.html','portfolio
 await Promise.all(Object.entries(files).map(async ([output, source]) => {
   const input = new URL('../src/' + source, import.meta.url);
   const destination = new URL(output, dist);
-  if (!output.endsWith('.html')) return copyFile(input, destination);
+  if (!output.endsWith('.html') || output === 'coming-soon.html') return copyFile(input, destination);
   let html = (await readFile(input, 'utf8')).replace(/width=device-width,\s*initial-scale=1(?!,\s*viewport-fit)/g, 'width=device-width,initial-scale=1,viewport-fit=cover').replace('</head>', '<link rel="stylesheet" href="./native.css"><script type="module" src="/shell.js"></script></head>');
   if (appPages.has(output)) {
     html = html.replace('</body>', mobileNavigation(output) + '</body>');

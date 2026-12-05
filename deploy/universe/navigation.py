@@ -7,7 +7,7 @@ def integrate(app, source, origin):
     if origin not in ORIGINS:
         raise ValueError('Expected a verified Universe origin')
     copyright='© 2026 SheeTy Universe. All rights reserved.'
-    link=f'<a href="{origin}/#universe" aria-label="Return to SheeTy Universe">← Return to Universe</a>'
+    link=f'<a href="{origin}/#return" aria-label="Return to SheeTy Universe">← Return to Universe</a>'
     if app=='cheat':
         path=source/'src/app/layout.tsx'
         text=path.read_text()
