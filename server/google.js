@@ -12,6 +12,11 @@ const hash = value => createHash('sha256').update(value).digest('base64url');
 const random = () => randomBytes(32).toString('base64url');
 const cookie = (name, value, seconds) => name + '=' + value + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + seconds;
 
+export function isPortalLogoutOrigin(requested,origin){
+  const portal=sheetPortalOrigin(origin);
+  return Boolean(portal && (requested===portal || (origin==='https://onda.sheethole.net' && requested==='https://sheethole.net')));
+}
+
 export function googleAuth(env, pool) {
   const { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, ONDAPULSE_PUBLIC_ORIGIN: origin, ONDAPULSE_SESSION_SECRET: key } = env;
   if (!pool || !id || !secret || !key || key.length < 32 || !origin) return null;
@@ -82,10 +87,10 @@ export function googleAuth(env, pool) {
           if (oldToken) await pool.query('DELETE FROM account_sessions WHERE token_hash = $1', [hash(oldToken)]);
           redirect(res, flow.handoff ? sheetAuthorizePath(flow.handoff) : flow.returnUniverse ? sheetPortalOrigin(origin)+'/#universe' : '/dashboard', [expired, cookie(sessionCookie, token, age)]);
         } catch { redirect(res, '/account.html?signin=failed', [expired]); }
-      } else if (req.method === 'POST' && url.pathname === '/api/auth/logout' && req.headers.origin === origin) {
+      } else if (req.method === 'POST' && url.pathname === '/api/auth/logout' && (req.headers.origin === origin || (url.searchParams.get('return')==='universe' && isPortalLogoutOrigin(req.headers.origin,origin)))) {
         const token = readCookie(req, sessionCookie);
         if (token) await pool.query('DELETE FROM account_sessions WHERE token_hash = $1', [hash(token)]);
-        redirect(res, '/account.html', [cookie(sessionCookie, '', 0), cookie(flowCookie, '', 0)]);
+        redirect(res, url.searchParams.get('return')==='universe' && sheetPortalOrigin(origin) ? sheetPortalOrigin(origin)+'/#universe' : '/account.html', [cookie(sessionCookie, '', 0), cookie(flowCookie, '', 0)]);
       } else { res.writeHead(403, { 'Cache-Control': 'no-store' }); res.end(); }
     }
   };

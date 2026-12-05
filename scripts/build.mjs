@@ -3,6 +3,8 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { desktopNavigation, mobileNavigation, mobileHeader } from './navigation.mjs';
 
 const files = {
+  'onda-icon.svg': 'app/coming-soon/onda-icon.svg',
+  'history-replay.js': 'app/coming-soon/history-replay.js',
   'coming-soon.html': 'app/coming-soon/page.html',
   'shell.js': 'app/shell.js',
   'health.html': 'app/health/page.html',
@@ -57,7 +59,7 @@ await Promise.all(Object.entries(files).map(async ([output, source]) => {
   const input = new URL('../src/' + source, import.meta.url);
   const destination = new URL(output, dist);
   if (!output.endsWith('.html') || output === 'coming-soon.html') return copyFile(input, destination);
-  let html = (await readFile(input, 'utf8')).replace(/width=device-width,\s*initial-scale=1(?!,\s*viewport-fit)/g, 'width=device-width,initial-scale=1,viewport-fit=cover').replace('</head>', '<link rel="stylesheet" href="./native.css"><script type="module" src="/shell.js"></script></head>');
+  let html = (await readFile(input, 'utf8')).replace(/width=device-width,\s*initial-scale=1(?!,\s*viewport-fit)/g, 'width=device-width,initial-scale=1,viewport-fit=cover').replace('</head>', '<link rel="icon" type="image/svg+xml" href="/onda-icon.svg"><link rel="stylesheet" href="./native.css"><script type="module" src="/shell.js"></script></head>');
   if (appPages.has(output)) {
     html = html.replace('</body>', mobileNavigation(output) + '</body>');
     html = html.replace(/(<main(?: [^>]*)?>)/, '$1' + mobileHeader());

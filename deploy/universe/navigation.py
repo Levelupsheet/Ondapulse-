@@ -19,6 +19,8 @@ def integrate(app, source, origin):
         if not paths: raise ValueError('Missing produced pages')
         for path in paths:
             text=path.read_text()
+            if app=='onda' and path.name=='coming-soon.html':
+                text=text.replace('https://www.sheethole.net/universe-background.mp4',origin+'/universe-background.mp4')
             marker='</body>' if app=='onda' else '<div id="startScreen">'
             if text.count(marker)!=1: raise ValueError(f'Review return navigation for {path.name}')
             replacement='<footer class="universe-copyright">'+link+'<p>'+copyright+'</p></footer>'+marker if app=='onda' else marker+link

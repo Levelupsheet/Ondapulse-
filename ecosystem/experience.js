@@ -153,6 +153,8 @@ if(intro){
         const label=document.createElement('span');label.className='account-name';label.textContent=name;
         button.append(avatar,label);button.setAttribute('aria-label','Account menu for '+name);
       }else{button.textContent='Log in ↗';button.removeAttribute('aria-label');}
+      const signout=login?.querySelector('#sheet-signout');
+      if(signout){signout.hidden=!signedIn;signout.action=origin+'api/auth/logout?return=universe';}
       const primary=login?.querySelector('.sheet-central-login');
       if(primary){primary.textContent=signedIn?'Signed in · Choose an app':'Continue with Google ↗';if(signedIn){primary.removeAttribute('href');primary.setAttribute('aria-disabled','true');}else{primary.href=origin+'api/auth/google?return=universe';primary.removeAttribute('aria-disabled');}}
       const routes={onda:'',cheat:'api/auth/sheet/start',abyss:'api/sheet/login'};

@@ -26,13 +26,13 @@ const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.
 const google = googleAuth(process.env, pool);
 const sheet = sheetIdentity(pool, google, process.env);
 const staticTypes = new Map([
-  ['coming-soon.html','text/html'],
+  ['coming-soon.html','text/html'], ['onda-icon.svg','image/svg+xml'], ['history-replay.js','application/javascript'],
   ['health.html', 'text/html'], ['health.js', 'application/javascript'], ['calculator.js', 'application/javascript'], ['intelligence.html', 'text/html'], ['intelligence.js', 'application/javascript'], ['onda-scan.js', 'application/javascript'], ['cash-flow.html', 'text/html'], ['cash-flow.js', 'application/javascript'], ['shell.js', 'application/javascript'], ['pulse.html', 'text/html'], ['pulse.js', 'application/javascript'], ['pulse-period.js', 'application/javascript'], ['pulse.css', 'text/css'], ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'], ['native.css', 'text/css'],
   ['help.html', 'text/html'], ['help.js', 'application/javascript'], ['membership.html', 'text/html'], ['academy.html', 'text/html'], ['academy.js', 'application/javascript'], ['lessons.js', 'application/javascript'], ['admin.html', 'text/html'], ['admin.js', 'application/javascript'], ['account.html', 'text/html'], ['portfolio.html', 'text/html'], ['investments.html', 'text/html'], ['investments.js', 'application/javascript'], ['portfolio.js', 'application/javascript'], ['history.html', 'text/html'], ['history.js', 'application/javascript'], ['account.js', 'application/javascript'], ['wallet.html', 'text/html'], ['wallet.js', 'application/javascript'], ['wallet.css', 'text/css'],
   ['app.js', 'application/javascript'], ['data.js', 'application/javascript'], ['score.js', 'application/javascript'], ['research.js', 'application/javascript']
 ]);
 
-function reply(response, status, type, data, cache = 'no-store', walletPage = false) {
+function reply(response, status, type, data, cache = 'no-store', walletPage = false, previewPage = false) {
   response.writeHead(status, {
     'Content-Type': type + '; charset=utf-8',
     'Cache-Control': cache,
@@ -40,7 +40,7 @@ function reply(response, status, type, data, cache = 'no-store', walletPage = fa
     'X-Frame-Options': 'SAMEORIGIN',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Content-Security-Policy': (walletPage ? "frame-src https://auth.magic.link; connect-src 'self' https://*.magic.link; " : "") + "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+    'Content-Security-Policy': (walletPage ? "frame-src https://auth.magic.link; connect-src 'self' https://*.magic.link; " : "") + (previewPage ? "media-src 'self' https://www.sheethole.net https://www-staging.sheethole.net; " : "") + "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
   });
   response.end(data);
 }
@@ -403,7 +403,7 @@ const service = createServer(async (request, response) => {
     if (process.env.ONDA_PUBLIC_WORKSPACE !== 'true' && staticTypes.get(file)==='text/html' && !['account.html','coming-soon.html'].includes(file) && !(file==='admin.html'&&adminAllowed)) file='coming-soon.html';
     if (!staticTypes.has(file)) return reply(response, 404, 'text/plain', 'Not found');
     const body = await readFile(new URL('../dist/' + file, import.meta.url));
-    return reply(response, 200, staticTypes.get(file), body, 'no-store', file === 'wallet.html');
+    return reply(response, 200, staticTypes.get(file), body, 'no-store', file === 'wallet.html', file === 'coming-soon.html');
   } catch (error) {
     console.error(error.code ?? error.name);
     return reply(response, 503, 'application/json', '{"error":"Service temporarily unavailable"}');
