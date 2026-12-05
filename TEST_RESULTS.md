@@ -126,3 +126,8 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 - Production frontend build passed. Nine available tests passed (native UI, portal, creator, SheeT ID). Full local suite could not complete: scratch copy lacks server/admin.js imported by Google OAuth test; not a new UI failure.
 - Browser visual review of 390px phone preview: compact market list, net-worth overview, portfolio partial quote coverage, intelligence controls and asset detail modal opening/closing. Desktop navigation rendered after switching to desktop. Preview values are explicit offline fixtures; no live provider, Google account or EC2 validation performed.
 - No database migrations, new provider usage or paid services.
+
+
+## 2026-12-05 — Splash flash and CheaTSheeT mobile/branding correction
+- Portal build tests: four passed, including configured video excluding legacy procedural artwork and no-video retaining fallback. Browser preview with synthetic local MP4 confirmed playback, no procedural DOM nodes, Skip entrance and Choose your experience with Login. Real approved media and EC2 not retested here.
+- CheaTSheeT: two source regression tests passed; browser layout fixture using repository CSS and landing markup confirmed no clipped header links, buttons, heading, copy or XP cards at 320, 390 and 430 CSS pixels. Full Next.js application build and authenticated dashboard require the full checkout and deployment environment. Legacy auth, database, learning mechanics, purchased assets and payment configuration unchanged. Updated the pinned CheaTSheeT source.

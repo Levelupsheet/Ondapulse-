@@ -60,7 +60,7 @@ if(intro){
   }
   function startVideo(){
     if(!video||intro.hidden||document.hidden||reduced.matches||navigator.connection?.saveData)return;
-    if(!video.getAttribute('src'))video.src=video.dataset.src;
+    if(!video.getAttribute('src')){video.preload='auto';video.src=video.dataset.src;}
     video.muted=true;
     video.play().then(()=>{
       if(intro.hidden||document.hidden||reduced.matches){video.pause();return;}

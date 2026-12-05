@@ -32,3 +32,24 @@ test('production portal generates visible login modal and direct dashboard launc
     assert.match(gaming,/youtube\.com\/watch\?v=6FOUe6u3dUA/);
   }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+
+test('configured horizon video never includes legacy splash artwork; no-video build retains fallback', async () => {
+  const {mkdtemp,cp,readFile,writeFile,rm}=await import('node:fs/promises');
+  const {tmpdir}=await import('node:os');const {join}=await import('node:path');
+  const {execFileSync}=await import('node:child_process');
+  const dir=await mkdtemp(join(tmpdir(),'sheety-horizon-'));
+  try {
+    await cp(new URL('../ecosystem/',import.meta.url),dir,{recursive:true});
+    const fixture=join(dir,'fixture.mp4');await writeFile(fixture,'test-only media fixture');
+    const build=(video)=>execFileSync(process.execPath,['build.mjs'],{cwd:dir,env:{...process.env,PORTAL_APPROVED_VIDEO:video,PORTAL_VIDEO_RIGHTS_VERIFIED:'true',PORTAL_UNIVERSE_VIDEO:'',PORTAL_CREATOR_JSON:'{}'}});
+    build(fixture);
+    let html=await readFile(join(dir,'index.html'),'utf8');
+    assert.match(html,/<video id="horizon-video"/);
+    assert.doesNotMatch(html,/<canvas class="sky"|<div class="accretion"/);
+    assert.match(html,/class="enter" href="#universe"/);
+    build('');html=await readFile(join(dir,'index.html'),'utf8');
+    assert.match(html,/<canvas class="sky"/);
+    assert.doesNotMatch(html,/<video id="horizon-video"/);
+  } finally {await rm(dir,{recursive:true,force:true});}
+});
