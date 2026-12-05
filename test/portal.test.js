@@ -76,3 +76,21 @@ test('configured horizon video never includes legacy splash artwork; no-video bu
     assert.doesNotMatch(html,/class="horizon-loading"/);
   } finally {await rm(dir,{recursive:true,force:true});}
 });
+
+
+test('Universe video warms after splash playback without starting offscreen playback and displays a decoded frame', async () => {
+  const {readFile}=await import('node:fs/promises');
+  const js=await readFile(new URL('../ecosystem/experience.js',import.meta.url),'utf8');
+  const css=await readFile(new URL('../ecosystem/universe.css',import.meta.url),'utf8');
+  const preparation=js.slice(js.indexOf('function prepareUniverseVideo()'),js.indexOf('function showUniverseFrame()'));
+  assert.match(preparation,/preload='auto'/);
+  assert.match(preparation,/universeVideo\.load\(\)/);
+  assert.doesNotMatch(preparation,/\.play\(/);
+  assert.match(preparation,/reduced\.matches/);
+  assert.match(preparation,/saveData/);
+  assert.match(js,/settleEntrance\(\);\s*prepareUniverseVideo\(\);/);
+  assert.match(js,/prepareUniverseVideo\(\);\s*if\(skip/);
+  assert.match(js,/readyState>=2/);
+  assert.match(js,/addEventListener\('loadeddata',showUniverseFrame\)/);
+  assert.match(css,/video:is\(\.playing,\.has-frame\)/);
+});

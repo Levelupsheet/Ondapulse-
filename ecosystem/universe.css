@@ -20,10 +20,10 @@ main,footer{max-width:90rem;margin:auto}main{padding:clamp(1.3rem,4vw,4rem) clam
 #universe{position:relative;isolation:isolate}
 .universe-backdrop{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
 .universe-backdrop video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;opacity:0}
-.universe-backdrop video.playing{opacity:1}
-.universe-backdrop:has(video.playing)::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,9,11,.27),rgba(9,9,11,.53)),linear-gradient(90deg,rgba(9,9,11,.12),transparent 50%,rgba(9,9,11,.12))}
-#universe:has(#universe-video.playing) .card{background:linear-gradient(155deg,color-mix(in srgb,var(--wash) 40%,transparent),rgba(18,18,20,.62) 76%);backdrop-filter:none;border-color:#ffffff45}
-#universe:has(#universe-video.playing) .heading{text-shadow:0 2px 14px #09090b}
+.universe-backdrop video:is(.playing,.has-frame){opacity:1}
+.universe-backdrop:has(video:is(.playing,.has-frame))::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,9,11,.27),rgba(9,9,11,.53)),linear-gradient(90deg,rgba(9,9,11,.12),transparent 50%,rgba(9,9,11,.12))}
+#universe:has(#universe-video:is(.playing,.has-frame)) .card{background:linear-gradient(155deg,color-mix(in srgb,var(--wash) 40%,transparent),rgba(18,18,20,.62) 76%);backdrop-filter:none;border-color:#ffffff45}
+#universe:has(#universe-video:is(.playing,.has-frame)) .heading{text-shadow:0 2px 14px #09090b}
 
 /* Invisible black-hole hit area; keyboard focus remains perceivable without a ring. */
 .target { outline:none!important; -webkit-tap-highlight-color:transparent; }
@@ -101,5 +101,5 @@ header .brand{display:inline-flex;align-items:center;gap:.45rem;min-width:0;flex
 @keyframes horizon-stars-drift{from{transform:scale(1) rotate(-3deg);opacity:.3}to{transform:scale(1.14) rotate(3deg);opacity:.65}}
 @keyframes horizon-dot{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
 /* Keep a local text contrast veil rather than obscuring the entire video. */
-#universe:has(#universe-video.playing) .card .copy{background:linear-gradient(transparent,rgba(8,9,12,.24) 32%,rgba(8,9,12,.33));text-shadow:0 1px 5px #000b}
+#universe:has(#universe-video:is(.playing,.has-frame)) .card .copy{background:linear-gradient(transparent,rgba(8,9,12,.24) 32%,rgba(8,9,12,.33));text-shadow:0 1px 5px #000b}
 @media(prefers-reduced-motion:reduce){.horizon-loader::before,.loader-orbit img,.loader-orbit::before,.loader-orbit::after,.loader-pulse,.loader-indicator i{animation:none!important}}

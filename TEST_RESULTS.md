@@ -151,3 +151,7 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 
 ## 2026-12-05 — Cinematic loader motion and translucent experience cards
 - Four portal regression tests passed. Configured-video build includes decorative orbital rings, pulse rings and loading indicator; reduced-motion rule preserved, no-video fallback unchanged. Experience card tint reduced from 88% to 40% and lower dark fill from 90% to 62%; removed backdrop blur, reduced video overlay and added local text contrast. Existing timeout, skip, and video reveal logic unchanged. Actual approved-video appearance on iPhone remains a post-deployment visual check.
+
+
+## 2026-12-05 — Warm Universe video during splash
+- Five portal tests passed, including source guards for early preload after splash playback, preload at entrance activation, first decoded frame visibility, save-data/reduced-motion checks and no offscreen playback. JavaScript syntax check passed. Existing splash animation and skip timing unchanged. No extra media assets or provider costs. Safari's actual buffering behavior depends on device/network and remains to be checked on the deployed phone.
