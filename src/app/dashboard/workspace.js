@@ -205,7 +205,7 @@ function renderMarkets() {
   }
   byId('result-count').textContent = selected.length + (selected.length === 1 ? ' asset' : ' assets');
   if (!selected.length) {
-    const message = dataset.mode === 'unavailable' ? 'No market snapshot is available.' : view === 'watch' && !watched.size ? 'Select a star to add an asset to your watchlist.' : 'No assets match this view or search.';
+    const message = dataset.mode === 'unavailable' ? 'Market search is coming soon — live stock and crypto data is not available yet.' : view === 'watch' && !watched.size ? 'Select a star to add an asset to your watchlist.' : 'No assets match this view or search.';
     results.replaceChildren(el('p', message, 'empty'));
     return;
   }
@@ -972,12 +972,12 @@ function render() {
   else renderMarkets();
   byId('data-state').textContent = dataset.mode === 'snapshot'
     ? (Date.now() - Date.parse(dataset.generatedAt) > 8 * 3_600_000 ? 'Stale snapshot · ' : 'Snapshot · ') + new Date(dataset.generatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
-    : dataset.mode === 'sample' ? 'Sample market data' : 'Market data unavailable';
+    : dataset.mode === 'sample' ? 'Sample market data' : 'Market data · Coming soon';
   const delayed = Object.entries(dataset.sources ?? {}).filter(([, status]) => status === 'rejected').map(([source]) => source);
   byId('footer').textContent = dataset.mode === 'snapshot'
     ? 'Provider snapshots may be delayed. Watchlists, notes, and paper activity are saved in this browser.' + (delayed.length ? ' Latest refresh unavailable for ' + delayed.join(' and ') + '.' : '')
     : dataset.mode === 'sample' ? 'Sample prices, volumes, and filings are for preview.'
-    : 'No market snapshot is available. Saved watchlists, notes, and paper activity are still available.';
+    : 'Live market search is coming soon. Saved watchlists, notes, and paper activity are still available.';
 }
 
 function route() {

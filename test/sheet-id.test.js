@@ -9,6 +9,7 @@ function fixture(){
  const profiles=new Map([['google:one',{email:'one@example.test',display_name:'One',picture:null}],['google:two',{email:'two@example.test',display_name:'Two',picture:null}]]);
  const codes=new Map(),sessions=new Map(),ships=new Map();
  const pool={query:async(sql,p=[])=>{
+  if(sql.startsWith('SELECT display_name FROM sheet_identity_profiles'))return {rows:profiles.has(p[0])?[{display_name:profiles.get(p[0]).display_name}]:[]};
   if(sql.startsWith('SELECT subject FROM sheet_identity_profiles'))return {rows:profiles.has(p[0])?[{subject:p[0]}]:[]};
   if(sql.startsWith('DELETE FROM sheet_login_codes WHERE expires'))return {rows:[]};
   if(sql.startsWith('INSERT INTO sheet_login_codes')){codes.set(p[0],{subject:p[1],app:p[2],challenge:p[3]});return {rows:[]};}
@@ -63,12 +64,15 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  assert.equal((await invoke(profile,'DELETE',null,headers)).status,200);
  assert.equal((await invoke(profile,'GET',null,headers)).status,401);
 });
-test('status exposes boolean only to authorized portal and invalid flows are denied',async()=>{
+test('status exposes only display name and boolean to authorized portal and invalid flows are denied',async()=>{
  const {invoke}=fixture();
  const status='/api/auth/sheet/status';
  assert.equal((await invoke(status,'GET',null,{origin:'https://evil.example'})).status,403);
  const valid=await invoke(status,'GET',null,{origin:'https://www.sheethole.net',fixtureSubject:'google:one'});
- assert.deepEqual(valid.body,{signedIn:true});
+ assert.deepEqual(valid.body,{signedIn:true,displayName:'One'});
+ assert.deepEqual((await invoke(status,'GET',null,{origin:'https://www.sheethole.net'})).body,{signedIn:false});
+ assert.deepEqual((await invoke(status,'GET',null,{origin:'https://www.sheethole.net',fixtureSubject:'google:two'})).body,{signedIn:true,displayName:'Two'});
+ assert.equal(valid.headers['Cache-Control'],'no-store');
  assert.equal(valid.headers['Access-Control-Allow-Origin'],'https://www.sheethole.net');
  assert.equal((await invoke('/api/auth/sheet/authorize?app=evil')).status,400);
  assert.equal(sheetApplicationOrigin('https://evil.example','abyss'),null);

@@ -22,6 +22,9 @@ test('production portal generates visible login modal and direct dashboard launc
     const html=await readFile(join(dir,'index.html'),'utf8');
     const gaming=await readFile(join(dir,'gaming.html'),'utf8');
     assert.match(html,/<button class="login-button" id="login-open"/);
+    assert.ok(html.includes('src="/universe-icon.svg"'));
+    assert.match(html,/© 2026 SheeTy Universe/);
+    assert.match(gaming,/© 2026 SheeTy Universe/);
     assert.match(html,/<dialog id="login-dialog"/);
     assert.match(html,/api\/auth\/google\?return=universe/);
     assert.match(html,/https:\/\/abyss\.sheethole\.net\/api\/sheet\/login/);
@@ -46,10 +49,13 @@ test('configured horizon video never includes legacy splash artwork; no-video bu
     build(fixture);
     let html=await readFile(join(dir,'index.html'),'utf8');
     assert.match(html,/<video id="horizon-video"/);
+    assert.match(html,/class="horizon-loading"/);
+    assert.match(html,/Preparing the Universe/);
     assert.doesNotMatch(html,/<canvas class="sky"|<div class="accretion"/);
     assert.match(html,/class="enter" href="#universe"/);
     build('');html=await readFile(join(dir,'index.html'),'utf8');
     assert.match(html,/<canvas class="sky"/);
     assert.doesNotMatch(html,/<video id="horizon-video"/);
+    assert.doesNotMatch(html,/class="horizon-loading"/);
   } finally {await rm(dir,{recursive:true,force:true});}
 });

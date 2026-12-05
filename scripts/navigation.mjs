@@ -19,7 +19,7 @@ const shapes = {
   health:'<path d="M12 21 4 13a5 5 0 0 1 8-6 5 5 0 0 1 8 6z"/><path d="M5 12h4l2-3 2 6 2-3h4"/>',
   settings:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>'
 };
-export function navIcon(name) { return `<svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${shapes[name]}</svg>`; }
+export function navIcon(name) { return `<svg class="nav-icon" width="23" height="23" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${shapes[name]}</svg>`; }
 export function mobileHeader() {
   return `<header class="native-app-header"><a class="native-brand" href="./pulse.html"><span class="native-mark" aria-hidden="true">∿</span> Onda<span>SheeT</span></a><div><a href="./dashboard.html" aria-label="Markets" title="Markets">${navIcon('markets')}</a><a href="./dashboard.html#watch" aria-label="Watchlist" title="Watchlist">${navIcon('watch')}</a><a href="./account.html" aria-label="Account" title="Account">${navIcon('settings')}</a></div></header>`;
 }

@@ -62,15 +62,19 @@ form.addEventListener('submit', async event => {
       body: JSON.stringify(criteria), signal: AbortSignal.timeout(12000)
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error);
+    if (!response.ok) {
+      status.textContent = response.status === 401 ? 'Sign in to use OndaAI research.' : 'Stock and crypto research is temporarily unavailable. Please check back later.';
+      return;
+    }
     const updated = new Date(data.generatedAt);
     const stale = Date.now() - updated.getTime() > 8 * 3600000;
+    if (!data.generatedAt) { status.textContent = 'Live stock and crypto research is coming soon.'; return; }
     status.textContent = `Showing ${data.results.length} of ${data.count} · ${stale ? 'Stale snapshot' : 'Snapshot'} ${updated.toLocaleString()}`;
     if (data.unmatched.length) add(results, 'p', 'Unavailable in snapshot: ' + data.unmatched.join(', '));
     if (data.ambiguous.length) add(results, 'p', 'Multiple matches. Verify exchange or contract in the market workspace: ' + data.ambiguous.join(', '));
     data.results.forEach(renderAsset);
   } catch (error) {
-    status.textContent = error.message || 'Scan unavailable.';
+    status.textContent = 'Market research is not available right now. Live stock and crypto search is coming soon; please check back later.';
   } finally {
     results.removeAttribute('aria-busy');
     button.disabled = false;

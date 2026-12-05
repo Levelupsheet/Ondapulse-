@@ -121,7 +121,7 @@ class PortalSwitch(unittest.TestCase):
                 folder.mkdir(parents=True)
                 shutil.copy(Path(__file__).with_name('portal.mjs'),folder)
                 (folder/'index.html').write_text('SheeTy Universe '+version)
-                for file in ['universe.css','gaming.html','experience.js','scenes.js']:
+                for file in ['universe.css','gaming.html','experience.js','scenes.js','universe-icon.svg']:
                     (folder/file).write_text('')
                 paths.append(folder.parent)
             process=None

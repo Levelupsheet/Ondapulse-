@@ -49,9 +49,9 @@ export function sheetIdentity(pool,google,env) {
       const requested=req.headers.origin;
       if(!allowed.includes(requested))return reply(res,403,{error:'Unavailable'});
       const session=await google.session(req);
-      const profile=session?.subject && (await pool.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1',[session.subject])).rows[0];
+      const profile=session?.subject && (await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[session.subject])).rows[0];
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':requested,'Access-Control-Allow-Credentials':'true','Vary':'Origin'});
-      return res.end(JSON.stringify({signedIn:Boolean(profile)}));
+      return res.end(JSON.stringify({signedIn:Boolean(profile),...(profile?{displayName:typeof profile.display_name==='string'?profile.display_name.slice(0,100):null}:{})}));
     }
     if(path==='/api/auth/sheet/authorize'&&method==='GET'){
       const flow=sheetFlow(url.searchParams);

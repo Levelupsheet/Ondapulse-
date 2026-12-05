@@ -58,14 +58,24 @@ if(intro){
     intro.style.setProperty('--horizon-x',`${100*(x+.805*rw)/w}%`);
     intro.style.setProperty('--horizon-y',`${100*(y+.27*rh)/h}%`);
   }
+  let videoLoadTimer;
+  function settleEntrance(){
+    clearTimeout(videoLoadTimer);
+    intro.classList.remove('horizon-loading');
+  }
   function startVideo(){
-    if(!video||intro.hidden||document.hidden||reduced.matches||navigator.connection?.saveData)return;
+    if(!video||intro.hidden||document.hidden||reduced.matches||navigator.connection?.saveData){settleEntrance();return;}
+    if(intro.classList.contains('horizon-loading')&&!videoLoadTimer)videoLoadTimer=setTimeout(settleEntrance,6500);
     if(!video.getAttribute('src')){video.preload='auto';video.src=video.dataset.src;}
     video.muted=true;
     video.play().then(()=>{
       if(intro.hidden||document.hidden||reduced.matches){video.pause();return;}
-      fitVideo();video.classList.add('playing');
-    }).catch(()=>video.classList.remove('playing'));
+      fitVideo();
+      const firstPlay=!video.classList.contains('playing');
+      video.classList.add('playing');
+      if(firstPlay&&!reduced.matches)video.classList.add('pixel-reveal');
+      settleEntrance();
+    }).catch(()=>{video.classList.remove('playing');settleEntrance();});
   }
   function startUniverseVideo(){
     if(!universeVideo||main.hidden||document.hidden||reduced.matches||navigator.connection?.saveData)return;
@@ -78,7 +88,7 @@ if(intro){
   }
   universeVideo?.addEventListener('error',()=>universeVideo.classList.remove('playing'));
   video?.addEventListener('loadedmetadata',fitVideo);
-  video?.addEventListener('error',()=>video.classList.remove('playing'));
+  video?.addEventListener('error',()=>{video.classList.remove('playing');settleEntrance();});
   try { remember.checked=localStorage.getItem('sheety-skip')==='yes'; } catch {}
   async function refreshSheetLogin(){
     const origin=main.dataset.sheetBroker;
@@ -86,9 +96,17 @@ if(intro){
     try{
       const response=await fetch(origin+'api/auth/sheet/status',{credentials:'include',cache:'no-store'});
       if(!response.ok)return;
-      const {signedIn}=await response.json();
+      const {signedIn,displayName}=await response.json();
       const button=document.querySelector('#login-open');
-      button.textContent=signedIn?'Account ↗':'Log in ↗';
+      button.replaceChildren();
+      if(signedIn){
+        const name=typeof displayName==='string' && displayName.trim() ? displayName.trim().slice(0,100) : 'Account';
+        const avatar=document.createElement('span');
+        avatar.className='account-avatar';avatar.setAttribute('aria-hidden','true');
+        avatar.textContent=name.split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
+        const label=document.createElement('span');label.className='account-name';label.textContent=name;
+        button.append(avatar,label);button.setAttribute('aria-label','Account menu for '+name);
+      }else{button.textContent='Log in ↗';button.removeAttribute('aria-label');}
       const primary=login?.querySelector('.sheet-central-login');
       if(primary){primary.textContent=signedIn?'Signed in · Choose an app':'Continue with Google ↗';if(signedIn){primary.removeAttribute('href');primary.setAttribute('aria-disabled','true');}else{primary.href=origin+'api/auth/google?return=universe';primary.removeAttribute('aria-disabled');}}
       const routes={onda:'dashboard.html',cheat:'api/auth/sheet/start',abyss:'api/sheet/login'};
@@ -102,6 +120,7 @@ if(intro){
   function reveal(focus=true){
     clearTimeout(timer);
     intro.classList.remove('entering');
+    settleEntrance();
     intro.hidden=true;
     main.hidden=false;
     video?.pause();
@@ -134,7 +153,7 @@ if(intro){
   document.querySelector('#replay').addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'','#entrance');showEntrance();if(e.detail===0)intro.querySelector('.enter').focus({preventScroll:true});});
   remember.addEventListener('change',()=>{try{localStorage.setItem('sheety-skip',remember.checked?'yes':'no');}catch{}});
   window.addEventListener('hashchange',()=>location.hash==='#entrance'?showEntrance():reveal());
-  reduced.addEventListener('change',()=>{if(reduced.matches){video?.pause();universeVideo?.pause();video?.classList.remove('playing');universeVideo?.classList.remove('playing');if(intro.classList.contains('entering'))enter(true);}else {startVideo();startUniverseVideo();}});
+  reduced.addEventListener('change',()=>{if(reduced.matches){settleEntrance();video?.pause();universeVideo?.pause();video?.classList.remove('playing');universeVideo?.classList.remove('playing');if(intro.classList.contains('entering'))enter(true);}else {startVideo();startUniverseVideo();}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){video?.pause();universeVideo?.pause();}else{startVideo();startUniverseVideo();}});
   if(location.hash==='#universe'||(remember.checked && location.hash!=='#entrance'))reveal(false);else showEntrance();
   new ResizeObserver(()=>{drawScenes();fitVideo();}).observe(document.documentElement);

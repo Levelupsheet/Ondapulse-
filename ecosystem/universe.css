@@ -50,3 +50,17 @@ body:not(.inside) #login-open{visibility:hidden}
 #entrance:has(#horizon-video) .target{left:var(--horizon-x,79%);top:var(--horizon-y,27%);width:clamp(8rem,20vw,22rem)}
 #entrance.entering:has(#horizon-video) .cosmos{transform-origin:var(--horizon-x,79%) var(--horizon-y,27%)}
 @media(max-width:650px){#entrance:has(#horizon-video) .target{left:var(--horizon-x,50%);top:var(--horizon-y,27%);width:clamp(8rem,42vw,14rem)}}
+
+/* Customer profile and supplied Universe emblem. */
+header .brand{display:inline-flex;align-items:center;gap:.45rem;min-width:0;flex-wrap:nowrap}.universe-emblem{width:44px;height:44px;flex:none;border-radius:50%;object-fit:contain}.account-avatar{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:#29190f;color:#ffdaa6;font-size:.75rem;font-weight:800}.account-name{max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header .login-button{min-width:0;max-width:46%;gap:.4rem}.login-button:has(.account-avatar){padding:.4rem .65rem}@media(max-width:650px){header{gap:.5rem;padding-inline:clamp(.75rem,3vw,1.2rem)}header .brand{font-size:1rem;gap:.3rem}.universe-emblem{width:34px;height:34px}.account-name{max-width:9ch}footer{flex-wrap:wrap;line-height:1.4;font-size:.85rem}}
+
+/* Branded, non-blocking loading state and one-pixel radial reveal. */
+.horizon-loader{display:none;position:absolute;inset:0;z-index:1;place-content:center;justify-items:center;gap:1rem;color:#e9d2bd;pointer-events:none;text-align:center;background:radial-gradient(circle at center,#2e160e,#0a090c 55%)}
+.horizon-loader img{border-radius:50%;width:72px;height:72px;box-shadow:0 0 28px #e8a26040}
+.horizon-loader span{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase}
+.horizon-loading .horizon-loader{display:grid}
+.horizon-loading :is(.intro,.target){visibility:hidden}
+#entrance .skip{z-index:2}
+.cosmos video.pixel-reveal{animation:horizon-pixel-reveal .95s cubic-bezier(.2,.8,.2,1) both}
+@keyframes horizon-pixel-reveal{from{clip-path:circle(1px at var(--horizon-x,50%) var(--horizon-y,50%))}to{clip-path:circle(150vmax at var(--horizon-x,50%) var(--horizon-y,50%))}}
+@media(prefers-reduced-motion:reduce){.cosmos video.pixel-reveal{animation:none;clip-path:none}.horizon-loading .horizon-loader{display:none}.horizon-loading :is(.intro,.target){visibility:visible}}
