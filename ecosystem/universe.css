@@ -64,3 +64,18 @@ header .brand{display:inline-flex;align-items:center;gap:.45rem;min-width:0;flex
 .cosmos video.pixel-reveal{animation:horizon-pixel-reveal .95s cubic-bezier(.2,.8,.2,1) both}
 @keyframes horizon-pixel-reveal{from{clip-path:circle(1px at var(--horizon-x,50%) var(--horizon-y,50%))}to{clip-path:circle(150vmax at var(--horizon-x,50%) var(--horizon-y,50%))}}
 @media(prefers-reduced-motion:reduce){.cosmos video.pixel-reveal{animation:none;clip-path:none}.horizon-loading .horizon-loader{display:none}.horizon-loading :is(.intro,.target){visibility:visible}}
+
+/* Compact ecosystem links and public token notice. */
+.services > div { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; align-items:start }
+.services details { min-width:0; border:1px solid #ffffff26; border-radius:.65rem; background:#101014d9; padding:.2rem .65rem }
+.services summary { min-height:44px; padding:.7rem .25rem; font-size:clamp(.9rem,1.6vw,1rem); overflow-wrap:anywhere }
+.services details[open] { border-color:#c9956e77 }
+.services details p { margin:.3rem .25rem .7rem; line-height:1.5; font-size:.9rem }
+.token-contract { display:grid; gap:.3rem; margin:.3rem .25rem .8rem; padding:.65rem; border:1px solid #ffffff20; border-radius:.5rem; font-size:.85rem }
+.token-coming-soon { color:#f7bc90; font-weight:700 }
+.token-disclaimer { margin:1.25rem 0 0; padding:1rem 1.1rem; border:1px solid #ffffff24; border-left:3px solid #c9956e; border-radius:.55rem; background:#101014e0 }
+.token-disclaimer h2 { margin:0 0 .45rem; font-size:1rem; color:#f7d4bb }
+.token-disclaimer p { margin:0; color:#d5ccc4; line-height:1.65; font-size:.88rem }
+.site-footer { display:flex; flex-wrap:wrap; align-items:center; gap:.8rem; padding-bottom:calc(1.2rem + env(safe-area-inset-bottom)); background:#09090be8; }
+.site-copyright { color:#d5ccc4; font-size:.85rem; overflow-wrap:anywhere }
+@media(max-width:650px) { .services > div { grid-template-columns:1fr; gap:.45rem } .services details { padding:.05rem .55rem } .site-footer { flex-direction:column; align-items:flex-start; gap:.55rem } }

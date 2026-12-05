@@ -5,12 +5,9 @@ export const products = [
   { id:'gaming', preview:'Browse Warzone, Apex Legends and Battlefield highlights in Creator Corner.', name:'SheeT Gaming', role:'Creator Corner', tagline:'Clutch moments. Insane plays. Unfiltered gaming.', action:'Explore highlights' }
 ];
 export const services = [
-  ['SheeT ID', 'Google sign-in links your OndaSheeT, CheaTSheeT and Abyss sessions through SheeT ID. Private data stays in each app.'],
-  ['SheeT Wallet', 'Optional ecosystem wallet linking is planned. This portal does not request signatures.'],
-  ['SheeT Rewards', 'Nontransferable SheeT Points and a redemption catalog are planned.'],
-  ['SheeT Plus', 'Shared membership is planned. Billing is inactive.'],
-  ['SheeT AI', 'Shared research and learning services are planned.'],
-  ['$SHEET', 'Proposed token under evaluation. No token issuance or conversion of points is available.']
+  ['SheeT Wallet & Rewards', 'Optional wallet linking, nontransferable SheeT Points and a redemption catalog are planned. Wallet linking and rewards are not available yet.'],
+  ['SheeT Plus & AI', 'Shared membership and research and learning services are planned. Billing is inactive.'],
+  ['$SheeT', 'The token has not launched. An official contract-address link will be provided here after launch.']
 ];
 
 export function educationLauncher(portalOrigin, educationOrigin) {

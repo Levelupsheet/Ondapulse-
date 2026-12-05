@@ -143,3 +143,7 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 
 ## Repeat deployment ACL correction
 - Six release regression tests passed, including mixed deployment/service-owned subscription JSON files left unchanged, rejection of foreign owners and symlinks before ACL mutation, package checks, portal fallback and rollback. Python compilation passed. Real EC2 ownership and POSIX ACL execution remain pending rerun (the local fixture mocks ACL commands).
+
+
+## 2026-12-05 — Condensed Universe services and $SheeT disclaimer
+- Four portal tests passed: three customer-facing expandable services, no redundant SheeT ID service, exact owner-provided disclaimer visible outside the token disclosure, contract-address Coming soon state with no fabricated address/link, copyright footer, login and application launch links, and video/no-video build behavior. Mobile service links stack and footer has safe-area padding. No token launch, wallet connection, payment, or provider changes.

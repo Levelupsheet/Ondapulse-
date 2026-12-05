@@ -6,9 +6,10 @@ test('education launcher requires an approved origin distinct from the portal', 
   assert.throws(() => educationLauncher('https://www.sheethole.net/path', 'https://www.sheethole.net'));
   assert.throws(() => educationLauncher('https://www.sheethole.net', 'https://unknown.example'));
 });
-test('registry has four distinct products and six service descriptions', () => {
+test('registry has four distinct products and three condensed service descriptions', () => {
   assert.equal(new Set(products.map(product => product.id)).size, 4);
-  assert.equal(services.filter(([, text]) => text.length > 0).length, 6);
+  assert.equal(services.filter(([, text]) => text.length > 0).length, 3);
+  assert.deepEqual(services.map(([name])=>name), ['SheeT Wallet & Rewards','SheeT Plus & AI','$SheeT']);
 });
 
 test('production portal generates visible login modal and direct dashboard launch plus configured creator Short', async () => {
@@ -23,7 +24,16 @@ test('production portal generates visible login modal and direct dashboard launc
     const gaming=await readFile(join(dir,'gaming.html'),'utf8');
     assert.match(html,/<button class="login-button" id="login-open"/);
     assert.ok(html.includes('src="/universe-icon.svg"'));
-    assert.match(html,/© 2026 SheeTy Universe/);
+    assert.match(html,/<footer class="site-footer"><span class="site-copyright">© 2026 SheeTy Universe\. All rights reserved\.<\/span>/);
+    assert.match(html,/<aside class="token-disclaimer"[^>]*>/);
+    assert.ok(html.includes('$SheeT is a meme coin with no intrinsic value or expectation of financial return. There is no formal team or roadmap. The quantum computer is a meme. Not financial advice. Always DYOR.'));
+    const section=html.slice(html.indexOf('<section class="services"'),html.indexOf('<aside class="token-disclaimer"'));
+    assert.equal((section.match(/<details(?:\s|>)/g)||[]).length,3);
+    assert.doesNotMatch(section,/<summary>SheeT ID<\/summary>/);
+    assert.match(section,/<details id="sheet-token"><summary>\$SheeT<\/summary>/);
+    assert.match(section,/Contract address \(CA\)/);
+    assert.match(section,/Coming soon/);
+    assert.doesNotMatch(section,/<a\s/);
     assert.match(gaming,/© 2026 SheeTy Universe/);
     assert.match(html,/<dialog id="login-dialog"/);
     assert.match(html,/api\/auth\/google\?return=universe/);
