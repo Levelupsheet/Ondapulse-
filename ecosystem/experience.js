@@ -1,5 +1,7 @@
 import { drawScenes } from './scenes.js';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const desktopMotion=matchMedia('(min-width: 861px) and (pointer: fine)');
+function motionDuration(desktopMs,mobileMs){return reduced.matches?0:desktopMotion.matches?desktopMs:mobileMs;}
 const intro=document.querySelector('#entrance');
 const main=document.querySelector('#universe');
 let timer;
@@ -14,12 +16,12 @@ function hideTransit(){clearTimeout(transitTimer);if(transit)transit.hidden=true
 function returningToUniverse(){
   if(!main||main.hidden||reduced.matches)return;
   showTransit('Returning to the Universe…');
-  transitTimer=setTimeout(hideTransit,850);
+  transitTimer=setTimeout(hideTransit,motionDuration(1200,850));
 }
 function animateExit(link, element) {
   document.body.classList.add('launching');
   showTransit(link.hasAttribute('data-return')?'Returning to the Universe…':'Entering your experience…');
-  setTimeout(()=>location.assign(link.href), reduced.matches?0:520);
+  setTimeout(()=>location.assign(link.href), motionDuration(1200,520));
 }
 document.querySelectorAll('.launch,[data-return]').forEach(link=>link.addEventListener('click',e=>{
   if(e.altKey || e.ctrlKey || e.shiftKey || e.metaKey || e.button!==0) return;
@@ -72,9 +74,12 @@ if(intro){
     intro.style.setProperty('--horizon-x',`${100*(x+.805*rw)/w}%`);
     intro.style.setProperty('--horizon-y',`${100*(y+.27*rh)/h}%`);
   }
-  let videoLoadTimer;
+  let videoLoadTimer, firstFrameTimer;
+  let entranceStarted=performance.now();
   function settleEntrance(){
     clearTimeout(videoLoadTimer);
+    clearTimeout(firstFrameTimer);
+    videoLoadTimer=firstFrameTimer=undefined;
     intro.classList.remove('horizon-loading');
   }
   function startVideo(){
@@ -85,11 +90,20 @@ if(intro){
     video.play().then(()=>{
       if(intro.hidden||document.hidden||reduced.matches){video.pause();return;}
       fitVideo();
-      const firstPlay=!video.classList.contains('playing');
-      video.classList.add('playing');
-      if(firstPlay&&!reduced.matches)video.classList.add('pixel-reveal');
-      settleEntrance();
       prepareUniverseVideo();
+      const showFirstFrame=()=>{
+        if(intro.hidden||document.hidden||reduced.matches)return;
+        const firstPlay=!video.classList.contains('playing');
+        video.classList.add('playing');
+        if(firstPlay&&!reduced.matches)video.classList.add('pixel-reveal');
+        settleEntrance();
+      };
+      // Keep the branded desktop loader visible before starting the pixel reveal.
+      const remaining=intro.classList.contains('horizon-loading')
+        ? Math.max(0,motionDuration(1500,0)-(performance.now()-entranceStarted)):0;
+      clearTimeout(firstFrameTimer);
+      if(remaining>0)firstFrameTimer=setTimeout(showFirstFrame,remaining);
+      else showFirstFrame();
     }).catch(()=>{video.classList.remove('playing');settleEntrance();});
   }
   // Warm the second video after the entrance is playing, or as soon as the
@@ -168,6 +182,7 @@ if(intro){
     document.body.classList.remove('inside');
     intro.classList.remove('entering');
     intro.hidden=false;
+    if(intro.classList.contains('horizon-loading'))entranceStarted=performance.now();
     main.hidden=true;
     universeVideo?.pause();
     startVideo();

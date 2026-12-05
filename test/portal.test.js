@@ -91,9 +91,24 @@ test('Universe video warms after splash playback without starting offscreen play
   assert.doesNotMatch(preparation,/\.play\(/);
   assert.match(preparation,/reduced\.matches/);
   assert.match(preparation,/saveData/);
-  assert.match(js,/settleEntrance\(\);\s*prepareUniverseVideo\(\);/);
+  assert.match(js,/prepareUniverseVideo\(\);\s*const showFirstFrame/);
   assert.match(js,/prepareUniverseVideo\(\);\s*if\(skip/);
   assert.match(js,/readyState>=2/);
   assert.match(js,/addEventListener\('loadeddata',showUniverseFrame\)/);
   assert.match(css,/video:is\(\.playing,\.has-frame\)/);
+});
+
+
+test('desktop loader has a minimum dwell without delaying mobile, skip or reduced motion',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const js=await readFile(new URL('../ecosystem/experience.js',import.meta.url),'utf8');
+  assert.match(js,/min-width: 861px.*pointer: fine/);
+  assert.match(js,/function motionDuration\(desktopMs,mobileMs\)\{return reduced.matches\?0:desktopMotion.matches\?desktopMs:mobileMs/);
+  assert.match(js,/motionDuration\(1500,0\)-\(performance.now\(\)-entranceStarted\)/);
+  assert.match(js,/setTimeout\(showFirstFrame,remaining\)/);
+  assert.match(js,/setTimeout\(settleEntrance,6500\)/);
+  assert.match(js,/clearTimeout\(firstFrameTimer\)/);
+  assert.match(js,/if\(skip \|\| reduced.matches\)finish\(\)/);
+  assert.match(js,/motionDuration\(1200,520\)/);
+  assert.match(js,/motionDuration\(1200,850\)/);
 });
