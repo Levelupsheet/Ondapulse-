@@ -29,6 +29,8 @@ document.querySelectorAll('.launch,[data-return]').forEach(link=>link.addEventLi
   if(!document.body.classList.contains('launching')) animateExit(link,link.closest('article') || document.body);
 }));
 const login = document.querySelector('#login-dialog');
+const rewards=document.querySelector('#rewards-dialog');let returnToWallet=false;
+if(rewards){document.querySelectorAll('[data-rewards-open]').forEach(button=>button.addEventListener('click',()=>{returnToWallet=!!login?.open;if(returnToWallet)login.close();rewards.showModal();rewards.scrollTop=0;}));rewards.addEventListener('close',()=>{if(returnToWallet){returnToWallet=false;login.showModal();}});}
 if(login) document.querySelectorAll('#login-open,[data-login-open]').forEach(button=>button.addEventListener('click',()=>{login.showModal();login.scrollTop=0;}));
 const preview = document.querySelector('#project-preview');
 if (preview) {
@@ -180,7 +182,8 @@ if(intro){
       const response=await fetch(origin+'api/auth/sheet/status',{credentials:'include',cache:'no-store'});
       if(!response.ok)return;
       const {signedIn,displayName,pointsBalance}=await response.json();
-      const balance=Number.isSafeInteger(pointsBalance)&&pointsBalance>=0?pointsBalance.toLocaleString()+' SP':'— SP';
+      const balance=signedIn&&Number.isSafeInteger(pointsBalance)&&pointsBalance>=0?pointsBalance.toLocaleString()+' SP':'— SP';
+      const rewardBalance=rewards?.querySelector('#rewards-balance');if(rewardBalance)rewardBalance.textContent=balance;
       const button=document.querySelector('#login-open');
       button.replaceChildren();
       if(signedIn){
@@ -206,6 +209,7 @@ if(intro){
   }
   window.addEventListener('pageshow',()=>{if(!main.hidden)refreshSheetLogin();});
   document.querySelector('#login-open')?.addEventListener('click',refreshSheetLogin);
+  document.querySelectorAll('[data-rewards-open]').forEach(button=>button.addEventListener('click',refreshSheetLogin));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!main.hidden)refreshSheetLogin();});
   function reveal(focus=true){
     clearTimeout(timer);

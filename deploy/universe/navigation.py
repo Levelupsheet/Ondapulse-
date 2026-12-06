@@ -23,5 +23,10 @@ def integrate(app, source, origin):
                 text=text.replace('https://www.sheethole.net/universe-background.mp4',origin+'/universe-background.mp4')
             marker='</body>' if app=='onda' else '<div id="startScreen">'
             if text.count(marker)!=1: raise ValueError(f'Review return navigation for {path.name}')
-            replacement='<footer class="universe-copyright">'+link+'<p>'+copyright+'</p></footer>'+marker if app=='onda' else marker+link
-            path.write_text(text.replace(marker,replacement))
+            if app=='abyss':
+                default='href="https://www.sheethole.net/#return"'
+                if text.count(default)!=1: raise ValueError('Review persistent Abyss return navigation')
+                path.write_text(text.replace(default,f'href="{origin}/#return"'))
+            else:
+                replacement='<footer class="universe-copyright">'+link+'<p>'+copyright+'</p></footer>'+marker
+                path.write_text(text.replace(marker,replacement))

@@ -12,7 +12,7 @@ export const faq=[
 ];
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 export function faqSection(){
- return '<section class="universe-faq" aria-labelledby="faq-title"><div class="faq-heading"><div><p class="kicker">Explore the project</p><h2 id="faq-title">Frequently asked questions</h2></div><a class="paper-button" href="/whitepaper.html">Read the whitepaper <span aria-hidden="true">↗</span></a></div><div class="faq-list">'+faq.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join('')+'</div></section>';
+ return '<section class="universe-faq" aria-labelledby="faq-title"><div class="faq-heading"><div><p class="kicker">Explore the project</p><h2 id="faq-title">Frequently asked questions</h2></div><a class="paper-button" href="/whitepaper.html">Read the whitepaper <span aria-hidden="true">↗</span></a></div><details class="faq-expand"><summary>View frequently asked questions <span aria-hidden="true">＋</span></summary><div class="faq-list">'+faq.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>') .join('')+'</div></details></section>';
 }
 const sections=[
  ['vision','01','Vision & purpose',`<p>SheeTy Universe brings investing research, learning, play and creator discovery into a single entry point. Its goal is to reduce the friction of switching between unrelated tools while giving each experience its own specialized interface. The portal is the starting point, not an exchange, bank, brokerage or token marketplace.</p><p>The project is designed around accessible web experiences for mobile and desktop, optional sign-in for public experiences, and transparent boundaries between available and planned capabilities.</p>`],

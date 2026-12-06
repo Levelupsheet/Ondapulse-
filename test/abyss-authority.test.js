@@ -114,3 +114,9 @@ test('touch steering is speed limited and settles at target without oscillation'
  for(let i=0;i<10;i++)stepSimulation(s,input);
  assert.equal(s.player.y+s.player.height/2,840);
 });
+
+test('server render IDs and velocity are stable across snapshots and do not expose RNG',()=>{
+ const s=createSimulation(31);for(let i=0;i<65;i++)stepSimulation(s,{dx:0,dy:0,fire:true});
+ const a=publicState(s),e=a.enemies[0];assert.ok(Number.isSafeInteger(e.id));assert.ok(Number.isFinite(e.vy));
+ stepSimulation(s,NEUTRAL_INPUT);const b=publicState(s);assert.equal(b.enemies.find(n=>n.id===e.id).id,e.id);assert.equal('rng' in b,false);
+});

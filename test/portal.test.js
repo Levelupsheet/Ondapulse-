@@ -24,6 +24,10 @@ test('production portal generates visible login modal and direct dashboard launc
     const gaming=await readFile(join(dir,'gaming.html'),'utf8');
     const paper=await readFile(join(dir,'whitepaper.html'),'utf8');
     assert.match(html,/<section class="universe-faq"/);
+    assert.match(html,/<details class="faq-expand">/);
+    assert.match(html,/id="rewards-dialog"/);
+    assert.match(html,/Browse SP rewards/);
+    assert.match(html,/500 SP/);assert.match(html,/20 SP/);
     assert.match(html,/href="\/whitepaper.html"/);
     assert.match(paper,/Whitepaper · SheeTy Universe/);
     assert.match(paper,/https:\/\/www\.sheethole\.net\/#return/);
