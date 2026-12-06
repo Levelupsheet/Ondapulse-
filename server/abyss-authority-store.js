@@ -1,3 +1,4 @@
+import {queueReward} from './abyss-rewards.js';
 import {reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
 import {startAuthority,advanceAuthority,inspectAuthority,parseAuthorityAction,MAX_INPUT_GAP_MS} from './abyss-authority.js';
 import {RULES_VERSION} from './abyss-simulation.js';
@@ -6,7 +7,7 @@ const response=(status,data)=>({status,data});
 export function authorityEnabled(env){
  return env.ONDAPULSE_PUBLIC_ORIGIN==='https://onda-staging.sheethole.net'&&env.ABYSS_AUTHORITATIVE_STAGING==='1';
 }
-export async function authorityOperation(pool,subject,sessionHash,raw){
+export async function authorityOperation(pool,subject,sessionHash,raw,earn=false){
  const action=parseAuthorityAction(raw);if(!action)return response(400,{error:'Invalid input'});
  const db=await pool.connect();
  try{
@@ -52,6 +53,7 @@ export async function authorityOperation(pool,subject,sessionHash,raw){
   // The only score written here is computed by the server simulation and never supplied by a client.
   await db.query("UPDATE sheet_abyss_authoritative_runs SET private_state=$4::jsonb,status=$5,updated_at=clock_timestamp(),finished_at=CASE WHEN $5='active' THEN NULL ELSE clock_timestamp() END,server_score=$6,server_stage=$7 WHERE id=$1 AND subject=$2 AND session_hash=$3 AND status='active'",
    [action.runId,subject,sessionHash,JSON.stringify(run),status,terminal?run.simulation.score:null,terminal?run.simulation.stage:null]);
+  if(terminal&&earn)await queueReward(db,subject,run);
   return await finish(200,advanced.state);
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
 }

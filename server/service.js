@@ -25,7 +25,8 @@ import { sheetIdentity } from './sheet-id.js';
 
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
 const google = googleAuth(process.env, pool);
-const sheet = sheetIdentity(pool, google, process.env);
+const rewardLedger = process.env.ABYSS_SP_EARNING==='1'&&process.env.UNIVERSE_ABYSS_REWARDS_DATABASE_URL ? new pg.Pool({connectionString:process.env.UNIVERSE_ABYSS_REWARDS_DATABASE_URL,max:4,connectionTimeoutMillis:1500,query_timeout:2000}) : null;
+const sheet = sheetIdentity(pool, google, process.env, rewardLedger);
 const staticTypes = new Map([
   ['coming-soon.html','text/html'], ['onda-icon.svg','image/svg+xml'], ['history-replay.js','application/javascript'],
   ['health.html', 'text/html'], ['health.js', 'application/javascript'], ['calculator.js', 'application/javascript'], ['intelligence.html', 'text/html'], ['intelligence.js', 'application/javascript'], ['onda-scan.js', 'application/javascript'], ['cash-flow.html', 'text/html'], ['cash-flow.js', 'application/javascript'], ['shell.js', 'application/javascript'], ['pulse.html', 'text/html'], ['pulse.js', 'application/javascript'], ['pulse-period.js', 'application/javascript'], ['pulse.css', 'text/css'], ['index.html', 'text/html'], ['start.html', 'text/html'], ['dashboard.html', 'text/html'], ['start.css', 'text/css'], ['compare.html', 'text/html'], ['style.css', 'text/css'], ['native.css', 'text/css'],
@@ -413,4 +414,4 @@ const service = createServer(async (request, response) => {
 
 const stopAbyssSweeper=startAbyssSweeper(pool);
 service.listen(Number(process.env.PORT ?? 3000), process.env.BIND_ADDRESS ?? '127.0.0.1');
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopAbyssSweeper();service.close(() => pool?.end());});
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopAbyssSweeper();service.close(() => {void pool?.end();void rewardLedger?.end();});});

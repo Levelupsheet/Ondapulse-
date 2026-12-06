@@ -60,7 +60,7 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  assert.equal((await exchange('abyss',a.code,a.verifier)).status,401);
  const headers={authorization:'Bearer '+auth.body.session};
  const profile='/api/auth/sheet/abyss-profile';
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship:null,ownedShips:[],practiceBest:0,pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship:null,ownedShips:[],pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
  assert.equal((await invoke(profile,'POST',{shipNum:1,color:'green',subject:'google:two'},headers)).status,400);
  assert.equal((await invoke(profile,'POST',{shipNum:3,color:'purple'},headers)).status,400);
  assert.equal((await invoke(profile,'POST',{action:'confirm'},headers)).status,409);
@@ -68,9 +68,9 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  assert.equal(rolled.status,200);assert.ok(validShip(rolled.body.pendingShip));
  const ship=rolled.body.pendingShip;
  assert.deepEqual((await invoke(profile,'POST',{action:'roll'},headers)).body,{pendingShip:ship});
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship:null,ownedShips:[],practiceBest:0,pendingShip:ship,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship:null,ownedShips:[],pendingShip:ship,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
  assert.deepEqual((await invoke(profile,'POST',{action:'confirm'},headers)).body,{ship});
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship,ownedShips:[ship],practiceBest:0,pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship,ownedShips:[ship],pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
  assert.equal((await invoke(profile,'POST',{action:'roll'},headers)).status,409);
  const other={shipNum:ship.shipNum===1?2:1,color:'purple'};
  assert.equal((await invoke(profile,'POST',{action:'select',ship:other},headers)).status,403);

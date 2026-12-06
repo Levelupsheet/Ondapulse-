@@ -1,6 +1,6 @@
 import {closeAbyssSession} from './abyss-lifecycle.js';
 import {authorityEnabled,authorityOperation} from './abyss-authority-store.js';
-import {practiceOperation,best as practiceBest} from './abyss-practice.js';
+import {rewardsEnabled,rewardReceipt,rewardBalance,retryRewards} from './abyss-rewards.js';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 const token = () => randomBytes(32).toString('base64url');
 const hash = value => createHash('sha256').update(value).digest('base64url');
@@ -80,9 +80,10 @@ async function body(req) {
   for await(const part of req){size+=part.length;if(size>2048)return null;parts.push(part);}
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{return null;}
 }
-export function sheetIdentity(pool,google,env) {
+export function sheetIdentity(pool,google,env,ledger=null) {
   const origin=env.ONDAPULSE_PUBLIC_ORIGIN;
   if(!pool||!google||!sheetApplicationOrigin(origin,'abyss'))return null;
+  const earn=rewardsEnabled(env,ledger);
   return async function handle(req,res,url) {
     const path=url.pathname,method=req.method;
     if(path==='/api/auth/sheet/status'&&method==='GET'){
@@ -127,24 +128,22 @@ export function sheetIdentity(pool,google,env) {
       return reply(res,200,{session});
     }
     if(path==='/api/auth/sheet/abyss-authority'&&method==='POST'){
-      if(!authorityEnabled(env))return reply(res,404,{error:'Unavailable'});
+      if(!authorityEnabled(env)&&!earn)return reply(res,404,{error:'Unavailable'});
       const session=req.headers.authorization?.startsWith('Bearer ')?req.headers.authorization.slice(7):null;
       if(!validToken(session))return reply(res,401,{error:'Sign in first'});
       const digest=hash(session);
       const {rows}=await pool.query('SELECT subject FROM sheet_abyss_sessions WHERE token_hash=$1 AND expires_at>now()',[digest]);
       if(!rows[0])return reply(res,401,{error:'Session expired'});
-      const result=await authorityOperation(pool,rows[0].subject,digest,await body(req));
+      const subject=rows[0].subject,input=await body(req);
+      if(earn&&input?.action==='claim'&&Object.keys(input).length===2&&typeof input.runId==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.runId)){
+        const reward=await rewardReceipt(pool,ledger,subject,input.runId);
+        return reply(res,reward?200:404,{reward});
+      }
+      const result=await authorityOperation(pool,subject,digest,input,earn);
+      if(earn&&result.status===200&&['completed','death','timeout'].includes(result.data.status)) result.data.reward=await rewardReceipt(pool,ledger,subject,result.data.runId);
       return reply(res,result.status,result.data);
     }
-    if(path==='/api/auth/sheet/abyss-practice'&&method==='POST'){
-      const session=req.headers.authorization?.startsWith('Bearer ')?req.headers.authorization.slice(7):null;
-      if(!validToken(session))return reply(res,401,{error:'Sign in first'});
-      const digest=hash(session);
-      const {rows}=await pool.query('SELECT subject FROM sheet_abyss_sessions WHERE token_hash=$1 AND expires_at>now()',[digest]);
-      if(!rows[0])return reply(res,401,{error:'Session expired'});
-      const result=await practiceOperation(pool,rows[0].subject,digest,await body(req));
-      return reply(res,result.status,result.data);
-    }
+    if(path==='/api/auth/sheet/abyss-practice')return reply(res,410,{error:'Score submission retired'});
     if(path==='/api/auth/sheet/abyss-profile'&&['GET','POST','DELETE'].includes(method)){
       const session=req.headers.authorization?.startsWith('Bearer ')?req.headers.authorization.slice(7):null;
       if(!validToken(session))return reply(res,401,{error:'Sign in first'});
@@ -165,7 +164,7 @@ export function sheetIdentity(pool,google,env) {
       const ship=(await pool.query('SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
       const pending=(await pool.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0];
       const profile=(await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[subject])).rows[0];
-      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),ownedShips:await ownedShips(pool,subject),practiceBest:await practiceBest(pool,subject),pendingShip:shipFromRow(pending),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:false,rewardsEnabled:false});
+      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),ownedShips:await ownedShips(pool,subject),pendingShip:shipFromRow(pending),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:false,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
     }
     return reply(res,404,{error:'Unavailable'});
   };

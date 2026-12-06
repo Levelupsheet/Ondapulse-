@@ -354,3 +354,13 @@ CREATE TABLE IF NOT EXISTS sheet_abyss_practice_bests (
  subject text PRIMARY KEY REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
  best_score integer NOT NULL CHECK (best_score BETWEEN 0 AND 20000)
 );
+
+-- Durable terminal rewards survive run history pruning.
+CREATE TABLE IF NOT EXISTS sheet_abyss_reward_outbox (
+ run_id uuid PRIMARY KEY,
+ subject text NOT NULL REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+ points integer NOT NULL CHECK(points>=0),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ credited_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS sheet_abyss_reward_pending ON sheet_abyss_reward_outbox(subject,created_at) WHERE credited_at IS NULL;
