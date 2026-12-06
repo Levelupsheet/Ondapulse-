@@ -1,3 +1,4 @@
+import {rewardCatalog,redeemReward,unlockedResearch} from './portal-rewards.js';
 import {respinsEnabled,respinOperation,recoverRespin} from './abyss-respin.js';
 import {closeAbyssSession} from './abyss-lifecycle.js';
 import {authorityEnabled,authorityOperation} from './abyss-authority-store.js';
@@ -88,6 +89,24 @@ export function sheetIdentity(pool,google,env,ledger=null) {
   const respin=respinsEnabled(env,earn);
   return async function handle(req,res,url) {
     const path=url.pathname,method=req.method;
+    if(path==='/api/auth/sheet/rewards'||path==='/api/auth/sheet/rewards/research'){
+      const requested=req.headers.origin;
+      const allowed=[sheetPortalOrigin(origin),...(origin==='https://onda.sheethole.net'?['https://sheethole.net']:[])];
+      if(!allowed.includes(requested))return reply(res,403,{error:'Unavailable'});
+      const headers={'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':requested,'Access-Control-Allow-Credentials':'true','Vary':'Origin'};
+      const answer=(status,data)=>{res.writeHead(status,headers);res.end(JSON.stringify(data));};
+      if(method==='OPTIONS'){res.writeHead(204,{...headers,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'});return res.end();}
+      if(!earn)return answer(503,{error:'Shared rewards unavailable'});
+      const session=await google.session(req);
+      if(!session?.subject||(await pool.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1',[session.subject])).rows.length===0)return answer(401,{error:'Sign in with SheeT ID first'});
+      try{
+        if(path.endsWith('/research')&&method==='GET'){const data=await unlockedResearch(pool,ledger,session.subject);return answer(data?200:403,data||{error:'No active research pass'});}
+        if(path.endsWith('/research'))return answer(405,{error:'Method not allowed'});
+        if(method==='GET')return answer(200,await rewardCatalog(pool,ledger,session.subject,env,respin));
+        if(method==='POST'){const result=await redeemReward(pool,ledger,session.subject,env,respin,await body(req));return answer(result.status,result.data);}
+        return answer(405,{error:'Method not allowed'});
+      }catch{return answer(503,{error:'Reward service unavailable. Retry the same redemption if pending.'});}
+    }
     if(path==='/api/auth/sheet/status'&&method==='GET'){
       const allowed=[sheetPortalOrigin(origin),...(origin==='https://onda.sheethole.net'?['https://sheethole.net']:[])];
       const requested=req.headers.origin;

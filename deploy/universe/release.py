@@ -113,7 +113,7 @@ def build(app, out, work, config, local):
         video_env=portal_video_env(work,config,local)
         step('node','build.mjs',env=video_env)
         shutil.copy2(REPO/'deploy/universe/portal.mjs',out/'portal.mjs')
-        files=['index.html','gaming.html','whitepaper.html','whitepaper.css','universe.css','experience.js','scenes.js','universe-icon.svg']
+        files=['index.html','gaming.html','rewards.html','rewards.css','rewards.js','whitepaper.html','whitepaper.css','universe.css','experience.js','scenes.js','universe-icon.svg']
         if (source/'horizon.mp4').is_file():
             if video_env.get('PORTAL_VIDEO_RIGHTS_VERIFIED') != 'true':
                 raise ValueError('Verified rights required to package video')

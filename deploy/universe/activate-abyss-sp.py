@@ -133,6 +133,7 @@ BEGIN
  IF universe.abyss_respin('{subject}','{respin}',2,'green') <> jsonb_build_object('charged',true,'balance',145) THEN RAISE EXCEPTION 'Respin debit failed'; END IF;
  IF universe.abyss_respin('{subject}','{respin}',2,'green') <> jsonb_build_object('charged',true,'balance',145) THEN RAISE EXCEPTION 'Duplicate respin'; END IF;
  IF universe.abyss_balance('{subject}') <> 145 THEN RAISE EXCEPTION 'Respin balance failed'; END IF;
+ IF (universe.portal_rewards('{subject}','status','',NULL)->>'balance')::bigint <> 145 THEN RAISE EXCEPTION 'Portal reward catalog balance failed'; END IF;
 
  BEGIN
   PERFORM universe.credit_abyss_flight('{subject}','{event}',99);
@@ -214,7 +215,7 @@ GRANT USAGE ON SCHEMA universe TO {ROLE};
 REVOKE ALL ON ALL TABLES IN SCHEMA universe FROM {ROLE};
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA universe FROM {ROLE};
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA universe FROM {ROLE};
-GRANT EXECUTE ON FUNCTION universe.credit_abyss_flight(text,uuid,integer),universe.abyss_balance(text),universe.abyss_respin(text,uuid,integer,text) TO {ROLE};
+GRANT EXECUTE ON FUNCTION universe.credit_abyss_flight(text,uuid,integer),universe.abyss_balance(text),universe.abyss_respin(text,uuid,integer,text),universe.portal_rewards(text,text,text,uuid) TO {ROLE};
 """)
         configure_hba(db)
         smoke(db,password)

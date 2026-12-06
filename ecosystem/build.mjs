@@ -50,3 +50,6 @@ await writeFile(file('gaming.html'),creatorPage(creatorConfig));
 
 
 await writeFile(file('whitepaper.html'),whitepaperPage(env.PORTAL_ORIGIN || 'https://www.sheethole.net'));
+
+const rewards=await readFile(file('rewards-template.html'),'utf8');
+await writeFile(file('rewards.html'),rewards.replaceAll('<!--broker-->',links.onda||'').replaceAll('<!--abyss-->',links.abyss||'').replaceAll('<!--cheat-->',links.cheat||''));
