@@ -5,7 +5,7 @@ import {Readable} from 'node:stream';
 import {sheetIdentity,sheetApplicationOrigin,validShip} from '../server/sheet-id.js';
 const random=()=>randomBytes(32).toString('base64url');
 const hash=v=>createHash('sha256').update(v).digest('base64url');
-function fixture(){
+function fixture(ledger=null){
  const profiles=new Map([['google:one',{email:'one@example.test',display_name:'One',picture:null}],['google:two',{email:'two@example.test',display_name:'Two',picture:null}]]);
  const codes=new Map(),sessions=new Map(),ships=new Map(),pending=new Map(),owned=new Map(),closedRuns=[];
  const pool={query:async(sql,p=[])=>{
@@ -33,7 +33,7 @@ function fixture(){
   throw Error('Unexpected SQL '+sql);
  }};
  pool.connect=async()=>({query:pool.query,release(){}});
- const handler=sheetIdentity(pool,{session:async req=>req.headers.fixtureSubject?{subject:req.headers.fixtureSubject}:null},{ONDAPULSE_PUBLIC_ORIGIN:'https://onda.sheethole.net'});
+ const handler=sheetIdentity(pool,{session:async req=>req.headers.fixtureSubject?{subject:req.headers.fixtureSubject}:null},{ONDAPULSE_PUBLIC_ORIGIN:'https://onda.sheethole.net',...(ledger?{ABYSS_SP_EARNING:'1'}:{})},ledger);
  const invoke=async(path,method='GET',data,headers={})=>{
   const req=Readable.from(data?[Buffer.from(JSON.stringify(data))]:[]);
   req.method=method;req.headers={...headers,...(data?{'content-type':'application/json'}:{})};
@@ -125,3 +125,12 @@ test('explicit Abyss account selection bypasses a cached broker identity without
  assert.equal(profile.body.displayName,'Two');
 });
 
+
+test('portal returns the real balance only for the authenticated account and trusted origin',async()=>{
+ const ledger={async query(sql,args){assert.match(sql,/universe.abyss_balance/);return {rows:[{balance:args[0]==='one'?'696':'12'}]};}};
+ const {invoke}=fixture(ledger),path='/api/auth/sheet/status';
+ assert.deepEqual((await invoke(path,'GET',null,{origin:'https://www.sheethole.net',fixtureSubject:'google:one'})).body,{signedIn:true,displayName:'One',pointsBalance:696});
+ assert.equal((await invoke(path,'GET',null,{origin:'https://www.sheethole.net',fixtureSubject:'google:two'})).body.pointsBalance,12);
+ assert.deepEqual((await invoke(path,'GET',null,{origin:'https://www.sheethole.net'})).body,{signedIn:false});
+ assert.equal((await invoke(path,'GET',null,{origin:'https://evil.example',fixtureSubject:'google:one'})).status,403);
+});

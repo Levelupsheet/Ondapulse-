@@ -364,3 +364,14 @@ CREATE TABLE IF NOT EXISTS sheet_abyss_reward_outbox (
  credited_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS sheet_abyss_reward_pending ON sheet_abyss_reward_outbox(subject,created_at) WHERE credited_at IS NULL;
+
+-- A durable respin intent binds the server-selected ship to an idempotent ledger debit.
+CREATE TABLE IF NOT EXISTS sheet_abyss_respin_orders (
+ request_id uuid PRIMARY KEY,
+ subject text NOT NULL REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+ ship_number integer NOT NULL CHECK(ship_number BETWEEN 1 AND 3),
+ color text NOT NULL CHECK(color IN ('red','green','blue','orange','purple')),
+ status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','complete','insufficient')),
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS sheet_abyss_one_pending_respin ON sheet_abyss_respin_orders(subject) WHERE status='pending';

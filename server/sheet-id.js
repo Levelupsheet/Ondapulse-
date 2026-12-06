@@ -1,3 +1,4 @@
+import {respinsEnabled,respinOperation,recoverRespin} from './abyss-respin.js';
 import {closeAbyssSession} from './abyss-lifecycle.js';
 import {authorityEnabled,authorityOperation} from './abyss-authority-store.js';
 import {rewardsEnabled,rewardReceipt,rewardBalance,retryRewards} from './abyss-rewards.js';
@@ -84,6 +85,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
   const origin=env.ONDAPULSE_PUBLIC_ORIGIN;
   if(!pool||!google||!sheetApplicationOrigin(origin,'abyss'))return null;
   const earn=rewardsEnabled(env,ledger);
+  const respin=respinsEnabled(env,earn);
   return async function handle(req,res,url) {
     const path=url.pathname,method=req.method;
     if(path==='/api/auth/sheet/status'&&method==='GET'){
@@ -93,7 +95,8 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const session=await google.session(req);
       const profile=session?.subject && (await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[session.subject])).rows[0];
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':requested,'Access-Control-Allow-Credentials':'true','Vary':'Origin'});
-      return res.end(JSON.stringify({signedIn:Boolean(profile),...(profile?{displayName:typeof profile.display_name==='string'?profile.display_name.slice(0,100):null}:{})}));
+      const pointsBalance=profile&&earn?await rewardBalance(ledger,session.subject).catch(()=>null):undefined;
+      return res.end(JSON.stringify({signedIn:Boolean(profile),...(profile?{displayName:typeof profile.display_name==='string'?profile.display_name.slice(0,100):null,...(earn?{pointsBalance}:{})}:{})}));
     }
     if(path==='/api/auth/sheet/authorize'&&method==='GET'){
       const flow=sheetFlow(url.searchParams);
@@ -157,14 +160,21 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const subject=rows[0].subject;
       if(method==='POST'){
         const input=await body(req);
+        if(input?.action==='respin'){
+          if(!respin)return reply(res,503,{error:'Respins are not available yet'});
+          if(Object.keys(input).length!==2||typeof input.requestId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.requestId))return reply(res,400,{error:'Invalid request'});
+          const result=await respinOperation(pool,ledger,subject,input.requestId);
+          return reply(res,result.status,result.data);
+        }
         if(!input||!((Object.keys(input).length===1&&['roll','confirm'].includes(input.action))||(Object.keys(input).length===2&&input.action==='select'&&validShip(input.ship))))return reply(res,400,{error:'Roll or confirm a server-selected ship.'});
         const result=await abyssShipOperation(pool,subject,input.action,input.ship);
         return reply(res,result.status,result.data);
       }
+      if(respin)await recoverRespin(pool,ledger,subject);
       const ship=(await pool.query('SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
       const pending=(await pool.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0];
       const profile=(await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[subject])).rows[0];
-      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),ownedShips:await ownedShips(pool,subject),pendingShip:shipFromRow(pending),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:false,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
+      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),ownedShips:await ownedShips(pool,subject),pendingShip:shipFromRow(pending),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
     }
     return reply(res,404,{error:'Unavailable'});
   };

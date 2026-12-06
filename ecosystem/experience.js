@@ -29,7 +29,7 @@ document.querySelectorAll('.launch,[data-return]').forEach(link=>link.addEventLi
   if(!document.body.classList.contains('launching')) animateExit(link,link.closest('article') || document.body);
 }));
 const login = document.querySelector('#login-dialog');
-if(login) document.querySelectorAll('#login-open,[data-login-open]').forEach(button=>button.addEventListener('click',()=>login.showModal()));
+if(login) document.querySelectorAll('#login-open,[data-login-open]').forEach(button=>button.addEventListener('click',()=>{login.showModal();login.scrollTop=0;}));
 const preview = document.querySelector('#project-preview');
 if (preview) {
   for (const button of document.querySelectorAll('.preview-open')) {
@@ -179,7 +179,8 @@ if(intro){
     try{
       const response=await fetch(origin+'api/auth/sheet/status',{credentials:'include',cache:'no-store'});
       if(!response.ok)return;
-      const {signedIn,displayName}=await response.json();
+      const {signedIn,displayName,pointsBalance}=await response.json();
+      const balance=Number.isSafeInteger(pointsBalance)&&pointsBalance>=0?pointsBalance.toLocaleString()+' SP':'— SP';
       const button=document.querySelector('#login-open');
       button.replaceChildren();
       if(signedIn){
@@ -188,12 +189,14 @@ if(intro){
         avatar.className='account-avatar';avatar.setAttribute('aria-hidden','true');
         avatar.textContent=name.split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
         const label=document.createElement('span');label.className='account-name';label.textContent=name;
-        button.append(avatar,label);button.setAttribute('aria-label','Account menu for '+name);
-      }else{button.textContent='Log in ↗';button.removeAttribute('aria-label');}
+        const sp=document.createElement('span');sp.className='account-sp';sp.textContent=balance;
+        button.append(avatar,label,sp);button.setAttribute('aria-label','Account menu for '+name+', '+balance);
+        const wallet=login?.querySelector('#sheet-wallet');if(wallet){wallet.hidden=false;wallet.querySelector('#sheet-wallet-name').textContent=name;wallet.querySelector('#sheet-wallet-balance').textContent=balance;}
+      }else{button.textContent='Log in ↗';button.removeAttribute('aria-label');const wallet=login?.querySelector('#sheet-wallet');if(wallet)wallet.hidden=true;}
       const signout=login?.querySelector('#sheet-signout');
       if(signout){signout.hidden=!signedIn;signout.action=origin+'api/auth/logout?return=universe';}
       const primary=login?.querySelector('.sheet-central-login');
-      if(primary){primary.textContent=signedIn?'Signed in · Choose an app':'Continue with Google ↗';if(signedIn){primary.removeAttribute('href');primary.setAttribute('aria-disabled','true');}else{primary.href=origin+'api/auth/google?return=universe';primary.removeAttribute('aria-disabled');}}
+      if(primary){primary.querySelector('span:nth-child(2)').textContent=signedIn?'Google · Connected':'Continue with Google';if(signedIn){primary.removeAttribute('href');primary.setAttribute('aria-disabled','true');}else{primary.href=origin+'api/auth/google?return=universe';primary.removeAttribute('aria-disabled');}}
       const routes={onda:'',cheat:'api/auth/sheet/start',abyss:'api/sheet/login'};
       for(const [app,path] of Object.entries(routes)){
         const link=main.querySelector('.'+app+' .launch');
@@ -202,6 +205,8 @@ if(intro){
     }catch{ /* Guest navigation remains usable. */ }
   }
   window.addEventListener('pageshow',()=>{if(!main.hidden)refreshSheetLogin();});
+  document.querySelector('#login-open')?.addEventListener('click',refreshSheetLogin);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!main.hidden)refreshSheetLogin();});
   function reveal(focus=true){
     clearTimeout(timer);
     intro.classList.remove('entering');

@@ -49,10 +49,14 @@ test('production portal generates visible login modal and direct dashboard launc
     assert.match(html,/Preview · Coming soon/);
     assert.match(gaming,/href="\/#return"/);
     assert.match(html,/api\/auth\/google\?return=universe/);
-    assert.match(html,/https:\/\/abyss\.sheethole\.net\/api\/sheet\/login/);
+    const modal=html.slice(html.indexOf('<dialog id="login-dialog"'),html.indexOf('</dialog>'));
+    assert.match(modal,/id="sheet-wallet-balance"/);
+    assert.match(modal,/X \/ Twitter/);
+    assert.match(modal,/Coming soon/);
+    assert.doesNotMatch(modal,/class="product-login/);
     assert.match(html,/data-sheet-broker="https:\/\/onda\.sheethole\.net\/"/);
     assert.match(html,/class="launch" href="https:\/\/cheat\.sheethole\.net\/dashboard"/);
-    assert.match(html,/href="https:\/\/onda\.sheethole\.net\/account\.html"/);
+    assert.match(html,/Continue with Google/);
     assert.match(gaming,/Arc Raiders · SheeT Gaming/);
     assert.equal((gaming.match(/youtube-nocookie\.com\/embed\/6FOUe6u3dUA/g)||[]).length,1);
     assert.match(gaming,/Meet the creators/);

@@ -31,10 +31,9 @@ if (env.PORTAL_UNIVERSE_VIDEO) {
   universeVideo='<div class="universe-backdrop" aria-hidden="true"><video id="universe-video" data-src="/universe-background.mp4" muted loop playsinline preload="none" tabindex="-1"></video></div>';
 }
 const signInLinks = [
-  links.onda && `<a class="sheet-central-login" href="${links.onda}api/auth/google?return=universe">Continue with Google ↗</a>`,
-  links.onda && `<a class="product-login onda-login" href="${links.onda}account.html"><span class="login-icon">∿</span><span><strong>OndaSheeT</strong><small>Financial intelligence · Account</small></span><span aria-hidden="true">↗</span></a>`,
-  links.cheat && `<a class="product-login cheat-login" href="${links.cheat}api/auth/sheet/start"><span class="login-icon">◇</span><span><strong>CheaTSheeT</strong><small>Learning · SheeT ID</small></span><span aria-hidden="true">↗</span></a>`,
-  links.abyss && `<a class="product-login abyss-login" href="${links.abyss}api/sheet/login"><span class="login-icon">◈</span><span><strong>SheeTy Abyss</strong><small>Saved ship profile · SheeT ID</small></span><span aria-hidden="true">↗</span></a>`
+  links.onda && `<a class="sheet-central-login" href="${links.onda}api/auth/google?return=universe"><span class="provider-g" aria-hidden="true">G</span> <span>Continue with Google</span><span aria-hidden="true">↗</span></a>`,
+  '<button class="provider-option" type="button" disabled><span class="provider-icon" aria-hidden="true">𝕏</span><span><strong>X / Twitter</strong><small>Coming soon</small></span><span aria-hidden="true">🔒</span></button>',
+  '<button class="provider-option" type="button" disabled><span class="provider-icon" aria-hidden="true">●</span><span><strong>Apple</strong><small>Coming soon</small></span><span aria-hidden="true">🔒</span></button>'
 ].filter(Boolean).join(' ');
 const creatorConfig=JSON.parse(env.PORTAL_CREATOR_JSON || '{}');
 if(!Array.isArray(creatorConfig.videos))creatorConfig.videos=[];

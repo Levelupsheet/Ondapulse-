@@ -99,6 +99,8 @@ def smoke(db, password):
     subject = 'abyss-activation-' + uuid.uuid4().hex
     event = str(uuid.uuid4())
     other = str(uuid.uuid4())
+    bonus = str(uuid.uuid4())
+    respin = str(uuid.uuid4())
     env = {k:v for k,v in os.environ.items() if not k.startswith('PG')}
     env.update(PGHOST='127.0.0.1', PGPORT='5432', PGDATABASE=db, PGUSER=ROLE,
                PGPASSWORD=password, PGCONNECT_TIMEOUT='5')
@@ -111,6 +113,11 @@ BEGIN
  IF universe.credit_abyss_flight('{subject}','{event}',42) <> 42 THEN RAISE EXCEPTION 'Duplicate credit'; END IF;
  IF universe.credit_abyss_flight('{subject}','{other}',3) <> 45 THEN RAISE EXCEPTION 'Second credit failed'; END IF;
  IF universe.abyss_balance('{subject}') <> 45 THEN RAISE EXCEPTION 'Balance failed'; END IF;
+ IF universe.credit_abyss_flight('{subject}','{bonus}',600) <> 645 THEN RAISE EXCEPTION 'Respin fixture credit failed'; END IF;
+ IF universe.abyss_respin('{subject}','{respin}',2,'green') <> jsonb_build_object('charged',true,'balance',145) THEN RAISE EXCEPTION 'Respin debit failed'; END IF;
+ IF universe.abyss_respin('{subject}','{respin}',2,'green') <> jsonb_build_object('charged',true,'balance',145) THEN RAISE EXCEPTION 'Duplicate respin'; END IF;
+ IF universe.abyss_balance('{subject}') <> 145 THEN RAISE EXCEPTION 'Respin balance failed'; END IF;
+
  BEGIN
   PERFORM universe.credit_abyss_flight('{subject}','{event}',99);
   RAISE EXCEPTION 'Conflicting credit accepted';
@@ -181,7 +188,8 @@ def main():
             password = secrets.token_hex(32)
             admin('postgres', f"SET password_encryption='scram-sha-256'; CREATE ROLE {ROLE} LOGIN PASSWORD '{password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;")
         # Record credentials before any retryable migration steps.
-        write(secret_file, MARKER+'\nUNIVERSE_ABYSS_REWARDS_DATABASE_URL=postgresql://'+ROLE+':'+password+'@127.0.0.1:5432/'+db+'\nABYSS_SP_EARNING=1\n')
+        base_config=MARKER+'\nUNIVERSE_ABYSS_REWARDS_DATABASE_URL=postgresql://'+ROLE+':'+password+'@127.0.0.1:5432/'+db+'\nABYSS_SP_EARNING=1\n'
+        if not prior:write(secret_file,base_config)
         for migration in sorted((REPO/'universe'/'migrations').glob('*.sql')):
             admin(db, f'SET ROLE {owner};\n'+migration.read_text())
         admin(db, f"""
@@ -190,7 +198,7 @@ GRANT USAGE ON SCHEMA universe TO {ROLE};
 REVOKE ALL ON ALL TABLES IN SCHEMA universe FROM {ROLE};
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA universe FROM {ROLE};
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA universe FROM {ROLE};
-GRANT EXECUTE ON FUNCTION universe.credit_abyss_flight(text,uuid,integer),universe.abyss_balance(text) TO {ROLE};
+GRANT EXECUTE ON FUNCTION universe.credit_abyss_flight(text,uuid,integer),universe.abyss_balance(text),universe.abyss_respin(text,uuid,integer,text) TO {ROLE};
 """)
         configure_hba(db)
         smoke(db,password)
@@ -200,6 +208,7 @@ GRANT EXECUTE ON FUNCTION universe.credit_abyss_flight(text,uuid,integer),univer
         if any(v is not None and not v.startswith(MARKER) for v in previous):
             raise ValueError('Unmanaged systemd override; inspect manually')
         try:
+            write(secret_file,base_config+'ABYSS_RESPINS_ENABLED=1\n')
             write(paths[0],MARKER+'\n[Service]\nEnvironmentFile='+str(secret_file)+'\n',0o644)
             write(paths[1],MARKER+'\n[Service]\nEnvironment=ABYSS_SP_EARNING=1\n',0o644)
             run('systemctl','daemon-reload')
@@ -215,6 +224,7 @@ GRANT EXECUTE ON FUNCTION universe.credit_abyss_flight(text,uuid,integer),univer
                 if result.stdout!='401':
                     raise ValueError('Authority endpoint is not enabled or not protected: '+endpoint)
         except BaseException:
+            write(secret_file,prior or base_config)
             for path,old in zip(paths,previous):
                 if old is None:
                     path.unlink(missing_ok=True)
