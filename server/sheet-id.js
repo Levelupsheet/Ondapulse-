@@ -83,6 +83,9 @@ export function sheetIdentity(pool,google,env) {
     if(path==='/api/auth/sheet/authorize'&&method==='GET'){
       const flow=sheetFlow(url.searchParams);
       if(!flow)return reply(res,400,{error:'Invalid sign-in request'});
+      // An explicit Abyss account switch bypasses the existing broker session once.
+      // The OAuth callback uses the original PKCE handoff without the switch flag.
+      if(flow.app==='abyss'&&url.searchParams.get('select_account')==='1')return redirect(res,'/api/auth/google?'+new URLSearchParams(flow));
       const session=await google.session(req);
       const profile=session?.subject && (await pool.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1',[session.subject])).rows[0];
       if(!profile)return redirect(res,'/api/auth/google?'+new URLSearchParams(flow));

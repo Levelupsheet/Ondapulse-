@@ -97,3 +97,19 @@ test('status exposes only display name and boolean to authorized portal and inva
  assert.equal(sheetApplicationOrigin('https://evil.example','abyss'),null);
  assert.equal(validShip({shipNum:9,color:'purple'}),false);
 });
+
+test('explicit Abyss account selection bypasses a cached broker identity without looping',async()=>{
+ const {invoke}=fixture();const state=random(),verifier=random(),challenge=hash(verifier);
+ const search=new URLSearchParams({app:'abyss',state,challenge,select_account:'1'});
+ const selection=await invoke('/api/auth/sheet/authorize?'+search,'GET',null,{fixtureSubject:'google:one'});
+ assert.equal(selection.status,303);
+ const target=new URL(selection.headers.Location,'https://onda.sheethole.net');
+ assert.equal(target.pathname,'/api/auth/google');
+ assert.equal(target.searchParams.get('select_account'),null);
+ assert.equal(target.searchParams.get('state'),state);assert.equal(target.searchParams.get('challenge'),challenge);
+ const afterCallback=await invoke('/api/auth/sheet/authorize?'+target.searchParams,'GET',null,{fixtureSubject:'google:two'});
+ assert.equal(new URL(afterCallback.headers.Location).origin,'https://abyss.sheethole.net');
+ const exchange=await invoke('/api/auth/sheet/exchange','POST',{app:'abyss',code:new URL(afterCallback.headers.Location).searchParams.get('code'),verifier});
+ const profile=await invoke('/api/auth/sheet/abyss-profile','GET',null,{authorization:'Bearer '+exchange.body.session});
+ assert.equal(profile.body.displayName,'Two');
+});

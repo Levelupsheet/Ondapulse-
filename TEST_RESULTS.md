@@ -187,3 +187,5 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 - Abyss menu: 24 focused tests passed for account display-name isolation, expanded legend, no wallet-coming-soon copy, startup and previous session/security behavior. Live EC2/mobile verification pending.
 
 - Splash cleanup: 8 portal tests passed, including no visible play or Skip Entrance controls, muted autoplay and separate still-frame fallback. iPhone Safari playback still subject to OS autoplay policy; actual iPhone verification pending. Choose Universe skip-on-return preference is unchanged.
+
+- Abyss startup root cause reproduced on actual module graph with a minimal DOM/canvas fixture: ReferenceError Cannot access canvas before initialization. Removed player module's top-level state dependency; saved Uncommon ship then started and drew first frame. Explicit sign-in and post-logout account selection route use existing OAuth select_account prompt, PKCE and ordinary SSO preserved. Seven focused tests passed. Live browser/Google and EC2 remain unverified.
