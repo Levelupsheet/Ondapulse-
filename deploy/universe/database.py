@@ -94,6 +94,13 @@ def ensure_compatible(previous, record, release, old_release=None):
         for statement in statements:
             if re.match(r'^CREATE\s+(TABLE|INDEX)\b',statement,re.I):
                 continue
+            # This partial unique index is on the newly introduced respin intent
+            # table only. The prior app cannot write it; scratch restore still
+            # verifies the constraint before applying it to production.
+            if re.fullmatch(r"CREATE\s+UNIQUE\s+INDEX\s+IF\s+NOT\s+EXISTS\s+sheet_abyss_one_pending_respin\s+ON\s+sheet_abyss_respin_orders\s*\(subject\)\s+WHERE\s+status\s*=\s*'pending'",statement,re.I) and any(
+                re.match(r'^CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+sheet_abyss_respin_orders\s*\(',candidate,re.I)
+                for candidate in statements):
+                continue
             if re.match(r'^ALTER\s+TABLE\s+[^;]+?\s+ADD\s+COLUMN\b',statement,re.I) and not re.search(
                     r'\b(DROP|TRUNCATE|DELETE|UPDATE|RENAME|NOT\s+NULL|DEFAULT|REFERENCES|UNIQUE|CHECK)\b',statement,re.I):
                 continue
