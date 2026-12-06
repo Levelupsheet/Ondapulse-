@@ -32,3 +32,19 @@ test('cinematic preview assets are built and allowed by scoped CSP',async()=>{
  assert.match(page,/BTC/);assert.match(page,/ETH/);assert.match(page,/XRP/);
  assert.match(await read('server/service.js'),/previewPage \? "media-src 'self' https:\/\/www.sheethole.net/);
 });
+test('continuous replay interpolates without changing historical endpoints or hiding losses',async()=>{
+ const {snapshots,values,interpolatedFrame}=await import('../src/app/coming-soon/history-replay.js');
+ const frames=values(snapshots);
+ assert.deepEqual(interpolatedFrame(frames,0).values,[50,50,50]);
+ const halfway=interpolatedFrame(frames,2.5);
+ assert.equal(halfway.sampled,false);
+ assert.equal(halfway.values[0],(frames[2].values[0]+frames[3].values[0])/2);
+ assert.ok(halfway.values[0]<frames[2].values[0]&&halfway.values[0]>frames[3].values[0]);
+ assert.equal(interpolatedFrame(frames,.5).prices[1],null);
+ assert.deepEqual(interpolatedFrame(frames,frames.length-1).values,frames.at(-1).values);
+ assert.equal(interpolatedFrame(frames,frames.length-1).sampled,true);
+ const page=await read('src/app/coming-soon/page.html');
+ assert.equal((page.match(/class="feature-demo"/g)||[]).length,6);
+ assert.match(page,/illustrative data, not live features/);
+ assert.match(page,/interpolated for illustration/);
+});
