@@ -1,3 +1,4 @@
+import {closeAbyssSession} from './abyss-lifecycle.js';
 import {authorityEnabled,authorityOperation} from './abyss-authority-store.js';
 import {practiceOperation} from './abyss-practice.js';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
@@ -132,7 +133,7 @@ export function sheetIdentity(pool,google,env) {
       if(!validToken(session))return reply(res,401,{error:'Sign in first'});
       const digest=hash(session);
       if(method==='DELETE'){
-        await pool.query('DELETE FROM sheet_abyss_sessions WHERE token_hash=$1',[digest]);
+        await closeAbyssSession(pool,digest);
         return reply(res,200,{ok:true});
       }
       const {rows}=await pool.query('SELECT subject FROM sheet_abyss_sessions WHERE token_hash=$1 AND expires_at>now()',[digest]);

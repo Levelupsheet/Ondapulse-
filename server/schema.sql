@@ -326,3 +326,15 @@ CREATE TABLE IF NOT EXISTS sheet_abyss_authoritative_runs (
    OR (status IN ('active','abandoned') AND server_score IS NULL AND server_stage IS NULL))
 );
 CREATE INDEX IF NOT EXISTS sheet_abyss_authoritative_subject_time ON sheet_abyss_authoritative_runs(subject,started_at DESC);
+
+-- Run lifecycle lease and bounded history. Daily counters are independent of retained results.
+ALTER TABLE sheet_abyss_practice_runs ADD COLUMN IF NOT EXISTS last_seen_at timestamptz;
+CREATE TABLE IF NOT EXISTS sheet_abyss_run_daily_limits (
+ subject text NOT NULL REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+ mode text NOT NULL CHECK (mode IN ('practice','authority')),
+ utc_day date NOT NULL,
+ starts integer NOT NULL CHECK (starts BETWEEN 1 AND 60),
+ PRIMARY KEY(subject,mode,utc_day)
+);
+CREATE INDEX IF NOT EXISTS sheet_abyss_practice_active_seen ON sheet_abyss_practice_runs(status,last_seen_at);
+CREATE INDEX IF NOT EXISTS sheet_abyss_authority_active_seen ON sheet_abyss_authoritative_runs(status,updated_at);

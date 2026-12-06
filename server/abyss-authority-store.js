@@ -1,3 +1,4 @@
+import {reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
 import {startAuthority,advanceAuthority,inspectAuthority,parseAuthorityAction,MAX_INPUT_GAP_MS} from './abyss-authority.js';
 import {RULES_VERSION} from './abyss-simulation.js';
 const response=(status,data)=>({status,data});
@@ -13,25 +14,32 @@ export async function authorityOperation(pool,subject,sessionHash,raw){
   const finish=async(status,data)=>{await db.query('COMMIT');return response(status,data);};
   const profile=await db.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1 FOR UPDATE',[subject]);
   if(!profile.rows[0])return await finish(401,{error:'Account unavailable'});
+  const liveSession=await db.query('SELECT subject FROM sheet_abyss_sessions WHERE token_hash=$1 AND subject=$2 AND expires_at>now()',[sessionHash,subject]);
+  if(!liveSession.rows[0])return await finish(401,{error:'Session expired'});
   const now=Number((await db.query("SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS ms")).rows[0].ms);
   if(!Number.isSafeInteger(now))throw Error('Server clock unavailable');
+  await expireRuns(db,subject);
   if(action.action==='start'){
    const ship=(await db.query('SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
    if(!ship)return await finish(409,{error:'Confirm a ship first'});
-   const active=(await db.query("SELECT * FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND status='active' ORDER BY started_at DESC LIMIT 1",[subject])).rows[0];
-   if(active&&now-active.private_state.lastAt<=MAX_INPUT_GAP_MS){
-    if(active.session_hash!==sessionHash)return await finish(409,{error:'A session is already active'});
-    return await finish(200,{...inspectAuthority(active.private_state),ship:{shipNum:ship.ship_number,color:ship.color}});
+   const duplicate=(await db.query("SELECT * FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND private_state->>'requestId'=$2 LIMIT 1",[subject,action.requestId])).rows[0];
+   if(duplicate){
+    if(duplicate.session_hash!==sessionHash||duplicate.status!=='active'||duplicate.rules_version!==RULES_VERSION)return await finish(409,{error:'Run no longer active'});
+    return await finish(200,{...inspectAuthority(duplicate.private_state),ship:{shipNum:ship.ship_number,color:ship.color}});
    }
-   const count=(await db.query("SELECT count(*)::integer AS count FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND started_at>=now()-interval '24 hours'",[subject])).rows[0].count;
-   if(count>=30)return await finish(429,{error:'Staging session limit reached'});
-   await db.query("UPDATE sheet_abyss_authoritative_runs SET status='abandoned',finished_at=clock_timestamp() WHERE subject=$1 AND status='active'",[subject]);
-   const run=startAuthority(now);
+   if(!await reserveStart(db,subject,'authority'))return await finish(429,{error:'Staging session limit reached'});
+   await abandonActive(db,subject);
+   const run=startAuthority(now,undefined,ship.color);run.requestId=action.requestId;
    await db.query("INSERT INTO sheet_abyss_authoritative_runs(id,subject,session_hash,rules_version,status,private_state) VALUES($1,$2,$3,$4,'active',$5::jsonb)",[run.runId,subject,sessionHash,RULES_VERSION,JSON.stringify(run)]);
+   await trimHistory(db,subject);
    return await finish(200,{...inspectAuthority(run),ship:{shipNum:ship.ship_number,color:ship.color}});
   }
   const row=(await db.query('SELECT * FROM sheet_abyss_authoritative_runs WHERE id=$1 AND subject=$2 AND session_hash=$3 FOR UPDATE',[action.runId,subject,sessionHash])).rows[0];
   if(!row)return await finish(404,{error:'Run unavailable'});
+  if(action.action==='abandon'){
+   if(row.status==='active')await db.query("UPDATE sheet_abyss_authoritative_runs SET status='abandoned',finished_at=clock_timestamp() WHERE id=$1 AND subject=$2 AND session_hash=$3 AND status='active'",[action.runId,subject,sessionHash]);
+   return await finish(200,{runId:row.id,status:row.status==='active'?'abandoned':row.status});
+  }
   if(row.rules_version!==RULES_VERSION)return await finish(409,{error:'Rules changed; start a new run'});
   const run=row.private_state;
   if(row.status==='abandoned'){run.simulation.status='abandoned';return await finish(200,inspectAuthority(run));}

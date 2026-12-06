@@ -5,16 +5,17 @@ const MAX_STEPS=120;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function parseAuthorityAction(raw){
  if(!raw||Array.isArray(raw)||typeof raw!=='object')return null;
- if(raw.action==='start'&&Object.keys(raw).length===1)return {action:'start'};
+ if(raw.action==='start'&&Object.keys(raw).length===2&&typeof raw.requestId==='string'&&uuid.test(raw.requestId))return {action:'start',requestId:raw.requestId};
+ if(raw.action==='abandon'&&Object.keys(raw).length===2&&typeof raw.runId==='string'&&uuid.test(raw.runId))return {action:'abandon',runId:raw.runId};
  if(raw.action!=='input'||Object.keys(raw).length!==4||typeof raw.runId!=='string'||!uuid.test(raw.runId)||
  !Number.isSafeInteger(raw.sequence)||raw.sequence<1)return null;
  const input=parseInput(raw.input);if(!input)return null;
  return {action:'input',runId:raw.runId,sequence:raw.sequence,input};
 }
 function serverSeed(){let seed=0;while(!seed)seed=randomBytes(4).readUInt32LE();return seed;}
-export function startAuthority(now,seed=serverSeed()){
+export function startAuthority(now,seed=serverSeed(),color='blue'){
  if(!Number.isSafeInteger(now)||now<0)throw Error('Invalid server clock');
- return {runId:randomUUID(),startedAt:now,lastAt:now,sequence:0,input:{...NEUTRAL_INPUT},simulation:createSimulation(seed)};
+ return {runId:randomUUID(),startedAt:now,lastAt:now,sequence:0,input:{...NEUTRAL_INPUT},simulation:createSimulation(seed,color)};
 }
 export function inspectAuthority(run){
  return {runId:run.runId,sequence:run.sequence,...publicState(run.simulation)};

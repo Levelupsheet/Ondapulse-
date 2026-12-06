@@ -1,3 +1,4 @@
+import {startAbyssSweeper} from './abyss-lifecycle.js';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
@@ -410,5 +411,6 @@ const service = createServer(async (request, response) => {
   }
 });
 
+const stopAbyssSweeper=startAbyssSweeper(pool);
 service.listen(Number(process.env.PORT ?? 3000), process.env.BIND_ADDRESS ?? '127.0.0.1');
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => service.close(() => pool?.end()));
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopAbyssSweeper();service.close(() => pool?.end());});

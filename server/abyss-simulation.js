@@ -1,6 +1,7 @@
+import {shipLoadout} from './abyss-loadout.js';
 // Server-only deterministic version of the original six-stage Abyss campaign.
 // The client must never receive RNG state or supply score, health, collisions or tick count.
-export const RULES_VERSION='abyss-fixed-step-v1';
+export const RULES_VERSION='abyss-fixed-step-v2';
 export const TICK_HZ=60;
 export const WIDTH=720,HEIGHT=1000;
 export const MAX_TICKS=45*60*TICK_HZ;
@@ -29,10 +30,11 @@ function random(s){
 }
 const range=(s,min,max)=>min+random(s)*(max-min);
 const time=(s,min,max)=>s.tick+Math.floor(range(s,min,max)*TICK_HZ);
-export function createSimulation(seed){
+export function createSimulation(seed,color='blue'){
  if(!Number.isInteger(seed)||seed<1||seed>0xffffffff)throw Error('Invalid server seed');
- const s={version:RULES_VERSION,rng:seed>>>0,tick:0,stage:1,score:0,ammo:500,remaining:100*TICK_HZ,status:'active',
- player:{x:(WIDTH-PLAYER_SIZE)/2,y:HEIGHT-PLAYER_SIZE-40,width:PLAYER_SIZE,height:PLAYER_SIZE,hp:20,vx:0,vy:0,burnSince:null},
+ const loadout=shipLoadout(color);
+ const s={version:RULES_VERSION,rng:seed>>>0,tick:0,stage:1,score:0,ammo:loadout.ammo,maxAmmo:loadout.ammo,rarity:loadout.rarity,remaining:100*TICK_HZ,status:'active',
+ player:{x:(WIDTH-PLAYER_SIZE)/2,y:HEIGHT-PLAYER_SIZE-40,width:PLAYER_SIZE,height:PLAYER_SIZE,hp:loadout.armor,maxHP:loadout.armor,vx:0,vy:0,burnSince:null},
  bullets:[],enemies:[],enemyBullets:[],boss:null,upgradedUntil:0,nextFire:0,nextSpawn:TICK_HZ,timeSpawns:0,powerups:[]};
  s.powerups=[newPowerup(s,'ammo',10,20),newPowerup(s,'time',20,35)];
  return s;
@@ -121,8 +123,8 @@ function powerupStep(s){
   if(!u.active)continue;
   u.y+=u.kind==='ammo'?2:4;
   if(intersects(s.player,u)){
-   if(u.kind==='ammo'){s.ammo=Math.min(500,s.ammo+200);s.upgradedUntil=s.tick+600;}
-   else{s.remaining=Math.min(999*TICK_HZ,s.remaining+25*TICK_HZ);s.player.hp=Math.min(20,s.player.hp+4);}
+   if(u.kind==='ammo'){s.ammo=Math.min(s.maxAmmo,s.ammo+200);s.upgradedUntil=s.tick+600;}
+   else{s.remaining=Math.min(999*TICK_HZ,s.remaining+25*TICK_HZ);s.player.hp=Math.min(s.player.maxHP,s.player.hp+4);}
    s.powerups[i]=newPowerup(s,u.kind,10,20);
   }else if(u.y>HEIGHT)s.powerups[i]=newPowerup(s,u.kind,10,20);
  }
@@ -151,8 +153,8 @@ export function stepSimulation(s,rawInput){
 export function publicState(s){
  // Explicit allowlist; never expose seed, timers for future spawns, or mutable state references.
  const rect=e=>({x:e.x,y:e.y,width:e.width,height:e.height});
- return {version:s.version,tick:s.tick,stage:s.stage,score:s.score,ammo:s.ammo,seconds:Math.ceil(s.remaining/TICK_HZ),status:s.status,
-  player:{...rect(s.player),hp:s.player.hp},bullets:s.bullets.map(rect),enemies:s.enemies.map(e=>({...rect(e),asset:e.asset,hp:e.hp})),
+ return {version:s.version,tick:s.tick,stage:s.stage,score:s.score,ammo:s.ammo,maxAmmo:s.maxAmmo,rarity:s.rarity,seconds:Math.ceil(s.remaining/TICK_HZ),status:s.status,
+  player:{...rect(s.player),hp:s.player.hp,maxHP:s.player.maxHP},bullets:s.bullets.map(rect),enemies:s.enemies.map(e=>({...rect(e),asset:e.asset,hp:e.hp})),
   enemyBullets:s.enemyBullets.map(rect),boss:s.boss?{...rect(s.boss),hp:s.boss.hp}:null,
   powerups:s.powerups.filter(u=>u.active).map(u=>({...rect(u),kind:u.kind})),upgraded:s.tick<s.upgradedUntil};
 }

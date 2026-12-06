@@ -57,22 +57,26 @@ test('database fixture writes only server-derived result, enforces identity and 
  let now=1000,rows=[],writes=0;
  const db={release(){},async query(sql,args=[]){
   if(['BEGIN','COMMIT','ROLLBACK'].includes(sql))return {rows:[]};
+  if(sql.startsWith('SELECT subject FROM sheet_abyss_sessions'))return {rows:[{subject:args[1]}]};
   if(sql.startsWith('SELECT subject FROM sheet_identity_profiles'))return {rows:[{subject:args[0]}]};
   if(sql.includes('clock_timestamp())*1000'))return {rows:[{ms:now}]};
   if(sql.startsWith('SELECT ship_number'))return {rows:[{ship_number:1,color:'red'}]};
-  if(sql.includes("status='active' ORDER BY"))return {rows:rows.filter(r=>r.subject===args[0]&&r.status==='active')};
+  if(sql.includes("private_state->>'requestId'"))return {rows:rows.filter(r=>r.subject===args[0]&&r.private_state.requestId===args[1])};
+  if(sql.includes('sheet_abyss_run_daily_limits'))return {rows:[{starts:1}]};
+  if(sql.startsWith('WITH ranked')||sql.includes('sheet_abyss_practice_runs')||sql.includes("interval '2 seconds'"))return {rows:[]};
   if(sql.includes('count(*)'))return {rows:[{count:rows.filter(r=>r.subject===args[0]).length}]};
-  if(sql.startsWith('UPDATE')&&sql.includes("status='abandoned'")){for(const r of rows.filter(r=>r.subject===args[0]&&r.status==='active'))r.status='abandoned';return {rows:[]};}
+  if(sql.startsWith('UPDATE')&&sql.includes("status='abandoned'")){for(const r of rows.filter(r=>(sql.includes('WHERE id=$1')?r.id===args[0]&&r.subject===args[1]&&r.session_hash===args[2]:r.subject===args[0])&&r.status==='active'))r.status='abandoned';return {rows:[]};}
   if(sql.startsWith('INSERT')){rows.push({id:args[0],subject:args[1],session_hash:args[2],rules_version:args[3],status:'active',private_state:JSON.parse(args[4])});return {rows:[]};}
   if(sql.startsWith('SELECT *')&&sql.includes('session_hash=$3'))return {rows:rows.filter(r=>r.id===args[0]&&r.subject===args[1]&&r.session_hash===args[2])};
   if(sql.startsWith('UPDATE')&&sql.includes('private_state=$4')){const r=rows.find(r=>r.id===args[0]);Object.assign(r,{private_state:JSON.parse(args[3]),status:args[4],server_score:args[5],server_stage:args[6]});writes++;return {rows:[]};}
   throw Error('Unexpected SQL: '+sql);
  }};
  const pool={connect:async()=>db};
- const start=await authorityOperation(pool,'A','token',{action:'start'});
- assert.equal(start.status,200);assert.equal('rng' in start.data,false);
+ const req={action:'start',requestId:'00000000-0000-4000-8000-000000000001'};
+ const start=await authorityOperation(pool,'A','token',req);
+ assert.equal(start.status,200);assert.equal('rng' in start.data,false);assert.equal(start.data.ammo,300);assert.equal(start.data.player.maxHP,12);
  const id=start.data.runId;
- assert.equal((await authorityOperation(pool,'A','other',{action:'start'})).status,409);
+ assert.equal((await authorityOperation(pool,'A','other',req)).status,409);
  const message={action:'input',runId:id,sequence:1,input:NEUTRAL_INPUT};
  assert.equal((await authorityOperation(pool,'B','token',message)).status,404);
  assert.equal((await authorityOperation(pool,'A','other',message)).status,404);
@@ -82,4 +86,15 @@ test('database fixture writes only server-derived result, enforces identity and 
  const finished=await authorityOperation(pool,'A','token',message);
  assert.equal(finished.data.status,'timeout');assert.equal(rows[0].server_score,0);assert.equal(rows[0].server_stage,1);
  now=1200;await authorityOperation(pool,'A','token',message);assert.equal(writes,1);
+ const next=await authorityOperation(pool,'A','token',{action:'start',requestId:'00000000-0000-4000-8000-000000000002'});assert.notEqual(next.data.runId,id);
+ assert.equal((await authorityOperation(pool,'A','token',{action:'abandon',runId:next.data.runId})).data.status,'abandoned');
+ assert.equal(rows[1].status,'abandoned');
+});
+
+test('rarity increases armor and ammunition; restore powerups respect loadout',()=>{
+ const common=createSimulation(42,'red'),epic=createSimulation(42,'orange');
+ assert.deepEqual([common.player.hp,common.ammo],[12,300]);assert.deepEqual([epic.player.hp,epic.ammo],[26,650]);
+ common.ammo=299;common.powerups[0]={kind:'ammo',active:true,x:common.player.x,y:common.player.y,width:32,height:32,spawn:0};tick(common);assert.equal(common.ammo,300);
+ epic.player.hp=25;epic.powerups[1]={kind:'time',active:true,x:epic.player.x,y:epic.player.y,width:32,height:32,spawn:0};tick(epic);assert.equal(epic.player.hp,26);
+ assert.throws(()=>createSimulation(42,'invalid'));
 });
