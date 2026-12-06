@@ -102,3 +102,15 @@ test('level four gravity only burns in the outer eighteen percent after three se
  const safe=createSimulation(45);safe.stage=4;safe.score=300;safe.player.x=WIDTH*.65-40;safe.player.burnSince=0;safe.tick=180;const hp=safe.player.hp;tick(safe);assert.equal(safe.player.hp,hp);assert.equal(safe.player.burnSince,null);
  const edge=createSimulation(46);edge.stage=4;edge.score=300;edge.player.x=WIDTH-80;edge.player.burnSince=0;edge.tick=2*TICK_HZ;const armor=edge.player.hp;tick(edge);assert.equal(edge.player.hp,armor);edge.tick=3*TICK_HZ;tick(edge);assert.equal(edge.player.hp,armor-1);
 });
+
+test('touch steering is speed limited and settles at target without oscillation',()=>{
+ const s=createSimulation(21,'green');const input={dx:0,dy:0,fire:false,target:{x:360,y:840}};
+ assert.deepEqual(parseInput(input),input);
+ for(const target of [{x:-1,y:1},{x:721,y:1},{x:1,y:NaN},{x:1,y:2,z:3}])assert.equal(parseInput({...input,target}),null);
+ assert.equal(parseInput({...input,dx:1}),null);
+ const start=s.player.y;stepSimulation(s,input);assert.ok(Math.abs(start-s.player.y)<=10);
+ for(let i=0;i<30;i++)stepSimulation(s,input);
+ assert.equal(s.player.x+s.player.width/2,360);assert.equal(s.player.y+s.player.height/2,840);
+ for(let i=0;i<10;i++)stepSimulation(s,input);
+ assert.equal(s.player.y+s.player.height/2,840);
+});

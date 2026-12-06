@@ -19,8 +19,8 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
   if(!liveSession.rows[0])return await finish(401,{error:'Session expired'});
   const now=Number((await db.query("SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS ms")).rows[0].ms);
   if(!Number.isSafeInteger(now))throw Error('Server clock unavailable');
-  await expireRuns(db,subject);
   if(action.action==='start'){
+   await expireRuns(db,subject);
    const ship=(await db.query('SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
    if(!ship)return await finish(409,{error:'Confirm a ship first'});
    const duplicate=(await db.query("SELECT * FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND private_state->>'requestId'=$2 LIMIT 1",[subject,action.requestId])).rows[0];

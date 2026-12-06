@@ -1,7 +1,7 @@
 import {shipLoadout} from './abyss-loadout.js';
 // Server-only deterministic version of the original six-stage Abyss campaign.
 // The client must never receive RNG state or supply score, health, collisions or tick count.
-export const RULES_VERSION='abyss-fixed-step-v3';
+export const RULES_VERSION='abyss-fixed-step-v4';
 export const TICK_HZ=60;
 export const WIDTH=720,HEIGHT=1000;
 export const MAX_TICKS=45*60*TICK_HZ;
@@ -20,8 +20,11 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const intersects=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
 export const NEUTRAL_INPUT=Object.freeze({dx:0,dy:0,fire:false});
 export function parseInput(input){
- if(!input||Array.isArray(input)||typeof input!=='object'||Object.keys(input).length!==3||
+ if(!input||Array.isArray(input)||typeof input!=='object'||![3,4].includes(Object.keys(input).length)||
  ![-1,0,1].includes(input.dx)||![-1,0,1].includes(input.dy)||typeof input.fire!=='boolean')return null;
+ const keys=Object.keys(input);
+ if(keys.some(k=>!['dx','dy','fire','target'].includes(k)))return null;
+ if(keys.length===4){const t=input.target;if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).length!==2||!Number.isFinite(t.x)||!Number.isFinite(t.y)||t.x<0||t.x>WIDTH||t.y<0||t.y>HEIGHT||input.dx!==0||input.dy!==0)return null;return {dx:0,dy:0,fire:input.fire,target:{x:t.x,y:t.y}};}
  return {dx:input.dx,dy:input.dy,fire:input.fire};
 }
 function random(s){
@@ -135,7 +138,11 @@ export function stepSimulation(s,rawInput){
  if(s.status!=='active')return s;
  s.tick++;s.remaining--;
  if(s.remaining<=0||s.tick>=MAX_TICKS){s.remaining=Math.max(0,s.remaining);s.status='timeout';return s;}
- const p=s.player;p.x=clamp(p.x+input.dx*10,0,WIDTH-p.width);p.y=clamp(p.y+input.dy*10,0,HEIGHT-p.height-28);
+ const p=s.player;
+ // A target is a steering command, never a claimed position. Each axis is still server speed-limited.
+ const dx=input.target?clamp(input.target.x-p.width/2-p.x,-10,10):input.dx*10;
+ const dy=input.target?clamp(input.target.y-p.height/2-p.y,-10,10):input.dy*10;
+ p.x=clamp(p.x+dx,0,WIDTH-p.width);p.y=clamp(p.y+dy,0,HEIGHT-p.height-28);
  shoot(s,input);
  for(let i=s.bullets.length-1;i>=0;i--){const b=s.bullets[i];b.y-=8;if(b.y+b.height<0)s.bullets.splice(i,1);}
  if(s.tick>=s.nextSpawn){spawnEnemy(s);s.nextSpawn=s.tick+60;}
