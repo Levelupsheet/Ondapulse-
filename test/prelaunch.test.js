@@ -69,6 +69,11 @@ test('server ship roll uses weighted randomness and rejects arbitrary ship claim
  assert.match(source,/FOR UPDATE/);
  assert.match(source,/sheet_abyss_pending_rolls/);
  assert.match(source,/\['roll','confirm'\]/);
- assert.match(source,/rerollsEnabled:false,rewardsEnabled:false/);
+ assert.match(source,/rerollsEnabled:false,rewardsEnabled:earn/);
+ const {rewardsEnabled}=await import('../server/abyss-rewards.js');
+ const env={ONDAPULSE_PUBLIC_ORIGIN:'https://onda.sheethole.net'};
+ assert.equal(rewardsEnabled(env,{}),false);
+ assert.equal(rewardsEnabled({...env,ABYSS_SP_EARNING:'1'},null),false);
+ assert.equal(rewardsEnabled({...env,ABYSS_SP_EARNING:'1'},{}),true);
 });
 
