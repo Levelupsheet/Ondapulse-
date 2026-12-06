@@ -290,3 +290,21 @@ CREATE TABLE IF NOT EXISTS sheet_abyss_pending_rolls (
   color text NOT NULL CHECK (color IN ('red','green','blue','orange','purple')),
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Browser-reported practice results are deliberately isolated from any rewards or ranking ledger.
+CREATE TABLE IF NOT EXISTS sheet_abyss_practice_runs (
+  id uuid PRIMARY KEY,
+  subject text NOT NULL REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+  request_id uuid NOT NULL,
+  session_hash text NOT NULL,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  finished_at timestamptz,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','finished','abandoned')),
+  reported_score integer CHECK (reported_score BETWEEN 0 AND 20000),
+  reported_level integer CHECK (reported_level BETWEEN 1 AND 6),
+  reported_outcome text CHECK (reported_outcome IN ('death','timeout','completed','ended')),
+  UNIQUE(subject,request_id),
+  CHECK ((status='finished' AND finished_at IS NOT NULL AND reported_score IS NOT NULL AND reported_level IS NOT NULL AND reported_outcome IS NOT NULL)
+    OR (status<>'finished' AND reported_score IS NULL AND reported_level IS NULL AND reported_outcome IS NULL))
+);
+CREATE INDEX IF NOT EXISTS sheet_abyss_practice_runs_subject_time ON sheet_abyss_practice_runs(subject,started_at DESC);
