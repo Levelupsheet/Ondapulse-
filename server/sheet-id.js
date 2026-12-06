@@ -32,13 +32,26 @@ export function rollAbyssShip(draw=randomInt){
  return {shipNum:draw(1,4),color:weighted[draw(0,weighted.length)]};
 }
 const shipFromRow=r=>r?{shipNum:r.ship_number,color:r.color}:null;
-export async function abyssShipOperation(pool,subject,action){
+async function ownedShips(db,subject){
+ const {rows}=await db.query('SELECT ship_number,color FROM sheet_abyss_owned_ships WHERE subject=$1 UNION SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1 ORDER BY ship_number,color',[subject]);
+ return rows.map(shipFromRow);
+}
+export async function abyssShipOperation(pool,subject,action,choice=null){
  const db=await pool.connect();
  try{
   await db.query('BEGIN');
   await db.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1 FOR UPDATE',[subject]);
   const confirmed=shipFromRow((await db.query('SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0]);
   let pending=shipFromRow((await db.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0]);
+  if(action==='select'){
+   if(!confirmed||!validShip(choice)||!(await ownedShips(db,subject)).some(s=>s.shipNum===choice.shipNum&&s.color===choice.color)){
+    await db.query('COMMIT');return {status:403,data:{error:'Ship is not in your collection.'}};
+   }
+   // Retain the legacy active ship before changing selection.
+   await db.query('INSERT INTO sheet_abyss_owned_ships(subject,ship_number,color) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[subject,confirmed.shipNum,confirmed.color]);
+   await db.query('UPDATE sheet_abyss_profiles SET ship_number=$2,color=$3,updated_at=now() WHERE subject=$1',[subject,choice.shipNum,choice.color]);
+   await db.query('COMMIT');return {status:200,data:{ship:choice}};
+  }
   if(confirmed){await db.query('COMMIT');return {status:409,data:{error:'Ship already confirmed. Additional spins cost 500 SP and are currently unavailable.',ship:confirmed}};}
   if(action==='roll'){
    if(!pending){pending=rollAbyssShip();await db.query('INSERT INTO sheet_abyss_pending_rolls(subject,ship_number,color) VALUES($1,$2,$3)',[subject,pending.shipNum,pending.color]);}
@@ -46,6 +59,7 @@ export async function abyssShipOperation(pool,subject,action){
   }
   if(!pending){await db.query('COMMIT');return {status:409,data:{error:'Roll a ship first.'}};}
   await db.query('INSERT INTO sheet_abyss_profiles(subject,ship_number,color) VALUES($1,$2,$3)',[subject,pending.shipNum,pending.color]);
+  await db.query('INSERT INTO sheet_abyss_owned_ships(subject,ship_number,color) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[subject,pending.shipNum,pending.color]);
   await db.query('DELETE FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject]);
   await db.query('COMMIT');return {status:200,data:{ship:pending}};
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
@@ -144,15 +158,16 @@ export function sheetIdentity(pool,google,env) {
       const subject=rows[0].subject;
       if(method==='POST'){
         const input=await body(req);
-        if(!input||Object.keys(input).length!==1||!['roll','confirm'].includes(input.action))return reply(res,400,{error:'Roll or confirm a server-selected ship.'});
-        const result=await abyssShipOperation(pool,subject,input.action);
+        if(!input||!((Object.keys(input).length===1&&['roll','confirm'].includes(input.action))||(Object.keys(input).length===2&&input.action==='select'&&validShip(input.ship))))return reply(res,400,{error:'Roll or confirm a server-selected ship.'});
+        const result=await abyssShipOperation(pool,subject,input.action,input.ship);
         return reply(res,result.status,result.data);
       }
       const ship=(await pool.query('SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
       const pending=(await pool.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0];
       const profile=(await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[subject])).rows[0];
-      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),pendingShip:shipFromRow(pending),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:false,rewardsEnabled:false});
+      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),ownedShips:await ownedShips(pool,subject),pendingShip:shipFromRow(pending),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:false,rewardsEnabled:false});
     }
     return reply(res,404,{error:'Unavailable'});
   };
 }
+

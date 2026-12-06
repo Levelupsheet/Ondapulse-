@@ -7,7 +7,7 @@ const random=()=>randomBytes(32).toString('base64url');
 const hash=v=>createHash('sha256').update(v).digest('base64url');
 function fixture(){
  const profiles=new Map([['google:one',{email:'one@example.test',display_name:'One',picture:null}],['google:two',{email:'two@example.test',display_name:'Two',picture:null}]]);
- const codes=new Map(),sessions=new Map(),ships=new Map(),pending=new Map(),closedRuns=[];
+ const codes=new Map(),sessions=new Map(),ships=new Map(),pending=new Map(),owned=new Map(),closedRuns=[];
  const pool={query:async(sql,p=[])=>{
   if(['BEGIN','COMMIT','ROLLBACK'].includes(sql))return {rows:[]};
   if(sql.startsWith('SELECT display_name FROM sheet_identity_profiles'))return {rows:profiles.has(p[0])?[{display_name:profiles.get(p[0]).display_name}]:[]};
@@ -24,6 +24,9 @@ function fixture(){
   if(sql.startsWith('DELETE FROM sheet_abyss_pending_rolls')){pending.delete(p[0]);return {rows:[]};}
   if(sql.startsWith('SELECT ship_number')&&sql.includes('sheet_abyss_pending_rolls'))return {rows:pending.has(p[0])?[pending.get(p[0])]:[]};
   if(sql.startsWith('UPDATE sheet_abyss_')&&sql.includes("status='abandoned'")){closedRuns.push({sql,subject:p[0],sessionHash:p[1]});return {rows:[]};}
+  if(sql.startsWith('INSERT INTO sheet_abyss_owned_ships')){const a=owned.get(p[0])||[];if(!a.some(r=>r.ship_number===p[1]&&r.color===p[2]))a.push({ship_number:p[1],color:p[2]});owned.set(p[0],a);return {rows:[]};}
+  if(sql.startsWith('SELECT ship_number,color FROM sheet_abyss_owned_ships')){const a=[...(owned.get(p[0])||[])];const ship=ships.get(p[0]);if(ship&&!a.some(r=>r.ship_number===ship.ship_number&&r.color===ship.color))a.push(ship);return {rows:a};}
+  if(sql.startsWith('UPDATE sheet_abyss_profiles')){ships.set(p[0],{ship_number:p[1],color:p[2]});return {rows:[]};}
   if(sql.startsWith('INSERT INTO sheet_abyss_profiles')){ships.set(p[0],{ship_number:p[1],color:p[2]});return {rows:[]};}
   if(sql.startsWith('SELECT ship_number'))return {rows:ships.has(p[0])?[ships.get(p[0])]:[]};
   throw Error('Unexpected SQL '+sql);
@@ -36,10 +39,10 @@ function fixture(){
   const result={writeHead(status,headers){this.status=status;this.headers=headers},end(body){this.body=body?JSON.parse(body):undefined}};
   await handler(req,result,new URL(path,'https://onda.sheethole.net'));return result;
  };
- return {invoke,closedRuns};
+ return {invoke,closedRuns,owned};
 }
 test('single-use PKCE handoff, app binding, profile persistence and user separation',async()=>{
- const {invoke,closedRuns}=fixture();
+ const {invoke,closedRuns,owned}=fixture();
  const authorize=async(app,subject)=>{
   const state=random(),verifier=random(),challenge=hash(verifier);
   const url='/api/auth/sheet/authorize?'+new URLSearchParams({app,state,challenge});
@@ -56,7 +59,7 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  assert.equal((await exchange('abyss',a.code,a.verifier)).status,401);
  const headers={authorization:'Bearer '+auth.body.session};
  const profile='/api/auth/sheet/abyss-profile';
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship:null,pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship:null,ownedShips:[],pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
  assert.equal((await invoke(profile,'POST',{shipNum:1,color:'green',subject:'google:two'},headers)).status,400);
  assert.equal((await invoke(profile,'POST',{shipNum:3,color:'purple'},headers)).status,400);
  assert.equal((await invoke(profile,'POST',{action:'confirm'},headers)).status,409);
@@ -64,14 +67,21 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  assert.equal(rolled.status,200);assert.ok(validShip(rolled.body.pendingShip));
  const ship=rolled.body.pendingShip;
  assert.deepEqual((await invoke(profile,'POST',{action:'roll'},headers)).body,{pendingShip:ship});
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship:null,pendingShip:ship,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship:null,ownedShips:[],pendingShip:ship,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
  assert.deepEqual((await invoke(profile,'POST',{action:'confirm'},headers)).body,{ship});
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship,pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship,ownedShips:[ship],pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
  assert.equal((await invoke(profile,'POST',{action:'roll'},headers)).status,409);
+ const other={shipNum:ship.shipNum===1?2:1,color:'purple'};
+ assert.equal((await invoke(profile,'POST',{action:'select',ship:other},headers)).status,403);
+ owned.get('google:one').push({ship_number:other.shipNum,color:other.color});
+ assert.deepEqual((await invoke(profile,'POST',{action:'select',ship:other},headers)).body,{ship:other});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body.ship,other);
+ assert.deepEqual((await invoke(profile,'POST',{action:'select',ship},headers)).body,{ship});
+
  const b=await authorize('abyss','google:two');
  const second=await exchange('abyss',b.code,b.verifier);
  const secondProfile=(await invoke(profile,'GET',null,{authorization:'Bearer '+second.body.session})).body;
- assert.equal(secondProfile.ship,null);assert.equal(secondProfile.displayName,'Two');
+ assert.equal(secondProfile.ship,null);assert.deepEqual(secondProfile.ownedShips,[]);assert.equal((await invoke(profile,'POST',{action:'select',ship}, {authorization:'Bearer '+second.body.session})).status,403);assert.equal(secondProfile.displayName,'Two');
  const again=await authorize('abyss','google:one');
  const reauth=await exchange('abyss',again.code,again.verifier);
  assert.deepEqual((await invoke(profile,'GET',null,{authorization:'Bearer '+reauth.body.session})).body.ship,ship);
@@ -113,3 +123,4 @@ test('explicit Abyss account selection bypasses a cached broker identity without
  const profile=await invoke('/api/auth/sheet/abyss-profile','GET',null,{authorization:'Bearer '+exchange.body.session});
  assert.equal(profile.body.displayName,'Two');
 });
+

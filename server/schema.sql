@@ -338,3 +338,13 @@ CREATE TABLE IF NOT EXISTS sheet_abyss_run_daily_limits (
 );
 CREATE INDEX IF NOT EXISTS sheet_abyss_practice_active_seen ON sheet_abyss_practice_runs(status,last_seen_at);
 CREATE INDEX IF NOT EXISTS sheet_abyss_authority_active_seen ON sheet_abyss_authoritative_runs(status,updated_at);
+
+
+-- Durable collection; existing active ships are included by the profile API.
+CREATE TABLE IF NOT EXISTS sheet_abyss_owned_ships (
+  subject text NOT NULL REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+  ship_number integer NOT NULL CHECK (ship_number BETWEEN 1 AND 3),
+  color text NOT NULL CHECK (color IN ('red','green','blue','orange','purple')),
+  claimed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(subject,ship_number,color)
+);
