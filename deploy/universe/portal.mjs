@@ -6,6 +6,8 @@ const root=new URL('./',import.meta.url);
 const routes=new Map(Object.entries({
   '/':['index.html','text/html; charset=utf-8'],
   '/index.html':['index.html','text/html; charset=utf-8'],
+  '/whitepaper.html':['whitepaper.html','text/html; charset=utf-8'],
+  '/whitepaper.css':['whitepaper.css','text/css'],
   '/gaming.html':['gaming.html','text/html; charset=utf-8'],
   '/experience.js':['experience.js','text/javascript'],
   '/scenes.js':['scenes.js','text/javascript'],
@@ -49,4 +51,5 @@ http.createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':asset.type});
   res.end(req.method==='HEAD'?undefined:asset.body);
 }).listen(Number(process.env.PORT),'127.0.0.1');
+
 

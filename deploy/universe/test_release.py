@@ -121,7 +121,7 @@ class PortalSwitch(unittest.TestCase):
                 folder.mkdir(parents=True)
                 shutil.copy(Path(__file__).with_name('portal.mjs'),folder)
                 (folder/'index.html').write_text('SheeTy Universe '+version)
-                for file in ['universe.css','gaming.html','experience.js','scenes.js','universe-icon.svg']:
+                for file in ['universe.css','gaming.html','whitepaper.html','whitepaper.css','experience.js','scenes.js','universe-icon.svg']:
                     (folder/file).write_text('')
                 paths.append(folder.parent)
             process=None
@@ -208,3 +208,4 @@ class EducationDataACL(unittest.TestCase):
                 run.assert_not_called()
 
 if __name__=='__main__': unittest.main()
+

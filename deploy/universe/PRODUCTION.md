@@ -86,3 +86,26 @@ The release runner is deliberately non-root. CheaTSheeT can create its own subsc
 
 ## Low disk space
 When free storage drops below 5 GiB, the release runner automatically retires unreachable timestamped release generations, oldest first, aiming for 8 GiB free. It holds the deployment lock and protects both current and previous generations, including transitive app symlink dependencies. It never removes database dumps, backups, persistent data, TLS certificates, or the source checkout. If cleanup is insufficient or pointers are invalid, deployment remains blocked rather than bypassing the storage safeguard. Use df -h /opt/sheety-universe and sudo du -xhd1 /opt/sheety-universe/production to diagnose remaining space.
+
+
+## Public whitepaper hostname
+
+The normal portal release packages the whitepaper at `https://www.sheethole.net/whitepaper.html` and links it from the Choose Your Experience FAQ. No new runtime service or database is needed. The standalone hostname is optional until DNS and HTTPS are provisioned; existing application deployments do not depend on it.
+
+1. In the DNS provider, create an A record for `whitepaper` targeting the current public EC2 address (52.55.247.4 in the original installation). Remove any stale conflicting records for **this hostname only**. If the server IP has changed, use the current address.
+2. As the deploy user, pull main and deploy the updated portal (or include it in the next full release):
+
+   ```bash
+   git pull --ff-only origin main
+   ./deploy-all.sh --production --portal --approve-production
+   ```
+
+3. Once DNS resolves and the main-domain whitepaper works, enable the separate host with the operator's certificate email:
+
+   ```bash
+   sudo python3 deploy/universe/whitepaper_host.py --approve-production --certificate-email YOUR_EMAIL
+   ```
+
+   Supply `--public-ip CURRENT_IP` if different from the original address. The helper uses the existing ACME webroot, reuses or obtains a dedicated certificate, checks Nginx, verifies HTTPS and rehearses renewal. It restores its previous configuration if activation fails. It exposes only the document and required styles/icon at https://whitepaper.sheethole.net/ and does not restart or rebuild any application. The existing Certbot renewal schedule and reload hook continue to apply.
+
+The main-domain link stays usable independently of the dedicated hostname, including in staging. Verify both URLs after hostname setup.

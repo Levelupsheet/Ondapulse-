@@ -22,11 +22,20 @@ test('production portal generates visible login modal and direct dashboard launc
     execFileSync(process.execPath,['build.mjs'],{cwd:dir,env:{...process.env,PORTAL_ORIGIN:'https://www.sheethole.net',EDUCATION_ORIGIN:'https://cheat.sheethole.net',ONDA_LAUNCH_ORIGIN:'https://onda.sheethole.net',ABYSS_LAUNCH_ORIGIN:'https://abyss.sheethole.net',PORTAL_CREATOR_JSON:'{}',PORTAL_APPROVED_VIDEO:'',PORTAL_UNIVERSE_VIDEO:''}});
     const html=await readFile(join(dir,'index.html'),'utf8');
     const gaming=await readFile(join(dir,'gaming.html'),'utf8');
+    const paper=await readFile(join(dir,'whitepaper.html'),'utf8');
+    assert.match(html,/<section class="universe-faq"/);
+    assert.match(html,/href="\/whitepaper.html"/);
+    assert.match(paper,/Whitepaper · SheeTy Universe/);
+    assert.match(paper,/https:\/\/www\.sheethole\.net\/#return/);
+    assert.match(paper,/Not launched · contract address coming soon/);
+    assert.match(paper,/not cash-redeemable balances|cash-redeemable balances/);
+    assert.match(paper,/<nav class="paper-contents"/);
+    assert.equal((paper.match(/<p class="kicker">Chapter /g)||[]).length,10);
     assert.match(html,/<button class="login-button" id="login-open"/);
     assert.ok(html.includes('src="/universe-icon.svg"'));
     assert.match(html,/<footer class="site-footer"><span class="site-copyright">© 2026 SheeTy Universe\. All rights reserved\.<\/span>/);
     assert.match(html,/<aside class="token-disclaimer"[^>]*>/);
-    assert.ok(html.includes('$SheeT is a meme coin with no intrinsic value or expectation of financial return. There is no formal team or roadmap. The quantum computer is a meme. Not financial advice. Always DYOR.'));
+    assert.ok(html.includes('$SheeT is a meme coin with no intrinsic value or expectation of financial return. There is no formal team or roadmap. Not financial advice. Always DYOR.'));
     const section=html.slice(html.indexOf('<section class="services"'),html.indexOf('<aside class="token-disclaimer"'));
     assert.equal((section.match(/<details(?:\s|>)/g)||[]).length,3);
     assert.doesNotMatch(section,/<summary>SheeT ID<\/summary>/);
@@ -144,3 +153,4 @@ test('entrance waits for decoded media and allows gesture playback when autoplay
  assert.match(build,/horizon-poster.jpg/);
  assert.match(build,/autoplay muted loop playsinline/);
 });
+
