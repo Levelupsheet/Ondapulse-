@@ -308,3 +308,21 @@ CREATE TABLE IF NOT EXISTS sheet_abyss_practice_runs (
     OR (status<>'finished' AND reported_score IS NULL AND reported_level IS NULL AND reported_outcome IS NULL))
 );
 CREATE INDEX IF NOT EXISTS sheet_abyss_practice_runs_subject_time ON sheet_abyss_practice_runs(subject,started_at DESC);
+
+-- Server-derived runs are isolated from legacy practice scores. No wallet credit trigger.
+CREATE TABLE IF NOT EXISTS sheet_abyss_authoritative_runs (
+  id uuid PRIMARY KEY,
+  subject text NOT NULL REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+  session_hash text NOT NULL,
+  rules_version text NOT NULL,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  finished_at timestamptz,
+  status text NOT NULL CHECK (status IN ('active','death','timeout','completed','abandoned')),
+  private_state jsonb NOT NULL,
+  server_score integer CHECK (server_score >= 0),
+  server_stage integer CHECK (server_stage BETWEEN 1 AND 6),
+  CHECK ((status IN ('death','timeout','completed') AND server_score IS NOT NULL AND server_stage IS NOT NULL AND finished_at IS NOT NULL)
+   OR (status IN ('active','abandoned') AND server_score IS NULL AND server_stage IS NULL))
+);
+CREATE INDEX IF NOT EXISTS sheet_abyss_authoritative_subject_time ON sheet_abyss_authoritative_runs(subject,started_at DESC);

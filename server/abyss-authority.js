@@ -1,0 +1,37 @@
+import {randomBytes,randomUUID} from 'node:crypto';
+import {createSimulation,parseInput,NEUTRAL_INPUT,stepSimulation,publicState,TICK_HZ} from './abyss-simulation.js';
+export const MAX_INPUT_GAP_MS=2000;
+const MAX_STEPS=120;
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function parseAuthorityAction(raw){
+ if(!raw||Array.isArray(raw)||typeof raw!=='object')return null;
+ if(raw.action==='start'&&Object.keys(raw).length===1)return {action:'start'};
+ if(raw.action!=='input'||Object.keys(raw).length!==4||typeof raw.runId!=='string'||!uuid.test(raw.runId)||
+ !Number.isSafeInteger(raw.sequence)||raw.sequence<1)return null;
+ const input=parseInput(raw.input);if(!input)return null;
+ return {action:'input',runId:raw.runId,sequence:raw.sequence,input};
+}
+function serverSeed(){let seed=0;while(!seed)seed=randomBytes(4).readUInt32LE();return seed;}
+export function startAuthority(now,seed=serverSeed()){
+ if(!Number.isSafeInteger(now)||now<0)throw Error('Invalid server clock');
+ return {runId:randomUUID(),startedAt:now,lastAt:now,sequence:0,input:{...NEUTRAL_INPUT},simulation:createSimulation(seed)};
+}
+export function inspectAuthority(run){
+ return {runId:run.runId,sequence:run.sequence,...publicState(run.simulation)};
+}
+export function advanceAuthority(run,raw,now){
+ const action=parseAuthorityAction(raw);
+ if(!action||action.action!=='input'||action.runId!==run.runId)return {status:400,error:'Invalid input'};
+ if(run.simulation.status!=='active')return {status:200,state:inspectAuthority(run)};
+ if(action.sequence===run.sequence)return {status:200,state:inspectAuthority(run)}; // duplicate: no replay, no alteration
+ if(action.sequence!==run.sequence+1)return {status:409,error:'Input sequence mismatch'};
+ if(!Number.isSafeInteger(now)||now<run.lastAt)return {status:503,error:'Server clock unavailable'};
+ const target=Math.floor((now-run.startedAt)*TICK_HZ/1000),steps=target-run.simulation.tick;
+ if(now-run.lastAt>MAX_INPUT_GAP_MS||steps>MAX_STEPS){
+  run.simulation.status='abandoned';return {status:200,state:inspectAuthority(run)};
+ }
+ // Apply only previously received input to elapsed time, never backdate newly received commands.
+ for(let i=0;i<steps&&run.simulation.status==='active';i++)stepSimulation(run.simulation,run.input);
+ run.input=action.input;run.sequence=action.sequence;run.lastAt=now;
+ return {status:200,state:inspectAuthority(run)};
+}

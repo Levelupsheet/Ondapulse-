@@ -1,3 +1,4 @@
+import {authorityEnabled,authorityOperation} from './abyss-authority-store.js';
 import {practiceOperation} from './abyss-practice.js';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 const token = () => randomBytes(32).toString('base64url');
@@ -106,6 +107,16 @@ export function sheetIdentity(pool,google,env) {
       await pool.query('DELETE FROM sheet_abyss_sessions WHERE expires_at<=now()');
       await pool.query("INSERT INTO sheet_abyss_sessions(token_hash,subject,expires_at) VALUES($1,$2,now()+interval '8 hours')",[hash(session),subject]);
       return reply(res,200,{session});
+    }
+    if(path==='/api/auth/sheet/abyss-authority'&&method==='POST'){
+      if(!authorityEnabled(env))return reply(res,404,{error:'Unavailable'});
+      const session=req.headers.authorization?.startsWith('Bearer ')?req.headers.authorization.slice(7):null;
+      if(!validToken(session))return reply(res,401,{error:'Sign in first'});
+      const digest=hash(session);
+      const {rows}=await pool.query('SELECT subject FROM sheet_abyss_sessions WHERE token_hash=$1 AND expires_at>now()',[digest]);
+      if(!rows[0])return reply(res,401,{error:'Session expired'});
+      const result=await authorityOperation(pool,rows[0].subject,digest,await body(req));
+      return reply(res,result.status,result.data);
     }
     if(path==='/api/auth/sheet/abyss-practice'&&method==='POST'){
       const session=req.headers.authorization?.startsWith('Bearer ')?req.headers.authorization.slice(7):null;
