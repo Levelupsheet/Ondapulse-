@@ -7,8 +7,9 @@ const random=()=>randomBytes(32).toString('base64url');
 const hash=v=>createHash('sha256').update(v).digest('base64url');
 function fixture(){
  const profiles=new Map([['google:one',{email:'one@example.test',display_name:'One',picture:null}],['google:two',{email:'two@example.test',display_name:'Two',picture:null}]]);
- const codes=new Map(),sessions=new Map(),ships=new Map();
+ const codes=new Map(),sessions=new Map(),ships=new Map(),pending=new Map(),closedRuns=[];
  const pool={query:async(sql,p=[])=>{
+  if(['BEGIN','COMMIT','ROLLBACK'].includes(sql))return {rows:[]};
   if(sql.startsWith('SELECT display_name FROM sheet_identity_profiles'))return {rows:profiles.has(p[0])?[{display_name:profiles.get(p[0]).display_name}]:[]};
   if(sql.startsWith('SELECT subject FROM sheet_identity_profiles'))return {rows:profiles.has(p[0])?[{subject:p[0]}]:[]};
   if(sql.startsWith('DELETE FROM sheet_login_codes WHERE expires'))return {rows:[]};
@@ -19,10 +20,15 @@ function fixture(){
   if(sql.startsWith('INSERT INTO sheet_abyss_sessions')){sessions.set(p[0],p[1]);return {rows:[]};}
   if(sql.startsWith('SELECT subject FROM sheet_abyss_sessions'))return {rows:sessions.has(p[0])?[{subject:sessions.get(p[0])}]:[]};
   if(sql.startsWith('DELETE FROM sheet_abyss_sessions WHERE token_hash')){sessions.delete(p[0]);return {rows:[]};}
+  if(sql.startsWith('INSERT INTO sheet_abyss_pending_rolls')){pending.set(p[0],{ship_number:p[1],color:p[2]});return {rows:[]};}
+  if(sql.startsWith('DELETE FROM sheet_abyss_pending_rolls')){pending.delete(p[0]);return {rows:[]};}
+  if(sql.startsWith('SELECT ship_number')&&sql.includes('sheet_abyss_pending_rolls'))return {rows:pending.has(p[0])?[pending.get(p[0])]:[]};
+  if(sql.startsWith('UPDATE sheet_abyss_')&&sql.includes("status='abandoned'")){closedRuns.push({sql,subject:p[0],sessionHash:p[1]});return {rows:[]};}
   if(sql.startsWith('INSERT INTO sheet_abyss_profiles')){ships.set(p[0],{ship_number:p[1],color:p[2]});return {rows:[]};}
   if(sql.startsWith('SELECT ship_number'))return {rows:ships.has(p[0])?[ships.get(p[0])]:[]};
   throw Error('Unexpected SQL '+sql);
  }};
+ pool.connect=async()=>({query:pool.query,release(){}});
  const handler=sheetIdentity(pool,{session:async req=>req.headers.fixtureSubject?{subject:req.headers.fixtureSubject}:null},{ONDAPULSE_PUBLIC_ORIGIN:'https://onda.sheethole.net'});
  const invoke=async(path,method='GET',data,headers={})=>{
   const req=Readable.from(data?[Buffer.from(JSON.stringify(data))]:[]);
@@ -30,10 +36,10 @@ function fixture(){
   const result={writeHead(status,headers){this.status=status;this.headers=headers},end(body){this.body=body?JSON.parse(body):undefined}};
   await handler(req,result,new URL(path,'https://onda.sheethole.net'));return result;
  };
- return {invoke};
+ return {invoke,closedRuns};
 }
 test('single-use PKCE handoff, app binding, profile persistence and user separation',async()=>{
- const {invoke}=fixture();
+ const {invoke,closedRuns}=fixture();
  const authorize=async(app,subject)=>{
   const state=random(),verifier=random(),challenge=hash(verifier);
   const url='/api/auth/sheet/authorize?'+new URLSearchParams({app,state,challenge});
@@ -50,19 +56,31 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  assert.equal((await exchange('abyss',a.code,a.verifier)).status,401);
  const headers={authorization:'Bearer '+auth.body.session};
  const profile='/api/auth/sheet/abyss-profile';
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,ship:null});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,ship:null,pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
  assert.equal((await invoke(profile,'POST',{shipNum:1,color:'green',subject:'google:two'},headers)).status,400);
- assert.equal((await invoke(profile,'POST',{shipNum:3,color:'purple'},headers)).status,200);
+ assert.equal((await invoke(profile,'POST',{shipNum:3,color:'purple'},headers)).status,400);
+ assert.equal((await invoke(profile,'POST',{action:'confirm'},headers)).status,409);
+ const rolled=await invoke(profile,'POST',{action:'roll'},headers);
+ assert.equal(rolled.status,200);assert.ok(validShip(rolled.body.pendingShip));
+ const ship=rolled.body.pendingShip;
+ assert.deepEqual((await invoke(profile,'POST',{action:'roll'},headers)).body,{pendingShip:ship});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,ship:null,pendingShip:ship,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.deepEqual((await invoke(profile,'POST',{action:'confirm'},headers)).body,{ship});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,ship,pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.equal((await invoke(profile,'POST',{action:'roll'},headers)).status,409);
  const b=await authorize('abyss','google:two');
  const second=await exchange('abyss',b.code,b.verifier);
  assert.equal((await invoke(profile,'GET',null,{authorization:'Bearer '+second.body.session})).body.ship,null);
  const again=await authorize('abyss','google:one');
  const reauth=await exchange('abyss',again.code,again.verifier);
- assert.deepEqual((await invoke(profile,'GET',null,{authorization:'Bearer '+reauth.body.session})).body.ship,{shipNum:3,color:'purple'});
+ assert.deepEqual((await invoke(profile,'GET',null,{authorization:'Bearer '+reauth.body.session})).body.ship,ship);
  const cheat=await authorize('cheat','google:one');
  assert.deepEqual((await exchange('cheat',cheat.code,cheat.verifier)).body,{id:'google:one',email:'one@example.test',name:'One',picture:null});
  assert.equal((await invoke(profile,'DELETE',null,headers)).status,200);
  assert.equal((await invoke(profile,'GET',null,headers)).status,401);
+ assert.equal(closedRuns.length,2);
+ assert.ok(closedRuns.every(r=>r.subject==='google:one'&&r.sessionHash===hash(auth.body.session)));
+ assert.equal((await invoke(profile,'GET',null,{authorization:'Bearer '+reauth.body.session})).status,200);
 });
 test('status exposes only display name and boolean to authorized portal and invalid flows are denied',async()=>{
  const {invoke}=fixture();
