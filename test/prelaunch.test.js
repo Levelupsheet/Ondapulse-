@@ -2,17 +2,17 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('prelaunch screen is default for public HTML and uses no live figures',async()=>{assert.match(await read('server/service.js'),/ONDA_PUBLIC_WORKSPACE !== 'true'/);assert.match(await read('scripts/build.mjs'),/coming-soon\.html/);const page=await read('src/app/coming-soon/page.html');assert.match(page,/Coming soon/);assert.match(page,/No live market data/);});
 test('branded transition replaces scaling and return link requests loading state',async()=>{const js=await read('ecosystem/experience.js');assert.match(js,/showTransit\(/);assert.doesNotMatch(js,/element\.classList\.add\('depart'\)/);assert.match(js,/location.hash==='#return'/);assert.match(await read('deploy/universe/navigation.py'),/#return/);});
 
-test('historical replay preserves cash, calculates gains and losses, rejects invalid snapshots',async()=>{
- const {snapshots,values,cachedPoint}=await import('../src/app/coming-soon/history-replay.js');
+test('historical replay compares four assets, reserves cash and preserves sampled losses',async()=>{
+ const {symbols,snapshots,values}=await import('../src/app/coming-soon/history-replay.js');
  const frames=values(snapshots);
- assert.deepEqual(frames[0].values,[50,50,50]);
+ assert.deepEqual(symbols,['BTC','ETH','NVDA','MSFT']);
+ assert.deepEqual(frames[0].values,[50,50,50,50]);
  assert.equal(frames[1].values[1],50);
  assert.ok(frames[3].values[0]<frames[2].values[0]);
- assert.equal(frames.at(-1).values[2],50*1.84/.009873);
- assert.equal(cachedPoint({mode:'example',assets:[]}),null);
- const assets=['BTC','ETH','XRP'].map((s,i)=>({id:'crypto:'+s,market:'crypto',price:i+1}));
- assert.ok(cachedPoint({mode:'snapshot',generatedAt:'2026-01-01T00:00:00Z',assets},Date.parse('2026-02-01')));
- assert.equal(cachedPoint({mode:'snapshot',generatedAt:'2026-01-01T00:00:00Z',assets:assets.slice(1)},Date.parse('2026-02-01')),null);
+ assert.equal(frames.at(-1).date,'2026-12-04');
+ assert.equal(frames.at(-1).values[2],50*138.81/.36);
+ assert.equal(frames.at(-1).values[3],50*450/27.72);
+ assert.ok(frames.every(f=>f.values.length===4&&f.values.every(v=>Number.isFinite(v)&&v>0)));
 });
 test('portal sign-out is signed-in only and restricted to trusted origins',async()=>{
  const template=await read('ecosystem/template.html'),js=await read('ecosystem/experience.js'),google=await read('server/google.js');
@@ -29,13 +29,13 @@ test('cinematic preview assets are built and allowed by scoped CSP',async()=>{
  const page=await read('src/app/coming-soon/page.html');
  assert.match(page,/universe-background\.mp4/);
  assert.match(page,/rel="icon"/);
- assert.match(page,/BTC/);assert.match(page,/ETH/);assert.match(page,/XRP/);
+ assert.match(page,/BTC/);assert.match(page,/ETH/);assert.match(page,/NVDA/);assert.match(page,/MSFT/);assert.doesNotMatch(page,/XRP/);
  assert.match(await read('server/service.js'),/previewPage \? "media-src 'self' https:\/\/www.sheethole.net/);
 });
 test('continuous replay interpolates without changing historical endpoints or hiding losses',async()=>{
  const {snapshots,values,interpolatedFrame}=await import('../src/app/coming-soon/history-replay.js');
  const frames=values(snapshots);
- assert.deepEqual(interpolatedFrame(frames,0).values,[50,50,50]);
+ assert.deepEqual(interpolatedFrame(frames,0).values,[50,50,50,50]);
  const halfway=interpolatedFrame(frames,2.5);
  assert.equal(halfway.sampled,false);
  assert.equal(halfway.values[0],(frames[2].values[0]+frames[3].values[0])/2);
@@ -51,8 +51,12 @@ test('continuous replay interpolates without changing historical endpoints or hi
 test('market and research presentation uses dated references and critical alert styling',async()=>{
  const page=await read('src/app/coming-soon/page.html');
  assert.doesNotMatch(page,/<i>0[1-6] \/ /);
- for(const symbol of ['BTC','ETH','VELVET','ALGO'])assert.ok(page.includes('data-market-price="'+symbol+'"'));
+ for(const symbol of ['BTC','ETH','AMPX','ALGO'])assert.ok(page.includes('data-market-price="'+symbol+'"'));
  assert.match(page,/Risk checklist methodology/);
+ assert.doesNotMatch(page,/Velvet|VELVET/);
+ assert.match(page,/Q3 revenue/);
+ assert.match(page,/ampx-2026x11x03x8kex991/);
+ assert.equal((page.match(/<polyline\/>/g)||[]).length,4);
  assert.match(page,/critical-pulse/);
  assert.match(page,/universe-copyright a\{/);
 });
@@ -67,3 +71,4 @@ test('server ship roll uses weighted randomness and rejects arbitrary ship claim
  assert.match(source,/\['roll','confirm'\]/);
  assert.match(source,/rerollsEnabled:false,rewardsEnabled:false/);
 });
+
