@@ -19,5 +19,8 @@ def allowed_abyss_media(folder, name):
         return False
     if folder == 'Sounds' and name.lower().startswith(('sonic.','sonic-audio.')):
         return False
+    # The owner-provided Universe emblem is packaged as an exact filename.
+    if folder == 'Sprites' and name == 'sheet-icon.svg':
+        return True
     return (PurePosixPath(name).suffix.lower() in ABYSS_MEDIA_SUFFIXES[folder]
             or (folder == 'Levels' and name in ABYSS_STAGE_VIDEOS))
