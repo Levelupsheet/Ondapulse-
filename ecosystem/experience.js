@@ -71,12 +71,13 @@ if(intro){
     const x=Math.max(w-rw,Math.min(0,desiredX-.805*rw));
     const y=Math.max(h-rh,Math.min(0,desiredY-.27*rh));
     video.style.objectPosition=`${rw>w?100*x/(w-rw):50}% ${rh>h?100*y/(h-rh):50}%`;
+    for(const image of intro.querySelectorAll('#horizon-poster,#horizon-still'))image.style.objectPosition=video.style.objectPosition;
     intro.style.setProperty('--horizon-x',`${100*(x+.805*rw)/w}%`);
     intro.style.setProperty('--horizon-y',`${100*(y+.27*rh)/h}%`);
   }
   let videoLoadTimer, firstFrameTimer, playPending=false;
   let entranceStarted=performance.now();
-  const playPrompt=document.querySelector('#horizon-play');
+  const still=document.querySelector('#horizon-still');
   function settleEntrance(){
     clearTimeout(videoLoadTimer);
     clearTimeout(firstFrameTimer);
@@ -84,7 +85,14 @@ if(intro){
     intro.classList.remove('horizon-loading');
   }
   function canShowVideo(){return video&&!intro.hidden&&!document.hidden&&!reduced.matches&&!navigator.connection?.saveData;}
-  function showPrompt(){if(playPrompt)playPrompt.hidden=!canShowVideo()||(!video.paused&&video.classList.contains('has-frame'));}
+  function syncVideoVisibility(){
+    if(!video)return;
+    const playing=canShowVideo()&&!video.paused&&video.readyState>=2;
+    video.classList.toggle('playing',Boolean(playing));
+    if(!playing&&still&&video.readyState>=2&&video.videoWidth){
+      try{still.width=video.videoWidth;still.height=video.videoHeight;still.getContext('2d').drawImage(video,0,0);still.classList.add('has-frame');}catch{}
+    }
+  }
   function showFirstFrame(){
     if(!canShowVideo()||video.readyState<2)return;
     fitVideo();
@@ -92,7 +100,7 @@ if(intro){
     video.classList.add('has-frame');
     if(firstFrame)video.classList.add('pixel-reveal');
     if(!video.paused)video.classList.add('playing');
-    settleEntrance();showPrompt();prepareUniverseVideo();
+    settleEntrance();syncVideoVisibility();prepareUniverseVideo();
   }
   function decodedFrame(){
     if(!canShowVideo()||video.readyState<2)return;
@@ -107,11 +115,11 @@ if(intro){
     if(video.readyState>=2){decodedFrame();return;}
     settleEntrance();
     if(video.hasAttribute('poster'))video.classList.add('has-poster');
-    showPrompt();
+    syncVideoVisibility();
   }
   function startVideo(){
     if(intro.hidden||document.hidden)return;
-    if(!canShowVideo()){settleEntrance();if(playPrompt)playPrompt.hidden=true;return;}
+    if(!canShowVideo()){settleEntrance();return;}
     if(intro.classList.contains('horizon-loading')&&!videoLoadTimer)videoLoadTimer=setTimeout(fallback,6500);
     video.defaultMuted=true;video.muted=true;video.playsInline=true;
     if(!video.getAttribute('src')){video.preload='auto';video.src=video.dataset.src;video.load();}
@@ -121,15 +129,16 @@ if(intro){
     Promise.resolve(video.play()).then(()=>{
       playPending=false;
       if(!canShowVideo()){video.pause();return;}
-      decodedFrame();showPrompt();
+      decodedFrame();syncVideoVisibility();
     }).catch(()=>{
       playPending=false;
       // Safari can refuse autoplay (e.g. Low Power Mode). A decoded still is
       // useful even when paused; wait for media events or the bounded fallback.
-      if(canShowVideo()){decodedFrame();showPrompt();}
+      if(canShowVideo()){decodedFrame();syncVideoVisibility();}
     });
   }
-  playPrompt?.addEventListener('click',()=>{playPending=false;startVideo();});
+  // User interaction can unlock autoplay on browsers that initially refuse it.
+  intro.addEventListener('pointerdown',()=>{if(video?.paused){playPending=false;startVideo();}},{passive:true});
   window.addEventListener('pageshow',()=>{if(!intro.hidden)startVideo();});
   window.addEventListener('focus',()=>{if(!intro.hidden)startVideo();});
   // Warm the second video after the entrance is playing, or as soon as the
@@ -161,7 +170,7 @@ if(intro){
   universeVideo?.addEventListener('error',()=>universeVideo.classList.remove('playing','has-frame'));
   video?.addEventListener('loadedmetadata',fitVideo);
   for(const event of ['loadeddata','canplay','playing','timeupdate'])video?.addEventListener(event,decodedFrame);
-  video?.addEventListener('pause',showPrompt);
+  video?.addEventListener('pause',syncVideoVisibility);
   video?.addEventListener('error',()=>{video.classList.remove('playing','has-frame');fallback();});
   try { remember.checked=localStorage.getItem('sheety-skip')==='yes'; } catch {}
   async function refreshSheetLogin(){
@@ -228,11 +237,11 @@ if(intro){
     if(skip || reduced.matches)finish();
     else {intro.classList.add('entering');timer=setTimeout(finish,1850);}
   }
-  for(const selector of ['.target','.enter','.skip'])intro.querySelector(selector).addEventListener('click',e=>{e.preventDefault();enter(selector==='.skip');});
+  for(const selector of ['.target','.enter'])intro.querySelector(selector).addEventListener('click',e=>{e.preventDefault();enter();});
   document.querySelector('#replay').addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'','#entrance');showEntrance();if(e.detail===0)intro.querySelector('.enter').focus({preventScroll:true});});
   remember.addEventListener('change',()=>{try{localStorage.setItem('sheety-skip',remember.checked?'yes':'no');}catch{}});
   window.addEventListener('hashchange',()=>{if(location.hash==='#entrance')showEntrance();else {const returning=location.hash==='#return';if(returning)history.replaceState(null,'','#universe');reveal();if(returning)returningToUniverse();}});
-  reduced.addEventListener('change',()=>{if(reduced.matches){settleEntrance();video?.pause();universeVideo?.pause();video?.classList.remove('playing','has-frame','pixel-reveal','has-poster');if(playPrompt)playPrompt.hidden=true;universeVideo?.classList.remove('playing','has-frame');if(intro.classList.contains('entering'))enter(true);}else {startVideo();startUniverseVideo();}});
+  reduced.addEventListener('change',()=>{if(reduced.matches){settleEntrance();video?.pause();universeVideo?.pause();video?.classList.remove('playing','has-frame','pixel-reveal','has-poster');universeVideo?.classList.remove('playing','has-frame');if(intro.classList.contains('entering'))enter(true);}else {startVideo();startUniverseVideo();}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(videoLoadTimer);clearTimeout(firstFrameTimer);videoLoadTimer=firstFrameTimer=undefined;video?.pause();universeVideo?.pause();}else{startVideo();startUniverseVideo();}});
   const isReturning=location.hash==='#return' || (location.hash==='#universe' && performance.getEntriesByType('navigation')[0]?.type==='back_forward');
   if(isReturning){history.replaceState(null,'','#universe');reveal(false);returningToUniverse();}

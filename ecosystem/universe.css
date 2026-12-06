@@ -124,8 +124,12 @@ header .brand{display:inline-flex;align-items:center;gap:.45rem;min-width:0;flex
 
 #login-dialog #sheet-signout{display:grid;gap:.4rem;margin:1rem 0}#sheet-signout[hidden]{display:none!important}#login-dialog .sheet-signout-button{min-height:44px;border:1px solid #f6c5a5;background:transparent;color:#f6c5a5;border-radius:.8rem;cursor:pointer;font-weight:650}#sheet-signout small{font-size:.75rem;color:#c9bdb4}
 
-/* Safari may block invisible autoplay; allow decoding underneath the opaque loader. */
-.horizon-loading .cosmos video,.cosmos video:is(.has-frame,.has-poster){opacity:1}
-#horizon-play{position:absolute;top:16%;left:50%;transform:translateX(-50%);z-index:3;color:#f0c5a8;background:#09090bdc;border:1px solid #b57450;border-radius:2rem;padding:.65rem 1rem;min-height:44px;white-space:nowrap;cursor:pointer}
-.horizon-loading #horizon-play{visibility:hidden}
-@media(prefers-reduced-motion:reduce){#horizon-play{display:none!important}}
+
+/* Keep a clean, separately rendered still beneath the video. Never expose a
+   paused video element (Safari may paint its own play overlay). */
+#horizon-poster,#horizon-still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 48%;pointer-events:none}
+#horizon-still:not(.has-frame){opacity:0}
+#horizon-video{pointer-events:none;opacity:0}
+.horizon-loading #horizon-video,#horizon-video.playing{opacity:1}
+#horizon-video::-webkit-media-controls,#horizon-video::-webkit-media-controls-start-playback-button,#horizon-video::-webkit-media-controls-overlay-play-button{display:none!important;-webkit-appearance:none}
+@media(prefers-reduced-motion:reduce){#horizon-video{opacity:0!important}}

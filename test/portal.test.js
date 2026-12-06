@@ -76,6 +76,7 @@ test('configured horizon video never includes legacy splash artwork; no-video bu
     assert.match(css,/rgba\(18,18,20,\.62\)/);
     assert.doesNotMatch(html,/<canvas class="sky"|<div class="accretion"/);
     assert.match(html,/class="enter" href="#universe"/);
+    assert.doesNotMatch(html,/class="skip"|id="horizon-play"|Play background video/);
     build('');html=await readFile(join(dir,'index.html'),'utf8');
     assert.match(html,/<canvas class="sky"/);
     assert.doesNotMatch(html,/<video id="horizon-video"/);
@@ -94,7 +95,7 @@ test('Universe video warms after splash playback without starting offscreen play
   assert.doesNotMatch(preparation,/\.play\(/);
   assert.match(preparation,/reduced\.matches/);
   assert.match(preparation,/saveData/);
-  assert.match(js,/settleEntrance\(\);showPrompt\(\);prepareUniverseVideo\(\);/);
+  assert.match(js,/settleEntrance\(\);syncVideoVisibility\(\);prepareUniverseVideo\(\);/);
   assert.match(js,/prepareUniverseVideo\(\);\s*if\(skip/);
   assert.match(js,/readyState>=2/);
   assert.match(js,/addEventListener\('loadeddata',showUniverseFrame\)/);
@@ -138,7 +139,8 @@ test('entrance waits for decoded media and allows gesture playback when autoplay
  assert.match(js,/video.readyState<2/);
  assert.match(js,/\['loadeddata','canplay','playing','timeupdate'\]/);
  assert.match(js,/video.defaultMuted=true;video.muted=true;video.playsInline=true/);
- assert.match(js,/playPrompt\?.addEventListener\('click'/);
+ assert.match(js,/intro.addEventListener\('pointerdown'/);
+ assert.doesNotMatch(build,/Play background video/);
  assert.match(build,/horizon-poster.jpg/);
  assert.match(build,/autoplay muted loop playsinline/);
 });

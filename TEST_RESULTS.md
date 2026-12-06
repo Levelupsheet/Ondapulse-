@@ -185,3 +185,5 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 - Abyss startup repair: nine targeted tests passed (cached/synchronous/delayed image loader, timeout and failure, launch ordering, session and staging gates, compact menu and unavailable wallet display). Live iPhone startup, full game build and production wallet balance remain unverified. No artificial points balance is returned.
 
 - Abyss menu: 24 focused tests passed for account display-name isolation, expanded legend, no wallet-coming-soon copy, startup and previous session/security behavior. Live EC2/mobile verification pending.
+
+- Splash cleanup: 8 portal tests passed, including no visible play or Skip Entrance controls, muted autoplay and separate still-frame fallback. iPhone Safari playback still subject to OS autoplay policy; actual iPhone verification pending. Choose Universe skip-on-return preference is unchanged.
