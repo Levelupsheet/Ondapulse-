@@ -22,6 +22,7 @@ from urllib.parse import urljoin
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from navigation import integrate
 from database import backup_and_migrate
+from storage import reclaim_releases
 from media_policy import ABYSS_MEDIA_POLICY, ABYSS_MEDIA_SUFFIXES, allowed_abyss_media
 
 REPO = Path(__file__).resolve().parents[2]
@@ -410,7 +411,16 @@ def main():
                 if sp.run(['systemctl','cat',unit(env,app)],stdout=sp.DEVNULL).returncode:
                     p.error('Missing isolated unit '+unit(env,app))
         if conf.get('managed_install')==1 and shutil.disk_usage(root).free<5*1024**3:
-            p.error('At least 5 GiB free storage required for a release')
+            try:
+                retired=reclaim_releases(root)
+            except ValueError as error:
+                p.error('Automatic release cleanup refused: '+str(error))
+            if retired:
+                record('old-releases-retired',generations=retired)
+                print('Retired unreachable release generations:',', '.join(retired),flush=True)
+            free=shutil.disk_usage(root).free
+            if free<5*1024**3:
+                p.error('At least 5 GiB free storage required for a release; %.2f GiB available after safe cleanup. Backups and active/rollback releases were retained.'%(free/1024**3))
         release=root/'releases'/dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
         release.mkdir(parents=True)
         with tempfile.TemporaryDirectory(dir=root) as work:
