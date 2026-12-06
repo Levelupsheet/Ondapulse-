@@ -56,7 +56,7 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  assert.equal((await exchange('abyss',a.code,a.verifier)).status,401);
  const headers={authorization:'Bearer '+auth.body.session};
  const profile='/api/auth/sheet/abyss-profile';
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,ship:null,pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship:null,pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
  assert.equal((await invoke(profile,'POST',{shipNum:1,color:'green',subject:'google:two'},headers)).status,400);
  assert.equal((await invoke(profile,'POST',{shipNum:3,color:'purple'},headers)).status,400);
  assert.equal((await invoke(profile,'POST',{action:'confirm'},headers)).status,409);
@@ -64,13 +64,14 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  assert.equal(rolled.status,200);assert.ok(validShip(rolled.body.pendingShip));
  const ship=rolled.body.pendingShip;
  assert.deepEqual((await invoke(profile,'POST',{action:'roll'},headers)).body,{pendingShip:ship});
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,ship:null,pendingShip:ship,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship:null,pendingShip:ship,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
  assert.deepEqual((await invoke(profile,'POST',{action:'confirm'},headers)).body,{ship});
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,ship,pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship,pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
  assert.equal((await invoke(profile,'POST',{action:'roll'},headers)).status,409);
  const b=await authorize('abyss','google:two');
  const second=await exchange('abyss',b.code,b.verifier);
- assert.equal((await invoke(profile,'GET',null,{authorization:'Bearer '+second.body.session})).body.ship,null);
+ const secondProfile=(await invoke(profile,'GET',null,{authorization:'Bearer '+second.body.session})).body;
+ assert.equal(secondProfile.ship,null);assert.equal(secondProfile.displayName,'Two');
  const again=await authorize('abyss','google:one');
  const reauth=await exchange('abyss',again.code,again.verifier);
  assert.deepEqual((await invoke(profile,'GET',null,{authorization:'Bearer '+reauth.body.session})).body.ship,ship);

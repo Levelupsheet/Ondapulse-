@@ -183,3 +183,5 @@ The full all-app build passed 36 OndaSheeT tests, 96 education tests and three A
 - First-visit splash playback repair: eight portal tests passed; JS/Python syntax passed, and a local synthetic MP4 produced a poster via optional ffmpeg. Loader waits for decoded frame events, explicit muted/inline playback, bounded fallback, and tap-to-play when autoplay fails. Actual iPhone Safari/Low Power Mode playback and EC2 poster availability are unverified; no ffmpeg installation required.
 
 - Abyss startup repair: nine targeted tests passed (cached/synchronous/delayed image loader, timeout and failure, launch ordering, session and staging gates, compact menu and unavailable wallet display). Live iPhone startup, full game build and production wallet balance remain unverified. No artificial points balance is returned.
+
+- Abyss menu: 24 focused tests passed for account display-name isolation, expanded legend, no wallet-coming-soon copy, startup and previous session/security behavior. Live EC2/mobile verification pending.
