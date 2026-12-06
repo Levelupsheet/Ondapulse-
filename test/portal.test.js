@@ -94,7 +94,7 @@ test('Universe video warms after splash playback without starting offscreen play
   assert.doesNotMatch(preparation,/\.play\(/);
   assert.match(preparation,/reduced\.matches/);
   assert.match(preparation,/saveData/);
-  assert.match(js,/prepareUniverseVideo\(\);\s*const showFirstFrame/);
+  assert.match(js,/settleEntrance\(\);showPrompt\(\);prepareUniverseVideo\(\);/);
   assert.match(js,/prepareUniverseVideo\(\);\s*if\(skip/);
   assert.match(js,/readyState>=2/);
   assert.match(js,/addEventListener\('loadeddata',showUniverseFrame\)/);
@@ -108,8 +108,8 @@ test('desktop loader has a minimum dwell without delaying mobile, skip or reduce
   assert.match(js,/min-width: 861px.*pointer: fine/);
   assert.match(js,/function motionDuration\(desktopMs,mobileMs\)\{return reduced.matches\?0:desktopMotion.matches\?desktopMs:mobileMs/);
   assert.match(js,/motionDuration\(1500,900\)-\(performance.now\(\)-entranceStarted\)/);
-  assert.match(js,/setTimeout\(showFirstFrame,remaining\)/);
-  assert.match(js,/setTimeout\(settleEntrance,6500\)/);
+  assert.match(js,/showFirstFrame\(\);\},remaining\)/);
+  assert.match(js,/setTimeout\(fallback,6500\)/);
   assert.match(js,/clearTimeout\(firstFrameTimer\)/);
   assert.match(js,/if\(skip \|\| reduced.matches\)finish\(\)/);
   assert.match(js,/motionDuration\(1200,520\)/);
@@ -129,4 +129,16 @@ test('Creator Corner supports two operator-configured additional public creators
   assert.throws(()=>creatorPage({creators:[{...first,youtube:'https://evil.example/@creator'}]}),/Invalid creator channel/);
   assert.throws(()=>creatorPage({creators:[first,first]}),/duplicate/);
   assert.match(creatorPage({creators:[{name:'<script>'}]}),/&lt;script&gt;/);
+});
+
+test('entrance waits for decoded media and allows gesture playback when autoplay fails',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const js=await readFile(new URL('../ecosystem/experience.js',import.meta.url),'utf8');
+ const build=await readFile(new URL('../ecosystem/build.mjs',import.meta.url),'utf8');
+ assert.match(js,/video.readyState<2/);
+ assert.match(js,/\['loadeddata','canplay','playing','timeupdate'\]/);
+ assert.match(js,/video.defaultMuted=true;video.muted=true;video.playsInline=true/);
+ assert.match(js,/playPrompt\?.addEventListener\('click'/);
+ assert.match(build,/horizon-poster.jpg/);
+ assert.match(build,/autoplay muted loop playsinline/);
 });

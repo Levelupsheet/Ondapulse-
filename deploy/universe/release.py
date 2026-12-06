@@ -117,6 +117,8 @@ def build(app, out, work, config, local):
             if video_env.get('PORTAL_VIDEO_RIGHTS_VERIFIED') != 'true':
                 raise ValueError('Verified rights required to package video')
             files.append('horizon.mp4')
+        if (source/'horizon-poster.jpg').is_file():
+            files.append('horizon-poster.jpg')
         if (source/'universe-background.mp4').is_file():
             if video_env.get('PORTAL_UNIVERSE_VIDEO_RIGHTS_VERIFIED') != 'true':
                 raise ValueError('Verified rights required to package Universe video')

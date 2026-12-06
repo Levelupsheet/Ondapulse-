@@ -74,39 +74,64 @@ if(intro){
     intro.style.setProperty('--horizon-x',`${100*(x+.805*rw)/w}%`);
     intro.style.setProperty('--horizon-y',`${100*(y+.27*rh)/h}%`);
   }
-  let videoLoadTimer, firstFrameTimer;
+  let videoLoadTimer, firstFrameTimer, playPending=false;
   let entranceStarted=performance.now();
+  const playPrompt=document.querySelector('#horizon-play');
   function settleEntrance(){
     clearTimeout(videoLoadTimer);
     clearTimeout(firstFrameTimer);
     videoLoadTimer=firstFrameTimer=undefined;
     intro.classList.remove('horizon-loading');
   }
+  function canShowVideo(){return video&&!intro.hidden&&!document.hidden&&!reduced.matches&&!navigator.connection?.saveData;}
+  function showPrompt(){if(playPrompt)playPrompt.hidden=!canShowVideo()||(!video.paused&&video.classList.contains('has-frame'));}
+  function showFirstFrame(){
+    if(!canShowVideo()||video.readyState<2)return;
+    fitVideo();
+    const firstFrame=!video.classList.contains('has-frame');
+    video.classList.add('has-frame');
+    if(firstFrame)video.classList.add('pixel-reveal');
+    if(!video.paused)video.classList.add('playing');
+    settleEntrance();showPrompt();prepareUniverseVideo();
+  }
+  function decodedFrame(){
+    if(!canShowVideo()||video.readyState<2)return;
+    const remaining=intro.classList.contains('horizon-loading')
+      ? Math.max(0,motionDuration(1500,900)-(performance.now()-entranceStarted)):0;
+    if(firstFrameTimer!==undefined)return;
+    if(remaining>0)firstFrameTimer=setTimeout(()=>{firstFrameTimer=undefined;showFirstFrame();},remaining);
+    else showFirstFrame();
+  }
+  function fallback(){
+    if(!canShowVideo())return;
+    if(video.readyState>=2){decodedFrame();return;}
+    settleEntrance();
+    if(video.hasAttribute('poster'))video.classList.add('has-poster');
+    showPrompt();
+  }
   function startVideo(){
     if(intro.hidden||document.hidden)return;
-    if(!video||reduced.matches||navigator.connection?.saveData){settleEntrance();return;}
-    if(intro.classList.contains('horizon-loading')&&!videoLoadTimer)videoLoadTimer=setTimeout(settleEntrance,6500);
-    if(!video.getAttribute('src')){video.preload='auto';video.src=video.dataset.src;}
-    video.muted=true;
-    video.play().then(()=>{
-      if(intro.hidden||document.hidden||reduced.matches){video.pause();return;}
-      fitVideo();
-      prepareUniverseVideo();
-      const showFirstFrame=()=>{
-        if(intro.hidden||document.hidden||reduced.matches)return;
-        const firstPlay=!video.classList.contains('playing');
-        video.classList.add('playing');
-        if(firstPlay&&!reduced.matches)video.classList.add('pixel-reveal');
-        settleEntrance();
-      };
-      // Keep the branded desktop loader visible before starting the pixel reveal.
-      const remaining=intro.classList.contains('horizon-loading')
-        ? Math.max(0,motionDuration(1500,900)-(performance.now()-entranceStarted)):0;
-      clearTimeout(firstFrameTimer);
-      if(remaining>0)firstFrameTimer=setTimeout(showFirstFrame,remaining);
-      else showFirstFrame();
-    }).catch(()=>{video.classList.remove('playing');if(!document.hidden&&!intro.hidden){clearTimeout(firstFrameTimer);firstFrameTimer=setTimeout(settleEntrance,Math.max(0,motionDuration(1500,900)-(performance.now()-entranceStarted)));}});
+    if(!canShowVideo()){settleEntrance();if(playPrompt)playPrompt.hidden=true;return;}
+    if(intro.classList.contains('horizon-loading')&&!videoLoadTimer)videoLoadTimer=setTimeout(fallback,6500);
+    video.defaultMuted=true;video.muted=true;video.playsInline=true;
+    if(!video.getAttribute('src')){video.preload='auto';video.src=video.dataset.src;video.load();}
+    decodedFrame();
+    if(playPending)return;
+    playPending=true;
+    Promise.resolve(video.play()).then(()=>{
+      playPending=false;
+      if(!canShowVideo()){video.pause();return;}
+      decodedFrame();showPrompt();
+    }).catch(()=>{
+      playPending=false;
+      // Safari can refuse autoplay (e.g. Low Power Mode). A decoded still is
+      // useful even when paused; wait for media events or the bounded fallback.
+      if(canShowVideo()){decodedFrame();showPrompt();}
+    });
   }
+  playPrompt?.addEventListener('click',()=>{playPending=false;startVideo();});
+  window.addEventListener('pageshow',()=>{if(!intro.hidden)startVideo();});
+  window.addEventListener('focus',()=>{if(!intro.hidden)startVideo();});
   // Warm the second video after the entrance is playing, or as soon as the
   // visitor enters. Do not compete with the first video's initial load.
   function prepareUniverseVideo(){
@@ -135,7 +160,9 @@ if(intro){
   universeVideo?.addEventListener('loadeddata',showUniverseFrame);
   universeVideo?.addEventListener('error',()=>universeVideo.classList.remove('playing','has-frame'));
   video?.addEventListener('loadedmetadata',fitVideo);
-  video?.addEventListener('error',()=>{video.classList.remove('playing');settleEntrance();});
+  for(const event of ['loadeddata','canplay','playing','timeupdate'])video?.addEventListener(event,decodedFrame);
+  video?.addEventListener('pause',showPrompt);
+  video?.addEventListener('error',()=>{video.classList.remove('playing','has-frame');fallback();});
   try { remember.checked=localStorage.getItem('sheety-skip')==='yes'; } catch {}
   async function refreshSheetLogin(){
     const origin=main.dataset.sheetBroker;
@@ -205,8 +232,8 @@ if(intro){
   document.querySelector('#replay').addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'','#entrance');showEntrance();if(e.detail===0)intro.querySelector('.enter').focus({preventScroll:true});});
   remember.addEventListener('change',()=>{try{localStorage.setItem('sheety-skip',remember.checked?'yes':'no');}catch{}});
   window.addEventListener('hashchange',()=>{if(location.hash==='#entrance')showEntrance();else {const returning=location.hash==='#return';if(returning)history.replaceState(null,'','#universe');reveal();if(returning)returningToUniverse();}});
-  reduced.addEventListener('change',()=>{if(reduced.matches){settleEntrance();video?.pause();universeVideo?.pause();video?.classList.remove('playing');universeVideo?.classList.remove('playing','has-frame');if(intro.classList.contains('entering'))enter(true);}else {startVideo();startUniverseVideo();}});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){video?.pause();universeVideo?.pause();}else{startVideo();startUniverseVideo();}});
+  reduced.addEventListener('change',()=>{if(reduced.matches){settleEntrance();video?.pause();universeVideo?.pause();video?.classList.remove('playing','has-frame','pixel-reveal','has-poster');if(playPrompt)playPrompt.hidden=true;universeVideo?.classList.remove('playing','has-frame');if(intro.classList.contains('entering'))enter(true);}else {startVideo();startUniverseVideo();}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(videoLoadTimer);clearTimeout(firstFrameTimer);videoLoadTimer=firstFrameTimer=undefined;video?.pause();universeVideo?.pause();}else{startVideo();startUniverseVideo();}});
   const isReturning=location.hash==='#return' || (location.hash==='#universe' && performance.getEntriesByType('navigation')[0]?.type==='back_forward');
   if(isReturning){history.replaceState(null,'','#universe');reveal(false);returningToUniverse();}
   else if(location.hash==='#universe'||(remember.checked && location.hash!=='#entrance'))reveal(false);else showEntrance();

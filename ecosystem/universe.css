@@ -123,3 +123,9 @@ header .brand{display:inline-flex;align-items:center;gap:.45rem;min-width:0;flex
 @media(max-width:650px){.creator-hero{grid-template-columns:minmax(0,1fr) 80px;min-height:0;gap:.8rem;padding:1.25rem}.creator-hero-art{width:100%;align-self:start}.creator-hero h1{font-size:clamp(2.1rem,9vw,3rem)}.creator-header-label{display:none}.creator-video-grid{grid-template-columns:minmax(0,1fr)}.creator-video.vertical iframe{max-width:260px}.creator-section-head{align-items:center}.creator-game-tags{gap:.35rem}}
 
 #login-dialog #sheet-signout{display:grid;gap:.4rem;margin:1rem 0}#sheet-signout[hidden]{display:none!important}#login-dialog .sheet-signout-button{min-height:44px;border:1px solid #f6c5a5;background:transparent;color:#f6c5a5;border-radius:.8rem;cursor:pointer;font-weight:650}#sheet-signout small{font-size:.75rem;color:#c9bdb4}
+
+/* Safari may block invisible autoplay; allow decoding underneath the opaque loader. */
+.horizon-loading .cosmos video,.cosmos video:is(.has-frame,.has-poster){opacity:1}
+#horizon-play{position:absolute;top:16%;left:50%;transform:translateX(-50%);z-index:3;color:#f0c5a8;background:#09090bdc;border:1px solid #b57450;border-radius:2rem;padding:.65rem 1rem;min-height:44px;white-space:nowrap;cursor:pointer}
+.horizon-loading #horizon-play{visibility:hidden}
+@media(prefers-reduced-motion:reduce){#horizon-play{display:none!important}}

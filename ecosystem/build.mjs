@@ -1,4 +1,6 @@
-import {readFile,writeFile,copyFile} from 'node:fs/promises';
+import {readFile,writeFile,copyFile,rm} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {products,services,educationLauncher,productLauncher} from './registry.mjs';
 import {creatorPage} from './creator.mjs';
 const file = name => new URL(name,import.meta.url);
@@ -13,7 +15,13 @@ let video='';
 if (env.PORTAL_APPROVED_VIDEO) {
   if(env.PORTAL_VIDEO_RIGHTS_VERIFIED!=='true') throw Error('Video rights verification required');
   await copyFile(env.PORTAL_APPROVED_VIDEO,file('horizon.mp4'));
-  video='<video id="horizon-video" data-src="/horizon.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>';
+  // Derive a still from the same authorized video if ffmpeg is available.
+  const poster=fileURLToPath(file('horizon-poster.jpg'));
+  await rm(poster,{force:true});
+  const frame=spawnSync('ffmpeg',['-nostdin','-loglevel','error','-y','-i',fileURLToPath(file('horizon.mp4')),'-vf','scale=960:-2','-frames:v','1',poster],{timeout:10000});
+  const posterAttr=frame.status===0?' poster="/horizon-poster.jpg"':'';
+  if(!posterAttr)await rm(poster,{force:true});
+  video='<video id="horizon-video" data-src="/horizon.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto"'+posterAttr+' aria-hidden="true" tabindex="-1"></video>';
 }
 let universeVideo='';
 if (env.PORTAL_UNIVERSE_VIDEO) {
@@ -33,5 +41,5 @@ const arcClip=creatorConfig.videos.find(v=>v.id==='6FOUe6u3dUA');
 if(arcClip)Object.assign(arcClip,{type:'short',category:'Arc Raiders',featured:true});
 else creatorConfig.videos.unshift({type:'short',id:'6FOUe6u3dUA',title:'Arc Raiders · SheeT Gaming',category:'Arc Raiders',featured:true});
 const template=await readFile(file('template.html'),'utf8');
-await writeFile(file('index.html'),template.replace('<!--login-options-->',signInLinks).replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->',video ? '' : '<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo).replace('<!--products-->',cards).replace('<!--services-->',services.map(([name,info])=>`<details${name==='$SheeT' ? ' id="sheet-token"' : ''}><summary>${name}</summary><p>${info}</p>${name==='$SheeT' ? '<div class="token-contract"><strong>Contract address (CA)</strong><span class="token-coming-soon">Coming soon</span></div>' : ''}</details>`).join('')));
+await writeFile(file('index.html'),template.replace('<!--login-options-->',signInLinks).replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->',video ? '' : '<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--horizon-play-->',video?'<button id="horizon-play" type="button" hidden>Play background video ▷</button>':'').replace('<!--universe-video-->',universeVideo).replace('<!--products-->',cards).replace('<!--services-->',services.map(([name,info])=>`<details${name==='$SheeT' ? ' id="sheet-token"' : ''}><summary>${name}</summary><p>${info}</p>${name==='$SheeT' ? '<div class="token-contract"><strong>Contract address (CA)</strong><span class="token-coming-soon">Coming soon</span></div>' : ''}</details>`).join('')));
 await writeFile(file('gaming.html'),creatorPage(creatorConfig));
