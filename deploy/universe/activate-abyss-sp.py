@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import stat
 import subprocess as sp
 import tempfile
 import uuid
@@ -37,10 +38,25 @@ def write(path, data, mode=0o600):
     if path.is_symlink():
         raise ValueError('Refusing symlink: ' + str(path))
     path.parent.mkdir(parents=True, exist_ok=True)
+    # Configuration archives are made by the managed deploy user. Match the
+    # existing private app env owner, not root; systemd reads EnvironmentFile
+    # as root and no group/world access is granted.
+    references = {'abyss-sp-ledger.env':'onda.env', 'cheat-sp-ledger.env':'cheat.env'}
+    owner = None
+    if path.parent == ROOT/'config' and path.name in references:
+        reference = path.parent/references[path.name]
+        info = reference.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+            raise ValueError('Managed application environment must be a private regular file')
+        if mode != 0o600:
+            raise ValueError('Ledger credentials must remain mode 0600')
+        owner = (info.st_uid, info.st_gid)
     fd, name = tempfile.mkstemp(dir=path.parent)
     try:
         with os.fdopen(fd, 'w') as out:
             out.write(data)
+        if owner is not None:
+            os.chown(name, *owner)
         os.chmod(name, mode)
         os.replace(name, path)
     finally:
