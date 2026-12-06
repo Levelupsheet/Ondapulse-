@@ -348,3 +348,9 @@ CREATE TABLE IF NOT EXISTS sheet_abyss_owned_ships (
   claimed_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(subject,ship_number,color)
 );
+
+-- Lifetime practice best is independent of the last-ten run retention.
+CREATE TABLE IF NOT EXISTS sheet_abyss_practice_bests (
+ subject text PRIMARY KEY REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+ best_score integer NOT NULL CHECK (best_score BETWEEN 0 AND 20000)
+);

@@ -5,7 +5,7 @@ const requestId='00000000-0000-4000-8000-000000000001';
 const otherRequest='00000000-0000-4000-8000-000000000002';
 // Deterministic database contract fixture, not a live PostgreSQL integration.
 function fixture(){
- const runs=[];let commits=0;const starts=new Map();const db={release(){},async query(sql,args=[]){
+ const runs=[];let commits=0;const starts=new Map(),bests=new Map();const db={release(){},async query(sql,args=[]){
   if(sql==='BEGIN'||sql==='ROLLBACK')return {rows:[]};
   if(sql==='COMMIT'){commits++;return {rows:[]};}
   if(sql.startsWith('SELECT subject FROM sheet_abyss_sessions'))return {rows:[{subject:args[1]}]};
@@ -17,7 +17,8 @@ function fixture(){
   if(sql.includes('last_seen_at=clock_timestamp()'))return {rows:[]};
   if(sql.includes('request_id=$2'))return {rows:runs.filter(r=>r.subject===args[0]&&r.request_id===args[1])};
   if(sql.includes('count(*)'))return {rows:[{count:runs.filter(r=>r.subject===args[0]).length}]};
-  if(sql.includes('MAX(reported_score)'))return {rows:[{best:Math.max(0,...runs.filter(r=>r.subject===args[0]&&r.status==='finished').map(r=>r.reported_score))}]};
+  if(sql.startsWith('INSERT INTO sheet_abyss_practice_bests')){bests.set(args[0],Math.max(bests.get(args[0])||0,args[1]));return {rows:[]};}
+  if(sql.includes('MAX(reported_score)'))return {rows:[{best:Math.max(bests.get(args[0])||0,...runs.filter(r=>r.subject===args[0]&&r.status==='finished').map(r=>r.reported_score))}]};
   if(sql.startsWith("UPDATE")&&sql.includes("status='abandoned'")){for(const r of runs.filter(r=>(sql.includes('WHERE id=$1')?r.id===args[0]&&r.subject===args[1]&&r.session_hash===args[2]:r.subject===args[0])&&r.status==='active'))r.status='abandoned';return {rows:[]};}
   if(sql.startsWith('INSERT')){runs.push({id:args[0],subject:args[1],request_id:args[2],session_hash:args[3],status:'active'});return {rows:[]};}
   if(sql.startsWith('SELECT *')&&sql.includes('session_hash=$3'))return {rows:runs.filter(r=>r.id===args[0]&&r.subject===args[1]&&r.session_hash===args[2])};
@@ -80,3 +81,5 @@ test('retention SQL uses both modes, protects active rows and server lease clean
  assert.match(calls[2].sql,/updated_at.*2 seconds/);
  assert.deepEqual(calls[1].args,['account']);assert.deepEqual(calls[2].args,['account']);
 });
+
+test('lifetime best survives last ten session pruning',async()=>{const f=fixture();const first=await practiceOperation(f.pool,'A','token',{action:'start',requestId});await practiceOperation(f.pool,'A','token',{action:'finish',runId:first.data.runId,score:214,level:3,outcome:'death'});for(let i=10;i<22;i++){const r=await practiceOperation(f.pool,'A','token',{action:'start',requestId:'00000000-0000-4000-8000-'+String(i).padStart(12,'0')});assert.equal(r.data.practiceBest,214);}assert.equal(f.runs.length,10);});

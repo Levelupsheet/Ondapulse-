@@ -12,9 +12,13 @@ export function parsePracticeAction(input){
  return null;
 }
 const view=row=>({runId:row.id,status:row.status,reportedScore:row.reported_score,verified:false,rewardPoints:0});
-async function best(db,subject){
- const {rows}=await db.query("SELECT COALESCE(MAX(reported_score),0)::integer AS best FROM sheet_abyss_practice_runs WHERE subject=$1 AND status='finished'",[subject]);
+export async function best(db,subject){
+ const {rows}=await db.query("SELECT GREATEST(COALESCE(MAX(reported_score),0),COALESCE((SELECT best_score FROM sheet_abyss_practice_bests WHERE subject=$1),0))::integer AS best FROM sheet_abyss_practice_runs WHERE subject=$1 AND status='finished'",[subject]);
  return rows[0].best;
+}
+async function preserveBest(db,subject){
+ const score=await best(db,subject);
+ await db.query('INSERT INTO sheet_abyss_practice_bests(subject,best_score) VALUES($1,$2) ON CONFLICT(subject) DO UPDATE SET best_score=GREATEST(sheet_abyss_practice_bests.best_score,EXCLUDED.best_score)',[subject,score]);
 }
 export async function practiceOperation(pool,subject,sessionHash,input){
  const action=parsePracticeAction(input);if(!action)return result(400,{error:'Invalid practice action'});
@@ -39,6 +43,7 @@ export async function practiceOperation(pool,subject,sessionHash,input){
    await abandonActive(db,subject);
    const id=randomUUID();
    await db.query('INSERT INTO sheet_abyss_practice_runs(id,subject,request_id,session_hash,last_seen_at) VALUES($1,$2,$3,$4,clock_timestamp())',[id,subject,action.requestId,sessionHash]);
+   await preserveBest(db,subject);
    await trimHistory(db,subject);
    return await finish(200,{runId:id,status:'active',verified:false,rewardPoints:0,practiceBest:await best(db,subject)});
   }
@@ -57,6 +62,7 @@ export async function practiceOperation(pool,subject,sessionHash,input){
   if(row.status!=='active')return await finish(409,{error:'Run no longer active'});
   const saved=(await db.query("UPDATE sheet_abyss_practice_runs SET status='finished',finished_at=now(),reported_score=$4,reported_level=$5,reported_outcome=$6 WHERE id=$1 AND subject=$2 AND session_hash=$3 AND status='active' AND started_at>=now()-interval '45 minutes' RETURNING *",[action.runId,subject,sessionHash,action.score,action.level,action.outcome])).rows[0];
   if(!saved)return await finish(409,{error:'Run expired'});
+  await preserveBest(db,subject);
   return await finish(200,{...view(saved),practiceBest:await best(db,subject)});
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
 }
