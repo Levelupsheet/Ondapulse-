@@ -45,6 +45,25 @@ test('continuous replay interpolates without changing historical endpoints or hi
  assert.equal(interpolatedFrame(frames,frames.length-1).sampled,true);
  const page=await read('src/app/coming-soon/page.html');
  assert.equal((page.match(/class="feature-demo"/g)||[]).length,6);
- assert.match(page,/illustrative data, not live features/);
+ assert.match(page,/remain interface previews/);
  assert.match(page,/interpolated for illustration/);
+});
+test('market and research presentation uses dated references and critical alert styling',async()=>{
+ const page=await read('src/app/coming-soon/page.html');
+ assert.doesNotMatch(page,/<i>0[1-6] \/ /);
+ for(const symbol of ['BTC','ETH','VELVET','ALGO'])assert.ok(page.includes('data-market-price="'+symbol+'"'));
+ assert.match(page,/Risk checklist methodology/);
+ assert.match(page,/critical-pulse/);
+ assert.match(page,/universe-copyright a\{/);
+});
+test('server ship roll uses weighted randomness and rejects arbitrary ship claims',async()=>{
+ const {rollAbyssShip,ABYSS_REROLL_PRICE}=await import('../server/sheet-id.js');
+ assert.equal(ABYSS_REROLL_PRICE,500);
+ assert.deepEqual(rollAbyssShip((min,max)=>min),{shipNum:1,color:'red'});
+ assert.deepEqual(rollAbyssShip((min,max)=>max-1),{shipNum:3,color:'purple'});
+ const source=await read('server/sheet-id.js');
+ assert.match(source,/FOR UPDATE/);
+ assert.match(source,/sheet_abyss_pending_rolls/);
+ assert.match(source,/\['roll','confirm'\]/);
+ assert.match(source,/rerollsEnabled:false,rewardsEnabled:false/);
 });

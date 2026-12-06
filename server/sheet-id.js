@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 const token = () => randomBytes(32).toString('base64url');
 const hash = value => createHash('sha256').update(value).digest('base64url');
 const validToken = value => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
@@ -22,6 +22,30 @@ export function sheetPortalOrigin(origin) {
   if(origin==='https://onda.sheethole.net')return 'https://www.sheethole.net';
   if(origin==='https://onda-staging.sheethole.net')return 'https://www-staging.sheethole.net';
   return null;
+}
+export const ABYSS_REROLL_PRICE=500;
+export function rollAbyssShip(draw=randomInt){
+ const weighted=['red','red','red','red','red','red','red','red','red','red','green','green','green','green','green','green','blue','blue','blue','orange','purple'];
+ return {shipNum:draw(1,4),color:weighted[draw(0,weighted.length)]};
+}
+const shipFromRow=r=>r?{shipNum:r.ship_number,color:r.color}:null;
+export async function abyssShipOperation(pool,subject,action){
+ const db=await pool.connect();
+ try{
+  await db.query('BEGIN');
+  await db.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1 FOR UPDATE',[subject]);
+  const confirmed=shipFromRow((await db.query('SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0]);
+  let pending=shipFromRow((await db.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0]);
+  if(confirmed){await db.query('COMMIT');return {status:409,data:{error:'Ship already confirmed. Additional spins cost 500 SP and are currently unavailable.',ship:confirmed}};}
+  if(action==='roll'){
+   if(!pending){pending=rollAbyssShip();await db.query('INSERT INTO sheet_abyss_pending_rolls(subject,ship_number,color) VALUES($1,$2,$3)',[subject,pending.shipNum,pending.color]);}
+   await db.query('COMMIT');return {status:200,data:{pendingShip:pending}};
+  }
+  if(!pending){await db.query('COMMIT');return {status:409,data:{error:'Roll a ship first.'}};}
+  await db.query('INSERT INTO sheet_abyss_profiles(subject,ship_number,color) VALUES($1,$2,$3)',[subject,pending.shipNum,pending.color]);
+  await db.query('DELETE FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject]);
+  await db.query('COMMIT');return {status:200,data:{ship:pending}};
+ }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
 }
 export function validShip(value) {
   return value && Object.keys(value).length===2 && Number.isInteger(value.shipNum) && value.shipNum>=1 && value.shipNum<=3 && colors.has(value.color);
@@ -94,13 +118,14 @@ export function sheetIdentity(pool,google,env) {
       if(!rows[0])return reply(res,401,{error:'Session expired'});
       const subject=rows[0].subject;
       if(method==='POST'){
-        const ship=await body(req);
-        if(!validShip(ship))return reply(res,400,{error:'Invalid cosmetic ship'});
-        await pool.query('INSERT INTO sheet_abyss_profiles(subject,ship_number,color) VALUES($1,$2,$3) ON CONFLICT(subject) DO UPDATE SET ship_number=EXCLUDED.ship_number,color=EXCLUDED.color,updated_at=now()',[subject,ship.shipNum,ship.color]);
-        return reply(res,200,{ship});
+        const input=await body(req);
+        if(!input||Object.keys(input).length!==1||!['roll','confirm'].includes(input.action))return reply(res,400,{error:'Roll or confirm a server-selected ship.'});
+        const result=await abyssShipOperation(pool,subject,input.action);
+        return reply(res,result.status,result.data);
       }
       const ship=(await pool.query('SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
-      return reply(res,200,{signedIn:true,ship:ship?{shipNum:ship.ship_number,color:ship.color}:null});
+      const pending=(await pool.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0];
+      return reply(res,200,{signedIn:true,ship:shipFromRow(ship),pendingShip:shipFromRow(pending),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:false,rewardsEnabled:false});
     }
     return reply(res,404,{error:'Unavailable'});
   };

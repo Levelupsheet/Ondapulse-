@@ -74,6 +74,16 @@ if(root){
  if(video&&!reduced.matches&&!navigator.connection?.saveData){video.src=video.dataset.src;video.play().catch(()=>{});}
  reduced.addEventListener('change',()=>{if(reduced.matches){video?.pause();video?.removeAttribute('src');video?.load();}});
  fetch('/api/market',{cache:'no-store',signal:AbortSignal.timeout(4000)}).then(r=>r.ok?r.json():null).then(data=>{
+  if(data?.mode==='snapshot'&&Array.isArray(data.assets)){
+   // Only replace the reference quotes with a matched, newer complete cache.
+   const referenceTime=Date.parse('2026-12-05T13:59:00Z'),stamp=data.cryptoAt||data.generatedAt,ms=Date.parse(stamp);
+   const watch=['BTC','ETH'].map(symbol=>data.assets.find(a=>a.id==='crypto:'+symbol&&a.market==='crypto'&&Number.isFinite(a.price)&&a.price>0&&Number.isFinite(a.change)));
+   if(ms>referenceTime&&ms<=Date.now()+60000&&watch.every(Boolean)){
+    watch.forEach(a=>{document.querySelector('[data-market-price="'+a.id.split(':')[1]+'"]').textContent=priceMoney.format(a.price);const change=document.querySelector('[data-market-change="'+a.id.split(':')[1]+'"]');change.textContent=(a.change>=0?'+':'')+a.change.toFixed(2)+'% / 24h';change.className=a.change>=0?'positive':'negative';});
+    document.querySelector('#market-reference').textContent='Cached market snapshot · '+stamp+' · not streaming';
+    document.querySelector('.market-real').closest('.feature-demo').querySelector('.demo-title span').textContent='Cached';
+   }
+  }
   const point=cachedPoint(data);if(!point)return;
   if(userControlled)return;stop();rows.push(point.row);frames=values(rows);slider.max=frames.length-1;render(frames.length-1);stop();
   root.querySelector('#replay-freshness').textContent='Latest cached market snapshot refresh: '+point.timestamp+' (not live)';

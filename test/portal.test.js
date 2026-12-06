@@ -107,7 +107,7 @@ test('desktop loader has a minimum dwell without delaying mobile, skip or reduce
   const js=await readFile(new URL('../ecosystem/experience.js',import.meta.url),'utf8');
   assert.match(js,/min-width: 861px.*pointer: fine/);
   assert.match(js,/function motionDuration\(desktopMs,mobileMs\)\{return reduced.matches\?0:desktopMotion.matches\?desktopMs:mobileMs/);
-  assert.match(js,/motionDuration\(1500,0\)-\(performance.now\(\)-entranceStarted\)/);
+  assert.match(js,/motionDuration\(1500,900\)-\(performance.now\(\)-entranceStarted\)/);
   assert.match(js,/setTimeout\(showFirstFrame,remaining\)/);
   assert.match(js,/setTimeout\(settleEntrance,6500\)/);
   assert.match(js,/clearTimeout\(firstFrameTimer\)/);

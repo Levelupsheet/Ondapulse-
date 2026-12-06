@@ -83,7 +83,8 @@ if(intro){
     intro.classList.remove('horizon-loading');
   }
   function startVideo(){
-    if(!video||intro.hidden||document.hidden||reduced.matches||navigator.connection?.saveData){settleEntrance();return;}
+    if(intro.hidden||document.hidden)return;
+    if(!video||reduced.matches||navigator.connection?.saveData){settleEntrance();return;}
     if(intro.classList.contains('horizon-loading')&&!videoLoadTimer)videoLoadTimer=setTimeout(settleEntrance,6500);
     if(!video.getAttribute('src')){video.preload='auto';video.src=video.dataset.src;}
     video.muted=true;
@@ -100,11 +101,11 @@ if(intro){
       };
       // Keep the branded desktop loader visible before starting the pixel reveal.
       const remaining=intro.classList.contains('horizon-loading')
-        ? Math.max(0,motionDuration(1500,0)-(performance.now()-entranceStarted)):0;
+        ? Math.max(0,motionDuration(1500,900)-(performance.now()-entranceStarted)):0;
       clearTimeout(firstFrameTimer);
       if(remaining>0)firstFrameTimer=setTimeout(showFirstFrame,remaining);
       else showFirstFrame();
-    }).catch(()=>{video.classList.remove('playing');settleEntrance();});
+    }).catch(()=>{video.classList.remove('playing');if(!document.hidden&&!intro.hidden){clearTimeout(firstFrameTimer);firstFrameTimer=setTimeout(settleEntrance,Math.max(0,motionDuration(1500,900)-(performance.now()-entranceStarted)));}});
   }
   // Warm the second video after the entrance is playing, or as soon as the
   // visitor enters. Do not compete with the first video's initial load.
@@ -184,7 +185,7 @@ if(intro){
     document.body.classList.remove('inside');
     intro.classList.remove('entering');
     intro.hidden=false;
-    if(intro.classList.contains('horizon-loading'))entranceStarted=performance.now();
+    if(video&&!reduced.matches&&!navigator.connection?.saveData){intro.classList.add('horizon-loading');entranceStarted=performance.now();}
     main.hidden=true;
     universeVideo?.pause();
     startVideo();

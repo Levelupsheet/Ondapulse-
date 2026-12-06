@@ -283,3 +283,10 @@ CREATE TABLE IF NOT EXISTS sheet_abyss_profiles (
   color text NOT NULL CHECK (color IN ('red','green','blue','orange','purple')),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS sheet_abyss_pending_rolls (
+  subject text PRIMARY KEY REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+  ship_number integer NOT NULL CHECK (ship_number BETWEEN 1 AND 3),
+  color text NOT NULL CHECK (color IN ('red','green','blue','orange','purple')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
