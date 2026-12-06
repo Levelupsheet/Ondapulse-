@@ -98,3 +98,7 @@ test('rarity increases armor and ammunition; restore powerups respect loadout',(
  epic.player.hp=25;epic.powerups[1]={kind:'time',active:true,x:epic.player.x,y:epic.player.y,width:32,height:32,spawn:0};tick(epic);assert.equal(epic.player.hp,26);
  assert.throws(()=>createSimulation(42,'invalid'));
 });
+test('level four gravity only burns in the outer eighteen percent after three seconds',()=>{
+ const safe=createSimulation(45);safe.stage=4;safe.score=300;safe.player.x=WIDTH*.65-40;safe.player.burnSince=0;safe.tick=180;const hp=safe.player.hp;tick(safe);assert.equal(safe.player.hp,hp);assert.equal(safe.player.burnSince,null);
+ const edge=createSimulation(46);edge.stage=4;edge.score=300;edge.player.x=WIDTH-80;edge.player.burnSince=0;edge.tick=2*TICK_HZ;const armor=edge.player.hp;tick(edge);assert.equal(edge.player.hp,armor);edge.tick=3*TICK_HZ;tick(edge);assert.equal(edge.player.hp,armor-1);
+});

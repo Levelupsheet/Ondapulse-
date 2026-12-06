@@ -1,7 +1,7 @@
 import {shipLoadout} from './abyss-loadout.js';
 // Server-only deterministic version of the original six-stage Abyss campaign.
 // The client must never receive RNG state or supply score, health, collisions or tick count.
-export const RULES_VERSION='abyss-fixed-step-v2';
+export const RULES_VERSION='abyss-fixed-step-v3';
 export const TICK_HZ=60;
 export const WIDTH=720,HEIGHT=1000;
 export const MAX_TICKS=45*60*TICK_HZ;
@@ -66,9 +66,9 @@ function gravity(s){
   if(dist>0){const pull=Math.min((s.stage===6?.00045:.00025)*dist,.5);p.vx=clamp((p.vx+dx/dist*pull)*.9,-3,3);p.vy=clamp((p.vy+dy/dist*pull)*.9,-3,3);}
   p.x+=p.vx;p.y+=p.vy;burning=dist<(s.stage===6?160:140);
  }else if(s.stage===4){
-  p.vx=Math.min((p.vx+Math.min(.06*Math.abs(WIDTH-(p.x+p.width/2)),1.5)*.02)*.99,7);
+  p.vx=Math.min((p.vx+Math.min(.035*Math.abs(WIDTH-(p.x+p.width/2)),1)*.012)*.96,1.2);
   p.x+=p.vx;if(p.x>WIDTH-p.width)p.vx=0;
-  burning=p.x+p.width>WIDTH/2;rate=2*TICK_HZ;
+  burning=p.x+p.width/2>=WIDTH*.82;rate=3*TICK_HZ;
  }else{p.vx=p.vy=0;}
  if(burning){if(p.burnSince===null)p.burnSince=s.tick;if(s.tick-p.burnSince>=rate){damage(s);p.burnSince=s.tick;}}else p.burnSince=null;
  p.x=clamp(p.x,0,WIDTH-p.width);p.y=clamp(p.y,0,HEIGHT-p.height-28);
