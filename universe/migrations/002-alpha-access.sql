@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS universe.prices (
   active boolean NOT NULL DEFAULT false
 );
 INSERT INTO universe.prices(feature,points) VALUES
- ('alpha_discovery',30),('deep_space',200),('timed_exam',20),('ai_interview',100),('new_account_trial',50)
+ ('alpha_discovery',30),('deep_space',200),('timed_exam',3000),('ai_interview',100),('new_account_trial',50)
 ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS universe.points_bundles (
   points integer PRIMARY KEY CHECK(points > 0),
@@ -61,3 +61,4 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION universe.unlock_alpha(uuid,uuid) FROM PUBLIC;
 COMMIT;
+

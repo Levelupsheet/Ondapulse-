@@ -1,11 +1,11 @@
 // Only verified Google subjects reach this service; no user IDs, prices or balances are accepted from clients.
-import {respinOperation} from './abyss-respin.js';
+import {respinOperation,validReplacement,SHIP_LIMIT} from './abyss-respin.js';
 import {rewardBalance} from './abyss-rewards.js';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function rewardRequest(input){
  if(!input||Array.isArray(input)||typeof input!=='object'||!['respin','cheat','alpha','ticket','free_ticket'].includes(input.action)||typeof input.requestId!=='string'||!uuid.test(input.requestId)||typeof input.selection!=='string'||input.selection.length>200)return null;
  const ticket=['ticket','free_ticket'].includes(input.action);
- if(Object.keys(input).length!==(ticket?4:3)||(ticket&&input.acceptedRules!==true))return null;
+ if(Object.keys(input).length!==(ticket?4:input.action==='respin'&&input.removeShip?4:3)||(input.removeShip!==undefined&&(input.action!=='respin'||!validReplacement(input.removeShip)))||(ticket&&input.acceptedRules!==true))return null;
  if(['respin','alpha'].includes(input.action)&&input.selection!=='')return null;
  return input;
 }
@@ -25,14 +25,14 @@ export async function rewardCatalog(pool,ledger,subject,env,respin,request=fetch
  const status=await ledgerAction(ledger,subject);
  const banks=await publishedBanks(env,request).catch(()=>[]);
  const {rows}=await pool.query('SELECT ship_number,color FROM sheet_abyss_owned_ships WHERE subject=$1 UNION SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject]);
- return {...status,banks,respinEnabled:respin&&rows.length>0&&rows.length<15,ownedShipCount:rows.length,alphaEnabled:status.alphaEnabled&&await alphaReady(pool,env),campaign:env.UNIVERSE_SWEEPSTAKES_ENABLED==='1'?status.campaign:null};
+ return {...status,banks,respinEnabled:respin&&rows.length>0&&rows.length<=SHIP_LIMIT,ownedShipCount:rows.length,ownedShips:rows.map(s=>({shipNum:s.ship_number,color:s.color})),shipLimit:SHIP_LIMIT,alphaEnabled:status.alphaEnabled&&await alphaReady(pool,env),campaign:env.UNIVERSE_SWEEPSTAKES_ENABLED==='1'?status.campaign:null};
 }
 export async function redeemReward(pool,ledger,subject,env,respin,raw,request=fetch){
  const input=rewardRequest(raw);if(!input)return {status:400,data:{error:'Invalid reward request'}};
  const {action,selection,requestId}=input;
  if(action==='respin'){
   if(!respin)return {status:503,data:{error:'Respins unavailable'}};
-  const result=await respinOperation(pool,ledger,subject,requestId);
+  const result=await respinOperation(pool,ledger,subject,requestId,input.removeShip);
   if(result.status!==200)return result;
   return {status:200,data:{ok:true,ship:result.data.ship,balance:await rewardBalance(ledger,subject)}};
  }
@@ -52,3 +52,4 @@ export async function unlockedResearch(pool,ledger,subject){
  const {rows}=await pool.query('SELECT asset_id,generated_at,brief FROM research_briefs ORDER BY generated_at DESC LIMIT 10');
  return {expiresAt:status.alphaExpiresAt,briefs:rows};
 }
+

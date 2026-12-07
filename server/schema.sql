@@ -375,3 +375,7 @@ CREATE TABLE IF NOT EXISTS sheet_abyss_respin_orders (
  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS sheet_abyss_one_pending_respin ON sheet_abyss_respin_orders(subject) WHERE status='pending';
+
+
+ALTER TABLE sheet_abyss_respin_orders ADD COLUMN IF NOT EXISTS remove_ship_number integer;
+ALTER TABLE sheet_abyss_respin_orders ADD COLUMN IF NOT EXISTS remove_color text;

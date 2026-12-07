@@ -181,8 +181,8 @@ export function sheetIdentity(pool,google,env,ledger=null) {
         const input=await body(req);
         if(input?.action==='respin'){
           if(!respin)return reply(res,503,{error:'Respins are not available yet'});
-          if(Object.keys(input).length!==2||typeof input.requestId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.requestId))return reply(res,400,{error:'Invalid request'});
-          const result=await respinOperation(pool,ledger,subject,input.requestId);
+          if((![2,3].includes(Object.keys(input).length)||(Object.keys(input).length===3&&!validShip(input.removeShip)))||typeof input.requestId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.requestId))return reply(res,400,{error:'Invalid request'});
+          const result=await respinOperation(pool,ledger,subject,input.requestId,input.removeShip);
           return reply(res,result.status,result.data);
         }
         if(!input||!((Object.keys(input).length===1&&['roll','confirm'].includes(input.action))||(Object.keys(input).length===2&&input.action==='select'&&validShip(input.ship))))return reply(res,400,{error:'Roll or confirm a server-selected ship.'});
@@ -198,4 +198,5 @@ export function sheetIdentity(pool,google,env,ledger=null) {
     return reply(res,404,{error:'Unavailable'});
   };
 }
+
 

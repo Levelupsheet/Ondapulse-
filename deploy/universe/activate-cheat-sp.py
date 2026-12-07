@@ -70,17 +70,17 @@ GRANT EXECUTE ON FUNCTION universe.cheat_full_test_access(text,text,boolean) TO 
 BEGIN;
 SET LOCAL ROLE {owner};
 UPDATE universe.prices SET active=true WHERE feature='timed_exam';
-SELECT universe.post_points(universe.resolve_google('{subject}','cheat'),'earned',100,'abyss','fixture','{event}');
+SELECT universe.post_points(universe.resolve_google('{subject}','cheat'),'earned',5000,'abyss','fixture','{event}');
 SET LOCAL ROLE {ROLE};
 DO $test$
 DECLARE a jsonb; b jsonb; c jsonb; expected integer;
 BEGIN
  a:=universe.cheat_full_test_access('{subject}','fixture-bank',false);
  expected:=(a->>'cost')::integer;
- IF (a->>'balance')::integer<>100 OR expected<=0 OR expected>100 THEN RAISE EXCEPTION 'Invalid price or balance'; END IF;
+ IF (a->>'balance')::integer<>5000 OR expected<=0 OR expected>5000 THEN RAISE EXCEPTION 'Invalid price or balance'; END IF;
  b:=universe.cheat_full_test_access('{subject}','fixture-bank',true);
  c:=universe.cheat_full_test_access('{subject}','fixture-bank',true);
- IF NOT (b->>'unlocked')::boolean OR b<>c OR (b->>'balance')::integer<>100-expected THEN RAISE EXCEPTION 'Duplicate or incorrect debit'; END IF;
+ IF NOT (b->>'unlocked')::boolean OR b<>c OR (b->>'balance')::integer<>5000-expected THEN RAISE EXCEPTION 'Duplicate or incorrect debit'; END IF;
  IF (universe.cheat_full_test_access('{other}','fixture-bank',true)->>'unlocked')::boolean THEN RAISE EXCEPTION 'Insufficient points accepted'; END IF;
 END $test$;
 ROLLBACK;
@@ -106,3 +106,4 @@ ROLLBACK;
         print('CheaTSheeT full-test SP unlocks enabled. Free practice remains free.')
 
 if __name__=='__main__':main()
+

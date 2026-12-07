@@ -54,6 +54,7 @@ export function googleAuth(env, pool) {
     },
     async handle(req, res, url) {
       if (req.method === 'GET' && url.pathname === '/api/auth/google') {
+        const returnPreview=url.searchParams.get('return')==='preview';
         const returnUniverse=url.searchParams.get('return')==='universe'&&Boolean(sheetPortalOrigin(origin));
         if(returnUniverse){
           const active=await this.session(req);
@@ -64,7 +65,7 @@ export function googleAuth(env, pool) {
         const verifier = random();
         const location = client.generateAuthUrl({ scope: ['openid', 'email', 'profile'], state, nonce, code_challenge: hash(verifier), code_challenge_method: 'S256', prompt: 'select_account' });
         const handoff = sheetFlow(url.searchParams);
-        redirect(res, location, [seal(flowCookie, { state, nonce, verifier, handoff, returnUniverse }, 600)]);
+        redirect(res, location, [seal(flowCookie, { state, nonce, verifier, handoff, returnUniverse, returnPreview }, 600)]);
       } else if (req.method === 'GET' && url.pathname === callback) {
         const flow = read(req, flowCookie);
         const expired = cookie(flowCookie, '', 0);
@@ -85,13 +86,14 @@ export function googleAuth(env, pool) {
           await pool.query('INSERT INTO account_sessions (token_hash, subject, expires_at, verified_admin_email, universe_account_id) VALUES ($1, $2, $3, $4, $5)',
             [hash(token), 'google:' + claims.sub, new Date(Date.now() + age * 1000), adminEmail, accountId]);
           if (oldToken) await pool.query('DELETE FROM account_sessions WHERE token_hash = $1', [hash(oldToken)]);
-          redirect(res, flow.handoff ? sheetAuthorizePath(flow.handoff) : flow.returnUniverse ? sheetPortalOrigin(origin)+'/#universe' : '/dashboard', [expired, cookie(sessionCookie, token, age)]);
-        } catch { redirect(res, '/account.html?signin=failed', [expired]); }
+          redirect(res, flow.handoff ? sheetAuthorizePath(flow.handoff) : flow.returnUniverse ? sheetPortalOrigin(origin)+'/#universe' : flow.returnPreview ? '/?account=1' : '/dashboard', [expired, cookie(sessionCookie, token, age)]);
+        } catch { redirect(res, flow?.returnPreview ? '/?account=1&signin=failed' : '/account.html?signin=failed', [expired]); }
       } else if (req.method === 'POST' && url.pathname === '/api/auth/logout' && (req.headers.origin === origin || (url.searchParams.get('return')==='universe' && isPortalLogoutOrigin(req.headers.origin,origin)))) {
         const token = readCookie(req, sessionCookie);
         if (token) await pool.query('DELETE FROM account_sessions WHERE token_hash = $1', [hash(token)]);
-        redirect(res, url.searchParams.get('return')==='universe' && sheetPortalOrigin(origin) ? sheetPortalOrigin(origin)+'/#universe' : '/account.html', [cookie(sessionCookie, '', 0), cookie(flowCookie, '', 0)]);
+        redirect(res, url.searchParams.get('return')==='universe' && sheetPortalOrigin(origin) ? sheetPortalOrigin(origin)+'/#universe' : url.searchParams.get('return')==='preview' ? '/?account=1' : '/account.html', [cookie(sessionCookie, '', 0), cookie(flowCookie, '', 0)]);
       } else { res.writeHead(403, { 'Cache-Control': 'no-store' }); res.end(); }
     }
   };
 }
+

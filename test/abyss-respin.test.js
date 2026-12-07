@@ -12,7 +12,8 @@ test('durable respin survives a lost ledger acknowledgement and never buys twice
   if(sql.startsWith('SELECT ship_number'))return {rows:ships};
   if(sql.includes("status='pending'")&&sql.startsWith('SELECT'))return {rows:orders.filter(o=>o.subject===a[0]&&o.status==='pending')};
   if(sql.startsWith('SELECT *'))return {rows:orders.filter(o=>o.subject===a[0]&&o.request_id===a[1])};
-  if(sql.startsWith('INSERT INTO sheet_abyss_respin_orders')){const o={request_id:a[0],subject:a[1],ship_number:a[2],color:a[3],status:'pending'};orders.push(o);return {rows:[o]};}
+  if(sql.startsWith('INSERT INTO sheet_abyss_respin_orders')){const o={request_id:a[0],subject:a[1],ship_number:a[2],color:a[3],remove_ship_number:a[4],remove_color:a[5],status:'pending'};orders.push(o);return {rows:[o]};}
+  if(sql.startsWith('DELETE FROM sheet_abyss_owned_ships')){const i=ships.findIndex(s=>s.ship_number===a[1]&&s.color===a[2]);if(i>=0)ships.splice(i,1);return {rows:[]};}
   if(sql.startsWith('INSERT INTO sheet_abyss_owned_ships')){if(!ships.some(s=>s.ship_number===a[1]&&s.color===a[2]))ships.push({ship_number:a[1],color:a[2]});return {rows:[]};}
   if(sql.startsWith('UPDATE sheet_abyss_profiles')){active={ship_number:a[1],color:a[2]};return {rows:[]};}
   if(sql.startsWith('UPDATE sheet_abyss_respin_orders')){orders.find(o=>o.request_id===a[0]).status=sql.includes("'complete'")?'complete':'insufficient';return {rows:[]};}
@@ -26,4 +27,5 @@ test('durable respin survives a lost ledger acknowledgement and never buys twice
  assert.equal(retry.status,200);assert.equal(retry.data.pointsBalance,196);assert.equal(ships.length,2);assert.notDeepEqual(active,ships[0]);
  assert.equal((await respinOperation(pool,ledger,'google:123','r1')).status,200);assert.equal(balance,196);
  assert.equal((await respinOperation(pool,ledger,'google:123','r2')).status,402);assert.equal(ships.length,2);assert.equal(balance,196);
+ balance=1500;assert.equal((await respinOperation(pool,ledger,'google:123','r3')).status,200);assert.equal(ships.length,3);const remove={shipNum:ships[0].ship_number,color:ships[0].color};assert.equal((await respinOperation(pool,ledger,'google:123','r4')).status,409);assert.equal(balance,1000);assert.equal((await respinOperation(pool,ledger,'google:123','r4',remove)).status,200);assert.equal(ships.length,3);assert.equal(balance,500);assert.ok(!ships.some(s=>s.ship_number===remove.shipNum&&s.color===remove.color));
 });

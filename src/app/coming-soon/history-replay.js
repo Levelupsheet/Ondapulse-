@@ -83,3 +83,12 @@ if(root){
  }).catch(()=>{}).finally(()=>{started=true;autoPlay();});
 }
 
+
+
+const accountModal=document.getElementById('onda-account-modal');
+async function openAccount(){
+ if(!accountModal.open)accountModal.showModal();
+ const status=document.getElementById('onda-session'),signin=document.getElementById('onda-signin'),signout=document.getElementById('onda-signout');
+ try{const r=await fetch('/api/auth/session',{cache:'no-store'});if(!r.ok)throw Error();const a=await r.json();status.textContent=a.signedIn?'Signed in to OndaSheeT.':'Sign in to your shared account.';signin.hidden=a.signedIn||!a.googleEnabled;signout.hidden=!a.signedIn;}catch{status.textContent='Account status unavailable. Please retry.';}
+}
+if(accountModal){document.getElementById('onda-account-open').addEventListener('click',openAccount);if(new URLSearchParams(location.search).has('account'))openAccount();}

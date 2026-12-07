@@ -6,13 +6,13 @@
   },
   "cheat": {
     "repository": "Levelupsheet/LevelUp",
-    "revision": "2a7139e577856064c889b7e8676e7f82d3aa6ebb",
-    "tree": "9f76c2f373efef2746805ece8add504730bf24bb"
+    "revision": "eea94e0678e5596fc008195591f98138144512a0",
+    "tree": "94a17b20713c691eefedb0463c00b3da982a6e51"
   },
   "abyss": {
     "repository": "Levelupsheet/SheeT",
-    "revision": "8642f5357f05a0571e003e2bbf2c2f4641109932",
-    "tree": "bf0dc9eb22bedb4a4ecc770fa847ad6dc12d2428",
+    "revision": "01f61926b8a10b9a04bda6672bc659a42ea6f5e1",
+    "tree": "029a7f21a6ed636684dcef486999125a4dd56cb0",
     "media_policy": "owner-authorized-game-media-v1"
   }
 }

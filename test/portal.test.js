@@ -29,7 +29,7 @@ test('production portal generates visible login modal and direct dashboard launc
     assert.match(html,/<details class="faq-expand">/);
     assert.match(html,/id="rewards-dialog"/);
     assert.match(html,/Browse SP rewards/);
-    assert.match(html,/500 SP/);assert.match(html,/20 SP/);
+    assert.match(rewards,/500 SP/);assert.match(rewards,/3,000 SP/);assert.doesNotMatch(rewards,/Open hangar|Open CheaTSheeT/);
     assert.match(html,/href="\/whitepaper.html"/);
     assert.match(paper,/Whitepaper · SheeTy Universe/);
     assert.match(paper,/https:\/\/www\.sheethole\.net\/#return/);

@@ -13,7 +13,7 @@ DECLARE target uuid; cost integer; available bigint; remaining integer; category
 BEGIN
  IF subject IS NULL OR length(subject) NOT BETWEEN 1 AND 255 OR bank IS NULL OR length(bank) NOT BETWEEN 1 AND 200 OR unlock IS NULL THEN RAISE EXCEPTION 'Invalid request'; END IF;
  SELECT points,active INTO cost,enabled FROM universe.prices WHERE feature='timed_exam';
- cost:=coalesce(cost,20); enabled:=coalesce(enabled,false);
+ cost:=coalesce(cost,3000); enabled:=coalesce(enabled,false);
  SELECT id INTO target FROM universe.accounts WHERE google_subject=subject;
  IF unlock AND enabled THEN
   target:=universe.resolve_google(subject,'cheat');
@@ -40,3 +40,4 @@ END $$;
 REVOKE ALL ON FUNCTION universe.cheat_full_test_access(text,text,boolean) FROM PUBLIC;
 REVOKE ALL ON TABLE universe.cheat_bank_unlocks FROM PUBLIC;
 COMMIT;
+

@@ -24,3 +24,4 @@ def allowed_abyss_media(folder, name):
         return True
     return (PurePosixPath(name).suffix.lower() in ABYSS_MEDIA_SUFFIXES[folder]
             or (folder == 'Levels' and name in ABYSS_STAGE_VIDEOS))
+
