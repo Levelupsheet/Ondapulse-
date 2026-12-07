@@ -33,7 +33,7 @@ test('production portal generates visible login modal and direct dashboard launc
     assert.match(html,/href="\/whitepaper.html"/);
     assert.match(paper,/Whitepaper · SheeTy Universe/);
     assert.match(paper,/https:\/\/www\.sheethole\.net\/#return/);
-    assert.match(paper,/Not launched · contract address coming soon/);
+    assert.match(paper,/Launched on Base · payments disabled/);
     assert.match(paper,/not cash-redeemable balances|cash-redeemable balances/);
     assert.match(paper,/<nav class="paper-contents"/);
     assert.equal((paper.match(/<p class="kicker">Chapter /g)||[]).length,10);
@@ -47,8 +47,8 @@ test('production portal generates visible login modal and direct dashboard launc
     assert.doesNotMatch(section,/<summary>SheeT ID<\/summary>/);
     assert.match(section,/<details id="sheet-token"><summary>\$SheeT<\/summary>/);
     assert.match(section,/Contract address \(CA\)/);
-    assert.match(section,/Coming soon/);
-    assert.doesNotMatch(section,/<a\s/);
+    assert.match(section,/0xe2a762499bC8553C9103314d19D4a16a8A9aCccc/);
+    assert.match(section,/href="\/sheet.html"/);
     assert.match(gaming,/© 2026 SheeTy Universe/);
     assert.match(html,/<dialog id="login-dialog"/);
     assert.match(html,/id="universe-transit"/);

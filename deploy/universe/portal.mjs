@@ -8,6 +8,9 @@ const routes=new Map(Object.entries({
   '/index.html':['index.html','text/html; charset=utf-8'],
   '/whitepaper.html':['whitepaper.html','text/html; charset=utf-8'],
   '/whitepaper.css':['whitepaper.css','text/css'],
+  '/pay.html':['pay.html','text/html; charset=utf-8'],
+  '/sheet.html':['sheet.html','text/html; charset=utf-8'],
+  '/pay.css':['pay.css','text/css'],
   '/rewards.html':['rewards.html','text/html; charset=utf-8'],
   '/rewards':['rewards.html','text/html; charset=utf-8'],
   '/rewards.css':['rewards.css','text/css'],
@@ -55,6 +58,7 @@ http.createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':asset.type});
   res.end(req.method==='HEAD'?undefined:asset.body);
 }).listen(Number(process.env.PORT),'127.0.0.1');
+
 
 
 

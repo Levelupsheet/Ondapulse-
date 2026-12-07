@@ -30,3 +30,14 @@ Include Abyss in the all-app build and verify guest health, six stage backdrop f
 - Check the portal links, original purchased Abyss media, disabled legacy APIs, and optional integrations.
 - Verify live Google callbacks after the owner supplies OAuth credentials. Keep unconfigured financial and billing integrations disabled.
 - Use the exact legacy target options only when authorizing PM2 retirement.
+
+
+## SheeTy Pay
+- [x] Register official mainnet token in public preview; retain pinned RPC audit.
+- [x] Fail closed; no production transaction signing or live PayPal.
+- [ ] Exact source/bytecode match, full factory/hook/liquidity privilege audit.
+- [ ] Owner decision on unsupported native burn; no dead-address substitution without approval.
+- [ ] Sepolia and mainnet fork transfer/route and database/provider concurrency tests; mobile end-to-end checkout.
+- [ ] Dedicated custody, account-bound checkout, reconciliation/refunds, payment history, restricted administration, safe quote and executable pool route.
+- [ ] Confirm operating costs within $100/month; legal/provider approval; independent security review.
+- [ ] Explicit owner authorization for each financial production capability. Paid-SP sweepstakes remains disabled.

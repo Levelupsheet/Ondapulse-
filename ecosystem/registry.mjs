@@ -7,7 +7,7 @@ export const products = [
 export const services = [
   ['SheeT Wallet & Rewards', 'Optional wallet linking, nontransferable SheeT Points and a redemption catalog are planned. Wallet linking and rewards are not available yet.'],
   ['SheeT Plus & AI', 'Shared membership and research and learning services are planned. Billing is inactive.'],
-  ['$SheeT', 'The token has not launched. An official contract-address link will be provided here after launch.']
+  ['$SheeT', 'SHEET launched on Base. View the official contract and on-chain audit; cryptocurrency payments remain disabled.']
 ];
 
 export function educationLauncher(portalOrigin, educationOrigin) {
@@ -22,3 +22,4 @@ export function productLauncher(product, origin) {
   if (!['onda','abyss'].includes(product) || !['https://' + product + '.sheethole.net', 'https://' + product + '-staging.sheethole.net'].includes(origin)) throw new Error('Unexpected product destination');
   return origin + '/';
 }
+

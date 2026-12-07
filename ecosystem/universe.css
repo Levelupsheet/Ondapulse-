@@ -180,3 +180,5 @@ body:has(#entrance) #universe{padding-top:clamp(86px,10vw,116px)}
 #roll-preview{margin:16px 0;padding:24px;text-align:center;border:1px solid #e5a768;border-radius:14px;background:#20182a;color:#ffd5a0;font-weight:900;font-size:22px;letter-spacing:.08em}#roll-preview.rolling{animation:rollpulse .4s alternate infinite}@keyframes rollpulse{from{opacity:.65;transform:scale(.98)}to{opacity:1;transform:scale(1)}}@media(prefers-reduced-motion:reduce){#roll-preview.rolling{animation:none}}
 
 #roll-preview img{display:block;width:100%;max-width:100px;height:100px;object-fit:contain;margin:0 auto 10px}#roll-preview span{display:block}
+
+.token-contract code{overflow-wrap:anywhere}

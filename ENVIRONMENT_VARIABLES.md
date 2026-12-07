@@ -35,3 +35,7 @@ Jupiter, Stripe, brokerage, email and browser push credentials are not consumed 
 | ONDAPULSE_OPENAI_MONTHLY_REQUESTS | OpenAI requests reserved in a UTC month. Defaults to 500, in addition to the AI dollar sublimit. |
 
 `ONDAPULSE_ADMIN_EMAILS` controls the verified Google email allowlist for the Operations page and cost API. Comparisons ignore case. Existing sessions must sign in again after enabling this option.
+
+
+## SheeTy Pay (preview, no live credentials consumed)
+Future isolated sandbox only: PAYPAL_SANDBOX_CLIENT_ID, PAYPAL_SANDBOX_CLIENT_SECRET, PAYPAL_SANDBOX_MERCHANT_ID, PAYPAL_SANDBOX_WEBHOOK_ID, BASE_SEPOLIA_RPC_URL, BASE_MAINNET_ARCHIVE_RPC_URL, BASE_MAINNET_SECONDARY_RPC_URL, BASESCAN_API_KEY. These are integration requirements, not production flags. Future public configuration: segregated TREASURY_ADDRESS, PAYMENT_COLLECTION_ADDRESS / uniquely reserved deposit derivation, USDC_SETTLEMENT_ADDRESS, GAS_FUNDING_ADDRESS, FOUNDER_EXCLUSION_ADDRESS. No signing key in application env. Do not set live payment flags; runtime marketplace is hard disabled. See SHEETY_PAY_READINESS.md.

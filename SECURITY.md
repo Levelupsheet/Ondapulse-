@@ -3,3 +3,7 @@
 Google uses verified ID tokens, PKCE and revocable secure-cookie sessions. Operations requires an explicitly allowlisted verified email. Private SQL reads and mutations use the authenticated subject. Escape externally sourced text through DOM text nodes and allowlist source links. Proxy examples strip client identity headers. Keep origin loopback-only, enable HTTPS in staging, and keep secrets in the protected environment.
 
 Fixture integration checks authorization, account isolation and session revocation. Live OAuth verification, full dependency/security review, data erasure/retention, encrypted provider-token lifecycle, signed webhooks and public-release legal review remain open. Never collect bank passwords, private keys or raw credit reports unnecessarily.
+
+
+## SheeTy Pay
+All payment routes, production crypto writes, live PayPal, native or alternative burns and automated treasury conversions remain disabled. Migration 009 defaults to emergency stop and grants no payment privileges to application roles. Never expose pay_credit to browser or existing rewards role. Verify the exact deployed token and pool hook, address control, finalized chain evidence, PayPal merchant/capture identity and replay protection, independently review custody, refund/chargeback and price integrity before activation. See SHEETY_PAY_READINESS.md.
