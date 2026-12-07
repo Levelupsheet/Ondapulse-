@@ -1,5 +1,6 @@
 // Isolated sandbox checkout. Never imported by production HTTP services.
 // The repository is bound to a synthetic fixture account; no production identity or ledger.
+import {SandboxDiagnostic,diagnostic} from './sandbox-diagnostic.js';
 import {timingSafeEqual} from 'node:crypto';
 import {bundle} from './policy.js';
 import {createSandboxOrder,captureSandboxOrder} from './paypal-sandbox.js';
@@ -32,7 +33,7 @@ export async function verifySandboxWebhook(config,headers,event,request=fetch){
 }
 function approvalLink(order){
  const link=order.links?.find(x=>x.rel==='approve'||x.rel==='payer-action');if(!link)return null;
- const u=new URL(link.href);if(u.protocol!=='https:'||u.hostname!=='www.sandbox.paypal.com'||u.username||u.password||u.port)throw Error('Unsafe approval URL');return u.href;
+ const u=new URL(link.href);if(u.protocol!=='https:'||!['www.sandbox.paypal.com','sandbox.paypal.com'].includes(u.hostname)||u.username||u.password||u.port)throw new SandboxDiagnostic('paypal_approval_url');return u.href;
 }
 function status(code,data){return {code,data};}
 function secureEqual(a,b){if(typeof a!=='string'||typeof b!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);}
@@ -75,16 +76,17 @@ export function sandboxPayApi({config,repo,request=fetch,clock=Date.now}){
    }catch{return status(503,{error:'Webhook reconciliation unavailable; retry'});}
   }
   if(!secureEqual(headers.authorization,'Bearer '+config.operatorToken))return status(401,{error:'Sandbox operator authentication required'});
+  let stage='sandbox_request';
   try{return await serial(async()=>{
    if(path==='/api/payments/paypal/create'&&method==='POST'){
     if(!UUID.test(body.requestId||'')||!Number.isSafeInteger(body.points))return status(400,{error:'Invalid request'});
     let price;try{price=bundle(body.points,'paypal');}catch{return status(400,{error:'Unknown bundle'});}
-    const intent=await repo.create(body.requestId,price,clock());
+    stage='fixture_create';const intent=await repo.create(body.requestId,price,clock());
     if(intent.points!==price.points)return status(409,{error:'Request already bound to another bundle'});
     if(clock()>=intent.expiresAt)return status(409,{error:'Expired intent'});
-    const order=intent.providerOrder?await paypalOrder(config,intent.providerOrder,request):await createSandboxOrder(config,intent,request);
+    stage='paypal_order';const order=intent.providerOrder?await paypalOrder(config,intent.providerOrder,request):await createSandboxOrder(config,intent,request);
     if(!ID.test(order.id||''))throw Error('Invalid provider order');
-    await repo.bind(intent.id,order.id);
+    stage='fixture_bind';await repo.bind(intent.id,order.id);stage='paypal_approval_url';
     return status(200,{intentId:intent.id,orderId:order.id,approvalUrl:approvalLink(order),status:order.status});
    }
    if(path==='/api/payments/paypal/capture'&&method==='POST'){
@@ -104,6 +106,6 @@ export function sandboxPayApi({config,repo,request=fetch,clock=Date.now}){
    }
    if(path==='/api/payments/paypal/history'&&method==='GET')return status(200,{sandbox:true,history:await repo.history()});
    return status(404,{error:'Not found'});
-  });}catch{return status(503,{error:'Sandbox operation unavailable; retry same intent'});}
+  });}catch(e){return status(503,{error:'Sandbox operation unavailable; retry same intent',diagnostic:diagnostic(e,stage)});}
  };
 }

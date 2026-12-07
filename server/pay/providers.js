@@ -1,3 +1,4 @@
+import {SandboxDiagnostic,providerFailure} from './sandbox-diagnostic.js';
 // Read-only RPC allowlist. Intentionally no sendTransaction, signer, or private key.
 const methods=new Set(['eth_chainId','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getBlockByHash','eth_getBlockByNumber','eth_getCode','eth_call','eth_getStorageAt']);
 export function rpcClient(url,request=fetch){
@@ -19,7 +20,7 @@ export async function paypalOrder(config,id,request=fetch){
  if(config.mode!=='sandbox')throw Error('Live PayPal is disabled');
  if(!/^[A-Za-z0-9_-]{1,128}$/.test(id))throw Error('Invalid order ID');
  const base='https://api-m.sandbox.paypal.com',r=await request(base+'/v1/oauth2/token',{method:'POST',headers:{Authorization:'Basic '+Buffer.from(config.clientId+':'+config.secret).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=client_credentials',redirect:'error',signal:AbortSignal.timeout(10000)});
- if(!r.ok)throw Error('PayPal OAuth unavailable');const {access_token}=await r.json();
+ if(!r.ok)throw await providerFailure('paypal_oauth',r);const {access_token}=await r.json();
  const order=await request(base+'/v2/checkout/orders/'+id,{headers:{Authorization:'Bearer '+access_token},redirect:'error',signal:AbortSignal.timeout(10000)});
- if(!order.ok)throw Error('PayPal order unavailable');return order.json();
+ if(!order.ok)throw await providerFailure('paypal_order_read',order);return order.json();
 }
