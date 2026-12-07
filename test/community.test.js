@@ -25,3 +25,13 @@ test('public entry, admin, activation and arbitrary fields fail closed',async()=
  assert.equal(calls,0);
  assert.equal((await request(user,'/api/community/giveaway',entry,enabled)).status,200);assert.equal(calls,1);
 });
+test('social verification fails closed without approved provider or server-linked identity',async()=>{
+ const {socialVerifier}=await import('../server/community-social.js');
+ let calls=0;const provider={verify:async x=>{calls++;return {...x,verified:true};}};
+ assert.equal((await socialVerifier({provider}).verify({})).status,'disabled');
+ const verifier=socialVerifier({approved:true,provider,sleep:async()=>{}});
+ assert.equal((await verifier.verify({identity:{xUserId:'123'},mission:'follow',target:'456'})).status,'pending');assert.equal(calls,0);
+ const input={identity:{xUserId:'123',verifiedServerLink:true},mission:'follow',target:'456'};
+ assert.equal((await verifier.verify(input)).status,'verified');assert.equal((await verifier.verify(input)).status,'verified');assert.equal(calls,1);
+ assert.equal((await verifier.verify({...input,mission:'youtube'})).status,'pending');assert.equal(calls,1);
+});

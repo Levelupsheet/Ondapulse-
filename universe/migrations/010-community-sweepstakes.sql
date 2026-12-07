@@ -12,6 +12,13 @@ CREATE TABLE IF NOT EXISTS universe.community_campaign_terms (
  legal_approved_at timestamptz, owner_approved_at timestamptz
 );
 CREATE UNIQUE INDEX IF NOT EXISTS community_one_active ON universe.community_campaign_terms((status)) WHERE status='active';
+-- Proposed mode configuration is reviewable in drafts; engagement cannot activate yet.
+CREATE TABLE IF NOT EXISTS universe.community_engagement_drafts (
+ campaign_id uuid PRIMARY KEY REFERENCES universe.community_campaign_terms(campaign_id),
+ mode text NOT NULL DEFAULT 'basic' CHECK(mode IN ('basic','engagement')),
+ x_account_url text, announcement_url text, alternative_method text,
+ missions jsonb NOT NULL DEFAULT '{"follow":false,"repost":false,"cheat":false,"abyss":false}'::jsonb
+);
 CREATE TABLE IF NOT EXISTS universe.community_control (
  singleton boolean PRIMARY KEY CHECK(singleton), paused boolean NOT NULL DEFAULT true,
  reason text NOT NULL DEFAULT 'Pending legal and owner approval'
@@ -75,7 +82,8 @@ BEGIN
   out:=jsonb_build_object('id',c.id,'title',c.title,'prizeCents',c.prize_cents,'target',c.target,'participants',n,
     'startsAt',c.starts_at,'deadline',c.ends_at,'reviewAt',c.next_review,'rulesVersion',c.rules_version,'rulesText',c.rules_text,
     'jurisdictions',c.jurisdictions,'entries',CASE WHEN a IS NULL THEN NULL ELSE (SELECT count(*) FROM universe.community_entry_attestations WHERE campaign_id=c.id AND account_id=a AND excluded_at IS NULL) END,
-    'accepting',now()>=c.starts_at AND now()<least(c.ends_at,c.next_review));
+    'accepting',now()>=c.starts_at AND now()<least(c.ends_at,c.next_review),
+    'social',(SELECT jsonb_build_object('account',x_account_url,'announcement',announcement_url,'verification','disabled') FROM universe.community_engagement_drafts WHERE campaign_id=c.id));
  END IF;
  RETURN jsonb_build_object('campaign',out,'paused',(SELECT paused FROM universe.community_control WHERE singleton),
  'waitlist',(SELECT count(*) FROM universe.community_waitlist),
@@ -121,7 +129,7 @@ END $$;
 -- Campaign control uses one lock for both budget reservations and lifecycle operations.
 CREATE OR REPLACE FUNCTION universe.community_admin(actor text, action text, input jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE campaign_key uuid; c record; m date; prize integer; duration integer; review integer; goal integer; states text[]; audit_reason text;
+DECLARE campaign_key uuid; c record; m date; prize integer; duration integer; review integer; goal integer; states text[]; audit_reason text; desired_mode text;
 BEGIN
  PERFORM pg_advisory_xact_lock(817400);
  IF action='status' THEN
@@ -129,6 +137,7 @@ BEGIN
  'campaigns',coalesce((SELECT jsonb_agg(q) FROM (SELECT r.id,r.title,r.starts_at,r.ends_at,t.prize_cents,t.target,t.status,t.rules_version,t.rules_text,t.sponsor,t.contact,t.jurisdictions,t.next_review,t.cutoff,t.legal_approved_at,t.owner_approved_at FROM universe.community_campaign_terms t JOIN universe.reward_sweepstakes_campaigns r ON r.id=t.campaign_id ORDER BY r.starts_at DESC LIMIT 30) q),'[]'::jsonb),
  'budget',jsonb_build_object('monthlyCeiling',2500,'annualCeiling',30000,'monthUsed',(SELECT coalesce(sum(cents),0) FROM universe.community_prize_reservations WHERE month=date_trunc('month',now() AT TIME ZONE 'UTC')::date AND status<>'released'),'yearUsed',(SELECT coalesce(sum(cents),0) FROM universe.community_prize_reservations WHERE extract(year FROM month)=extract(year FROM now() AT TIME ZONE 'UTC') AND status<>'released')),
  'fulfillment',coalesce((SELECT jsonb_agg(q) FROM (SELECT p.campaign_id,p.status,p.cents,p.month,w.drawn_at,w.claim_deadline,w.claimed_at FROM universe.community_prize_reservations p LEFT JOIN universe.community_winners w USING(campaign_id) ORDER BY p.reserved_at DESC LIMIT 30) q),'[]'::jsonb),
+ 'engagementDrafts',coalesce((SELECT jsonb_agg(d) FROM universe.community_engagement_drafts d),'[]'::jsonb),
  'waitlist',(SELECT count(*) FROM universe.community_waitlist),
  'participants',(SELECT count(DISTINCT account_id) FROM universe.community_entry_attestations WHERE excluded_at IS NULL),
  'legacy',jsonb_build_object('paidTickets',(SELECT count(*) FROM universe.reward_sweepstakes_tickets WHERE source='earned_sp'),'legacyCampaigns',(SELECT count(*) FROM universe.reward_sweepstakes_campaigns r WHERE NOT EXISTS (SELECT 1 FROM universe.community_campaign_terms t WHERE t.campaign_id=r.id))),
@@ -143,12 +152,16 @@ BEGIN
   campaign_key:=gen_random_uuid(); prize:=(input->>'prizeCents')::integer; duration:=(input->>'durationDays')::integer; review:=(input->>'reviewDays')::integer; goal:=(input->>'target')::integer;
   SELECT array_agg(value) INTO states FROM jsonb_array_elements_text(input->'jurisdictions');
   IF prize IS NULL OR duration IS NULL OR review IS NULL OR goal IS NULL OR states IS NULL OR NOT (states <@ ARRAY['VA']::text[]) OR length(coalesce(input->>'title','')) NOT BETWEEN 1 AND 120 OR length(coalesce(input->>'rulesVersion','')) NOT BETWEEN 1 AND 80 OR length(coalesce(input->>'rulesText','')) NOT BETWEEN 100 AND 16000 OR length(coalesce(input->>'sponsor','')) NOT BETWEEN 1 AND 200 OR length(coalesce(input->>'contact','')) NOT BETWEEN 1 AND 200 THEN RAISE EXCEPTION 'Incomplete campaign or unapproved jurisdiction'; END IF;
+  desired_mode:=coalesce(input->>'mode','basic');
+  IF desired_mode NOT IN ('basic','engagement') OR (coalesce(input->>'xAccount','')<>'' AND input->>'xAccount' !~ '^https://x[.]com/[A-Za-z0-9_]{1,15}/?$') OR (coalesce(input->>'announcement','')<>'' AND input->>'announcement' !~ '^https://x[.]com/[A-Za-z0-9_]{1,15}/status/[0-9]+/?$') OR length(coalesce(input->>'alternativeMethod',''))>2000 THEN RAISE EXCEPTION 'Invalid engagement draft'; END IF;
   INSERT INTO universe.reward_sweepstakes_campaigns(id,title,rules_url,starts_at,ends_at,earned_sp_cost,approved) VALUES(campaign_key,input->>'title','https://www.sheethole.net/sweepstakes.html',now(),now()+make_interval(days=>duration),1000,false);
   INSERT INTO universe.community_campaign_terms(campaign_id,prize_cents,target,duration_days,review_days,rules_version,rules_text,sponsor,contact,jurisdictions) VALUES(campaign_key,prize,goal,duration,review,input->>'rulesVersion',input->>'rulesText',input->>'sponsor',input->>'contact',states);
- ELSIF action='activate' THEN
+  INSERT INTO universe.community_engagement_drafts(campaign_id,mode,x_account_url,announcement_url,alternative_method)
+   VALUES(campaign_key,desired_mode,nullif(input->>'xAccount',''),nullif(input->>'announcement',''),nullif(input->>'alternativeMethod',''));
+ ELSIF action='activate'  THEN
   campaign_key:=(input->>'campaignId')::uuid;
   SELECT * INTO c FROM universe.community_campaign_terms WHERE campaign_id=campaign_key FOR UPDATE;
-  IF NOT FOUND OR c.status<>'draft' OR input->>'confirmation' IS DISTINCT FROM 'APPROVE RULES AND RESERVE PRIZE' OR (SELECT paused FROM universe.community_control WHERE singleton) OR EXISTS(SELECT 1 FROM universe.community_campaign_terms WHERE status='active') OR EXISTS(SELECT 1 FROM universe.community_prize_reservations WHERE status='awarded') OR EXISTS(SELECT 1 FROM universe.reward_sweepstakes_campaigns r WHERE r.approved AND r.starts_at<=now() AND r.ends_at>now() AND NOT EXISTS(SELECT 1 FROM universe.community_campaign_terms t WHERE t.campaign_id=r.id)) THEN RAISE EXCEPTION 'Activation blocked'; END IF;
+  IF NOT FOUND OR c.status<>'draft' OR EXISTS(SELECT 1 FROM universe.community_engagement_drafts d WHERE d.campaign_id=campaign_key AND d.mode<>'basic') OR input->>'confirmation' IS DISTINCT FROM 'APPROVE RULES AND RESERVE PRIZE' OR (SELECT paused FROM universe.community_control WHERE singleton) OR EXISTS(SELECT 1 FROM universe.community_campaign_terms WHERE status='active') OR EXISTS(SELECT 1 FROM universe.community_prize_reservations WHERE status='awarded') OR EXISTS(SELECT 1 FROM universe.reward_sweepstakes_campaigns r WHERE r.approved AND r.starts_at<=now() AND r.ends_at>now() AND NOT EXISTS(SELECT 1 FROM universe.community_campaign_terms t WHERE t.campaign_id=r.id)) THEN RAISE EXCEPTION 'Activation blocked'; END IF;
   m:=date_trunc('month',now() AT TIME ZONE 'UTC')::date;
   IF c.prize_cents+(SELECT coalesce(sum(cents),0) FROM universe.community_prize_reservations WHERE (month=m OR date_trunc('month',paid_at AT TIME ZONE 'UTC')::date=m) AND status<>'released')>2500 OR c.prize_cents+(SELECT coalesce(sum(cents),0) FROM universe.community_prize_reservations WHERE (extract(year FROM month)=extract(year FROM m) OR extract(year FROM paid_at AT TIME ZONE 'UTC')=extract(year FROM m)) AND status<>'released')>30000 THEN
    UPDATE universe.community_control SET paused=true,reason='Prize budget exhausted' WHERE singleton;

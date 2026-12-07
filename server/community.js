@@ -1,3 +1,5 @@
+import {socialVerifier} from './community-social.js';
+const social=socialVerifier();
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const prod='https://onda.sheethole.net';
 const origins=new Set(['https://www.sheethole.net','https://sheethole.net',prod]);
@@ -53,7 +55,7 @@ export function communityHandler(pool,ledger,google,env,isAdminEmail){
   const valid=subject&&Boolean((await pool.query('SELECT 1 FROM sheet_identity_profiles p WHERE subject=$1 AND NOT EXISTS(SELECT 1 FROM sheet_community_exclusions e WHERE e.subject=p.subject)',[subject])).rows[0]);
   if(path==='/api/community/admin'){
    if(!valid||!isAdminEmail(session.verified_admin_email,env))return answer(403,{error:'Admin only'});
-   if(method==='GET'){const data=await analytics(pool);return answer(200,{metrics:data,engine:ledger?await call('community_admin',[subject,'status',{}]).catch(()=>null):null,activationEnabled:activationEnabled(env)});}
+   if(method==='GET'){const data=await analytics(pool);return answer(200,{metrics:data,engine:ledger?await call('community_admin',[subject,'status',{}]).catch(()=>null):null,activationEnabled:activationEnabled(env),socialProvider:social.health()});}
    if(method!=='POST'||!ledger)return answer(405,{error:'Unavailable'});
    const input=await readBody(req);if(input?.action==='exclude_member'){if(!validSubject(input.subject)||!exclusionReasons.has(input.reason))return answer(400,{error:'Invalid exclusion'});await pool.query('INSERT INTO sheet_community_exclusions(subject,reason) VALUES($1,$2) ON CONFLICT(subject) DO UPDATE SET reason=excluded.reason,marked_at=now()',[input.subject,input.reason]);return answer(200,{ok:true});}
    if(!input||!allowedAdmin.has(input.action))return answer(400,{error:'Invalid action'});

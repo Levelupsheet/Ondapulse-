@@ -16,14 +16,20 @@ def main():
     current=int(psql("SELECT count(*) FROM universe.reward_sweepstakes_campaigns WHERE approved AND starts_at<=now() AND ends_at>now();",True))
     cheat='sheety_cheat_prod'
     tables=psql("SELECT to_regclass('public.\"RaffleEntry\"') IS NOT NULL AND to_regclass('public.\"SweepstakesCampaign\"') IS NOT NULL;",True,cheat)
-    old_entries=0;old_active=0
+    old_entries=0;old_active=0;old_paid=0;old_tickets=0;old_credits=0;old_claims=0
     if tables=='t':
         old_entries=int(psql('SELECT count(*) FROM "RaffleEntry";',True,cheat))
+        old_tickets=int(psql('SELECT coalesce(sum("quantity"),0) FROM "RaffleEntry";',True,cheat))
+        old_paid=int(psql("""SELECT count(*) FROM "RaffleEntry" WHERE "meta"->>'entryMethod'='TOKEN';""",True,cheat))
+        if psql("SELECT to_regclass('public.\"InventoryItem\"') IS NOT NULL;",True,cheat)=='t':
+            old_credits=int(psql("""SELECT coalesce(sum("quantity"),0) FROM "InventoryItem" WHERE "itemType"='RAFFLE_ENTRY';""",True,cheat))
+        if psql("SELECT to_regclass('public.\"SweepstakesPrizeClaim\"') IS NOT NULL;",True,cheat)=='t':
+            old_claims=int(psql('SELECT count(*) FROM "SweepstakesPrizeClaim";',True,cheat))
         old_active=int(psql("""SELECT count(*) FROM "SweepstakesCampaign" WHERE "isLive" AND "status"::text='ACTIVE';""",True,cheat))
     print('Central tickets:',legacy,'including earned-SP:',paid,'approved active campaigns:',current)
-    print('Legacy CheaTSheeT entry records:',old_entries,'live active campaigns:',old_active)
+    print('Legacy CheaTSheeT entry records:',old_entries,'total tickets:',old_tickets,'token-entry records:',old_paid,'historical inventory credits:',old_credits,'prize claims:',old_claims,'live active campaigns:',old_active)
     if args.audit:return
-    if (legacy or current or old_entries or old_active) and not args.legacy_reviewed:raise SystemExit('Historical participation exists; obtain documented legal/owner remediation before --legacy-reviewed')
+    if (legacy or current or old_entries or old_active or old_credits or old_claims) and not args.legacy_reviewed:raise SystemExit('Historical participation exists; obtain documented legal/owner remediation before --legacy-reviewed')
     owner=psql("SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='universe';",True)
     if not owner or not owner.replace('_','').isalnum():raise SystemExit('Unexpected ledger owner')
     backup=ROOT/'backups'/('universe-pre-community-'+uuid.uuid4().hex+'.dump')

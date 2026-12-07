@@ -18,6 +18,8 @@ try{
  const c=(await admin('draft',draft)).campaignId;
  await assert.rejects(admin('activate',{campaignId:c,confirmation:'APPROVE RULES AND RESERVE PRIZE'}));
  await admin('resume',{reason:'Fixture only'});
+ const proposal=(await admin('draft',{...draft,mode:'engagement',xAccount:'https://x.com/sheet',announcement:'https://x.com/sheet/status/123',alternativeMethod:'Single free equivalent method, subject to counsel review'})).campaignId;
+ await assert.rejects(admin('activate',{campaignId:proposal,confirmation:'APPROVE RULES AND RESERVE PRIZE'}));
  await admin('activate',{campaignId:c,confirmation:'APPROVE RULES AND RESERVE PRIZE'});
  const entry=(subject,campaignId=c,version='1')=>q('SELECT universe.community_enter($1,$2,$3,$4,$5) AS data',[subject,campaignId,randomUUID(),'VA',version]);
  await assert.rejects(db.query("INSERT INTO universe.reward_sweepstakes_tickets(campaign_id,account_id,request_id,source) SELECT $1,id,gen_random_uuid(),'earned_sp' FROM universe.accounts WHERE google_subject='legacy-fixture'",[c]));

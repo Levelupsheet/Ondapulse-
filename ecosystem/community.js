@@ -21,6 +21,7 @@ if($('giveaway-status')){
    $('entry-count').textContent=campaign&&d.signedIn?(campaign.entries??0)+' / 1':'—';
    const date=v=>v?new Date(v).toLocaleString():'—';
    $('dates').textContent=campaign?'Opens '+date(campaign.startsAt)+' · Review '+date(campaign.reviewAt)+' · Final deadline '+date(campaign.deadline):'Dates will be published with approved rules.';
+   for(const [id,value,pattern] of [['x-account',campaign?.social?.account,/^https:\/\/x[.]com\/[A-Za-z0-9_]{1,15}\/?$/],['x-announcement',campaign?.social?.announcement,/^https:\/\/x[.]com\/[A-Za-z0-9_]{1,15}\/status\/[0-9]+\/?$/]]){const a=$(id);a.hidden=!(typeof value==='string'&&pattern.test(value));if(!a.hidden)a.href=value;}
    $('rules-text').textContent=campaign?.rulesText||'Official Rules are pending legal and owner approval. No drawing is open.';
    $('signin').hidden=d.signedIn;$('entry-form').hidden=!d.signedIn||!campaign?.accepting||campaign.entries>0;
    $('wait-form').hidden=!d.signedIn||!d.available||!!campaign||d.waitlisted;

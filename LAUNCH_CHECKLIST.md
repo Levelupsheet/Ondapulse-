@@ -57,6 +57,6 @@ Include Abyss in the all-app build and verify guest health, six stage backdrop f
 - [x] DEX Screener SHEET indicative market panel and scanner prioritization coded; mocked cache and exact token/chain tests passed.
 - [ ] Deploy staging, run real signed-in sandbox checkout and second-account isolation, signed webhook delivery and EC2 DEX Screener availability checks.
 
-- [x] Community counter and basic free-entry engine extension implemented; 68 available Node tests and disposable PostgreSQL-compatible migration/lifecycle harness passed.
+- [x] Community counter and basic free-entry engine extension implemented; 109 complete Onda Node tests, 103 CheaTSheeT tests and both production builds and disposable PostgreSQL-compatible migration/lifecycle harness passed.
 - [x] Chromium preview checked at 390 and 1440 CSS pixels (paused state, mock aggregate endpoint).
 - [ ] Run read-only legacy audit, review historical paid entries and member exclusions; deploy after review. Secure notification, alternate winner and person-level eligibility review unresolved. Do not activate pending legal and owner approval.
