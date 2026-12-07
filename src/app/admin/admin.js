@@ -37,3 +37,28 @@ if (!response?.ok) {
   }
   report.append(stats);
 }
+
+if(response?.ok){
+ const section=document.querySelector('#community-ops'),out=document.querySelector('#community-admin-status'),actions=document.querySelector('#campaign-actions');
+ section.hidden=false;
+ async function post(input){
+  try{const r=await fetch('/api/community/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});const d=await r.json();out.textContent=r.ok&&d.ok?'Action saved':d.error||'Rejected';await load();}
+  catch{out.textContent='Community action unavailable';}
+ }
+ async function load(){
+  try{const r=await fetch('/api/community/admin');if(!r.ok)throw Error();const d=await r.json();
+   const metrics=document.querySelector('#community-metrics');metrics.replaceChildren();for(const [key,value] of Object.entries(d.metrics)){if(typeof value!=='number')continue;const p=document.createElement('p');p.textContent=key.replaceAll('_',' ')+': '+value;metrics.append(p);}
+   const growth=document.querySelector('#growth-chart');growth.replaceChildren();for(const item of d.metrics.registrations||[]){const row=document.createElement('p'),bar=document.createElement('progress');bar.max=Math.max(1,...d.metrics.registrations.map(a=>Number(a.n)));bar.value=Number(item.n);row.append(item.day+' · '+item.n+' ',bar);growth.append(row);}if(!growth.children.length)growth.textContent='No new registration history yet.';
+   document.querySelector('#community-engine').textContent=JSON.stringify({apps:d.metrics.apps,engine:d.engine},null,2);
+   actions.replaceChildren();for(const campaign of d.engine?.campaigns||[]){const item=document.createElement('p');item.textContent=campaign.title+' · '+campaign.status;
+    if(campaign.status==='draft'){const b=document.createElement('button');b.textContent='Approve rules and reserve prize';b.disabled=!d.activationEnabled;b.onclick=()=>{if(confirm('Confirm legal approval, final rules, and reservation of the full prize?'))void post({action:'activate',campaignId:campaign.id,confirmation:'APPROVE RULES AND RESERVE PRIZE'});};item.append(' ',b);}actions.append(item);}
+   if(!d.activationEnabled)out.textContent='Production activation is disabled; only draft preparation is available.';
+  }catch{out.textContent='Community analytics unavailable.';}
+ }
+ document.querySelector('#exclude-member').addEventListener('submit',e=>{e.preventDefault();if(confirm('Exclude this reviewed account from community metrics and future entry?'))void post({action:'exclude_member',...Object.fromEntries(new FormData(e.currentTarget))});});
+ document.querySelector('#campaign-draft').addEventListener('submit',e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));for(const n of ['prizeCents','target','durationDays','reviewDays'])data[n]=Number(data[n]);void post({...data,action:'draft',jurisdictions:['VA']});});
+ document.querySelector('#exclude-entry').addEventListener('submit',e=>{e.preventDefault();if(confirm('Exclude eligible entry only for documented rules violation?'))void post({action:'exclude',...Object.fromEntries(new FormData(e.currentTarget))});});
+ document.querySelector('#fulfillment-form').addEventListener('submit',e=>{e.preventDefault();if(confirm('Record an already completed, independently verified external payout? This does not send funds.'))void post({action:'fulfill',confirmation:'RECORD EXTERNAL PAYMENT',...Object.fromEntries(new FormData(e.currentTarget))});});
+ for(const a of ['pause','resume'])document.querySelector('#'+a+'-future').onclick=()=>post({action:a,reason:document.querySelector('#pause-reason').value});
+ await load();
+}

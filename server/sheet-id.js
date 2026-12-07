@@ -1,3 +1,4 @@
+import {recordCommunityActivity} from './community.js';
 import {stagingPayBridge} from './pay/staging-bridge.js';
 import {rewardCatalog,redeemReward,unlockedResearch} from './portal-rewards.js';
 import {respinsEnabled,respinOperation,recoverRespin} from './abyss-respin.js';
@@ -117,6 +118,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const session=await google.session(req);
       const profile=session?.subject && (await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[session.subject])).rows[0];
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':requested,'Access-Control-Allow-Credentials':'true','Vary':'Origin'});
+      if(profile&&origin==='https://onda.sheethole.net')void recordCommunityActivity(pool,session.subject,'portal').catch(()=>{});
       const pointsBalance=profile&&earn?await rewardBalance(ledger,session.subject).catch(()=>null):undefined;
       return res.end(JSON.stringify({signedIn:Boolean(profile),...(profile?{displayName:typeof profile.display_name==='string'?profile.display_name.slice(0,100):null,...(earn?{pointsBalance}:{})}:{})}));
     }
@@ -142,6 +144,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const {rows}=await pool.query('DELETE FROM sheet_login_codes WHERE code_hash=$1 AND app=$2 AND challenge=$3 AND expires_at>now() RETURNING subject',[hash(input.code),input.app,hash(input.verifier)]);
       if(!rows[0])return reply(res,401,{error:'Expired or invalid code'});
       const subject=rows[0].subject;
+      if(origin==='https://onda.sheethole.net')void recordCommunityActivity(pool,subject,input.app).catch(()=>{});
       if(input.app==='cheat'){
         const profile=(await pool.query('SELECT email,display_name,picture FROM sheet_identity_profiles WHERE subject=$1',[subject])).rows[0];
         if(!profile)return reply(res,401,{error:'Identity unavailable'});
@@ -160,6 +163,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const {rows}=await pool.query('SELECT subject FROM sheet_abyss_sessions WHERE token_hash=$1 AND expires_at>now()',[digest]);
       if(!rows[0])return reply(res,401,{error:'Session expired'});
       const subject=rows[0].subject,input=await body(req);
+      if(origin==='https://onda.sheethole.net')void recordCommunityActivity(pool,subject,'abyss').catch(()=>{});
       if(earn&&input?.action==='claim'&&Object.keys(input).length===2&&typeof input.runId==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.runId)){
         const reward=await rewardReceipt(pool,ledger,subject,input.runId);
         return reply(res,reward?200:404,{reward});

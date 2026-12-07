@@ -1,3 +1,4 @@
+import {communityHandler,startCommunityJob,recordCommunityActivity} from './community.js';
 import {startAbyssSweeper} from './abyss-lifecycle.js';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -26,6 +27,7 @@ import { sheetIdentity } from './sheet-id.js';
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
 const google = googleAuth(process.env, pool);
 const rewardLedger = process.env.ABYSS_SP_EARNING==='1'&&process.env.UNIVERSE_ABYSS_REWARDS_DATABASE_URL ? new pg.Pool({connectionString:process.env.UNIVERSE_ABYSS_REWARDS_DATABASE_URL,max:4,connectionTimeoutMillis:1500,query_timeout:2000}) : null;
+const community = communityHandler(pool,rewardLedger,google,process.env,isAdminEmail);
 const sheet = sheetIdentity(pool, google, process.env, rewardLedger);
 const staticTypes = new Map([
   ['coming-soon.html','text/html'], ['onda-icon.svg','image/svg+xml'], ['history-replay.js','application/javascript'],
@@ -95,6 +97,7 @@ const service = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const path = url.pathname;
     const method = request.method;
+    if(path.startsWith('/api/community/'))return await community(request,response,url,readBody);
     const portfolioPath = ['/api/portfolio', '/api/portfolio/import'].includes(path);
     const alertsPath = ['/api/alerts', '/api/notifications'].includes(path);
     const investmentsPath = path === '/api/investments';
@@ -110,6 +113,7 @@ const service = createServer(async (request, response) => {
     const protectedPath = cashFlowPath || scanPath || intelligencePath || healthPath || financePath || adminPath || academyPath || exportPath || investmentsPath || portfolioPath || alertsPath || ['/api/auth/session', '/api/workspace', '/api/swap/price', '/dashboard', '/dashboard.html', '/account/history', '/history.html'].includes(path);
     const googleSession = protectedPath ? await google?.session(request) : null;
     const googleSubject = googleSession?.subject;
+    if(googleSubject&&process.env.ONDAPULSE_PUBLIC_ORIGIN==='https://onda.sheethole.net')void recordCommunityActivity(pool,googleSubject,'onda').catch(()=>{});
     const adminAllowed = isAdminEmail(googleSession?.verified_admin_email);
     const subject = googleSubject ?? getSubject(request, process.env.WORKSPACE_PROXY_SECRET);
     if (path === '/api/auth/session' && method === 'GET') return json(response, 200, { googleEnabled: Boolean(google), signedIn: Boolean(subject), googleSession: Boolean(googleSubject), universeAccountId: googleSession?.universe_account_id ?? null, adminAllowed });
@@ -412,6 +416,8 @@ const service = createServer(async (request, response) => {
   }
 });
 
+const stopCommunity=startCommunityJob(rewardLedger,process.env);
 const stopAbyssSweeper=startAbyssSweeper(pool);
 service.listen(Number(process.env.PORT ?? 3000), process.env.BIND_ADDRESS ?? '127.0.0.1');
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopAbyssSweeper();service.close(() => {void pool?.end();void rewardLedger?.end();});});
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopCommunity();stopAbyssSweeper();service.close(() => {void pool?.end();void rewardLedger?.end();});});
+

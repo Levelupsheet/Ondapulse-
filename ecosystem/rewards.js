@@ -2,14 +2,14 @@ const $=id=>document.getElementById(id);
 const broker=document.body.dataset.broker;
 const api=broker+'api/auth/sheet/rewards';
 let catalog=null,busy=false,pending=null,lastAction=null;
-try{pending=JSON.parse(sessionStorage.getItem('sheet-pending-reward')||'null');}catch{}
+try{pending=JSON.parse(sessionStorage.getItem('sheet-pending-reward')||'null');if(['ticket','free_ticket'].includes(pending?.action))pending=null;}catch{}
 function showShip(preview,ship,label){
  const img=document.createElement('img');img.alt='';img.src=document.body.dataset.abyss+'Sprites/playerShip'+ship.shipNum+'_'+ship.color+(ship.shipNum===1&&ship.color==='green'?'.jpg':'.png');
  const text=document.createElement('span');text.textContent=label;preview.replaceChildren(img,text);
 }
 function rememberPending(value){pending=value;try{if(value)sessionStorage.setItem('sheet-pending-reward',JSON.stringify(value));else sessionStorage.removeItem('sheet-pending-reward');}catch{}}
 const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString()+' SP':'— SP';
-const buttons=['buy-respin','buy-bank','buy-alpha','buy-ticket','free-ticket'];
+const buttons=['buy-respin','buy-bank','buy-alpha'];
 function render(){
  const balance=catalog?.balance;
  $('recover-reward').hidden=!pending;$('recover-reward').disabled=busy||!catalog;
@@ -30,14 +30,7 @@ function render(){
  $('buy-alpha').textContent=pass?'Unlocked':catalog?.alphaEnabled?'Redeem pass':'Unavailable';
  $('open-research').hidden=!pass;
  $('alpha-status').textContent=pass?'Expires '+new Date(pass).toLocaleString():catalog?.alphaEnabled?'Available':'Research launch pending';
- const campaign=catalog?.campaign;
- $('campaign-title').textContent=campaign?campaign.title:'No approved campaign is open. Ticket redemption is unavailable.';
- $('campaign-rules').hidden=!campaign;$('rules-label').hidden=!campaign;
- if(campaign&&/^https:\/\//.test(campaign.rulesUrl))$('campaign-rules').href=campaign.rulesUrl;
- $('ticket-price').textContent=campaign?fmt(campaign.cost):'1,000 SP';
- $('buy-ticket').disabled=busy||!campaign||campaign.entered||!$('accept-rules').checked||catalog.earned<campaign.cost;
- $('free-ticket').disabled=busy||!campaign||campaign.entered||!$('accept-rules').checked;
- $('ticket-status').textContent=campaign?.entered?'Ticket already applied to this campaign.':'';
+
 }
 async function refresh(){
  try{const r=await fetch(api,{credentials:'include',cache:'no-store'});if(r.status===401){catalog=null;$('reward-signin').hidden=false;$('reward-status').textContent='Sign in to redeem points.';render();return;}if(!r.ok)throw Error('Rewards service unavailable');catalog=await r.json();$('reward-signin').hidden=true;$('reward-status').textContent='Your shared wallet is connected.';render();}
@@ -53,12 +46,10 @@ function ask(action,selection,title,cost){
 }
 $('replacement-ship').addEventListener('change',()=>{$('confirm-purchase').disabled=$('replacement-ship').value==='';});
 $('confirm-reward').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
-$('bank').addEventListener('change',render);$('accept-rules').addEventListener('change',render);
+$('bank').addEventListener('change',render);
 $('buy-respin').addEventListener('click',()=>ask('respin','','Unlock another ship',500));
 $('buy-bank').addEventListener('click',()=>ask('cheat',$('bank').value,'Unlock '+($('bank').selectedOptions[0]?.textContent||'test bank'),catalog.bankCost));
 $('buy-alpha').addEventListener('click',()=>ask('alpha','','24-hour research pass',catalog.alphaCost));
-$('buy-ticket').addEventListener('click',()=>ask('ticket',catalog.campaign.id,'Sweepstakes ticket',catalog.campaign.cost));
-$('free-ticket').addEventListener('click',()=>ask('free_ticket',catalog.campaign.id,'Sweepstakes free entry',0));
 $('confirm-purchase').addEventListener('click',async()=>{
  if(busy||!lastAction)return;
  const {action,selection,title}=lastAction;

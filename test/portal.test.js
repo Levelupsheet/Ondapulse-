@@ -23,7 +23,7 @@ test('production portal generates visible login modal and direct dashboard launc
     const html=await readFile(join(dir,'index.html'),'utf8');
     const gaming=await readFile(join(dir,'gaming.html'),'utf8');
     const rewards=await readFile(join(dir,'rewards.html'),'utf8');
-    assert.match(rewards,/Rewards Exchange/);assert.match(rewards,/buy-respin/);assert.match(rewards,/buy-bank/);assert.match(rewards,/free-ticket/);assert.match(rewards,/https:\/\/onda\.sheethole\.net\//);assert.match(html,/href="\/rewards.html"/);
+    assert.match(rewards,/Rewards Exchange/);assert.match(rewards,/buy-respin/);assert.match(rewards,/buy-bank/);assert.match(rewards,/sweepstakes.html/);assert.doesNotMatch(rewards,/buy-ticket|1,000 SP/);assert.match(html,/data-community-counter/);const giveaway=await readFile(join(dir,"sweepstakes.html"),"utf8");assert.match(giveaway,/NO PURCHASE NECESSARY/);assert.match(giveaway,/id="entry-form" hidden/);assert.match(rewards,/https:\/\/onda\.sheethole\.net\//);assert.match(html,/href="\/rewards.html"/);
     const paper=await readFile(join(dir,'whitepaper.html'),'utf8');
     assert.match(html,/<section class="universe-faq"/);
     assert.match(html,/<details class="faq-expand">/);

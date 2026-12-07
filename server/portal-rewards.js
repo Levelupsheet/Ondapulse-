@@ -25,7 +25,7 @@ export async function rewardCatalog(pool,ledger,subject,env,respin,request=fetch
  const status=await ledgerAction(ledger,subject);
  const banks=await publishedBanks(env,request).catch(()=>[]);
  const {rows}=await pool.query('SELECT ship_number,color FROM sheet_abyss_owned_ships WHERE subject=$1 UNION SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject]);
- return {...status,banks,respinEnabled:respin&&rows.length>0&&rows.length<=SHIP_LIMIT,ownedShipCount:rows.length,ownedShips:rows.map(s=>({shipNum:s.ship_number,color:s.color})),shipLimit:SHIP_LIMIT,alphaEnabled:status.alphaEnabled&&await alphaReady(pool,env),campaign:env.UNIVERSE_SWEEPSTAKES_ENABLED==='1'?status.campaign:null};
+ return {...status,banks,respinEnabled:respin&&rows.length>0&&rows.length<=SHIP_LIMIT,ownedShipCount:rows.length,ownedShips:rows.map(s=>({shipNum:s.ship_number,color:s.color})),shipLimit:SHIP_LIMIT,alphaEnabled:status.alphaEnabled&&await alphaReady(pool,env),campaign:null};
 }
 export async function redeemReward(pool,ledger,subject,env,respin,raw,request=fetch){
  const input=rewardRequest(raw);if(!input)return {status:400,data:{error:'Invalid reward request'}};
@@ -40,7 +40,7 @@ export async function redeemReward(pool,ledger,subject,env,respin,raw,request=fe
   if(!(await publishedBanks(env,request)).some(b=>b.key===selection))return {status:404,data:{error:'Published test bank unavailable'}};
  }
  if(action==='alpha'&&!await alphaReady(pool,env))return {status:503,data:{error:'Onda research pass is not available yet'}};
- if(['ticket','free_ticket'].includes(action)&&env.UNIVERSE_SWEEPSTAKES_ENABLED!=='1')return {status:503,data:{error:'No approved campaign is open'}};
+ if(['ticket','free_ticket'].includes(action))return {status:503,data:{error:'Sweepstakes entries are free. Use the community giveaway.'}};
  const result=await ledgerAction(ledger,subject,action,selection,requestId);
  if(action==='cheat'&&!result.unlocked)return {status:result.enabled?402:503,data:{error:result.enabled?'Not enough SP':'Test bank unlock unavailable'}};
  if(action!=='cheat'&&!result.ok)return {status:409,data:result};

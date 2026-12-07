@@ -47,3 +47,6 @@ ZEROEX_API_KEY: server-side 0x API credential for bounded indicative Base SHEET/
 
 ### Staging account-bound checkout
 SHEET_PAY_STAGING=1 and SHEET_PAY_STAGING_BRIDGE_TOKEN (32+ characters, independent of operator token) are staging-only configuration. Both staging Onda and isolated loopback service must share the bridge token. DEX Screener public endpoints require no API key. See universe/pay/ACCOUNT_CHECKOUT_STAGING.md.
+
+### Community free giveaway
+The public verified-member counter requires only the existing broker database and additive schema; no API keys. Keep UNIVERSE_COMMUNITY_SWEEPSTAKES_ENABLED, UNIVERSE_COMMUNITY_LEGAL_APPROVED, UNIVERSE_COMMUNITY_OWNER_APPROVED, UNIVERSE_COMMUNITY_LEGACY_REVIEWED and UNIVERSE_COMMUNITY_FULFILLMENT_ENABLED unset. No X or gameplay award provider activated. See universe/COMMUNITY_RELEASE.md.

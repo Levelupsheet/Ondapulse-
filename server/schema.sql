@@ -379,3 +379,21 @@ CREATE UNIQUE INDEX IF NOT EXISTS sheet_abyss_one_pending_respin ON sheet_abyss_
 
 ALTER TABLE sheet_abyss_respin_orders ADD COLUMN IF NOT EXISTS remove_ship_number integer;
 ALTER TABLE sheet_abyss_respin_orders ADD COLUMN IF NOT EXISTS remove_color text;
+
+-- Community statistics are derived from verified Sheet ID profiles, not sessions.
+CREATE TABLE IF NOT EXISTS sheet_community_exclusions (
+ subject text PRIMARY KEY REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+ reason text NOT NULL CHECK(reason IN ('test','seeded','service','deleted','fraud','duplicate')),
+ marked_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS sheet_community_registrations (
+ subject text PRIMARY KEY REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+ first_registered_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS sheet_community_activity (
+ subject text NOT NULL REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+ app text NOT NULL CHECK(app IN ('portal','onda','cheat','abyss')),
+ activity_day date NOT NULL,
+ PRIMARY KEY(subject,app,activity_day)
+);
+CREATE INDEX IF NOT EXISTS sheet_community_activity_day ON sheet_community_activity(activity_day);

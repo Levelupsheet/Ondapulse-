@@ -215,7 +215,7 @@ GRANT USAGE ON SCHEMA universe TO {ROLE};
 REVOKE ALL ON ALL TABLES IN SCHEMA universe FROM {ROLE};
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA universe FROM {ROLE};
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA universe FROM {ROLE};
-GRANT EXECUTE ON FUNCTION universe.credit_abyss_flight(text,uuid,integer),universe.abyss_balance(text),universe.abyss_respin(text,uuid,integer,text),universe.portal_rewards(text,text,text,uuid) TO {ROLE};
+GRANT EXECUTE ON FUNCTION universe.credit_abyss_flight(text,uuid,integer),universe.abyss_balance(text),universe.abyss_respin(text,uuid,integer,text),universe.portal_rewards(text,text,text,uuid),universe.community_status(text),universe.community_enter(text,uuid,uuid,text,text),universe.community_wait(text,text),universe.community_claim(text,uuid),universe.community_admin(text,text,jsonb),universe.community_tick() TO {ROLE};
 """)
         configure_hba(db)
         smoke(db,password)

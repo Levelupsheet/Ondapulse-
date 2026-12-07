@@ -54,3 +54,5 @@ await writeFile(file('rewards.html'),rewards.replaceAll('<!--broker-->',links.on
 const payTemplate=await readFile(file('pay.html'),'utf8');
 const bundles=[[100,199],[300,499],[650,999],[1400,1999],[4000,4999]];
 await writeFile(file('pay.html'),payTemplate.replace('<!--staging-pay-->',env.PORTAL_ORIGIN==='https://www-staging.sheethole.net'?'1':'0').replace('<!--bundles-->',bundles.map(([points,cents])=>`<article class="pay-panel"><small>SP bundle</small><strong>${points.toLocaleString('en-US')} SP</strong><p>$${(cents/100).toFixed(2)} USD · PayPal</p><p>${Math.floor(points*1.2).toLocaleString('en-US')} SP with SHEET</p><button data-pay-points="${points}" disabled>PayPal · Unavailable</button><button disabled>SHEET · Unavailable</button></article>`).join('')));
+
+await writeFile(file('sweepstakes.html'),(await readFile(file('sweepstakes-template.html'),'utf8')).replaceAll('<!--broker-->',links.onda||''));
