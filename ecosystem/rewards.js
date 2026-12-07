@@ -45,13 +45,14 @@ async function refresh(){
 }
 function ask(action,selection,title,cost){
  if(busy)return;
- $('confirm-purchase').hidden=false;
+ $('confirm-purchase').hidden=false;$('confirm-reward').querySelector('form button').textContent='Cancel';
  if(pending&&(pending.action!==action||pending.selection!==selection)){$('reward-status').textContent='A previous redemption may still be pending. Retry that same reward before beginning another.';return;}
  lastAction={action,selection,title,cost};$('confirm-title').textContent=title;$('confirm-description').textContent=cost===0?'Submit a free entry?':'Spend '+fmt(cost)+' from your shared balance?';
  const needs=action==='respin'&&catalog?.ownedShipCount===3&&!pending; const select=$('replacement-ship');select.replaceChildren(new Option('Select ship',''));(catalog?.ownedShips||[]).forEach((s,i)=>select.append(new Option('#'+s.shipNum+' · '+s.color,String(i))));$('replacement-label').hidden=!needs;$('confirm-purchase').disabled=needs;$('roll-preview').hidden=true;if(needs)$('confirm-description').textContent='Hangar full. Select a ship to permanently replace. Spend 500 SP only on a successful roll.';
  $('confirm-reward').showModal();
 }
 $('replacement-ship').addEventListener('change',()=>{$('confirm-purchase').disabled=$('replacement-ship').value==='';});
+$('confirm-reward').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 $('bank').addEventListener('change',render);$('accept-rules').addEventListener('change',render);
 $('buy-respin').addEventListener('click',()=>ask('respin','','Unlock another ship',500));
 $('buy-bank').addEventListener('click',()=>ask('cheat',$('bank').value,'Unlock '+($('bank').selectedOptions[0]?.textContent||'test bank'),catalog.bankCost));
@@ -62,7 +63,7 @@ $('confirm-purchase').addEventListener('click',async()=>{
  if(busy||!lastAction)return;
  const {action,selection,title}=lastAction;
  if(!pending)rememberPending({action,selection,requestId:crypto.randomUUID(),...(!$('replacement-label').hidden?{removeShip:catalog.ownedShips[Number($('replacement-ship').value)]}:{}),...(['ticket','free_ticket'].includes(action)?{acceptedRules:true}:{})});
- busy=true;$('confirm-purchase').disabled=true;render();
+ busy=true;$('confirm-purchase').disabled=true;$('confirm-reward').querySelector('form button').disabled=true;render();
  const rolling=action==='respin';const preview=$('roll-preview');let rollTimer;const began=performance.now();if(rolling){preview.hidden=false;preview.className='rolling';preview.textContent='◈ Rolling ship…';let i=0;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)rollTimer=setInterval(()=>{const color=['red','green','blue','orange','purple'][i%5];showShip(preview,{shipNum:1+i%3,color},'Rolling…');i++;},130);}
  try{
   const response=await fetch(api,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(pending)});
@@ -70,9 +71,9 @@ $('confirm-purchase').addEventListener('click',async()=>{
   if(!response.ok){if(response.status<500)rememberPending(null);throw Error(result.error||'Redemption failed');}
   if(rolling){await new Promise(r=>setTimeout(r,Math.max(0,1100-(performance.now()-began))));clearInterval(rollTimer);preview.className='';showShip(preview,result.ship,'Ship #'+result.ship.shipNum+' · '+({red:'Common',green:'Uncommon',blue:'Rare',orange:'Epic',purple:'SHEET'}[result.ship.color]));}
   $('receipt').textContent=title+' applied.'+(result.ship?' Ship #'+result.ship.shipNum+' · '+result.ship.color+'.':'')+(result.ticket?' Ticket '+result.ticket+'.':'')+' Balance: '+fmt(result.balance);
-  rememberPending(null);if(rolling){$('confirm-title').textContent='Ship unlocked';$('confirm-description').textContent='Your new ship is saved to your hangar.';$('replacement-label').hidden=true;$('confirm-purchase').hidden=true;}else $('confirm-reward').close();await refresh();
+  rememberPending(null);if(rolling){$('confirm-title').textContent='Ship unlocked';$('confirm-description').textContent='Your new ship is saved to your hangar.';$('replacement-label').hidden=true;$('confirm-purchase').hidden=true;$('confirm-reward').querySelector('form button').textContent='Done';}else $('confirm-reward').close();await refresh();
  }catch(e){$('confirm-reward').close();$('reward-status').textContent=e.message||'Connection interrupted. Retry the same reward.';}
- finally{clearInterval(rollTimer);busy=false;$('confirm-purchase').disabled=false;render();}
+ finally{clearInterval(rollTimer);busy=false;$('confirm-reward').querySelector('form button').disabled=false;$('confirm-purchase').disabled=false;render();}
 });
 $('recover-reward').addEventListener('click',()=>{if(!pending)return;$('replacement-label').hidden=true;$('confirm-purchase').hidden=false;$('roll-preview').hidden=true;lastAction={action:pending.action,selection:pending.selection,title:'Recover pending redemption',cost:0};$('confirm-title').textContent=lastAction.title;$('confirm-description').textContent='Retry the original request using its existing receipt ID. This does not initiate a second purchase.';$('confirm-reward').showModal();});
 $('open-research').addEventListener('click',async()=>{

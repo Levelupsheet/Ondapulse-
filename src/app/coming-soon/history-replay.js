@@ -85,7 +85,7 @@ if(root){
 
 
 
-const accountModal=document.getElementById('onda-account-modal');
+const accountModal=typeof document!=='undefined'&&document.getElementById('onda-account-modal');
 async function openAccount(){
  if(!accountModal.open)accountModal.showModal();
  const status=document.getElementById('onda-session'),signin=document.getElementById('onda-signin'),signout=document.getElementById('onda-signout');
