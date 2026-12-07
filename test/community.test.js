@@ -12,7 +12,7 @@ test('public entry, admin, activation and arbitrary fields fail closed',async()=
   const f=communityHandler(db,ledger,{session:async()=>session},customEnv,email=>email==='admin');
   await f({headers,method:'POST'},res,new URL('https://onda.sheethole.net'+path),async()=>input);return result;
  };
- const user={subject:'google:verified'},admin={...user,verified_admin_email:'admin'},entry={action:'enter',state:'VA',campaignId:'00000000-0000-4000-8000-000000000001',requestId:'00000000-0000-4000-8000-000000000002',rulesVersion:'1',ageConfirmed:true,rulesAccepted:true};
+ const user={subject:'google:verified'},admin={...user,verified_admin_email:'admin'},entry={action:'enter',state:'VA',campaignId:'00000000-0000-4000-8000-000000000001',requestId:'00000000-0000-4000-8000-000000000002',mode:'register',fingerprint:'a'.repeat(64),country:'US',ageConfirmed:true,rulesAccepted:true,privacyAccepted:true,anonymousDirectory:false,emailNotices:true};
  assert.equal((await request(null,'/api/community/giveaway',entry)).status,401);
  assert.equal((await request(user,'/api/community/admin',{action:'pause'})).status,403);
  assert.equal((await request(admin,'/api/community/admin',{action:'activate'})).status,403);

@@ -1,10 +1,11 @@
+import {entryInput,shippingInput,encryptShipping,decryptShipping} from './community-experience.js';
 import {socialVerifier} from './community-social.js';
 const social=socialVerifier();
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const prod='https://onda.sheethole.net';
 const origins=new Set(['https://www.sheethole.net','https://sheethole.net',prod]);
 const states=new Set(['VA']); // initial eligibility requires legal approval; not an assertion of legality
-const allowedAdmin=new Set(['draft','activate','pause','resume','exclude','fulfill']);
+const allowedAdmin=new Set(['draft','activate','pause','resume','exclude','fulfill','review_claim','ship','view_shipping','delete_shipping']);
 const validSubject=s=>typeof s==='string'&&/^google:[A-Za-z0-9_-]{1,248}$/.test(s);
 const validState=s=>states.has(s);
 const exclusionReasons=new Set(['test','seeded','service','deleted','fraud','duplicate']);
@@ -55,35 +56,45 @@ export function communityHandler(pool,ledger,google,env,isAdminEmail){
   const valid=subject&&Boolean((await pool.query('SELECT 1 FROM sheet_identity_profiles p WHERE subject=$1 AND NOT EXISTS(SELECT 1 FROM sheet_community_exclusions e WHERE e.subject=p.subject)',[subject])).rows[0]);
   if(path==='/api/community/admin'){
    if(!valid||!isAdminEmail(session.verified_admin_email,env))return answer(403,{error:'Admin only'});
-   if(method==='GET'){const data=await analytics(pool);return answer(200,{metrics:data,engine:ledger?await call('community_admin',[subject,'status',{}]).catch(()=>null):null,activationEnabled:activationEnabled(env),socialProvider:social.health()});}
+   if(method==='GET'){const data=await analytics(pool);return answer(200,{metrics:data,engine:ledger?await call('community_admin_v11',[subject,'status',{}]).catch(()=>null):null,activationEnabled:activationEnabled(env),socialProvider:social.health()});}
    if(method!=='POST'||!ledger)return answer(405,{error:'Unavailable'});
    const input=await readBody(req);if(input?.action==='exclude_member'){if(!validSubject(input.subject)||!exclusionReasons.has(input.reason))return answer(400,{error:'Invalid exclusion'});await pool.query('INSERT INTO sheet_community_exclusions(subject,reason) VALUES($1,$2) ON CONFLICT(subject) DO UPDATE SET reason=excluded.reason,marked_at=now()',[input.subject,input.reason]);return answer(200,{ok:true});}
    if(!input||!allowedAdmin.has(input.action))return answer(400,{error:'Invalid action'});
    if(input.action==='activate'&&!activationEnabled(env))return answer(403,{error:'Legal and owner activation gates disabled'});
-   if(input.action==='fulfill'&&env.UNIVERSE_COMMUNITY_FULFILLMENT_ENABLED!=='1')return answer(403,{error:'Fulfillment disabled'});
-   try{return answer(200,await call('community_admin',[subject,input.action,input]));}catch{return answer(409,{error:'Action rejected. Check campaign, rules, funding and status.'});}
+   if(['fulfill','review_claim','ship','view_shipping','delete_shipping'].includes(input.action)&&env.UNIVERSE_COMMUNITY_FULFILLMENT_ENABLED!=='1')return answer(403,{error:'Fulfillment disabled'});
+   try{if(input.action==='view_shipping'){const authorized=(env.UNIVERSE_COMMUNITY_FULFILLMENT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase());if(!authorized.includes(String(session.verified_admin_email).toLowerCase())||!uuid.test(input.campaignId||''))return answer(403,{error:'Fulfillment access denied'});const result=await call('community_admin_v11',[subject,input.action,input]);return answer(200,{ok:true,shipping:result.ciphertext?decryptShipping(result.ciphertext,input.campaignId,env):null});}return answer(200,await call('community_admin_v11',[subject,input.action,input]));}catch{return answer(409,{error:'Action rejected. Check campaign, rules, funding and status.'});}
   }
+  if(path==='/api/community/directory'&&method==='GET'){const campaign=url.searchParams.get('campaign');const page=Number(url.searchParams.get('page')||0);if(!ledger||!uuid.test(campaign||'')||!Number.isInteger(page)||page<0||page>1000)return answer(400,{error:'Invalid directory page'});try{return answer(200,await call('community_directory',[campaign,page]));}catch{return answer(503,{error:'Directory unavailable'});}}
   if(path!=='/api/community/giveaway')return answer(404,{error:'Unknown route'});
   if(method==='GET'){
    const stats=await counter().catch(()=>({registeredMembers:null}));
-   const engine=ledger?await call('community_status',[valid?subject.slice(7):null]).catch(()=>null):null;
+   const engine=ledger?await call('community_experience',[valid?subject.slice(7):null]).catch(()=>null):null;
    if(engine?.campaign)engine.campaign.accepting=engine.campaign.accepting&&activationEnabled(env);
-   return answer(200,{...stats,signedIn:!!valid,available:!!engine,enabled:activationEnabled(env),...(engine||{campaign:null,paused:true,waitlist:null,history:[],wins:[]})});
+   const email=valid?(await pool.query('SELECT email FROM sheet_identity_profiles WHERE subject=$1',[subject])).rows[0]?.email:null;
+   return answer(200,{...stats,verifiedEmail:email||null,signedIn:!!valid,available:!!engine,enabled:activationEnabled(env),...(engine||{campaign:null,paused:true,waitlist:null,history:[],wins:[]})});
   }
   if(method!=='POST')return answer(405,{error:'Method not allowed'});
   if(!valid)return answer(401,{error:'Sign in with an eligible SheeT ID'});
   if(!ledger)return answer(503,{error:'Giveaway service unavailable'});
   const input=await readBody(req);if(!input||typeof input!=='object'||Array.isArray(input))return answer(400,{error:'Invalid request'});
   if(input.action==='wait'&&validState(input.state)&&input.ageConfirmed===true&&input.consent===true)return answer(200,await call('community_wait',[subject.slice(7),input.state]));
-  if(input.action==='claim'&&uuid.test(input.campaignId||''))return answer(200,await call('community_claim',[subject.slice(7),input.campaignId]));
-  if(input.action!=='enter'||!activationEnabled(env)||!uuid.test(input.campaignId||'')||!uuid.test(input.requestId||'')||!validState(input.state)||input.ageConfirmed!==true||input.rulesAccepted!==true||typeof input.rulesVersion!=='string'||input.rulesVersion.length>80)return answer(403,{error:'Free entry unavailable or eligibility confirmation missing'});
-  if(Object.keys(input).some(k=>!['action','campaignId','requestId','state','ageConfirmed','rulesAccepted','rulesVersion'].includes(k)))return answer(400,{error:'Invalid entry fields'});
-  try{const result=await call('community_enter',[subject.slice(7),input.campaignId,input.requestId,input.state,input.rulesVersion]);return answer(result.ok?200:409,result);}catch{return answer(409,{error:'Entry unavailable; retry the same request'});}
+  try{
+   if(input.action==='preferences'&&Object.keys(input).every(k=>['action','anonymousDirectory','emailNotices','smsOptOut'].includes(k))&&Object.entries(input).every(([k,v])=>k==='action'||typeof v==='boolean'))return answer(200,await call('community_preferences',[subject.slice(7),input]));
+   if(input.action==='read_notice'&&uuid.test(input.noticeId||''))return answer(200,await call('community_read_notice',[subject.slice(7),input.noticeId]));
+   if(input.action==='claim'&&uuid.test(input.campaignId||'')&&Object.keys(input).every(k=>['action','campaignId','shipping'].includes(k))){
+    let encrypted=null;
+    if(input.shipping){if(env.UNIVERSE_COMMUNITY_FULFILLMENT_ENABLED!=='1')return answer(403,{error:'Physical fulfillment is disabled'});const validShipping=shippingInput(input.shipping);if(!validShipping)return answer(400,{error:'Review shipping information'});encrypted=encryptShipping(validShipping,input.campaignId,env);}
+    const result=await call('community_claim_v11',[subject.slice(7),input.campaignId,encrypted]);return answer(result.ok?200:409,result);
+   }
+   if(input.action!=='enter'||!activationEnabled(env)||!uuid.test(input.campaignId||'')||!uuid.test(input.requestId||''))return answer(403,{error:'Free entry unavailable'});
+   const entry=entryInput(input);if(!entry)return answer(400,{error:'Eligibility, rules or privacy acknowledgment missing'});
+   const result=await call('community_enter_v11',[subject.slice(7),input.campaignId,input.requestId,entry]);return answer(result.ok?200:409,result);
+  }catch{return answer(409,{error:'Action unavailable; retry safely'});}
  };
 }
 export function startCommunityJob(ledger,env){
  // Tick existing campaigns regardless of manual pause or activation gate; never launch automatically.
  if(!ledger||env.ONDAPULSE_PUBLIC_ORIGIN!==prod)return ()=>{};
- let busy=false;const tick=async()=>{if(busy)return;busy=true;try{await ledger.query('SELECT universe.community_tick()');}catch{/* migration may not yet be applied */}finally{busy=false;}};
+ let busy=false;const tick=async()=>{if(busy)return;busy=true;try{await ledger.query('SELECT universe.community_tick_v11()');}catch{/* migration may not yet be applied */}finally{busy=false;}};
  const timer=setInterval(tick,60000);timer.unref?.();void tick();return ()=>clearInterval(timer);
 }

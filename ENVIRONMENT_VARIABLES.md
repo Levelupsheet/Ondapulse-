@@ -50,3 +50,6 @@ SHEET_PAY_STAGING=1 and SHEET_PAY_STAGING_BRIDGE_TOKEN (32+ characters, independ
 
 ### Community free giveaway
 The public verified-member counter requires only the existing broker database and additive schema; no API keys. Keep UNIVERSE_COMMUNITY_SWEEPSTAKES_ENABLED, UNIVERSE_COMMUNITY_LEGAL_APPROVED, UNIVERSE_COMMUNITY_OWNER_APPROVED, UNIVERSE_COMMUNITY_LEGACY_REVIEWED and UNIVERSE_COMMUNITY_FULFILLMENT_ENABLED unset. No X or gameplay award provider activated. See universe/COMMUNITY_RELEASE.md.
+
+### Community experience V1.1
+See universe/COMMUNITY_EXPERIENCE_V11.md. Optional shipping encryption key UNIVERSE_COMMUNITY_SHIPPING_KEY (64 hex chars, kept server-only) and UNIVERSE_COMMUNITY_FULFILLMENT_EMAILS (explicit verified admin allowlist) are not required for disabled preview. Keep UNIVERSE_COMMUNITY_FULFILLMENT_ENABLED and all four activation flags unset. No production messaging provider configured.

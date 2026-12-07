@@ -36,7 +36,8 @@ test('production portal generates visible login modal and direct dashboard launc
     assert.match(paper,/Launched on Base · payments disabled/);
     assert.match(paper,/not cash-redeemable balances|cash-redeemable balances/);
     assert.match(paper,/<nav class="paper-contents"/);
-    assert.equal((paper.match(/<p class="kicker">Chapter /g)||[]).length,10);
+    assert.equal((paper.match(/<p class="kicker">Chapter /g)||[]).length,12);
+    assert.match(paper,/Version 1.1/);assert.match(paper,/SheeTy Sweepstakes — Community Engagement &amp; Promotional Rewards/);assert.match(paper,/No purchase is necessary/);
     assert.match(html,/<button class="login-button" id="login-open"/);
     assert.ok(html.includes('src="/universe-icon.svg"'));
     assert.match(html,/<footer class="site-footer"><span class="site-copyright">© 2026 SheeTy Universe\. All rights reserved\.<\/span>/);

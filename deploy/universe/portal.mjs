@@ -9,6 +9,7 @@ const routes=new Map(Object.entries({
   '/':['index.html','text/html; charset=utf-8'],
   '/index.html':['index.html','text/html; charset=utf-8'],
   '/whitepaper.html':['whitepaper.html','text/html; charset=utf-8'],
+  '/privacy.html':['privacy.html','text/html; charset=utf-8'],
   '/whitepaper.css':['whitepaper.css','text/css'],
   '/pay.html':['pay.html','text/html; charset=utf-8'],
   '/sheet.html':['sheet.html','text/html; charset=utf-8'],
