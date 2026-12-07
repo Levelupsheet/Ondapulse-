@@ -49,3 +49,6 @@ Include Abyss in the all-app build and verify guest health, six stage backdrop f
 
 - [x] 0x indicative Base SHEET/USDC prices confirmed in both directions; read-only adapter tested.
 - [ ] Verify exact pool, current independent prices, fees, gas-adjusted net proceeds and complete fork execution before any settlement authorization.
+
+- [x] Actual sandbox OAuth, order creation, buyer approval, capture, test SP history and duplicate capture replay verified by operator.
+- [ ] Validate checkout return on a new sandbox order; dedicated staging HTTPS webhook ingress and real delivery, refund review, production identity and security gates remain.

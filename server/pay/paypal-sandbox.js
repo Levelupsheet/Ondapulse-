@@ -13,7 +13,7 @@ async function call(config,path,body,request,id){
 }
 export async function createSandboxOrder(config,intent,request=fetch){
  if(intent.method!=='paypal'||!Number.isSafeInteger(intent.cents)||intent.cents<=0||!/^[0-9a-f-]{36}$/i.test(intent.id))throw Error('Invalid intent');
- return call(config,'/v2/checkout/orders',{intent:'CAPTURE',purchase_units:[{custom_id:intent.id,amount:{currency_code:'USD',value:(intent.cents/100).toFixed(2)}}]},request,intent.id);
+ return call(config,'/v2/checkout/orders',{intent:'CAPTURE',purchase_units:[{custom_id:intent.id,description:'SheeTy Pay sandbox SP bundle',amount:{currency_code:'USD',value:(intent.cents/100).toFixed(2)}}],payment_source:{paypal:{experience_context:{brand_name:'SheeTy Pay Sandbox',shipping_preference:'NO_SHIPPING',user_action:'CONTINUE',return_url:'https://www.sheethole.net/#return',cancel_url:'https://www.sheethole.net/#return'}}}},request,intent.id);
 }
 export async function captureSandboxOrder(config,intent,request=fetch){
  if(intent.method!=='paypal'||!/^[A-Za-z0-9_-]{1,128}$/.test(intent.providerOrder)||!/^[0-9a-f-]{36}$/i.test(intent.id))throw Error('Invalid intent');
