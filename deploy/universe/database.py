@@ -7,10 +7,13 @@ from urllib.parse import urlsplit, urlunsplit
 
 APPS = ('onda', 'cheat')
 
-def db_names(app):
+def db_names(app, environment="production"):
     if app not in APPS:
         raise ValueError('Unknown database application')
-    return 'sheety_'+app+'_prod', 'sheety_restore_test_'+app+'_prod'
+    if environment not in ('production','staging'):
+        raise ValueError('Unknown database environment')
+    suffix='prod' if environment=='production' else 'staging'
+    return 'sheety_'+app+'_'+suffix, 'sheety_restore_test_'+app+'_'+suffix
 
 def read_env(path):
     values = {}
@@ -23,7 +26,7 @@ def read_env(path):
     return values
 
 def database_urls(root, app):
-    live, scratch = db_names(app)
+    live, scratch = db_names(app, root.name)
     file = root/'config'/(app+'.env')
     if file.is_symlink() or file.stat().st_mode & 0o077:
         raise ValueError('Managed database environment must be private')
@@ -111,7 +114,7 @@ def backup_and_migrate(root, app, release, record, backup, previous):
     validate_migrations(release,record)
     if previous:
         ensure_compatible(previous, record, release, root/'current'/app)
-    live_name, scratch_name = db_names(app)
+    live_name, scratch_name = db_names(app, root.name)
     for url,name in [(live,live_name),(scratch,scratch_name)]:
         if sql(url,'SELECT current_database();',capture=True) != name:
             raise ValueError('Database connection points to the wrong target')
@@ -137,3 +140,4 @@ def validate_migrations(release,record):
         path=release/name
         if not path.resolve().is_relative_to(release.resolve()) or hashlib.sha256(path.read_bytes()).hexdigest()!=checksum:
             raise ValueError('Migration inventory checksum mismatch')
+
