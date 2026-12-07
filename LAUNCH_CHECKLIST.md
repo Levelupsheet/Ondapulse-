@@ -41,3 +41,8 @@ Include Abyss in the all-app build and verify guest health, six stage backdrop f
 - [ ] Dedicated custody, account-bound checkout, reconciliation/refunds, payment history, restricted administration, safe quote and executable pool route.
 - [ ] Confirm operating costs within $100/month; legal/provider approval; independent security review.
 - [ ] Explicit owner authorization for each financial production capability. Paid-SP sweepstakes remains disabled.
+
+- [x] Isolated sandbox checkout and PayPal webhook handler implemented and provider-mocked fixture tested.
+- [x] Uniswap API key tested read-only; liquid Base control quote succeeds, SHEET route rejected.
+- [ ] Real sandbox OAuth and checkout using private secret/merchant ID, signed webhooks via reviewed HTTPS staging ingress, reconciliation and refund workflow.
+- [ ] Embedded user wallet integration, live identity binding, full router fork and independent security review.

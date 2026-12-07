@@ -39,3 +39,6 @@ Jupiter, Stripe, brokerage, email and browser push credentials are not consumed 
 
 ## SheeTy Pay (preview, no live credentials consumed)
 Future isolated sandbox only: PAYPAL_SANDBOX_CLIENT_ID, PAYPAL_SANDBOX_CLIENT_SECRET, PAYPAL_SANDBOX_MERCHANT_ID, PAYPAL_SANDBOX_WEBHOOK_ID, BASE_SEPOLIA_RPC_URL, BASE_MAINNET_ARCHIVE_RPC_URL, BASE_MAINNET_SECONDARY_RPC_URL, BASESCAN_API_KEY. These are integration requirements, not production flags. Future public configuration: segregated TREASURY_ADDRESS, PAYMENT_COLLECTION_ADDRESS / uniquely reserved deposit derivation, USDC_SETTLEMENT_ADDRESS, GAS_FUNDING_ADDRESS, FOUNDER_EXCLUSION_ADDRESS. No signing key in application env. Do not set live payment flags; runtime marketplace is hard disabled. See SHEETY_PAY_READINESS.md.
+
+### Isolated PayPal test harness
+SHEET_PAY_SANDBOX=1, PGLITE_MODULE, SHEET_PAY_FIXTURE_PATH, SHEET_PAY_SANDBOX_OPERATOR_TOKEN (random test-only bearer), PAYPAL_SANDBOX_CLIENT_ID, PAYPAL_SANDBOX_CLIENT_SECRET, PAYPAL_SANDBOX_MERCHANT_ID, optional PAYPAL_SANDBOX_WEBHOOK_ID. Use only loopback standalone sandbox. UNISWAP_API_KEY is a server-side secret for the read-only route discovery adapter, not execution approval. See universe/pay/SANDBOX_RUNBOOK.md.

@@ -7,3 +7,5 @@ Fixture integration checks authorization, account isolation and session revocati
 
 ## SheeTy Pay
 All payment routes, production crypto writes, live PayPal, native or alternative burns and automated treasury conversions remain disabled. Migration 009 defaults to emergency stop and grants no payment privileges to application roles. Never expose pay_credit to browser or existing rewards role. Verify the exact deployed token and pool hook, address control, finalized chain evidence, PayPal merchant/capture identity and replay protection, independently review custody, refund/chargeback and price integrity before activation. See SHEETY_PAY_READINESS.md.
+
+Sandbox checkout is isolated from the live app: synthetic PGlite fixture, loopback-only operator routes, separate PayPal Sandbox API, verified webhook signatures with server-to-server postback, bounded request body, duplicate provider receipts and manual refund review. Do not expose operator routes, use prod database, or configure live credentials or legacy webhook. Uniswap quote response is never authorization for execution.

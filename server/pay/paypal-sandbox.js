@@ -16,5 +16,5 @@ export async function createSandboxOrder(config,intent,request=fetch){
 }
 export async function captureSandboxOrder(config,intent,request=fetch){
  if(intent.method!=='paypal'||!/^[A-Za-z0-9_-]{1,128}$/.test(intent.providerOrder)||!/^[0-9a-f-]{36}$/i.test(intent.id))throw Error('Invalid intent');
- return call(config,'/v2/checkout/orders/'+intent.providerOrder+'/capture',{},request,intent.id+'-capture');
+ return call(config,'/v2/checkout/orders/'+intent.providerOrder+'/capture',{},request,'c-'+intent.id);
 }
