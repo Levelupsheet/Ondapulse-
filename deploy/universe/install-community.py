@@ -41,9 +41,18 @@ def main():
     owner=psql("SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='universe';",True)
     if not owner or not owner.replace('_','').isalnum():raise SystemExit('Unexpected ledger owner')
     backup=ROOT/'backups'/('universe-pre-community-'+uuid.uuid4().hex+'.dump')
-    fd=os.open(backup,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-    with os.fdopen(fd,'wb') as f:sp.run(['runuser','-u','postgres','--','pg_dump','-Fc','-d',db],stdout=f,cwd='/tmp',check=True)
-    sp.run(['pg_restore','--list',str(backup)],stdout=sp.DEVNULL,check=True)
+    partial=backup.with_suffix('.dump.partial')
+    fd=os.open(partial,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    try:
+        with os.fdopen(fd,'wb') as f:
+            sp.run(['runuser','-u','postgres','--','pg_dump','-Fc','-d',DB],stdout=f,cwd='/tmp',check=True)
+            f.flush()
+            os.fsync(f.fileno())
+        sp.run(['pg_restore','--list',str(partial)],stdout=sp.DEVNULL,check=True)
+        partial.rename(backup)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
     sql=('' if args.experience_only else (REPO/'universe/migrations/010-community-sweepstakes.sql').read_text())+'\n'+(REPO/'universe/migrations/011-community-experience.sql').read_text()
     psql('SET ROLE '+owner+';\n'+sql)
     psql('GRANT EXECUTE ON FUNCTION universe.community_experience(text),universe.community_enter_v11(text,uuid,uuid,jsonb),universe.community_directory(uuid,integer),universe.community_preferences(text,jsonb),universe.community_read_notice(text,uuid),universe.community_claim_v11(text,uuid,text),universe.community_admin_v11(text,text,jsonb),universe.community_tick_v11(),universe.community_wait(text,text) TO '+ROLE+';')
