@@ -46,3 +46,6 @@ Include Abyss in the all-app build and verify guest health, six stage backdrop f
 - [x] Uniswap API key tested read-only; liquid Base control quote succeeds, SHEET route rejected.
 - [ ] Real sandbox OAuth and checkout using private secret/merchant ID, signed webhooks via reviewed HTTPS staging ingress, reconciliation and refund workflow.
 - [ ] Embedded user wallet integration, live identity binding, full router fork and independent security review.
+
+- [x] 0x indicative Base SHEET/USDC prices confirmed in both directions; read-only adapter tested.
+- [ ] Verify exact pool, current independent prices, fees, gas-adjusted net proceeds and complete fork execution before any settlement authorization.

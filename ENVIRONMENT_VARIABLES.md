@@ -42,3 +42,5 @@ Future isolated sandbox only: PAYPAL_SANDBOX_CLIENT_ID, PAYPAL_SANDBOX_CLIENT_SE
 
 ### Isolated PayPal test harness
 SHEET_PAY_SANDBOX=1, PGLITE_MODULE, SHEET_PAY_FIXTURE_PATH, SHEET_PAY_SANDBOX_OPERATOR_TOKEN (random test-only bearer), PAYPAL_SANDBOX_CLIENT_ID, PAYPAL_SANDBOX_CLIENT_SECRET, PAYPAL_SANDBOX_MERCHANT_ID, optional PAYPAL_SANDBOX_WEBHOOK_ID. Use only loopback standalone sandbox. UNISWAP_API_KEY is a server-side secret for the read-only route discovery adapter, not execution approval. See universe/pay/SANDBOX_RUNBOOK.md.
+
+ZEROEX_API_KEY: server-side 0x API credential for bounded indicative Base SHEET/USDC route discovery. No live order or transaction authorization.
