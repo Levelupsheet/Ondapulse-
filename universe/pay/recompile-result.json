@@ -1,0 +1,13 @@
+{
+  "compiler": "0.8.26+commit.8a97fa7a.Emscripten.clang",
+  "runtimeBytes": 5799,
+  "compiledRuntimeBytes": 5799,
+  "logicBytes": 5746,
+  "compiledLogicBytes": 5746,
+  "immutableReferences": 13,
+  "nonImmutableDifferences": 0,
+  "logicMatches": true,
+  "fullBytecodeMatch": false,
+  "actualSha256": "55380a9dd549c05b4ef25b4f14a3d26504eef5fc03c1bc773ca1493549edcae0",
+  "compiledSha256": "97322ed7e7dda92b39102944d84153d7c8c17a63edc8f1da6d1f0cda54f004d4"
+}
