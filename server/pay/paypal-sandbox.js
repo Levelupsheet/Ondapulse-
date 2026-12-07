@@ -13,7 +13,8 @@ async function call(config,path,body,request,id){
 }
 export async function createSandboxOrder(config,intent,request=fetch){
  if(intent.method!=='paypal'||!Number.isSafeInteger(intent.cents)||intent.cents<=0||!/^[0-9a-f-]{36}$/i.test(intent.id))throw Error('Invalid intent');
- return call(config,'/v2/checkout/orders',{intent:'CAPTURE',purchase_units:[{custom_id:intent.id,description:'SheeTy Pay sandbox SP bundle',amount:{currency_code:'USD',value:(intent.cents/100).toFixed(2)}}],payment_source:{paypal:{experience_context:{brand_name:'SheeTy Pay Sandbox',shipping_preference:'NO_SHIPPING',user_action:'CONTINUE',return_url:'https://www.sheethole.net/?view=account&checkout=sandbox-return',cancel_url:'https://www.sheethole.net/?view=account&checkout=sandbox-cancel'}}}},request,intent.id);
+ const staging=config.accountCheckout===true;const origin=staging?'https://www-staging.sheethole.net':'https://www.sheethole.net';const returnUrl=staging?origin+'/pay.html?checkout=sandbox-return&intentId='+intent.id:origin+'/?view=account&checkout=sandbox-return';const cancelUrl=staging?origin+'/pay.html?checkout=sandbox-cancel':origin+'/?view=account&checkout=sandbox-cancel';
+ return call(config,'/v2/checkout/orders',{intent:'CAPTURE',purchase_units:[{custom_id:intent.id,description:'SheeTy Pay sandbox SP bundle',amount:{currency_code:'USD',value:(intent.cents/100).toFixed(2)}}],payment_source:{paypal:{experience_context:{brand_name:'SheeTy Pay Sandbox',shipping_preference:'NO_SHIPPING',user_action:'CONTINUE',return_url:returnUrl,cancel_url:cancelUrl}}}},request,intent.id);
 }
 export async function captureSandboxOrder(config,intent,request=fetch){
  if(intent.method!=='paypal'||!/^[A-Za-z0-9_-]{1,128}$/.test(intent.providerOrder)||!/^[0-9a-f-]{36}$/i.test(intent.id))throw Error('Invalid intent');

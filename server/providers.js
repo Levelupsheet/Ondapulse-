@@ -3,6 +3,7 @@ import { stockDirectory } from './security-directory.js';
 const stockRest = 'https://paper-api.alpaca.markets';
 const stockData = 'https://data.alpaca.markets';
 const dex = 'https://api.dexscreener.com';
+const officialSheet = {chainId:'base',tokenAddress:'0xe2a762499bC8553C9103314d19D4a16a8A9aCccc'};
 const sec = 'https://www.sec.gov';
 const number = value => value !== null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
 const change = (value, base) => value > 0 && base > 0 ? (value / base - 1) * 100 : null;
@@ -94,12 +95,12 @@ export async function quoteStocks(universe) {
 export function selectPair(profile, pairs) {
   const sameAddress = address => profile.chainId === 'solana' ? address === profile.tokenAddress
     : address?.toLowerCase() === profile.tokenAddress.toLowerCase();
-  const match = pairs.filter(pair => sameAddress(pair.baseToken?.address) && number(pair.priceUsd) > 0);
+  const match = pairs.filter(pair => pair.chainId === profile.chainId && sameAddress(pair.baseToken?.address) && number(pair.priceUsd) > 0);
   const pair = match.sort((a, b) => (number(b.liquidity?.usd) ?? 0) - (number(a.liquidity?.usd) ?? 0))[0];
   if (!pair) return null;
   return {
     id: 'crypto:' + profile.chainId + ':' + profile.tokenAddress, market: 'crypto',
-    symbol: pair.baseToken.symbol, name: pair.baseToken.name, address: profile.tokenAddress,
+    symbol: pair.baseToken.symbol, name: pair.baseToken.name, address: profile.tokenAddress, pairAddress:pair.pairAddress ?? null, buys24h:number(pair.txns?.h24?.buys), sells24h:number(pair.txns?.h24?.sells), quotedAt:new Date().toISOString(),
     chain: profile.chainId, source: 'DEX Screener', venueId: pair.dexId ?? null, url: pair.url, price: number(pair.priceUsd), change: number(pair.priceChange?.h24),
     volume: number(pair.volume?.h24), marketCap: number(pair.marketCap), fdv: number(pair.fdv), liquidity: number(pair.liquidity?.usd), createdAt: number(pair.pairCreatedAt)
   };
@@ -107,17 +108,19 @@ export function selectPair(profile, pairs) {
 
 export async function discoverCrypto(limit = 40) {
   const profiles = await get(dex + '/token-profiles/latest/v1');
-  const candidates = new Map();
+  if (!Array.isArray(profiles)) throw Error('Invalid DEX Screener profiles');
+  const candidates = new Map([[officialSheet.chainId + ':' + officialSheet.tokenAddress.toLowerCase(),officialSheet]]);
   const priority = new Set(['base', 'solana', 'ethereum']);
   for (const profile of [...profiles].sort((a, b) => Number(priority.has(b.chainId)) - Number(priority.has(a.chainId)))) {
-    if (profile.tokenAddress && profile.chainId) candidates.set(profile.chainId + ':' + profile.tokenAddress, profile);
+    if (profile.tokenAddress && profile.chainId && !(profile.chainId==='base' && profile.tokenAddress.toLowerCase()===officialSheet.tokenAddress.toLowerCase())) candidates.set(profile.chainId + ':' + (profile.chainId==='solana'?profile.tokenAddress:profile.tokenAddress.toLowerCase()), profile);
     if (candidates.size >= limit) break;
   }
   const results = [];
   for (const profile of candidates.values()) {
     const chain = encodeURIComponent(profile.chainId);
     const address = encodeURIComponent(profile.tokenAddress);
-    const pairs = await get(dex + '/token-pairs/v1/' + chain + '/' + address);
+    let pairs;
+    try { pairs = await get(dex + '/token-pairs/v1/' + chain + '/' + address); } catch (error) { console.warn(error.message); continue; }
     const result = selectPair(profile, pairs);
     if (result) results.push(result);
     await new Promise(resolve => setTimeout(resolve, 250));
@@ -128,7 +131,7 @@ export async function discoverCrypto(limit = 40) {
 export async function refreshCrypto(previous) {
   const groups = new Map();
   const tracked = previous.filter(asset => asset.market === 'crypto' && asset.address)
-    .sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0)).slice(0, 100);
+    .sort((a,b) => Number(b.chain==='base' && b.address.toLowerCase()===officialSheet.tokenAddress.toLowerCase())-Number(a.chain==='base' && a.address.toLowerCase()===officialSheet.tokenAddress.toLowerCase()) || (b.volume ?? 0) - (a.volume ?? 0)).slice(0, 100);
   for (const asset of tracked) {
     const group = groups.get(asset.chain) ?? [];
     group.push(asset);
@@ -214,3 +217,4 @@ export async function discoverFilings(assets) {
   }
   return { filings: filings.sort((a, b) => b.date.localeCompare(a.date)), histories };
 }
+

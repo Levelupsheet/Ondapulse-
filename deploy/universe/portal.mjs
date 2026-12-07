@@ -1,3 +1,5 @@
+import {sheetMarket} from './sheet-market.mjs';
+const market=sheetMarket();
 import http from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
@@ -10,6 +12,8 @@ const routes=new Map(Object.entries({
   '/whitepaper.css':['whitepaper.css','text/css'],
   '/pay.html':['pay.html','text/html; charset=utf-8'],
   '/sheet.html':['sheet.html','text/html; charset=utf-8'],
+  '/sheet-market.js':['sheet-market.js','text/javascript'],
+  '/pay-staging.js':['pay-staging.js','text/javascript'],
   '/pay.css':['pay.css','text/css'],
   '/rewards.html':['rewards.html','text/html; charset=utf-8'],
   '/rewards':['rewards.html','text/html; charset=utf-8'],
@@ -35,7 +39,8 @@ http.createServer(async(req,res)=>{
   const path=req.url.split('?')[0];
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
-  res.setHeader('Content-Security-Policy',"default-src 'none'; connect-src https://onda.sheethole.net https://onda-staging.sheethole.net; style-src 'self'; img-src 'self' https://abyss.sheethole.net https://abyss-staging.sheethole.net; script-src 'self'; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.tiktok.com; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'none'; connect-src 'self' https://onda.sheethole.net https://onda-staging.sheethole.net; style-src 'self'; img-src 'self' https://abyss.sheethole.net https://abyss-staging.sheethole.net; script-src 'self'; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.tiktok.com; frame-ancestors 'none'; base-uri 'none'");
+  if(path==='/api/sheet-market'){const data=await market();res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'public, max-age=60'});return res.end(req.method==='HEAD'?undefined:JSON.stringify(data));}
   if(movies.has(path)){
     const {file:movie,size:movieSize}=movies.get(path);
     const range=req.headers.range;

@@ -52,3 +52,7 @@ Include Abyss in the all-app build and verify guest health, six stage backdrop f
 
 - [x] Actual sandbox OAuth, order creation, buyer approval, capture, test SP history and duplicate capture replay verified by operator.
 - [ ] Validate checkout return on a new sandbox order; dedicated staging HTTPS webhook ingress and real delivery, refund review, production identity and security gates remain.
+
+- [x] Staging checkout account binding, automatic return capture, history and account isolation coded; 66 available local Node tests and isolated provider-mocked checkout harness passed.
+- [x] DEX Screener SHEET indicative market panel and scanner prioritization coded; mocked cache and exact token/chain tests passed.
+- [ ] Deploy staging, run real signed-in sandbox checkout and second-account isolation, signed webhook delivery and EC2 DEX Screener availability checks.

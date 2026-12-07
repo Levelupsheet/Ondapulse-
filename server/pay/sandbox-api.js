@@ -58,7 +58,7 @@ export function sandboxPayApi({config,repo,request=fetch,clock=Date.now}){
      const resource=body.resource||{},related=resource.supplementary_data?.related_ids||{};
      const orderId=body.event_type==='CHECKOUT.ORDER.APPROVED'?resource.id:related.order_id;
      const captureId=body.event_type==='PAYMENT.CAPTURE.COMPLETED'?resource.id:related.capture_id;
-     const intent=await repo.findProvider(orderId,captureId);
+     const intent=await (repo.findProviderGlobal||repo.findProvider)(orderId,captureId);
      if(REVIEW.has(body.event_type)){
       // A verified but unmappable refund is kept for manual reconciliation, never ignored.
       await repo.review(body.id,intent?.id||null,orderId||null,captureId||null,body.event_type);

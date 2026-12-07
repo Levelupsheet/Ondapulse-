@@ -1,3 +1,4 @@
+import {stagingPayBridge} from './pay/staging-bridge.js';
 import {rewardCatalog,redeemReward,unlockedResearch} from './portal-rewards.js';
 import {respinsEnabled,respinOperation,recoverRespin} from './abyss-respin.js';
 import {closeAbyssSession} from './abyss-lifecycle.js';
@@ -87,8 +88,10 @@ export function sheetIdentity(pool,google,env,ledger=null) {
   if(!pool||!google||!sheetApplicationOrigin(origin,'abyss'))return null;
   const earn=rewardsEnabled(env,ledger);
   const respin=respinsEnabled(env,earn);
+  const stagingPay=stagingPayBridge(env,google,pool);
   return async function handle(req,res,url) {
     const path=url.pathname,method=req.method;
+    if(path.startsWith('/api/auth/sheet/pay/'))return stagingPay(req,res,url,body);
     if(path==='/api/auth/sheet/rewards'||path==='/api/auth/sheet/rewards/research'){
       const requested=req.headers.origin;
       const allowed=[sheetPortalOrigin(origin),...(origin==='https://onda.sheethole.net'?['https://sheethole.net']:[])];
@@ -198,5 +201,6 @@ export function sheetIdentity(pool,google,env,ledger=null) {
     return reply(res,404,{error:'Unavailable'});
   };
 }
+
 
 

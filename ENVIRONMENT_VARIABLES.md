@@ -44,3 +44,6 @@ Future isolated sandbox only: PAYPAL_SANDBOX_CLIENT_ID, PAYPAL_SANDBOX_CLIENT_SE
 SHEET_PAY_SANDBOX=1, PGLITE_MODULE, SHEET_PAY_FIXTURE_PATH, SHEET_PAY_SANDBOX_OPERATOR_TOKEN (random test-only bearer), PAYPAL_SANDBOX_CLIENT_ID, PAYPAL_SANDBOX_CLIENT_SECRET, PAYPAL_SANDBOX_MERCHANT_ID, optional PAYPAL_SANDBOX_WEBHOOK_ID. Use only loopback standalone sandbox. UNISWAP_API_KEY is a server-side secret for the read-only route discovery adapter, not execution approval. See universe/pay/SANDBOX_RUNBOOK.md.
 
 ZEROEX_API_KEY: server-side 0x API credential for bounded indicative Base SHEET/USDC route discovery. No live order or transaction authorization.
+
+### Staging account-bound checkout
+SHEET_PAY_STAGING=1 and SHEET_PAY_STAGING_BRIDGE_TOKEN (32+ characters, independent of operator token) are staging-only configuration. Both staging Onda and isolated loopback service must share the bridge token. DEX Screener public endpoints require no API key. See universe/pay/ACCOUNT_CHECKOUT_STAGING.md.
