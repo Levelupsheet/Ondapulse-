@@ -77,3 +77,5 @@ test('server ship roll uses weighted randomness and rejects arbitrary ship claim
  assert.equal(rewardsEnabled({...env,ABYSS_SP_EARNING:'1'},{}),true);
 });
 
+
+test('checkout return opens account without splash or inferring a payment receipt',async()=>{const js=await read('ecosystem/experience.js'),html=await read('ecosystem/template.html');assert.match(js,/returnParams.get\('view'\)==='account'/);assert.match(js,/openAccountReturn\(checkout\)/);assert.match(js,/history.replaceState\(null,'','\/#account'\)/);assert.match(js,/hideTransit\(\);reveal\(false\)/);assert.match(js,/test SP never appear in your real account/);assert.match(html,/id="sandbox-return-note"/);});

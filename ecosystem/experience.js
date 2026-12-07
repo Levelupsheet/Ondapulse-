@@ -249,11 +249,20 @@ if(intro){
   for(const selector of ['.target','.enter'])intro.querySelector(selector).addEventListener('click',e=>{e.preventDefault();enter();});
   document.querySelector('#replay').addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'','#entrance');showEntrance();if(e.detail===0)intro.querySelector('.enter').focus({preventScroll:true});});
   remember.addEventListener('change',()=>{try{localStorage.setItem('sheety-skip',remember.checked?'yes':'no');}catch{}});
-  window.addEventListener('hashchange',()=>{if(location.hash==='#entrance')showEntrance();else {const returning=location.hash==='#return';if(returning)history.replaceState(null,'','#universe');reveal();if(returning)returningToUniverse();}});
+  function openAccountReturn(checkout){
+    hideTransit();reveal(false);
+    const note=login?.querySelector('#sandbox-return-note');
+    if(note){note.hidden=!['sandbox-return','sandbox-cancel'].includes(checkout);note.textContent=checkout==='sandbox-return'?'Returned from PayPal Sandbox. Payment verification is separate; test SP never appear in your real account.':checkout==='sandbox-cancel'?'Returned from a cancelled sandbox checkout. No payment status is inferred from this page.':'';}
+    if(login&&!login.open){login.showModal();login.scrollTop=0;}
+  }
+  window.addEventListener('hashchange',()=>{if(location.hash==='#account'){openAccountReturn();return;}if(location.hash==='#entrance')showEntrance();else {const returning=location.hash==='#return';if(returning)history.replaceState(null,'','#universe');reveal();if(returning)returningToUniverse();}});
   reduced.addEventListener('change',()=>{if(reduced.matches){settleEntrance();video?.pause();universeVideo?.pause();video?.classList.remove('playing','has-frame','pixel-reveal','has-poster');universeVideo?.classList.remove('playing','has-frame');if(intro.classList.contains('entering'))enter(true);}else {startVideo();startUniverseVideo();}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(videoLoadTimer);clearTimeout(firstFrameTimer);videoLoadTimer=firstFrameTimer=undefined;video?.pause();universeVideo?.pause();}else{startVideo();startUniverseVideo();}});
   const isReturning=location.hash==='#return' || (location.hash==='#universe' && performance.getEntriesByType('navigation')[0]?.type==='back_forward');
-  if(isReturning){history.replaceState(null,'','#universe');reveal(false);returningToUniverse();}
+  const returnParams=new URLSearchParams(location.search);
+  if(returnParams.get('view')==='account'){const checkout=returnParams.get('checkout');history.replaceState(null,'','/#account');openAccountReturn(checkout);}
+  else if(location.hash==='#account')openAccountReturn();
+  else if(isReturning){history.replaceState(null,'','#universe');reveal(false);returningToUniverse();}
   else if(location.hash==='#universe'||(remember.checked && location.hash!=='#entrance'))reveal(false);else showEntrance();
   new ResizeObserver(()=>{drawScenes();fitVideo();}).observe(document.documentElement);
 }

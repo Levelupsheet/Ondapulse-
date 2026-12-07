@@ -14,5 +14,5 @@ test('sandbox create exposes stage for authorized diagnosis only',async()=>{
 
 test('new sandbox orders specify digital goods and return/cancel destination',async()=>{
  let order;await createSandboxOrder(config,intent,async(url,opt)=>{if(url.includes('/oauth2/'))return {ok:true,json:async()=>({access_token:'fixture'})};order=JSON.parse(opt.body);return {ok:true,json:async()=>({id:'ORDER1'})};});
- const context=order.payment_source.paypal.experience_context;assert.equal(context.shipping_preference,'NO_SHIPPING');assert.equal(context.user_action,'CONTINUE');assert.equal(context.return_url,'https://www.sheethole.net/#return');assert.equal(context.cancel_url,context.return_url);
+ const context=order.payment_source.paypal.experience_context;assert.equal(context.shipping_preference,'NO_SHIPPING');assert.equal(context.user_action,'CONTINUE');assert.equal(context.return_url,'https://www.sheethole.net/?view=account&checkout=sandbox-return');assert.equal(context.cancel_url,'https://www.sheethole.net/?view=account&checkout=sandbox-cancel');
 });
