@@ -61,7 +61,7 @@ $('confirm-purchase').addEventListener('click',async()=>{
   const result=await response.json();
   if(!response.ok){if(response.status<500)rememberPending(null);throw Error(result.error||'Redemption failed');}
   if(rolling){await new Promise(r=>setTimeout(r,Math.max(0,1100-(performance.now()-began))));clearInterval(rollTimer);preview.className='';showShip(preview,result.ship,'Ship #'+result.ship.shipNum+' · '+({red:'Common',green:'Uncommon',blue:'Rare',orange:'Epic',purple:'SHEET'}[result.ship.color]));}
-  $('receipt').textContent=title+' applied.'+(result.ship?' Ship #'+result.ship.shipNum+' · '+result.ship.color+'.':'')+(result.ticket?' Ticket '+result.ticket+'.':'')+' Balance: '+fmt(result.balance);
+  $('receipt').closest('details').open=true;$('receipt').textContent=title+' applied.'+(result.ship?' Ship #'+result.ship.shipNum+' · '+result.ship.color+'.':'')+(result.ticket?' Ticket '+result.ticket+'.':'')+' Balance: '+fmt(result.balance);
   rememberPending(null);if(rolling){$('confirm-title').textContent='Ship unlocked';$('confirm-description').textContent='Your new ship is saved to your hangar.';$('replacement-label').hidden=true;$('confirm-purchase').hidden=true;$('confirm-reward').querySelector('form button').textContent='Done';}else $('confirm-reward').close();await refresh();
  }catch(e){$('confirm-reward').close();$('reward-status').textContent=e.message||'Connection interrupted. Retry the same reward.';}
  finally{clearInterval(rollTimer);busy=false;$('confirm-reward').querySelector('form button').disabled=false;$('confirm-purchase').disabled=false;render();}

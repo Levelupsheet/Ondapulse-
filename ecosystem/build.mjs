@@ -24,10 +24,15 @@ if (env.PORTAL_APPROVED_VIDEO) {
   if(!posterAttr)await rm(poster,{force:true});
   video=(posterAttr?'<img id="horizon-poster" src="/horizon-poster.jpg" alt="" aria-hidden="true">':'<canvas id="horizon-still" aria-hidden="true"></canvas>')+'<video id="horizon-video" data-src="/horizon.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto"'+posterAttr+' aria-hidden="true" tabindex="-1"></video>';
 }
-let universeVideo='';
+let universeVideo='',pageBackdrop='';
 if (env.PORTAL_UNIVERSE_VIDEO) {
   if(env.PORTAL_UNIVERSE_VIDEO_RIGHTS_VERIFIED!=='true') throw Error('Universe video rights verification required');
   await copyFile(env.PORTAL_UNIVERSE_VIDEO,file('universe-background.mp4'));
+  const still=fileURLToPath(file('universe-poster.jpg'));
+  await rm(still,{force:true});
+  const frame=spawnSync('ffmpeg',['-nostdin','-loglevel','error','-y','-i',fileURLToPath(file('universe-background.mp4')),'-vf','scale=960:-2','-frames:v','1',still],{timeout:10000});
+  if(frame.status===0)pageBackdrop='<div class="page-backdrop" aria-hidden="true"><img src="/universe-poster.jpg" alt=""></div>';
+  else await rm(still,{force:true});
   universeVideo='<div class="universe-backdrop" aria-hidden="true"><video id="universe-video" data-src="/universe-background.mp4" muted loop playsinline preload="none" tabindex="-1"></video></div>';
 }
 const signInLinks = [
@@ -48,11 +53,12 @@ await writeFile(file('gaming.html'),creatorPage(creatorConfig));
 await writeFile(file('whitepaper.html'),whitepaperPage(env.PORTAL_ORIGIN || 'https://www.sheethole.net'));
 
 const rewards=await readFile(file('rewards-template.html'),'utf8');
-await writeFile(file('rewards.html'),rewards.replaceAll('<!--broker-->',links.onda||'').replaceAll('<!--abyss-->',links.abyss||'').replaceAll('<!--cheat-->',links.cheat||''));
+await writeFile(file('rewards.html'),rewards.replace('<!--page-backdrop-->',pageBackdrop).replaceAll('<!--broker-->',links.onda||'').replaceAll('<!--abyss-->',links.abyss||'').replaceAll('<!--cheat-->',links.cheat||''));
 
 
 const payTemplate=await readFile(file('pay.html'),'utf8');
 const bundles=[[100,199],[300,499],[650,999],[1400,1999],[4000,4999]];
 await writeFile(file('pay.html'),payTemplate.replace('<!--staging-pay-->',env.PORTAL_ORIGIN==='https://www-staging.sheethole.net'?'1':'0').replace('<!--bundles-->',bundles.map(([points,cents])=>`<article class="pay-panel"><small>SP bundle</small><strong>${points.toLocaleString('en-US')} SP</strong><p>$${(cents/100).toFixed(2)} USD · PayPal</p><p>${Math.floor(points*1.2).toLocaleString('en-US')} SP with SHEET</p><button data-pay-points="${points}" disabled>PayPal · Unavailable</button><button disabled>SHEET · Unavailable</button></article>`).join('')));
 
-await writeFile(file('sweepstakes.html'),(await readFile(file('sweepstakes-template.html'),'utf8')).replaceAll('<!--broker-->',links.onda||''));
+const stateOptions='AL:Alabama|AK:Alaska|AZ:Arizona|AR:Arkansas|CA:California|CO:Colorado|CT:Connecticut|DE:Delaware|FL:Florida|GA:Georgia|HI:Hawaii|ID:Idaho|IL:Illinois|IN:Indiana|IA:Iowa|KS:Kansas|KY:Kentucky|LA:Louisiana|ME:Maine|MD:Maryland|MA:Massachusetts|MI:Michigan|MN:Minnesota|MS:Mississippi|MO:Missouri|MT:Montana|NE:Nebraska|NV:Nevada|NH:New Hampshire|NJ:New Jersey|NM:New Mexico|NY:New York|NC:North Carolina|ND:North Dakota|OH:Ohio|OK:Oklahoma|OR:Oregon|PA:Pennsylvania|RI:Rhode Island|SC:South Carolina|SD:South Dakota|TN:Tennessee|TX:Texas|UT:Utah|VT:Vermont|VA:Virginia|WA:Washington|WV:West Virginia|WI:Wisconsin|WY:Wyoming'.split('|').map(x=>{const [code,name]=x.split(':');return '<option value="'+code+'">'+name+'</option>';}).join('');
+await writeFile(file('sweepstakes.html'),(await readFile(file('sweepstakes-template.html'),'utf8')).replace('<!--page-backdrop-->',pageBackdrop).replaceAll('<!--states-->',stateOptions).replaceAll('<!--broker-->',links.onda||''));

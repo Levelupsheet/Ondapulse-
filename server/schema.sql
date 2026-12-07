@@ -397,3 +397,16 @@ CREATE TABLE IF NOT EXISTS sheet_community_activity (
  PRIMARY KEY(subject,app,activity_day)
 );
 CREATE INDEX IF NOT EXISTS sheet_community_activity_day ON sheet_community_activity(activity_day);
+
+-- Private sweepstakes anti-abuse observations. Never exposed by public APIs.
+CREATE TABLE IF NOT EXISTS sheet_community_entry_network (
+ subject text NOT NULL REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+ campaign_id uuid NOT NULL,
+ request_id uuid NOT NULL,
+ ip_address inet NOT NULL,
+ decision text NOT NULL CHECK(decision IN ('clear','blocked','unavailable')),
+ disclosure_version text NOT NULL,
+ observed_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(subject,campaign_id,request_id,ip_address)
+);
+CREATE INDEX IF NOT EXISTS sheet_community_entry_network_observed ON sheet_community_entry_network(observed_at);

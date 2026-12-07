@@ -125,6 +125,8 @@ def build(app, out, work, config, local):
             if video_env.get('PORTAL_UNIVERSE_VIDEO_RIGHTS_VERIFIED') != 'true':
                 raise ValueError('Verified rights required to package Universe video')
             files.append('universe-background.mp4')
+            if (source/'universe-poster.jpg').is_file():
+                files.append('universe-poster.jpg')
     else:
         step('npm','ci','--no-audit','--no-fund')
         origin=config.get('portal_build',{}).get('PORTAL_ORIGIN','https://www-staging.sheethole.net')

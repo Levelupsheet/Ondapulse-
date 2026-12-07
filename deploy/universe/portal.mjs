@@ -30,6 +30,7 @@ const routes=new Map(Object.entries({
   '/universe.css':['universe.css','text/css'],
   '/universe-icon.svg':['universe-icon.svg','image/svg+xml']
 }));
+if((await stat(new URL('universe-poster.jpg',root)).catch(()=>null))?.isFile())routes.set('/universe-poster.jpg',['universe-poster.jpg','image/jpeg']);
 if((await stat(new URL('horizon-poster.jpg',root)).catch(()=>null))?.isFile())routes.set('/horizon-poster.jpg',['horizon-poster.jpg','image/jpeg']);
 const cache=new Map();
 for(const [path,[file,type]] of routes)cache.set(path,{body:await readFile(new URL(file,root)),type});

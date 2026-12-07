@@ -416,7 +416,7 @@ const service = createServer(async (request, response) => {
   }
 });
 
-const stopCommunity=startCommunityJob(rewardLedger,process.env);
+const stopCommunity=startCommunityJob(rewardLedger,process.env,pool);
 const stopAbyssSweeper=startAbyssSweeper(pool);
 service.listen(Number(process.env.PORT ?? 3000), process.env.BIND_ADDRESS ?? '127.0.0.1');
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopCommunity();stopAbyssSweeper();service.close(() => {void pool?.end();void rewardLedger?.end();});});

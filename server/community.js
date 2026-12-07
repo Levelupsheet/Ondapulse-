@@ -1,15 +1,15 @@
 import {entryInput,shippingInput,encryptShipping,decryptShipping} from './community-experience.js';
+import {networkReady,networkScreen,recordEntryNetwork,usStates} from './community-network.js';
 import {socialVerifier} from './community-social.js';
 const social=socialVerifier();
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const prod='https://onda.sheethole.net';
 const origins=new Set(['https://www.sheethole.net','https://sheethole.net',prod]);
-const states=new Set(['VA']); // initial eligibility requires legal approval; not an assertion of legality
 const allowedAdmin=new Set(['draft','activate','pause','resume','exclude','fulfill','review_claim','ship','view_shipping','delete_shipping']);
 const validSubject=s=>typeof s==='string'&&/^google:[A-Za-z0-9_-]{1,248}$/.test(s);
-const validState=s=>states.has(s);
+const validState=s=>usStates.has(s); // waitlist only; active entries retain approved jurisdiction checks
 const exclusionReasons=new Set(['test','seeded','service','deleted','fraud','duplicate']);
-export const activationEnabled=env=>env.ONDAPULSE_PUBLIC_ORIGIN===prod&&env.UNIVERSE_COMMUNITY_SWEEPSTAKES_ENABLED==='1'&&env.UNIVERSE_COMMUNITY_LEGAL_APPROVED==='1'&&env.UNIVERSE_COMMUNITY_OWNER_APPROVED==='1'&&env.UNIVERSE_COMMUNITY_LEGACY_REVIEWED==='1';
+export const activationEnabled=env=>env.ONDAPULSE_PUBLIC_ORIGIN===prod&&env.UNIVERSE_COMMUNITY_SWEEPSTAKES_ENABLED==='1'&&env.UNIVERSE_COMMUNITY_LEGAL_APPROVED==='1'&&env.UNIVERSE_COMMUNITY_OWNER_APPROVED==='1'&&env.UNIVERSE_COMMUNITY_LEGACY_REVIEWED==='1'&&networkReady(env);
 export async function recordCommunityActivity(pool,subject,app){
  if(!validSubject(subject)||!['portal','onda','cheat','abyss'].includes(app))return;
  await pool.query("INSERT INTO sheet_community_activity(subject,app,activity_day) SELECT subject,$2,(now() AT TIME ZONE 'UTC')::date FROM sheet_identity_profiles WHERE subject=$1 ON CONFLICT DO NOTHING",[subject,app]);
@@ -41,7 +41,7 @@ async function analytics(pool){
  const past=await pool.query("SELECT count(*)::int AS n FROM sheet_community_registrations r WHERE r.first_registered_at>=now()-interval '60 days' AND r.first_registered_at<now()-interval '30 days' AND NOT EXISTS(SELECT 1 FROM sheet_community_exclusions e WHERE e.subject=r.subject)");
  const previous=past.rows[0].n;r.registration_growth_percent=previous>0?Math.round((r.thirty_days-previous)*1000/previous)/10:null;return r;
 }
-export function communityHandler(pool,ledger,google,env,isAdminEmail){
+export function communityHandler(pool,ledger,google,env,isAdminEmail,screen=networkScreen(env)){
  const counter=communityCounter(pool,env);
  const call=async(name,args)=>{const placeholders=args.map((_,i)=>'$'+(i+1));return (await ledger.query('SELECT universe.'+name+'('+placeholders.join(',')+') AS data',args)).rows[0].data;};
  return async(req,res,url,readBody)=>{
@@ -56,7 +56,7 @@ export function communityHandler(pool,ledger,google,env,isAdminEmail){
   const valid=subject&&Boolean((await pool.query('SELECT 1 FROM sheet_identity_profiles p WHERE subject=$1 AND NOT EXISTS(SELECT 1 FROM sheet_community_exclusions e WHERE e.subject=p.subject)',[subject])).rows[0]);
   if(path==='/api/community/admin'){
    if(!valid||!isAdminEmail(session.verified_admin_email,env))return answer(403,{error:'Admin only'});
-   if(method==='GET'){const data=await analytics(pool);return answer(200,{metrics:data,engine:ledger?await call('community_admin_v11',[subject,'status',{}]).catch(()=>null):null,activationEnabled:activationEnabled(env),socialProvider:social.health()});}
+   if(method==='GET'){const data=await analytics(pool);const networkCounts=await pool.query("SELECT decision,count(*)::int AS observations FROM sheet_community_entry_network WHERE observed_at>=now()-interval '30 days' GROUP BY decision").then(r=>r.rows).catch(()=>null);return answer(200,{metrics:data,networkCounts,engine:ledger?await call('community_admin_v11',[subject,'status',{}]).catch(()=>null):null,activationEnabled:activationEnabled(env),socialProvider:social.health(),networkScreenConfigured:networkReady(env)});}
    if(method!=='POST'||!ledger)return answer(405,{error:'Unavailable'});
    const input=await readBody(req);if(input?.action==='exclude_member'){if(!validSubject(input.subject)||!exclusionReasons.has(input.reason))return answer(400,{error:'Invalid exclusion'});await pool.query('INSERT INTO sheet_community_exclusions(subject,reason) VALUES($1,$2) ON CONFLICT(subject) DO UPDATE SET reason=excluded.reason,marked_at=now()',[input.subject,input.reason]);return answer(200,{ok:true});}
    if(!input||!allowedAdmin.has(input.action))return answer(400,{error:'Invalid action'});
@@ -87,14 +87,20 @@ export function communityHandler(pool,ledger,google,env,isAdminEmail){
     const result=await call('community_claim_v11',[subject.slice(7),input.campaignId,encrypted]);return answer(result.ok?200:409,result);
    }
    if(input.action!=='enter'||!activationEnabled(env)||!uuid.test(input.campaignId||'')||!uuid.test(input.requestId||''))return answer(403,{error:'Free entry unavailable'});
-   const entry=entryInput(input);if(!entry)return answer(400,{error:'Eligibility, rules or privacy acknowledgment missing'});
+   const {networkDisclosureAccepted,...entryPayload}=input;
+   const entry=entryInput(entryPayload);if(!entry||networkDisclosureAccepted!==true)return answer(400,{error:'Eligibility, rules or IP screening acknowledgment missing'});
+   const check=await screen(req,subject);
+   if(check.status==='rate_limited')return answer(429,{error:'Too many entry attempts. Please try again shortly.'});
+   await recordEntryNetwork(pool,subject,input.campaignId,input.requestId,check);
+   if(check.status==='blocked')return answer(403,{error:'Entry unavailable on a VPN, proxy, anonymous relay or hosting network. Use a regular connection or contact support.'});
+   if(check.status!=='clear'||!check.ip)return answer(503,{error:'Network screening unavailable. Please try again later.'});
    const result=await call('community_enter_v11',[subject.slice(7),input.campaignId,input.requestId,entry]);return answer(result.ok?200:409,result);
   }catch{return answer(409,{error:'Action unavailable; retry safely'});}
  };
 }
-export function startCommunityJob(ledger,env){
+export function startCommunityJob(ledger,env,pool){
  // Tick existing campaigns regardless of manual pause or activation gate; never launch automatically.
  if(!ledger||env.ONDAPULSE_PUBLIC_ORIGIN!==prod)return ()=>{};
- let busy=false;const tick=async()=>{if(busy)return;busy=true;try{await ledger.query('SELECT universe.community_tick_v11()');}catch{/* migration may not yet be applied */}finally{busy=false;}};
+ let nextPurge=0,busy=false;const tick=async()=>{if(busy)return;busy=true;try{if(pool&&Date.now()>=nextPurge){await pool.query("DELETE FROM sheet_community_entry_network WHERE observed_at < now()-interval '30 days'").then(()=>{nextPurge=Date.now()+86400000;}).catch(()=>{});}await ledger.query('SELECT universe.community_tick_v11()');}catch{/* migration may not yet be applied */}finally{busy=false;}};
  const timer=setInterval(tick,60000);timer.unref?.();void tick();return ()=>clearInterval(timer);
 }

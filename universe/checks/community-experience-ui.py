@@ -17,6 +17,7 @@ with sync_playwright() as p:
             if "/count" in url: data={"registeredMembers":2}
             elif "/directory" in url: data={"participants":3,"visible":0,"items":[]}
             elif "/giveaway" in url: data=cfg
+            elif "/rewards" in url: data=dict(balance=713,earned=713,ownedShipCount=1,ownedShips=[],respinEnabled=True,banks=[],bankCost=3000,alphaCost=30)
             else: return r.abort()
             r.fulfill(json=data,headers={"Access-Control-Allow-Origin":BASE,"Access-Control-Allow-Credentials":"true"})
         page.route("https://onda.sheethole.net/**",route)
@@ -29,11 +30,25 @@ with sync_playwright() as p:
         page.goto(BASE+"/sweepstakes.html")
         page.wait_for_function("document.querySelector('#giveaway-status').textContent.includes('next')")
         assert page.locator("#entry-form").is_hidden()
+        assert page.locator("#rules").is_hidden()
+        page.locator('[data-dialog="rules"]').click()
+        assert page.locator("#rules").is_visible()
+        page.locator('#rules button[aria-label="Close"]').click()
+        assert page.locator("#rules").is_hidden()
+        assert page.locator("#directory").is_hidden()
+        page.locator('[data-dialog="directory"]').click()
+        assert page.locator("#directory").is_visible()
+        page.locator('#directory button[aria-label="Close"]').click()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         if os.environ.get("COMMUNITY_SCREENSHOT_DIR"):
             page.screenshot(path=str(Path(os.environ["COMMUNITY_SCREENSHOT_DIR"])/f"giveaway-paused-{width}.png"),full_page=True)
         cfg.update(signedIn=True,campaign=dict(CAMPAIGN),verifiedEmail="test@example.invalid")
         page.reload();page.locator("#entry-form").wait_for(state="visible");assert page.locator("#registration-fields").is_visible()
+        assert page.locator("#entry-state option").count()==51
+        page.locator("#entry-state").select_option("CA")
+        assert page.locator("#entry-form button[type=submit]").is_disabled()
+        page.locator("#entry-state").select_option("VA")
+        assert page.locator("#entry-form button[type=submit]").is_enabled()
         cfg["campaign"]["canReturn"]=True
         page.reload();page.locator("#returning-entry").wait_for(state="visible");assert page.locator("#registration-fields").is_hidden()
         page.locator("#edit-registration").click();assert page.locator("#registration-fields").is_visible()
@@ -41,7 +56,20 @@ with sync_playwright() as p:
         page.reload();page.locator("#winner-dialog").wait_for(state="visible");assert page.locator("#shipping-fields").is_visible();assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         if os.environ.get("COMMUNITY_SCREENSHOT_DIR"):
             page.screenshot(path=str(Path(os.environ["COMMUNITY_SCREENSHOT_DIR"])/f"giveaway-winner-fixture-{width}.png"))
+        page.goto(BASE+"/rewards.html")
+        page.wait_for_function("document.querySelector('#wallet-balance').textContent.includes('713')")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.locator(".reward-shop article").count()==4
+        assert page.locator("#receipt").is_hidden()
+        if width==390:
+            assert page.evaluate("document.documentElement.scrollHeight < 1250")
+        if os.environ.get("COMMUNITY_SCREENSHOT_DIR"):
+            page.screenshot(path=str(Path(os.environ["COMMUNITY_SCREENSHOT_DIR"])/f"rewards-{width}.png"),full_page=True)
         assert not errors,errors
+        page.goto(BASE+"/index.html")
+        assert page.locator("header .community-link").count()==0
+        assert page.locator("#entrance .community-stat").count()==0
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.close()
     browser.close()
 print("PASS: 390px and 1440px paused, initial registration, returning entry, physical winner dialog; no horizontal overflow or JS errors (mock API)")
