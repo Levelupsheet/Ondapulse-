@@ -248,6 +248,7 @@ export function stationFlight(button) {
   const destinations=[...main.querySelectorAll('.grid .preview-open')];
   const colors=[0x64eee1,0xfac775,0xb6a2ff,0x8cd8ff,0xf3a3dc,0xe7bb82];
   const hitTargets=[];
+  const focus={index:-1,amount:0};
   const markers=destinations.map((trigger,i)=>{
     const a=i*Math.PI/3;
     const anchor=new THREE.Vector3(32*Math.sin(a),5,32*Math.cos(a));
@@ -260,9 +261,13 @@ export function stationFlight(button) {
     label.style.setProperty('--pod-color','#'+colors[i].toString(16));
     hero.append(label);
     function open(){
-      if(preview.open)return;
-      trigger.click();
-      preview.addEventListener('close',()=>button.focus({preventScroll:true}),{once:true});
+      if(preview.open||focus.index>=0)return;
+      // Fly to the dock, then open its briefing.
+      focus.index=i;focus.since=performance.now();
+      setTimeout(()=>{
+        trigger.click();
+        preview.addEventListener('close',()=>{focus.index=-1;label.focus({preventScroll:true});},{once:true});
+      },motion.matches?0:750);
     }
     label.addEventListener('click',open);
     return {anchor,label,open};
@@ -275,7 +280,8 @@ export function stationFlight(button) {
     const hit=ray.intersectObjects(hitTargets,false)[0];
     if(hit)markers[hitTargets.indexOf(hit.object)].open();
   });
-  let paused=motion.matches, angle=.38,frame=0,previous=0,host,visible=true,clock=0,emerge=0;
+  let paused=motion.matches, angle=.38,frame=0,previous=0,host,visible=true,clock=0,emerge=0,lastFocus=0;
+  const lookPoint=new THREE.Vector3(),flyTo=new THREE.Vector3();
   const point=new THREE.Vector3();
   function resize(){
     const {width,height}=host.getBoundingClientRect();
@@ -287,13 +293,23 @@ export function stationFlight(button) {
     frame=0;
     const dt=previous?Math.min((now-previous)/1000,.08):0;
     previous=now;
-    if(!paused&&!preview.open&&!document.activeElement?.matches('.pod-label'))angle+=dt*.12;
+    if(!paused)angle+=dt*.12;
     clock+=dt;
     emerge=Math.max(0,emerge-dt/2.2);
     const radius=Math.max(60,96/Math.min(camera.aspect,1.35));
     const rise=emerge*emerge*(3-2*emerge);
     camera.position.set(radius*(1+.8*rise)*Math.sin(angle-rise*.7),radius*(.54+.55*rise)+3*Math.sin(angle),radius*(1+.8*rise)*Math.cos(angle-rise*.7));
-    camera.lookAt(0,4,0);
+    focus.amount+=((focus.index>=0?1:0)-focus.amount)*Math.min(1,dt*3.2);
+    const pull=focus.amount*focus.amount*(3-2*focus.amount);
+    const look=lookPoint.set(0,4,0);
+    if(focus.index>=0||pull>.001){
+      const dock=markers[Math.max(0,focus.index>=0?focus.index:lastFocus)].anchor;
+      if(focus.index>=0)lastFocus=focus.index;
+      flyTo.copy(dock).setY(0).normalize().multiplyScalar(dock.length()+20).setY(16);
+      camera.position.lerp(flyTo,pull*.85);
+      look.lerp(dock,pull);
+    }
+    camera.lookAt(look);
     placeHole(false,clock);
     starMaterial.uniforms.clock.value=dustMaterial.uniforms.clock.value=clock;
     starfield.rotation.y-=dt*.0035;
@@ -302,7 +318,7 @@ export function stationFlight(button) {
     renderer.render(scene,camera);
     for(const {anchor,label} of markers){
       point.copy(anchor).project(camera);
-      label.hidden=emerge>.15||Math.abs(point.x)>.96||Math.abs(point.y)>.91;
+      label.hidden=emerge>.15||focus.amount>.2||Math.abs(point.x)>.96||Math.abs(point.y)>.91;
       label.style.left=((point.x+1)*50)+'%';label.style.top=((1-point.y)*50)+'%';
     }
     if(!paused&&!document.hidden&&visible)frame=requestAnimationFrame(draw);
@@ -315,13 +331,11 @@ export function stationFlight(button) {
     scene.background=new THREE.Color(0x03050b);
     renderer.setClearColor(0x03050b,1);
     canvas.hidden=low;hero.classList.toggle('in-flight',!low);
-    button.hidden=low;button.textContent=paused?'Resume orbit':'Pause orbit';
-    button.setAttribute('aria-pressed',String(paused));
+    button.hidden=true;
     if(low)markers.forEach(m=>m.label.hidden=true);
     const bounds=host.getBoundingClientRect();visible=bounds.bottom>0&&bounds.top<innerHeight;
     if(!low&&!document.hidden&&visible){resize();frame=requestAnimationFrame(draw);}
   }
-  button.addEventListener('click',()=>{paused=!paused;sync();});
   // The title burns away over the station: swoop down into orbit as it clears.
   addEventListener('universe:emerge',()=>{emerge=1;});
   new MutationObserver(sync).observe(entrance,{attributes:true,attributeFilter:['hidden']});

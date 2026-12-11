@@ -27,6 +27,7 @@ const routes=new Map(Object.entries({
   '/gaming.html':['gaming.html','text/html; charset=utf-8'],
   '/dock-shuttle.png':['dock-shuttle.png','image/png'],
   '/station-flight.js':['station-flight.js','text/javascript'],
+  '/galaxy-map.js':['galaxy-map.js','text/javascript'],
   '/three.module.min.js':['three.module.min.js','text/javascript'],
   '/three-LICENSE.txt':['three-LICENSE.txt','text/plain'],
   '/experience.js':['experience.js','text/javascript'],

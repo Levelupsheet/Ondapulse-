@@ -439,6 +439,7 @@ if (orbitalCanvas) {
 
 const flightSwitch = document.querySelector('.flight-switch');
 if (flightSwitch) {
+  import('./galaxy-map.js').then(({galaxyMap})=>galaxyMap()).catch(()=>{});
   import('./station-flight.js').then(({stationFlight})=>stationFlight(flightSwitch)).catch(()=>{
     flightSwitch.hidden=true;
     document.querySelector('.flight-status').textContent='Explore destinations below.';
