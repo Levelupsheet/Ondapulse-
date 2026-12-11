@@ -2,6 +2,88 @@ import { drawScenes, createGalaxyDepth, renderObservatorySky } from './scenes.js
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const desktopMotion=matchMedia('(min-width: 861px) and (pointer: fine)');
 function motionDuration(desktopMs,mobileMs){return reduced.matches?0:desktopMotion.matches?desktopMs:mobileMs;}
+
+// Opening title, once per visit: letters ignite on black, then a burning edge eats
+// the black from the centre outwards and the observatory shows through.
+(function titleReveal(){
+  const overlay=document.querySelector('#title-reveal');
+  if(!overlay)return;
+  let seen=false;
+  try{seen=sessionStorage.getItem('sheety-title')==='seen';sessionStorage.setItem('sheety-title','seen');}catch{}
+  if(seen||reduced.matches){overlay.remove();return;}
+  const word=overlay.querySelector('.reveal-word');
+  const letters=[];
+  for(const part of word.querySelectorAll('span')){
+    const text=part.textContent;part.textContent='';
+    for(const ch of text){const s=document.createElement('span');s.className='ch';s.textContent=ch;part.append(s);letters.push(s);}
+  }
+  const timers=[];
+  const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
+  function spark(el){
+    const box=el.getBoundingClientRect();
+    for(let i=0;i<3;i++){
+      const s=document.createElement('i');s.className='reveal-spark';
+      s.style.left=(box.left+box.width*Math.random())+'px';s.style.top=(box.top+box.height*(.3+Math.random()*.5))+'px';
+      s.style.setProperty('--dx',(Math.random()*60-30)+'px');s.style.setProperty('--dy',(-30-Math.random()*70)+'px');
+      overlay.append(s);setTimeout(()=>s.remove(),1300);
+    }
+  }
+  requestAnimationFrame(()=>overlay.classList.add('ready'));
+  letters.forEach((el,i)=>later(()=>{el.classList.add('on');if(i%2===0)spark(el);if(i===4)overlay.classList.add('lit');},350+i*85));
+  const burnAt=350+letters.length*85+700;
+  let burning=false;
+  function finish(){timers.forEach(clearTimeout);overlay.remove();}
+  function burn(){
+    if(burning)return;burning=true;
+    timers.forEach(clearTimeout);
+    letters.forEach(el=>el.classList.add('on'));overlay.classList.add('lit');
+    const canvas=overlay.querySelector('.burn');
+    const gl=canvas.getContext('webgl',{premultipliedAlpha:false,alpha:true});
+    const program=gl&&gl.createProgram();
+    const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);gl.attachShader(program,sh);};
+    if(gl){
+      compile(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}');
+      compile(gl.FRAGMENT_SHADER,`precision mediump float;uniform vec2 res;uniform float t;
+        float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5);}
+        float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+        float fbm(vec2 p){return n(p)*.5+n(p*2.1)*.27+n(p*4.3)*.15+n(p*8.7)*.08;}
+        void main(){
+          vec2 uv=(gl_FragCoord.xy-res*.5)/max(res.x,res.y);
+          float field=length(uv)*1.7+fbm(uv*5.+3.)*.55;
+          float front=t*1.75-.12;
+          float d=field-front;
+          if(d<0.){gl_FragColor=vec4(0.);return;}
+          float glow=exp(-d*30.),ember=exp(-d*9.)*.55;
+          vec3 c=vec3(1.,.86,.58)*glow+vec3(1.,.48,.12)*ember*(.6+.4*fbm(uv*30.+t*4.));
+          float a=clamp(smoothstep(0.,.012,d)+glow,0.,1.);
+          gl_FragColor=vec4(mix(vec3(0.),c,clamp(glow+ember,0.,1.)),a);
+        }`);
+      gl.linkProgram(program);
+    }
+    if(!gl||!gl.getProgramParameter(program,gl.LINK_STATUS)){overlay.classList.add('fallback-burn');setTimeout(finish,1400);return;}
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const loc=gl.getAttribLocation(program,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+    const scale=Math.min(devicePixelRatio||1,1.5);
+    canvas.width=Math.round(innerWidth*scale);canvas.height=Math.round(innerHeight*scale);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.uniform2f(gl.getUniformLocation(program,'res'),canvas.width,canvas.height);
+    const tLoc=gl.getUniformLocation(program,'t');
+    gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
+    overlay.classList.add('burning');
+    const start=performance.now(),duration=2000;
+    (function frame(now){
+      const k=Math.min(1,(now-start)/duration);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(tLoc,k*k*(3-2*k)*.92+k*.08);gl.drawArrays(gl.TRIANGLES,0,3);
+      if(k<1)requestAnimationFrame(frame);else finish();
+    })(start);
+  }
+  later(burn,burnAt);
+  overlay.addEventListener('pointerdown',burn,{once:true});
+  document.addEventListener('keydown',burn,{once:true});
+})();
 const intro=document.querySelector('#entrance');
 const main=document.querySelector('#universe');
 let timer;

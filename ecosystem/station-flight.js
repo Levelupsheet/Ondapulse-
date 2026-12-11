@@ -275,7 +275,7 @@ export function stationFlight(button) {
     const hit=ray.intersectObjects(hitTargets,false)[0];
     if(hit)markers[hitTargets.indexOf(hit.object)].open();
   });
-  let paused=motion.matches, angle=.38,frame=0,previous=0,host,visible=true,clock=0,approach=0;
+  let paused=motion.matches, angle=.38,frame=0,previous=0,host,visible=true,clock=0,approach=0,emerge=0,fall=null;
   const point=new THREE.Vector3();
   function resize(){
     const {width,height}=host.getBoundingClientRect();
@@ -289,23 +289,37 @@ export function stationFlight(button) {
     previous=now;
     if(!paused&&!preview.open&&!document.activeElement?.matches('.pod-label'))angle+=dt*.12;
     const splash=host===entrance;
-    if(splash&&entrance.classList.contains('entering'))approach=Math.min(1,approach+dt/1.85);
-    else if(!splash)approach=Math.max(0,approach-dt/1.6);
-    else approach=0;
-    const ease=approach*approach*(3-2*approach);
-    const radius=(Math.max(60,96/Math.min(camera.aspect,1.35))+(splash?15:0))*(1-.42*ease);
-    camera.position.set(radius*Math.sin(angle+ease*.35),radius*(.54-.2*ease)+3*Math.sin(angle),radius*Math.cos(angle+ease*.35));
-    camera.lookAt(0,splash?-1:4,0);
     clock+=dt;
-    placeHole(splash,clock);
+    const diving=splash&&entrance.classList.contains('entering');
+    if(diving)approach=Math.min(1,approach+dt/1.8);
+    else if(splash){approach=0;fall=null;}
+    if(!splash){fall=null;emerge=Math.max(0,emerge-dt/1.7);}
+    const radius=Math.max(60,96/Math.min(camera.aspect,1.35))+(splash?15:0);
+    const rise=emerge*emerge*(3-2*emerge);
+    camera.up.set(0,1,0);
+    camera.position.set(radius*(1+.7*rise)*Math.sin(angle-rise*.6),radius*(.54+.5*rise)+3*Math.sin(angle),radius*(1+.7*rise)*Math.cos(angle-rise*.6));
+    camera.lookAt(0,splash?-1:4,0);
+    if(diving){
+      // Fall into the black hole: freeze it in the sky, then dive past the photon
+      // ring and through the horizon while the view rolls with the disk.
+      if(!fall){placeHole(true,clock);fall={from:camera.position.clone(),hole:hole.position.clone(),look:new THREE.Vector3(0,-1,0)};}
+      const k=approach,pull=k*k*k;
+      const look=fall.look.clone().lerp(fall.hole,Math.min(1,k*2.4));
+      camera.position.copy(fall.from).lerp(fall.hole,pull*.985);
+      camera.up.set(Math.sin(-pull*2.4),Math.cos(pull*2.4),0);
+      camera.lookAt(look);
+      holeMaterial.uniforms.clock.value=clock;
+      emerge=1;
+    } else placeHole(splash,clock);
     starMaterial.uniforms.clock.value=dustMaterial.uniforms.clock.value=clock;
     starfield.rotation.y-=dt*.0035;
     shuttle.position.set(24*Math.sin(angle*2),7,24*Math.cos(angle*2));
     shuttle.rotation.z=-angle*2;
+    canvas.style.opacity=splash?'':String(Math.min(1,(1-emerge)*2.5));
     renderer.render(scene,camera);
     for(const {anchor,label} of markers){
       point.copy(anchor).project(camera);
-      label.hidden=splash||Math.abs(point.x)>.96||Math.abs(point.y)>.91;
+      label.hidden=splash||emerge>.15||Math.abs(point.x)>.96||Math.abs(point.y)>.91;
       label.style.left=((point.x+1)*50)+'%';label.style.top=((1-point.y)*50)+'%';
     }
     if(!paused&&!document.hidden&&visible)frame=requestAnimationFrame(draw);
@@ -326,8 +340,6 @@ export function stationFlight(button) {
   }
   button.addEventListener('click',()=>{paused=!paused;sync();});
   new MutationObserver(sync).observe(entrance,{attributes:true,attributeFilter:['hidden']});
-  // When the visitor enters, carry the fly-in through the switch from arrival to station.
-  new MutationObserver(()=>{if(entrance.classList.contains('entering'))approach=Math.max(approach,.001);}).observe(entrance,{attributes:true,attributeFilter:['class']});
   const observer=new ResizeObserver(sync);observer.observe(hero);observer.observe(entrance);
   const intersection=new IntersectionObserver(sync);intersection.observe(hero);intersection.observe(entrance);
   motion.addEventListener('change',()=>{paused=motion.matches;sync();});
