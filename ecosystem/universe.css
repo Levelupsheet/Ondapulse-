@@ -415,3 +415,11 @@ dialog#project-preview::backdrop{background:rgba(2,3,9,.35)}
 .space-3d #universe .service-navigation.drift-in a{opacity:0}
 .space-3d #universe .service-navigation.drift-in.in-view a{opacity:1}
 @media(prefers-reduced-motion:reduce){.space-3d #universe .drift-in,.space-3d #universe .drift-in :is(a,details){opacity:1!important;transform:none!important;transition:none!important}.space-3d #universe :is(.services,.universe-faq)::before,.space-3d #universe .service-navigation a::before{animation:none}.belt-readout{display:none}}
+
+/* Phones: blur behind moving or many elements costs more than it adds while scrolling. */
+@media (pointer: coarse){
+  .pod-label,.space-3d #universe :is(.community-strip,.service-navigation a,.services,.token-disclaimer,.universe-faq){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .pod-label{background:rgba(6,12,26,.86)}
+  .space-3d #universe :is(.services,.token-disclaimer,.universe-faq){background:linear-gradient(rgba(7,10,22,.82),rgba(7,10,22,.82)) padding-box,linear-gradient(135deg,#ffc27a66,#5fe3f222 40%,#9d7bff44 75%,#ffc27a33) border-box}
+  .space-3d #universe :is(.services,.universe-faq)::before{animation:none;display:none}
+}

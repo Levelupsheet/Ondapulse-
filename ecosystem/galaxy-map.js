@@ -12,11 +12,12 @@ const STYLES = {
   quantum:   {inner:0xfdf0ff, outer:0x5fe3f2, arms:0, twist:0,   bar:.0,  thick:.04, ring:true},
 };
 
+let LITE=false;
 function seeded(seed){return()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);}
 
 function galaxyGeometry(style, seed){
   const random=seeded(seed);
-  const count=5200, form=[], scatter=[], color=[], extra=[];
+  const count=LITE?2800:5200, form=[], scatter=[], color=[], extra=[];
   const inner=new THREE.Color(style.inner), outer=new THREE.Color(style.outer), mixed=new THREE.Color();
   for(let i=0;i<count;i++){
     let x,y,z,r;
@@ -73,6 +74,8 @@ export function galaxyMap(){
   const cards=[...(main?.querySelectorAll('.grid .card')||[])];
   if(!main||!cards.length)return;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  // Phones get fewer particles and a lower render scale so scrolling stays smooth.
+  const lite=matchMedia('(pointer: coarse)').matches||innerWidth<760;LITE=lite;
   const quality=document.querySelector('#universe-quality');
   const preview=document.querySelector('#project-preview');
   const renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'low-power'});
@@ -89,7 +92,7 @@ export function galaxyMap(){
   const random=seeded(4021);
   const starPositions=[],starTint=[];
   const tints=[[.78,.86,1],[1,.94,.86],[1,.8,.62],[.9,.85,1]];
-  for(let i=0;i<4200;i++){
+  for(let i=0;i<(lite?2400:4200);i++){
     starPositions.push((random()-.5)*1400,300-random()*2600,-120-random()*900);
     const t=tints[Math.floor(random()*4)],b=.35+random()*.65;
     starTint.push(t[0]*b,t[1]*b,t[2]*b);
@@ -118,7 +121,7 @@ export function galaxyMap(){
   c.fillStyle=g;c.fillRect(0,0,128,128);
   const cloudMap=new THREE.CanvasTexture(cloud);
   const nebulaColors=[0x3b2a78,0x123e5a,0x5a2440,0x1d2f6e,0x40305a,0x0f4a52];
-  for(let i=0;i<16;i++){
+  for(let i=0;i<(lite?7:16);i++){
     const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudMap,color:nebulaColors[i%6],transparent:true,opacity:.22+random()*.18,blending:THREE.AdditiveBlending,depthWrite:false}));
     sprite.position.set((random()-.5)*900,200-random()*2300,-500-random()*350);
     sprite.scale.setScalar(260+random()*420);
@@ -135,9 +138,9 @@ export function galaxyMap(){
     for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=.7+.5*bump(Math.round(x*40),Math.round(y*40),Math.round(z*40));p.setXYZ(i,x*k,y*k*.85,z*k);}
     geometry.computeVertexNormals();return geometry;
   }
-  const BELT=96,belt=[],dummy=new THREE.Object3D();
+  const BELT=96,DRIFT=lite?40:64,belt=[],drift=[],dummy=new THREE.Object3D();
   const beltMeshes=[0,1,2,3].map(v=>{
-    const mesh=new THREE.InstancedMesh(rockGeometry(v),new THREE.MeshStandardMaterial({color:v%2?0x7d6d63:0x6b6560,flatShading:true,roughness:.95,metalness:.05}),BELT/4);
+    const mesh=new THREE.InstancedMesh(rockGeometry(v),new THREE.MeshStandardMaterial({color:v%2?0x7d6d63:0x6b6560,flatShading:true,roughness:.95,metalness:.05}),(BELT+DRIFT)/4);
     mesh.frustumCulled=false;scene.add(mesh);return mesh;
   });
   for(let i=0;i<BELT;i++){
@@ -145,15 +148,21 @@ export function galaxyMap(){
     belt.push({mesh:beltMeshes[i%4],slot:Math.floor(i/4),along,x:(random()<.5?-1:1)*(12+random()*random()*70),jy:(random()-.5)*46,
       z:-10-along*330-random()*40,size:.5+random()*random()*4.5,axis:new THREE.Vector3(random()-.5,random()-.5,random()-.5).normalize(),spin:.2+random()*.9,angle:random()*6});
   }
+  // Past the belt, scattered rocks keep drifting beside the content to the bottom of the page.
+  for(let i=0;i<DRIFT;i++){
+    drift.push({mesh:beltMeshes[i%4],slot:BELT/4+Math.floor(i/4),along:random(),x:(random()<.5?-1:1)*(26+random()*90),
+      z:-250-random()*320,size:.5+random()*random()*3.6,axis:new THREE.Vector3(random()-.5,random()-.5,random()-.5).normalize(),spin:.1+random()*.5,angle:random()*6,phase:random()*6.28,sway:4+random()*10});
+  }
   const readout=document.createElement('div');readout.className='belt-readout';readout.setAttribute('aria-hidden','true');
   readout.innerHTML='<span>Crossing the Abyss Belt</span><b>0000</b><small>km to destinations</small>';
   document.body.append(readout);
   const readoutValue=readout.querySelector('b');
-  let beltTop=0,beltBottom=1;
+  let beltTop=0,beltBottom=1,pageEnd=2000;
   function measureBelt(){
     const hero=main.querySelector('.observatory'),first=cards[0];
     const top=(hero?hero.getBoundingClientRect().bottom:0)+scrollY,end=first.getBoundingClientRect().top+scrollY;
     beltTop=Math.max(0,top-innerHeight*1.05);beltBottom=Math.max(beltTop+200,end-innerHeight*.7);
+    pageEnd=Math.max(beltBottom+400,document.documentElement.scrollHeight);
   }
 
   // ---------- Holographic globe of registered members ----------
@@ -255,7 +264,7 @@ export function galaxyMap(){
   for(const g of galaxies)g.trigger.addEventListener('click',()=>{active=g;});
   const ndc=new THREE.Vector3();
   function resize(){
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));pixelRatio.value=renderer.getPixelRatio();
+    renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.15:1.5));pixelRatio.value=renderer.getPixelRatio();
     renderer.setSize(innerWidth,innerHeight,false);
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   }
@@ -283,6 +292,13 @@ export function galaxyMap(){
     for(const rock of belt){
       rock.angle+=rock.spin*dt*(still?0:1)*(1+speed*3);
       dummy.position.set(rock.x,yTop+(yBottom-yTop)*rock.along+rock.jy,rock.z);
+      dummy.quaternion.setFromAxisAngle(rock.axis,rock.angle);dummy.scale.setScalar(rock.size);dummy.updateMatrix();
+      rock.mesh.setMatrixAt(rock.slot,dummy.matrix);
+    }
+    const yEnd=-pageEnd*.09;
+    for(const rock of drift){
+      rock.angle+=rock.spin*dt*(still?0:1)*(1+speed*3);
+      dummy.position.set(rock.x+Math.sin(clock*.12+rock.phase)*rock.sway,yBottom+(yEnd-yBottom)*rock.along+Math.cos(clock*.09+rock.phase)*rock.sway*.6,rock.z);
       dummy.quaternion.setFromAxisAngle(rock.axis,rock.angle);dummy.scale.setScalar(rock.size);dummy.updateMatrix();
       rock.mesh.setMatrixAt(rock.slot,dummy.matrix);
     }

@@ -325,7 +325,7 @@ export function stationFlight(button) {
   function resize(){
     const {width,height}=host.getBoundingClientRect();
     if(!width||!height)return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));pixelRatio.value=renderer.getPixelRatio();renderer.setSize(width,height,false);
+    renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer: coarse)').matches?1.2:1.5));pixelRatio.value=renderer.getPixelRatio();renderer.setSize(width,height,false);
     camera.aspect=width/height;camera.updateProjectionMatrix();
   }
   function draw(now){
