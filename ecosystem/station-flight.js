@@ -2,7 +2,7 @@ import * as THREE from './three.module.min.js';
 
 export function stationFlight(button) {
   const hero = button.closest('.observatory');
-  const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'low-power'});
+  const renderer = new THREE.WebGLRenderer({alpha:true,antialias:true, powerPreference:'low-power'});
   const canvas = renderer.domElement;
   canvas.className = 'station-view';
   canvas.setAttribute('aria-hidden','true');
@@ -82,33 +82,86 @@ export function stationFlight(button) {
     const sky=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,fog:false,blending:THREE.AdditiveBlending,depthWrite:false}));
     sky.position.set(-100,85,-270);sky.scale.set(330,186,1);scene.add(sky);
   }
-  let active=false, visible=true, angle=.38, frame=0,previous=0;
+
+  const entrance=document.querySelector('#entrance');
+  const main=hero.closest('main');
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const quality=document.querySelector('#universe-quality');
+  const preview=document.querySelector('#project-preview');
+  const destinations=[...main.querySelectorAll('.grid .preview-open')];
+  const colors=[0x64eee1,0xfac775,0xb6a2ff,0x8cd8ff,0xf3a3dc,0xe7bb82];
+  const hitTargets=[];
+  const markers=destinations.map((trigger,i)=>{
+    const a=i*Math.PI/3;
+    const anchor=new THREE.Vector3(32*Math.sin(a),5,32*Math.cos(a));
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(4.5,.15,6,48),new THREE.MeshBasicMaterial({color:colors[i]}));
+    ring.rotation.x=Math.PI/2;ring.position.copy(anchor);scene.add(ring);
+    const target=new THREE.Mesh(new THREE.CylinderGeometry(6.3,6.3,8,12),new THREE.MeshBasicMaterial({visible:false}));
+    target.position.copy(anchor);target.position.y=0;scene.add(target);hitTargets.push(target);
+    const label=document.createElement('button');
+    label.type='button';label.className='pod-label';label.textContent=trigger.textContent;
+    label.style.setProperty('--pod-color','#'+colors[i].toString(16));
+    hero.append(label);
+    function open(){
+      if(preview.open)return;
+      trigger.click();
+      preview.addEventListener('close',()=>button.focus({preventScroll:true}),{once:true});
+    }
+    label.addEventListener('click',open);
+    return {anchor,label,open};
+  });
+  const ray=new THREE.Raycaster();
+  canvas.addEventListener('click',event=>{
+    if(!entrance.hidden)return;
+    const r=canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((event.clientX-r.left)/r.width*2-1,1-(event.clientY-r.top)/r.height*2),camera);
+    const hit=ray.intersectObjects(hitTargets,false)[0];
+    if(hit)markers[hitTargets.indexOf(hit.object)].open();
+  });
+  let paused=motion.matches, angle=.38,frame=0,previous=0,host,visible=true;
+  const point=new THREE.Vector3();
   function resize(){
-    const {width,height}=hero.getBoundingClientRect();
+    const {width,height}=host.getBoundingClientRect();
     if(!width||!height)return;
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(width,height,false);
     camera.aspect=width/height;camera.updateProjectionMatrix();
   }
   function draw(now){
+    frame=0;
     const dt=previous?Math.min((now-previous)/1000,.08):0;
-    previous=now;angle+=dt*.14;
-    const radius=(camera.aspect<1.3?70:57)+5*Math.cos(angle*2);
-    camera.position.set(radius*Math.sin(angle),16+8*Math.sin(angle*.95),radius*Math.cos(angle));
-    camera.lookAt(0,6,0);renderer.render(scene,camera);
-    frame=requestAnimationFrame(draw);
+    previous=now;
+    if(!paused&&!preview.open&&!document.activeElement?.matches('.pod-label'))angle+=dt*.12;
+    const splash=host===entrance;
+    const radius=Math.max(60,96/Math.min(camera.aspect,1.35))+(splash?15:0);
+    camera.position.set(radius*Math.sin(angle),radius*.54+3*Math.sin(angle),radius*Math.cos(angle));
+    camera.lookAt(0,splash?-1:4,0);renderer.render(scene,camera);
+    for(const {anchor,label} of markers){
+      point.copy(anchor).project(camera);
+      label.hidden=splash||Math.abs(point.x)>.96||Math.abs(point.y)>.91;
+      label.style.left=((point.x+1)*50)+'%';label.style.top=((1-point.y)*50)+'%';
+    }
+    if(!paused&&!document.hidden&&visible)frame=requestAnimationFrame(draw);
   }
   function sync(){
     cancelAnimationFrame(frame);previous=0;
-    if(active&&visible&&!document.hidden){resize();frame=requestAnimationFrame(draw);}
+    const low=quality?.value==='low';
+    host=entrance.hidden?hero:entrance;
+    if(canvas.parentElement!==host)host.prepend(canvas);
+    scene.background=host===entrance?null:new THREE.Color(0x080e1e);
+    renderer.setClearColor(0x080e1e,host===entrance?0:1);
+    canvas.hidden=low;hero.classList.toggle('in-flight',!low&&host===hero);
+    button.hidden=low;button.textContent=paused?'Resume orbit':'Pause orbit';
+    button.setAttribute('aria-pressed',String(paused));
+    if(low||host===entrance)markers.forEach(m=>m.label.hidden=true);
+    const bounds=host.getBoundingClientRect();visible=bounds.bottom>0&&bounds.top<innerHeight;
+    if(!low&&!document.hidden&&visible){resize();frame=requestAnimationFrame(draw);}
   }
-  function setActive(value){
-    active=value;canvas.hidden=!active;hero.classList.toggle('in-flight',active);
-    button.textContent=active?'Return to observatory':'Fly around the station';
-    button.setAttribute('aria-pressed',String(active));sync();
-  }
-  new ResizeObserver(()=>{if(active)resize();}).observe(hero);
-  new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;sync();}).observe(hero);
+  button.addEventListener('click',()=>{paused=!paused;sync();});
+  new MutationObserver(sync).observe(entrance,{attributes:true,attributeFilter:['hidden']});
+  const observer=new ResizeObserver(sync);observer.observe(hero);observer.observe(entrance);
+  const intersection=new IntersectionObserver(sync);intersection.observe(hero);intersection.observe(entrance);
+  motion.addEventListener('change',()=>{paused=motion.matches;sync();});
+  quality?.addEventListener('change',sync);
   document.addEventListener('visibilitychange',sync);
-  canvas.addEventListener('webglcontextlost',()=>{setActive(false);button.disabled=true;hero.querySelector('.flight-status').textContent='3D flight is unavailable on this device.';});
-  return {toggle(){setActive(!active);}};
+  sync();
 }

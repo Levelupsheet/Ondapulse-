@@ -283,3 +283,16 @@ body{background-color:var(--space-night)}
 .observatory.in-flight .observatory-copy {align-self:end;pointer-events:none}
 .observatory.in-flight .observatory-copy :is(h2,.kicker) {display:none}
 .observatory.in-flight .flight-switch {pointer-events:auto}
+
+/* Use the same camera surface for arrival and destination selection. */
+body:has(#entrance) #universe {padding-top:0}
+#universe .observatory {width:100vw;max-width:none;margin-left:calc(50% - 50vw);height:100svh;min-height:30rem}
+#entrance>.station-view {z-index:0;pointer-events:none}
+#entrance .intro,#entrance .target {position:relative;z-index:1}
+#entrance .target {position:absolute}
+#entrance .cosmos {background-image:url('/orbital-observatory.webp');background-size:cover;background-position:64% center}
+#universe .observatory.in-flight .station-view {z-index:0}
+.observatory-copy {position:relative;z-index:2}
+.observatory.in-flight .observatory-copy {padding-bottom:max(2rem,env(safe-area-inset-bottom))}
+.pod-label {position:absolute;z-index:1;transform:translate(-50%,-100%);border:0;border-bottom:2px solid var(--pod-color);background:#07101eee;color:#fff;font:600 clamp(.7rem,1.25vw,1rem)/1.15 system-ui;padding:.48rem .62rem;border-radius:.35rem;cursor:pointer;max-width:24%;text-wrap:balance}
+@media(max-width:600px){.pod-label{padding:.38rem .3rem}}
