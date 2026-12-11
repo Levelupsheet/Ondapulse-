@@ -1,22 +1,23 @@
-import { drawScenes, createGalaxyDepth, renderObservatorySky } from './scenes.js';
+import { drawScenes, createGalaxyDepth, renderObservatorySky, renderHorizonDepth } from './scenes.js';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const desktopMotion=matchMedia('(min-width: 861px) and (pointer: fine)');
 function motionDuration(desktopMs,mobileMs){return reduced.matches?0:desktopMotion.matches?desktopMs:mobileMs;}
 
-// Opening title, once per visit: letters ignite on black, then a burning edge eats
-// the black from the centre outwards and the observatory shows through.
-(function titleReveal(){
+// After the fall into the black hole: the title ignites on black, then a burning
+// edge eats the black from the centre outwards and the station shows through.
+function playTitle(onCovered){
   const overlay=document.querySelector('#title-reveal');
-  if(!overlay)return;
-  let seen=false;
-  try{seen=sessionStorage.getItem('sheety-title')==='seen';sessionStorage.setItem('sheety-title','seen');}catch{}
-  if(seen||reduced.matches){overlay.remove();return;}
+  if(!overlay||reduced.matches){onCovered();return;}
+  overlay.hidden=false;
+  onCovered();
   const word=overlay.querySelector('.reveal-word');
-  const letters=[];
-  for(const part of word.querySelectorAll('span')){
+  if(!word.querySelector('.ch'))for(const part of word.querySelectorAll('span')){
     const text=part.textContent;part.textContent='';
-    for(const ch of text){const s=document.createElement('span');s.className='ch';s.textContent=ch;part.append(s);letters.push(s);}
+    for(const ch of text){const s=document.createElement('span');s.className='ch';s.textContent=ch;part.append(s);}
   }
+  const letters=[...word.querySelectorAll('.ch')];
+  letters.forEach(el=>el.classList.remove('on'));
+  overlay.classList.remove('ready','lit','burning','fallback-burn');
   const timers=[];
   const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
   function spark(el){
@@ -32,7 +33,7 @@ function motionDuration(desktopMs,mobileMs){return reduced.matches?0:desktopMoti
   letters.forEach((el,i)=>later(()=>{el.classList.add('on');if(i%2===0)spark(el);if(i===4)overlay.classList.add('lit');},350+i*85));
   const burnAt=350+letters.length*85+700;
   let burning=false;
-  function finish(){timers.forEach(clearTimeout);overlay.remove();}
+  function finish(){timers.forEach(clearTimeout);overlay.hidden=true;overlay.classList.remove('ready','lit','burning','fallback-burn');document.removeEventListener('keydown',burn);document.querySelector('#universe')?.focus({preventScroll:true});}
   function burn(){
     if(burning)return;burning=true;
     timers.forEach(clearTimeout);
@@ -72,6 +73,7 @@ function motionDuration(desktopMs,mobileMs){return reduced.matches?0:desktopMoti
     const tLoc=gl.getUniformLocation(program,'t');
     gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
     overlay.classList.add('burning');
+    dispatchEvent(new Event('universe:emerge'));
     const start=performance.now(),duration=2000;
     (function frame(now){
       const k=Math.min(1,(now-start)/duration);
@@ -83,7 +85,7 @@ function motionDuration(desktopMs,mobileMs){return reduced.matches?0:desktopMoti
   later(burn,burnAt);
   overlay.addEventListener('pointerdown',burn,{once:true});
   document.addEventListener('keydown',burn,{once:true});
-})();
+}
 const intro=document.querySelector('#entrance');
 const main=document.querySelector('#universe');
 let timer;
@@ -153,6 +155,7 @@ if(intro){
   const video=document.querySelector('#horizon-video');
   const universeVideo=document.querySelector('#universe-video');
   if(universeVideo) renderObservatorySky(universeVideo);
+  if(video) renderHorizonDepth(video,intro);
   const remember=document.querySelector('#remember');
   // The approved nebula's black hole is near the upper-right of the source.
   // Align both the hotspot and camera zoom to the visible center after cover cropping.
@@ -334,7 +337,7 @@ if(intro){
   function enter(skip=false){
     if(intro.hidden)return;
     if(intro.classList.contains('entering') && !skip)return;
-    const finish=()=>{history.replaceState(null,'','#universe');reveal();};
+    const finish=()=>{history.replaceState(null,'','#universe');if(skip)reveal();else playTitle(()=>reveal(false));};
     prepareUniverseVideo();
     if(skip || reduced.matches)finish();
     else {intro.classList.add('entering');timer=setTimeout(finish,1850);}

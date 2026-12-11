@@ -290,7 +290,6 @@ body:has(#entrance) #universe {padding-top:0}
 #entrance>.station-view {z-index:0;pointer-events:none}
 #entrance .intro,#entrance .target {position:relative;z-index:1}
 #entrance .target {position:absolute}
-#entrance .cosmos {background-image:url('/orbital-observatory.webp');background-size:cover;background-position:64% center}
 #universe .observatory.in-flight .station-view {z-index:0}
 .observatory-copy {position:relative;z-index:2}
 .observatory.in-flight .observatory-copy {padding-bottom:max(2rem,env(safe-area-inset-bottom))}
@@ -322,3 +321,5 @@ body:has(#entrance) #universe {padding-top:0}
 @keyframes reveal-iris{to{opacity:0;visibility:hidden}}
 @keyframes reveal-failsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
 @media(prefers-reduced-motion:reduce){#title-reveal{display:none}}
+
+.horizon-depth{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

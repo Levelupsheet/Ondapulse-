@@ -199,3 +199,127 @@ export function renderObservatorySky(video) {
   motion.addEventListener('change',schedule);
   quality?.addEventListener('change',schedule);
 }
+
+// Give the arrival footage depth: the black hole sits far away and the outer gas
+// near, so a slowly drifting viewpoint (plus touch or pointer) shifts them by
+// different amounts. Three star layers parallax in front, bend around the shadow,
+// and the gas spirals inward while the visitor falls in.
+export function renderHorizonDepth(video, intro) {
+  const cosmos = video.closest('.cosmos');
+  if (!cosmos) return;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'horizon-depth';
+  canvas.setAttribute('aria-hidden','true');
+  canvas.hidden = true;
+  video.after(canvas);
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let gl, uniforms = {}, frame = 0, start = performance.now(), visible = true;
+  let px = 0, py = 0, tx = 0, ty = 0, dive = 0;
+  function initialize() {
+    gl = canvas.getContext('webgl', {alpha:false, antialias:false, depth:false});
+    if (!gl) return false;
+    const program = gl.createProgram();
+    const sources = [
+      [gl.VERTEX_SHADER, 'attribute vec2 point;void main(){gl_Position=vec4(point,0.,1.);}'],
+      [gl.FRAGMENT_SHADER, `precision highp float;
+        uniform sampler2D footage;uniform vec2 res,horizon,origin,size,look;uniform float time,dive,ratio;
+        float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        vec3 stars(vec2 p,float cell,float seed,float tw){
+          vec2 g=floor(p/cell),f=fract(p/cell)-.5;
+          float h=hash(g+seed);
+          if(h<.72)return vec3(0.);
+          vec2 o=vec2(hash(g+seed+1.7),hash(g+seed+3.1))-.5;
+          float d=length(f-o*.7)*cell/ratio;
+          float s=(.6+1.6*hash(g+seed+5.))*(.75+.25*sin(time*(1.+h*2.)+h*40.))*tw;
+          return mix(vec3(1.,.86,.7),vec3(.75,.86,1.),hash(g+seed+9.))*s*smoothstep(1.6,0.,d);
+        }
+        void main(){
+          vec2 p=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/ratio;
+          vec2 rel=p-horizon;
+          float scale=res.y/ratio;
+          float r=length(rel)/scale;
+          float depth=smoothstep(.06,.75,r);
+          // Spiral the gas inward as the visitor falls, strongest near the hole.
+          float swirl=dive*dive*2.6*exp(-r*3.2)+.035*sin(time*.21)*exp(-r*4.);
+          float c=cos(swirl),s=sin(swirl);
+          vec2 q=horizon+mat2(c,-s,s,c)*rel*(1.-.045*depth*(.5+.5*sin(time*.17)));
+          q-=look*scale*(.012+.06*depth);
+          vec2 uv=clamp((q-origin)/size,.001,.999);
+          vec3 col=texture2D(footage,uv).rgb;
+          // Stars bend around the shadow and parallax by layer.
+          vec2 dir=rel/max(length(rel),1.);
+          float bend=.0026*scale*scale/max(length(rel),scale*.05);
+          float hidden=smoothstep(.075,.11,r);
+          float bright=1.-smoothstep(.15,.6,dot(col,vec3(.3,.55,.15)));
+          vec3 st=stars(p+dir*bend*.6+look*scale*.10+vec2(time*1.5,0.),38.,1.,.7)
+                 +stars(p+dir*bend*.8+look*scale*.18+vec2(time*3.,0.),64.,7.,1.)
+                 +stars(p+dir*bend+look*scale*.32+vec2(time*6.,0.),110.,13.,1.4);
+          col+=st*hidden*bright;
+          gl_FragColor=vec4(col,1.);
+        }`]
+    ];
+    for (const [type, source] of sources) {
+      const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
+      gl.attachShader(program,shader);gl.deleteShader(shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program,gl.LINK_STATUS)) return false;
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const point=gl.getAttribLocation(program,'point');
+    gl.enableVertexAttribArray(point);gl.vertexAttribPointer(point,2,gl.FLOAT,false,0,0);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    for (const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+    for (const filter of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,filter,gl.LINEAR);
+    for (const name of ['res','horizon','origin','size','look','time','dive','ratio']) uniforms[name]=gl.getUniformLocation(program,name);
+    return true;
+  }
+  function enabled() {
+    return visible && !intro.hidden && !document.hidden && !motion.matches && video.readyState>=2 && video.videoWidth>0;
+  }
+  function draw(now) {
+    frame=0;
+    if (!enabled()) {canvas.hidden=true;return;}
+    try {
+      if (!gl && !initialize()) {canvas.hidden=true;return;}
+      if (gl.isContextLost()) return;
+      const {width:w,height:h}=intro.getBoundingClientRect();
+      const ratio=Math.min(devicePixelRatio||1,1.25);
+      const W=Math.max(1,Math.round(w*ratio)),H=Math.max(1,Math.round(h*ratio));
+      if (canvas.width!==W || canvas.height!==H) {canvas.width=W;canvas.height=H;}
+      gl.viewport(0,0,W,H);
+      // Same cover crop as the footage: centre the horizon on phones, right of centre on desktop.
+      const scale=Math.max(w/video.videoWidth,h/video.videoHeight)*1.06;
+      const rw=video.videoWidth*scale,rh=video.videoHeight*scale;
+      const x=Math.max(w-rw,Math.min(0,w*(w<=650?.5:.79)-.805*rw));
+      const y=Math.max(h-rh,Math.min(0,h*(w<=650?.27:.28)-.27*rh));
+      const t=(now-start)/1000;
+      px+=(tx+Math.sin(t*.13)*.55-px)*.04;py+=(ty+Math.sin(t*.09+1.3)*.35-py)*.04;
+      dive=intro.classList.contains('entering')?Math.min(1,dive+.012):0;
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,video);
+      gl.uniform2f(uniforms.res,W,H);gl.uniform1f(uniforms.ratio,ratio);
+      gl.uniform2f(uniforms.horizon,x+.805*rw,y+.27*rh);
+      gl.uniform2f(uniforms.origin,x,y);gl.uniform2f(uniforms.size,rw,rh);
+      gl.uniform2f(uniforms.look,px,py);gl.uniform1f(uniforms.time,t);gl.uniform1f(uniforms.dive,dive);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      canvas.hidden=false;
+    } catch {canvas.hidden=true;return;}
+    frame=requestAnimationFrame(draw);
+  }
+  function schedule() {if (!frame && enabled()) frame=requestAnimationFrame(draw);}
+  intro.addEventListener('pointermove',event=>{
+    const b=intro.getBoundingClientRect();
+    tx=((event.clientX-b.left)/b.width-.5)*1.2;ty=((event.clientY-b.top)/b.height-.5)*.8;
+  },{passive:true});
+  addEventListener('deviceorientation',event=>{
+    if (event.gamma==null) return;
+    tx=Math.max(-1,Math.min(1,event.gamma/30));ty=Math.max(-1,Math.min(1,(event.beta-45)/30));
+  },{passive:true});
+  canvas.addEventListener('webglcontextlost',()=>{canvas.hidden=true;});
+  new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;schedule();}).observe(intro);
+  for (const event of ['playing','loadeddata','timeupdate']) video.addEventListener(event,schedule);
+  document.addEventListener('visibilitychange',schedule);
+  new MutationObserver(schedule).observe(intro,{attributes:true,attributeFilter:['hidden','class']});
+  schedule();
+}
