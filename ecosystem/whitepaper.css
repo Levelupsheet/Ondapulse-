@@ -30,3 +30,10 @@
 .paper-status-table span{color:#d8d0ca}
 @media(max-width:620px){.paper-contents ol,.paper-products,.paper-status-table>div{grid-template-columns:1fr}.paper-main{padding:1rem}.paper-intro{grid-template-columns:repeat(2,minmax(0,1fr))}.whitepaper header .paper-button{font-size:.8rem;padding:.55rem .65rem}.paper-status-table>div{gap:.25rem}}
 @media print{.whitepaper{background:white;color:black}.whitepaper header,.whitepaper footer,.paper-contents,.paper-button{display:none!important}.paper-main,.paper-sections p,.paper-faq p,.paper-sections h3,.paper-status-table span,.paper-hero h1 em{color:black}.paper-sections>section,.paper-faq,.paper-callout,.paper-products article,.paper-status-table>div{background:white;border-color:#ccc}.paper-intro span,.paper-status,.paper-status.planned,.paper-hero .paper-meta,.whitepaper .kicker{color:#333}.paper-sections>section{break-inside:auto}}
+
+/* Long public contract addresses remain readable without horizontal overflow. */
+.paper-sections :is(p,code,a),.paper-faq p{overflow-wrap:anywhere}
+@media screen{
+  .whitepaper{background:radial-gradient(ellipse at 65% 0%,#292f54 0,transparent 38rem),#080e1b}
+  .paper-hero h1 em{color:#93ecf5}
+}

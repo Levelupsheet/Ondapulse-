@@ -30,3 +30,13 @@ Existing rollback:
 ```bash
 ./deploy-all.sh --production --rollback --approve-production
 ```
+
+## Subsequent release validation
+
+- All four original pinned production application packages were built in the isolated environment and verified by check-package.py.
+- The CheaTSheeT security audit initially reported two critical advisories. A separate tested dependency commit now pins Next.js 15.5.29, jsPDF 4.2.1, Zod 4.6.7 and patched PostCSS; npm audit reported zero findings for the refreshed production lockfile. All 103 education tests and the Next.js build passed. The deployment manifest now references that exact commit.
+- Onda production dependency audit returned zero findings. No additional paid services were provisioned.
+- Desktop and mobile public-route smoke checks passed for Onda start/dashboard/account, CheaTSheeT landing and Abyss hangar, plus portal entry, all six previews and responsive navigation. CheaTSheeT was served through a local Next request handler because the test environment prevents the CLI's network-interface enumeration. No live account or credentials were used.
+- Community counter fixture checks passed on the selector, rewards and giveaway pages. The database remains the source of the real count.
+- Mobile whitepaper overflow from the long contract address was fixed and retested.
+- Complete end-to-end deployment, GPU/device performance certification, full screen-by-screen artistic transformation and live account/reward/assessment checks are still outstanding.

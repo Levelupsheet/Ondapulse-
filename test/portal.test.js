@@ -21,8 +21,21 @@ test('production portal generates visible login modal and direct dashboard launc
     await cp(new URL('../ecosystem/',import.meta.url),dir,{recursive:true});
     execFileSync(process.execPath,['build.mjs'],{cwd:dir,env:{...process.env,PORTAL_ORIGIN:'https://www.sheethole.net',EDUCATION_ORIGIN:'https://cheat.sheethole.net',ONDA_LAUNCH_ORIGIN:'https://onda.sheethole.net',ABYSS_LAUNCH_ORIGIN:'https://abyss.sheethole.net',PORTAL_CREATOR_JSON:'{}',PORTAL_APPROVED_VIDEO:'',PORTAL_UNIVERSE_VIDEO:''}});
     const html=await readFile(join(dir,'index.html'),'utf8');
+    for (const destination of ['onda','cheat','abyss','gaming','ascension','quantum']) {
+      assert.ok(html.includes('href="#destination-'+destination+'"'));
+      assert.ok(html.includes('id="destination-'+destination+'"'));
+    }
+    assert.match(html,/id="universe-quality"/);
+    assert.match(html,/class="galaxy-depth"/);
+    assert.doesNotMatch(html,/style="--slot:/);
+    for (const id of ['ascension','quantum']) {
+      const card=html.split('id="destination-'+id+'"')[1].split('</article>')[0];
+      assert.match(card,/Coming soon/);
+      assert.doesNotMatch(card,/class="launch"/);
+    }
     const gaming=await readFile(join(dir,'gaming.html'),'utf8');
     const rewards=await readFile(join(dir,'rewards.html'),'utf8');
+    assert.match(rewards,/data-community-counter/);
     assert.match(rewards,/Rewards Exchange/);assert.match(rewards,/buy-respin/);assert.match(rewards,/buy-bank/);assert.match(rewards,/sweepstakes.html/);assert.doesNotMatch(rewards,/buy-ticket|1,000 SP/);assert.match(html,/data-community-counter/);const giveaway=await readFile(join(dir,"sweepstakes.html"),"utf8");assert.match(giveaway,/NO PURCHASE NECESSARY/);assert.match(giveaway,/id="entry-form" hidden/);assert.match(giveaway,/<dialog class="community-dialog" id="rules"/);assert.equal((giveaway.match(/<option value="[A-Z]{2}">/g)||[]).length,100);assert.doesNotMatch(html,/class="community-link"/);assert.equal((html.match(/href="\/sweepstakes.html"/g)||[]).length,1);assert.match(rewards,/https:\/\/onda\.sheethole\.net\//);assert.match(html,/href="\/rewards.html"/);
     const paper=await readFile(join(dir,'whitepaper.html'),'utf8');
     assert.match(html,/<section class="universe-faq"/);
