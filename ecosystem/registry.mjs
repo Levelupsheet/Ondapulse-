@@ -4,6 +4,10 @@ export const products = [
   { id:'abyss', preview:'Fly the six-stage guest campaign. Guest high scores stay on your device.', name:'SheeTy Abyss', role:'Arcade gaming', tagline:'Enter the abyss. Defy gravity. Survive.', action:'Play Game', status:'Launch awaiting deployment' },
   { id:'gaming', preview:'Browse Warzone, Apex Legends and Battlefield highlights in Creator Corner.', name:'SheeT Gaming', role:'Creator Corner', tagline:'Clutch moments. Insane plays. Unfiltered gaming.', action:'Explore highlights' }
 ];
+export const futureExperiences = [
+  {id:'ascension', name:'SheeTy Abyss: Ascension', role:'PC extraction adventure', tagline:'Choose a faction. Recover the keys to a dying galaxy.', preview:'In 2186, two factions race to recover three keys before TON 619 consumes the Milky Way. Fly to contested planets, defeat their guardians and extract with your discoveries.', status:'Coming soon'},
+  {id:'quantum', name:'Quantum SheeT', role:'Wormhole racing', tagline:'Race your Abyss ship through the wormhole circuit.', preview:'A future six-racer competition across original orbital circuits. Take your Abyss ship through the gates against pilots and AI rivals.', status:'Coming soon'}
+];
 export const services = [
   ['SheeT Wallet & Rewards', 'Optional wallet linking, nontransferable SheeT Points and a redemption catalog are planned. Wallet linking and rewards are not available yet.'],
   ['SheeT Plus & AI', 'Shared membership and research and learning services are planned. Billing is inactive.'],

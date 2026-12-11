@@ -34,6 +34,16 @@ if(rewards){document.querySelectorAll('[data-rewards-open]').forEach(button=>but
 if(login) document.querySelectorAll('#login-open,[data-login-open]').forEach(button=>button.addEventListener('click',()=>{login.showModal();login.scrollTop=0;}));
 const preview = document.querySelector('#project-preview');
 if (preview) {
+  document.querySelectorAll('.orbit-node').forEach(node => {
+    node.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const trigger = document.getElementById(node.hash.slice(1))?.querySelector('.preview-open');
+      if (!trigger) return;
+      event.preventDefault();
+      preview.addEventListener('close', () => node.focus({preventScroll:true}), {once:true});
+      trigger.click();
+    });
+  });
   for (const button of document.querySelectorAll('.preview-open')) {
     button.addEventListener('click', () => {
       const card = button.closest('.card');

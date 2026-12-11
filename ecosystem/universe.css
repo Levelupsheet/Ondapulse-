@@ -182,3 +182,18 @@ body:has(#entrance) #universe{padding-top:clamp(86px,10vw,116px)}
 #roll-preview img{display:block;width:100%;max-width:100px;height:100px;object-fit:contain;margin:0 auto 10px}#roll-preview span{display:block}
 
 .token-contract code{overflow-wrap:anywhere}
+
+/* Navigation shares the same destination IDs as the accessible directory below. */
+:root{--space-night:#050914;--space-panel:#10192a;--space-ice:#93ecf5;--space-violet:#ae96ff}
+body{background-color:var(--space-night)}
+.brand b,.intro h1 em{color:var(--space-ice)}
+.orbit-map{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3rem 1rem;padding:3rem 1rem;margin:1rem 0 2rem;overflow:hidden;background:radial-gradient(ellipse at center,#253354 0%,#10192af0 39%,#050914ed 77%);border-block:1px solid #768aaa50;perspective:750px}
+.orbit-map::before,.orbit-map::after{content:"";position:absolute;inset:-12% 12%;border:1px solid #91c5f774;border-radius:50%;transform:rotateX(58deg) rotateZ(-16deg);pointer-events:none}
+.orbit-map::after{inset:-28% 2%;transform:rotateX(58deg) rotateZ(18deg)}
+.orbit-core{position:absolute;top:50%;left:50%;width:2rem;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:#030510;box-shadow:0 0 3px 2px #d5f5ff,0 0 12px #91dcff,0 0 36px #9073ff}
+.orbit-node{position:relative;z-index:1;display:grid;justify-items:center;align-content:center;gap:.55rem;text-align:center;color:#edf3ff;min-height:60px;font-weight:650}
+.orbit-node i{width:2.6rem;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 28% 24%,#dfffff,hsl(calc(175 + var(--slot)*24) 56% 49%) 28%,#101624 69%);box-shadow:inset -4px -3px 7px #0009,0 4px 15px #0008}
+.orbit-node:is(:hover,:focus-visible) span{text-decoration:underline;text-underline-offset:4px}
+.card:target{outline:2px solid var(--space-ice);outline-offset:3px;scroll-margin:6rem}
+@media(min-width:720px) and (prefers-reduced-motion:no-preference){.orbit-node i{transition:transform .28s}.orbit-node:is(:focus-visible,:hover) i{transform:translateY(-5px) scale(1.12)}}
+@media(max-width:540px){.orbit-map{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;padding:1rem .5rem}.orbit-core{width:1rem}.orbit-node{font-size:.88rem}}
