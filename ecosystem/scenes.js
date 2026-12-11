@@ -215,6 +215,15 @@ export function renderHorizonDepth(video, intro) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let gl, uniforms = {}, frame = 0, start = performance.now(), visible = true;
   let px = 0, py = 0, tx = 0, ty = 0, dive = 0;
+  // The canvas is opaque, so it is only revealed once it has drawn a real decoded
+  // frame. Mobile Safari can report a ready video and still upload black frames
+  // while the first load is buffering, which would hide the footage and poster.
+  let verified = false, presented = 0;
+  const probe = new Uint8Array(4);
+  if (video.requestVideoFrameCallback) {
+    const count = () => { presented++; if (!verified) video.requestVideoFrameCallback(count); };
+    video.requestVideoFrameCallback(count);
+  } else video.addEventListener('timeupdate', () => { if (video.currentTime > .05) presented = Math.max(presented, 2); });
   function initialize() {
     gl = canvas.getContext('webgl', {alpha:false, antialias:false, depth:false});
     if (!gl) return false;
@@ -276,7 +285,7 @@ export function renderHorizonDepth(video, intro) {
     return true;
   }
   function enabled() {
-    return visible && !intro.hidden && !document.hidden && !motion.matches && video.readyState>=2 && video.videoWidth>0;
+    return visible && !intro.hidden && !document.hidden && !motion.matches && video.readyState>=2 && video.videoWidth>0 && !video.paused && presented>=2;
   }
   function draw(now) {
     frame=0;
@@ -303,11 +312,24 @@ export function renderHorizonDepth(video, intro) {
       gl.uniform2f(uniforms.origin,x,y);gl.uniform2f(uniforms.size,rw,rh);
       gl.uniform2f(uniforms.look,px,py);gl.uniform1f(uniforms.time,t);gl.uniform1f(uniforms.dive,dive);
       gl.drawArrays(gl.TRIANGLES,0,3);
+      if (!verified) {
+        // Sample a few points; the footage always has bright gas somewhere.
+        let light = 0;
+        for (const [fx, fy] of [[.5,.5],[.25,.7],[.75,.7],[.3,.3],[.7,.3],[.5,.85],[.15,.5],[.85,.5],[.5,.15]]) {
+          gl.readPixels(Math.floor(W*fx), Math.floor(H*fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe);
+          light = Math.max(light, probe[0] + probe[1] + probe[2]);
+        }
+        if (light < 60) { frame = requestAnimationFrame(draw); return; }
+        verified = true;
+      }
       canvas.hidden=false;
     } catch {canvas.hidden=true;return;}
     frame=requestAnimationFrame(draw);
   }
-  function schedule() {if (!frame && enabled()) frame=requestAnimationFrame(draw);}
+  function schedule() {
+    if (!frame && enabled()) frame=requestAnimationFrame(draw);
+    else if (!frame && !intro.hidden && video.readyState>=2) setTimeout(schedule, 300);
+  }
   intro.addEventListener('pointermove',event=>{
     const b=intro.getBoundingClientRect();
     tx=((event.clientX-b.left)/b.width-.5)*1.2;ty=((event.clientY-b.top)/b.height-.5)*.8;
@@ -318,7 +340,8 @@ export function renderHorizonDepth(video, intro) {
   },{passive:true});
   canvas.addEventListener('webglcontextlost',()=>{canvas.hidden=true;});
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;schedule();}).observe(intro);
-  for (const event of ['playing','loadeddata','timeupdate']) video.addEventListener(event,schedule);
+  for (const event of ['playing','loadeddata','timeupdate','canplay']) video.addEventListener(event,schedule);
+  video.addEventListener('pause',()=>{canvas.hidden=true;});
   document.addEventListener('visibilitychange',schedule);
   new MutationObserver(schedule).observe(intro,{attributes:true,attributeFilter:['hidden','class']});
   schedule();

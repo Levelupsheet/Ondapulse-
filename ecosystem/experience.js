@@ -3,6 +3,73 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const desktopMotion=matchMedia('(min-width: 861px) and (pointer: fine)');
 function motionDuration(desktopMs,mobileMs){return reduced.matches?0:desktopMotion.matches?desktopMs:mobileMs;}
 
+// The emblem assembles from drifting particles, then bursts into stars when the black
+// burns away. Plain 2D canvas with additive dots; skipped entirely for reduced motion.
+function emblemParticles(overlay){
+  const emblem=overlay.querySelector('.reveal-mark img');
+  if(!emblem||reduced.matches)return null;
+  const canvas=document.createElement('canvas');canvas.className='reveal-particles';canvas.setAttribute('aria-hidden','true');
+  overlay.append(canvas);
+  const ratio=Math.min(devicePixelRatio||1,2),c=canvas.getContext('2d');
+  canvas.width=innerWidth*ratio;canvas.height=innerHeight*ratio;c.scale(ratio,ratio);
+  let points=[],start=performance.now(),mode='form',burstAt=0,raf=0,stopped=false;
+  const ready=new Promise(resolve=>{
+    const image=new Image();
+    image.onload=()=>{
+      const size=72,sample=document.createElement('canvas');sample.width=sample.height=size;
+      const s=sample.getContext('2d',{willReadFrequently:true});s.drawImage(image,0,0,size,size);
+      const data=s.getImageData(0,0,size,size).data,box=emblem.getBoundingClientRect();
+      const scale=(emblem.offsetWidth||box.width||64)/size,cx=box.left+box.width/2,cy=box.top+box.height/2;
+      for(let y=0;y<size;y+=2)for(let x=0;x<size;x+=2){
+        const i=(y*size+x)*4;if(data[i+3]<90)continue;
+        const angle=Math.random()*Math.PI*2,far=Math.max(innerWidth,innerHeight)*(.35+Math.random()*.6);
+        points.push({tx:cx+(x-size/2)*scale,ty:cy+(y-size/2)*scale,sx:cx+Math.cos(angle)*far,sy:cy+Math.sin(angle)*far,
+          r:data[i],g:data[i+1],b:data[i+2],delay:Math.random()*.35,x:0,y:0,vx:0,vy:0,twinkle:Math.random()*6});
+      }
+      resolve();
+    };
+    image.onerror=resolve;image.src=emblem.currentSrc||emblem.src;
+  });
+  function draw(now){
+    raf=0;if(stopped)return;
+    c.clearRect(0,0,innerWidth,innerHeight);c.globalCompositeOperation='lighter';
+    if(mode==='form'){
+      const t=(now-start)/1100;
+      for(const p of points){
+        const k=Math.min(1,Math.max(0,(t-p.delay)/(1-p.delay))),e=1-(1-k)**3;
+        p.x=p.sx+(p.tx-p.sx)*e;p.y=p.sy+(p.ty-p.sy)*e;
+        const alpha=Math.min(1,k*2)*(1-Math.max(0,t-1.05)*3);
+        if(alpha<=0)continue;
+        c.fillStyle=`rgba(${Math.min(255,p.r+60)},${Math.min(255,p.g+40)},${p.b},${alpha})`;
+        c.fillRect(p.x-1,p.y-1,2,2);
+      }
+      if(t>1.05)overlay.classList.add('emblem-formed');
+      if(t>1.4){c.clearRect(0,0,innerWidth,innerHeight);return;}
+    }else{
+      const t=(now-burstAt)/1000;
+      for(const p of points){
+        p.vx*=.955;p.vy*=.955;p.x+=p.vx;p.y+=p.vy;
+        const glow=.55+.45*Math.sin(now/140+p.twinkle),alpha=Math.max(0,1-t/2.2)*glow,size=Math.max(.8,2.4-t*1.2);
+        c.fillStyle=`rgba(255,${200+((p.twinkle*20)|0)%55},${170+((p.twinkle*30)|0)%85},${alpha})`;
+        c.fillRect(p.x-size/2,p.y-size/2,size,size);
+      }
+      if(t>2.2){c.clearRect(0,0,innerWidth,innerHeight);return;}
+    }
+    raf=requestAnimationFrame(draw);
+  }
+  ready.then(()=>{if(!stopped&&points.length){start=performance.now();raf=requestAnimationFrame(draw);}else overlay.classList.add('emblem-formed');});
+  return {
+    scatter(){
+      ready.then(()=>{
+        if(stopped)return;mode='burst';burstAt=performance.now();
+        for(const p of points){p.x=p.tx;p.y=p.ty;const a=Math.atan2(p.ty-innerHeight/2,p.tx-innerWidth/2)+(Math.random()-.5)*1.4,v=4+Math.random()*12;p.vx=Math.cos(a)*v;p.vy=Math.sin(a)*v;}
+        if(!raf)raf=requestAnimationFrame(draw);
+      });
+    },
+    stop(){stopped=true;cancelAnimationFrame(raf);canvas.remove();overlay.classList.remove('emblem-formed');}
+  };
+}
+
 // After the fall into the black hole: the title ignites on black, then a burning
 // edge eats the black from the centre outwards and the station shows through.
 function playTitle(onCovered){
@@ -20,6 +87,7 @@ function playTitle(onCovered){
   overlay.classList.remove('ready','lit','burning','fallback-burn');
   const timers=[];
   const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
+  const dust=emblemParticles(overlay);
   function spark(el){
     const box=el.getBoundingClientRect();
     for(let i=0;i<3;i++){
@@ -33,7 +101,7 @@ function playTitle(onCovered){
   letters.forEach((el,i)=>later(()=>{el.classList.add('on');if(i%2===0)spark(el);if(i===4)overlay.classList.add('lit');},350+i*85));
   const burnAt=350+letters.length*85+700;
   let burning=false;
-  function finish(){timers.forEach(clearTimeout);overlay.hidden=true;overlay.classList.remove('ready','lit','burning','fallback-burn');document.removeEventListener('keydown',burn);document.querySelector('#universe')?.focus({preventScroll:true});}
+  function finish(){timers.forEach(clearTimeout);dust?.stop();overlay.hidden=true;overlay.classList.remove('ready','lit','burning','fallback-burn');document.removeEventListener('keydown',burn);document.querySelector('#universe')?.focus({preventScroll:true});}
   function burn(){
     if(burning)return;burning=true;
     timers.forEach(clearTimeout);
@@ -73,6 +141,7 @@ function playTitle(onCovered){
     const tLoc=gl.getUniformLocation(program,'t');
     gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
     overlay.classList.add('burning');
+    dust?.scatter();
     dispatchEvent(new Event('universe:emerge'));
     const start=performance.now(),duration=2000;
     (function frame(now){
