@@ -277,3 +277,9 @@ body{background-color:var(--space-night)}
 .observatory {--plate-height:clamp(24rem,45vw,39rem);height:var(--plate-height)}
 .observatory-plate {width:max(100%,calc(var(--plate-height) * 16 / 9))}
 @media(max-width:700px){.observatory {--plate-height:clamp(19rem,46svh,28rem)}}
+.flight-switch {margin-top:1rem;padding:.6rem 1rem;border:1px solid #bce9f588;border-radius:2rem;background:#07111de3;color:#eefbff;cursor:pointer}
+.flight-status {display:block;font-size:.85rem;color:#fff}
+.station-view {position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.observatory.in-flight .observatory-copy {align-self:end;pointer-events:none}
+.observatory.in-flight .observatory-copy :is(h2,.kicker) {display:none}
+.observatory.in-flight .flight-switch {pointer-events:auto}

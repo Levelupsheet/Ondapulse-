@@ -111,10 +111,14 @@ def build(app, out, work, config, local):
         commands.append(' '.join(cmd))
     if app == 'portal':
         video_env=portal_video_env(work,config,local)
+        step('npm','ci','--ignore-scripts','--no-audit','--no-fund')
+        three = source/'node_modules/three'
+        shutil.copy2(three/'build/three.module.min.js',source/'three.module.min.js')
+        shutil.copy2(three/'LICENSE',source/'three-LICENSE.txt')
         step('node','build.mjs',env=video_env)
         shutil.copy2(REPO/'deploy/universe/portal.mjs',out/'portal.mjs')
         shutil.copy2(REPO/'deploy/universe/sheet-market.mjs',out/'sheet-market.mjs')
-        files=['orbital-observatory.webp','index.html','gaming.html','rewards.html','sweepstakes.html','community.js','community.css','rewards.css','rewards.js','pay.html','sheet.html','pay.css','pay-staging.js','sheet-market.js','whitepaper.html','privacy.html','whitepaper.css','universe.css','experience.js','scenes.js','universe-icon.svg']
+        files=['station-flight.js','three.module.min.js','three-LICENSE.txt','orbital-observatory.webp','index.html','gaming.html','rewards.html','sweepstakes.html','community.js','community.css','rewards.css','rewards.js','pay.html','sheet.html','pay.css','pay-staging.js','sheet-market.js','whitepaper.html','privacy.html','whitepaper.css','universe.css','experience.js','scenes.js','universe-icon.svg']
         if (source/'horizon.mp4').is_file():
             if video_env.get('PORTAL_VIDEO_RIGHTS_VERIFIED') != 'true':
                 raise ValueError('Verified rights required to package video')

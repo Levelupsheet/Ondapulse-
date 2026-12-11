@@ -351,3 +351,17 @@ if (orbitalCanvas) {
     });
   }
 }
+
+const flightSwitch = document.querySelector('.flight-switch');
+if (flightSwitch) {
+  let flight;
+  flightSwitch.addEventListener('click', async () => {
+    flightSwitch.disabled=true;
+    try {
+      flight ??= (await import('./station-flight.js')).stationFlight(flightSwitch);
+      flight.toggle();
+    } catch {
+      document.querySelector('.flight-status').textContent='3D flight is unavailable on this device.';
+    } finally {flightSwitch.disabled=false;}
+  });
+}
