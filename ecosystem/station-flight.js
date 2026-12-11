@@ -100,7 +100,7 @@ export function stationFlight(button) {
         gl_Position=projectionMatrix*mv;
       }`,
     fragmentShader:`varying vec3 vTint;
-      void main(){float d=length(gl_PointCoord-.5);float core=smoothstep(.5,.0,d);gl_FragColor=vec4(vTint*core*core*2.2,1.);}`
+      void main(){float d=length(gl_PointCoord-.5);float core=smoothstep(.5,.0,d);vec3 c=vTint*core*core*2.2;gl_FragColor=vec4(c,max(c.r,max(c.g,c.b)));}`
   });
   const starfield=new THREE.Points(starGeometry,starMaterial);
   starfield.renderOrder=-2;starfield.frustumCulled=false;scene.add(starfield);
@@ -126,8 +126,13 @@ export function stationFlight(button) {
         gl_Position=projectionMatrix*mv;
       }`,
     fragmentShader:`varying float glow;
-      void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(1.,.66,.34)*glow*smoothstep(.5,0.,d),1.);}`
+      void main(){float d=length(gl_PointCoord-.5);vec3 c=vec3(1.,.66,.34)*glow*smoothstep(.5,0.,d);gl_FragColor=vec4(c,max(c.r,c.g));}`
   });
+  // Add light without writing opaque alpha, so the page's shared starfield shows through.
+  for(const material of [dustMaterial,starMaterial]){
+    material.blending=THREE.CustomBlending;material.blendSrc=material.blendDst=THREE.OneFactor;
+    material.blendSrcAlpha=THREE.OneFactor;material.blendDstAlpha=THREE.OneMinusSrcAlphaFactor;
+  }
   const dust=new THREE.Points(dustGeometry,dustMaterial);
   dust.frustumCulled=false;scene.add(dust);
 
@@ -249,16 +254,50 @@ export function stationFlight(button) {
   const colors=[0x64eee1,0xfac775,0xb6a2ff,0x8cd8ff,0xf3a3dc,0xe7bb82];
   const hitTargets=[];
   const focus={index:-1,amount:0};
+  const pulseGeometry=new THREE.TorusGeometry(4.5,.09,6,48);
+  const beamGeometry=new THREE.CylinderGeometry(3.6,4.4,14,24,1,true);
   const markers=destinations.map((trigger,i)=>{
     const a=i*Math.PI/3;
     const anchor=new THREE.Vector3(32*Math.sin(a),5,32*Math.cos(a));
     const ring=new THREE.Mesh(new THREE.TorusGeometry(4.5,.15,6,48),new THREE.MeshBasicMaterial({color:colors[i]}));
     ring.rotation.x=Math.PI/2;ring.position.copy(anchor);scene.add(ring);
+    // A pulse ring and a soft light column mark each dock.
+    const pulse=new THREE.Mesh(pulseGeometry,new THREE.MeshBasicMaterial({color:colors[i],transparent:true,opacity:0,depthWrite:false}));
+    pulse.rotation.x=Math.PI/2;pulse.position.copy(anchor);scene.add(pulse);
+    const beam=new THREE.Mesh(beamGeometry,new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,side:THREE.DoubleSide,
+      blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
+      uniforms:{tint:{value:new THREE.Color(colors[i])},clock:{value:0},power:{value:.5}},
+      vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:`varying vec2 vUv;uniform vec3 tint;uniform float clock,power;
+        void main(){float rise=fract(vUv.y*2.-clock*.6);float a=pow(1.-vUv.y,1.6)*(.35+.65*smoothstep(.0,.15,rise)*smoothstep(.6,.15,rise))*power;
+          vec3 c=tint*a*.55;gl_FragColor=vec4(c,max(c.r,max(c.g,c.b))*.6);}`
+    }));
+    beam.position.copy(anchor);beam.position.y+=7;scene.add(beam);
     const target=new THREE.Mesh(new THREE.CylinderGeometry(6.3,6.3,8,12),new THREE.MeshBasicMaterial({visible:false}));
     target.position.copy(anchor);target.position.y=0;scene.add(target);hitTargets.push(target);
     const label=document.createElement('button');
-    label.type='button';label.className='pod-label';label.textContent=trigger.textContent;
-    label.style.setProperty('--pod-color','#'+colors[i].toString(16));
+    const name=trigger.getAttribute('aria-label')||trigger.textContent;
+    label.type='button';label.className='pod-label';label.setAttribute('aria-label',name);
+    label.style.setProperty('--pod-color','#'+colors[i].toString(16).padStart(6,'0'));
+    label.style.setProperty('--pod-delay',(i*.9)+'s');
+    const text=document.createElement('span');text.className='pod-text';text.textContent=name;
+    const dot=document.createElement('i');dot.setAttribute('aria-hidden','true');
+    label.append(dot,text);
+    // Decode the name like an incoming transmission.
+    let decoding=0;
+    function decode(delay=0){
+      if(motion.matches)return;
+      clearInterval(decoding);const started=performance.now()+delay,glyphs='▚▞▙▟◢◣◤◥01<>/\\';
+      decoding=setInterval(()=>{
+        const t=(performance.now()-started)/700;
+        if(t<0)return;
+        if(t>=1){text.textContent=name;clearInterval(decoding);return;}
+        const settled=Math.floor(name.length*t);
+        text.textContent=[...name].map((ch,k)=>k<settled||ch===' '?ch:glyphs[Math.floor(Math.random()*glyphs.length)]).join('');
+      },45);
+    }
+    label.addEventListener('pointerenter',()=>decode());label.addEventListener('focus',()=>decode());
     hero.append(label);
     function open(){
       if(preview.open||focus.index>=0)return;
@@ -270,7 +309,7 @@ export function stationFlight(button) {
       },motion.matches?0:750);
     }
     label.addEventListener('click',open);
-    return {anchor,label,open};
+    return {anchor,label,open,decode,pulse,beam,phase:i/6};
   });
   const ray=new THREE.Raycaster();
   canvas.addEventListener('click',event=>{
@@ -280,7 +319,7 @@ export function stationFlight(button) {
     const hit=ray.intersectObjects(hitTargets,false)[0];
     if(hit)markers[hitTargets.indexOf(hit.object)].open();
   });
-  let paused=motion.matches, angle=.38,frame=0,previous=0,host,visible=true,clock=0,emerge=0,lastFocus=0;
+  let paused=motion.matches, angle=.38,frame=0,previous=0,host,visible=true,clock=0,emerge=0,lastFocus=0,shared=false;
   const lookPoint=new THREE.Vector3(),flyTo=new THREE.Vector3();
   const point=new THREE.Vector3();
   function resize(){
@@ -313,14 +352,25 @@ export function stationFlight(button) {
     placeHole(false,clock);
     starMaterial.uniforms.clock.value=dustMaterial.uniforms.clock.value=clock;
     starfield.rotation.y-=dt*.0035;
+    starfield.visible=!shared;
     shuttle.position.set(24*Math.sin(angle*2),7,24*Math.cos(angle*2));
     shuttle.rotation.z=-angle*2;
     renderer.render(scene,camera);
-    for(const {anchor,label} of markers){
-      point.copy(anchor).project(camera);
+    const reach=camera.position.length();
+    markers.forEach((m,i)=>{
+      const {anchor,label}=m;
+      // Front docks read larger and brighter; far docks recede. Labels bob with their beacon.
+      const near=THREE.MathUtils.clamp(1-(camera.position.distanceTo(anchor)-(reach-34))/68,0,1);
+      point.copy(anchor);point.y+=7+Math.sin(clock*1.3+i*1.7)*.7;point.project(camera);
       label.hidden=emerge>.15||focus.amount>.2||Math.abs(point.x)>.96||Math.abs(point.y)>.91;
       label.style.left=((point.x+1)*50)+'%';label.style.top=((1-point.y)*50)+'%';
-    }
+      label.style.setProperty('--near',near.toFixed(3));
+      label.style.zIndex=String(1+Math.round(near*10));
+      const beat=(clock*.45+m.phase)%1;
+      m.pulse.scale.setScalar(1+beat*1.5);m.pulse.material.opacity=(1-beat)*.75;
+      m.beam.material.uniforms.clock.value=clock+i;
+      m.beam.material.uniforms.power.value=.35+.65*near+(focus.index===i?1:0);
+    });
     if(!paused&&!document.hidden&&visible)frame=requestAnimationFrame(draw);
   }
   function sync(){
@@ -328,8 +378,10 @@ export function stationFlight(button) {
     const low=quality?.value==='low';
     host=hero;
     if(canvas.parentElement!==host)host.prepend(canvas);
-    scene.background=new THREE.Color(0x03050b);
-    renderer.setClearColor(0x03050b,1);
+    // With the page-wide space backdrop running, draw over it rather than a second sky.
+    shared=document.body.classList.contains('space-3d');
+    scene.background=shared?null:new THREE.Color(0x03050b);
+    renderer.setClearColor(0x03050b,shared?0:1);
     canvas.hidden=low;hero.classList.toggle('in-flight',!low);
     button.hidden=true;
     if(low)markers.forEach(m=>m.label.hidden=true);
@@ -337,12 +389,13 @@ export function stationFlight(button) {
     if(!low&&!document.hidden&&visible){resize();frame=requestAnimationFrame(draw);}
   }
   // The title burns away over the station: swoop down into orbit as it clears.
-  addEventListener('universe:emerge',()=>{emerge=1;});
+  addEventListener('universe:emerge',()=>{emerge=1;markers.forEach((m,i)=>m.decode(1900+i*140));});
   new MutationObserver(sync).observe(entrance,{attributes:true,attributeFilter:['hidden']});
   const observer=new ResizeObserver(sync);observer.observe(hero);observer.observe(entrance);
   const intersection=new IntersectionObserver(sync);intersection.observe(hero);intersection.observe(entrance);
   motion.addEventListener('change',()=>{paused=motion.matches;sync();});
   quality?.addEventListener('change',sync);
   document.addEventListener('visibilitychange',sync);
+  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
   sync();
 }

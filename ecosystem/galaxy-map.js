@@ -70,7 +70,6 @@ const galaxyFragment=`varying vec3 vTint;varying float vAlpha;
 
 export function galaxyMap(){
   const main=document.querySelector('#universe');
-  const hero=main?.querySelector('.observatory');
   const cards=[...(main?.querySelectorAll('.grid .card')||[])];
   if(!main||!cards.length)return;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -171,14 +170,12 @@ export function galaxyMap(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   }
   function shouldRun(){
-    if(main.hidden||document.hidden||quality?.value==='low')return false;
-    const heroBottom=hero?hero.getBoundingClientRect().bottom:0;
-    return heroBottom<innerHeight;
+    return !main.hidden&&!document.hidden&&quality?.value!=='low';
   }
   function draw(now){
     frame=0;
-    if(!shouldRun()){canvas.hidden=true;previous=0;return;}
-    canvas.hidden=false;
+    if(!shouldRun()){canvas.hidden=true;document.body.classList.remove('space-3d');previous=0;return;}
+    if(canvas.hidden){canvas.hidden=false;document.body.classList.add('space-3d');}
     const dt=previous?Math.min((now-previous)/1000,.08):0;previous=now;
     const still=motion.matches;
     clock+=still?0:dt;

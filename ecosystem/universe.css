@@ -293,8 +293,26 @@ body:has(#entrance) #universe {padding-top:0}
 #universe .observatory.in-flight .station-view {z-index:0}
 .observatory-copy {position:relative;z-index:2}
 .observatory.in-flight .observatory-copy {padding-bottom:max(2rem,env(safe-area-inset-bottom))}
-.pod-label {position:absolute;z-index:1;transform:translate(-50%,-100%);border:0;border-bottom:2px solid var(--pod-color);background:#07101eee;color:#fff;font:600 clamp(.7rem,1.25vw,1rem)/1.15 system-ui;padding:.48rem .62rem;border-radius:.35rem;cursor:pointer;max-width:24%;text-wrap:balance}
-@media(max-width:600px){.pod-label{padding:.38rem .3rem}}
+.pod-label {position:absolute;z-index:1;--near:.6;display:inline-flex;align-items:center;gap:.45em;max-width:34%;
+  transform:translate(-50%,-100%) translateY(-14px) scale(calc(.84 + var(--near) * .3));transform-origin:50% 100%;
+  opacity:calc(.5 + var(--near) * .5);
+  border:1px solid color-mix(in srgb,var(--pod-color) 55%,transparent);border-radius:999px;
+  background:linear-gradient(110deg,rgba(6,12,26,.78) 0 40%,color-mix(in srgb,var(--pod-color) 26%,rgba(6,12,26,.78)) 50%,rgba(6,12,26,.78) 60% 100%) 0 0/300% 100%;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  color:#f4fbff;font:600 clamp(.74rem,1.2vw,.95rem)/1.15 system-ui;letter-spacing:.09em;text-transform:uppercase;
+  padding:.5rem .8rem .5rem .65rem;cursor:pointer;text-wrap:balance;text-align:left;
+  box-shadow:0 0 calc(6px + var(--near) * 16px) color-mix(in srgb,var(--pod-color) 45%,transparent),inset 0 0 12px color-mix(in srgb,var(--pod-color) 18%,transparent);
+  text-shadow:0 0 10px color-mix(in srgb,var(--pod-color) 70%,transparent);
+  animation:pod-sweep 5.4s linear infinite;animation-delay:var(--pod-delay,0s);
+  transition:box-shadow .3s,border-color .3s}
+.pod-label::after {content:"";position:absolute;left:50%;top:100%;width:1px;height:14px;background:linear-gradient(var(--pod-color),transparent)}
+.pod-label i {flex:none;width:.5em;height:.5em;border-radius:50%;background:var(--pod-color);box-shadow:0 0 8px var(--pod-color);animation:pod-ping 1.8s ease-out infinite;animation-delay:var(--pod-delay,0s)}
+.pod-label .pod-text {font-variant-numeric:tabular-nums}
+.pod-label:is(:hover,:focus-visible) {border-color:var(--pod-color);opacity:1;box-shadow:0 0 26px var(--pod-color),inset 0 0 16px color-mix(in srgb,var(--pod-color) 35%,transparent)}
+@keyframes pod-sweep {0%,55%{background-position:100% 0}100%{background-position:0 0}}
+@keyframes pod-ping {0%{box-shadow:0 0 0 0 var(--pod-color)}100%{box-shadow:0 0 0 .7em transparent}}
+@media(prefers-reduced-motion:reduce){.pod-label,.pod-label i{animation:none}}
+@media(max-width:600px){.pod-label{padding:.4rem .6rem .4rem .5rem;letter-spacing:.05em}}
 
 /* Opening title: the wordmark ignites on black, then the black burns away from the
    centre to reveal the observatory. JS drives the timeline; CSS keeps a failsafe. */
@@ -346,3 +364,15 @@ dialog#project-preview{background:rgba(8,11,22,.74);backdrop-filter:blur(14px);-
 dialog#project-preview::backdrop{background:rgba(2,3,9,.35)}
 @keyframes preview-in{from{opacity:0;transform:translateY(24px) scale(.96)}}
 @media(prefers-reduced-motion:reduce){.space-3d .card .copy>*,.preview-open .lt{opacity:1!important;transform:none!important;filter:none!important;transition:none!important}.space-3d .card .kicker{letter-spacing:.24em}dialog#project-preview{animation:none}}
+
+/* One sky: the fixed space backdrop shows through the station and the destination list. */
+.space-3d #universe .observatory{background:none}
+.space-3d #universe .observatory::after{display:none}
+.space-3d #universe .observatory.in-flight .observatory-plate{display:none}
+/* Galaxies separate the destinations now; no card boxes. */
+.space-3d #universe .grid{gap:clamp(2.5rem,7vw,5rem)}
+.space-3d #universe .card,.space-3d #universe:has(#universe-video) .card{background:none!important;border:0!important;border-radius:0;overflow:visible;isolation:auto}
+.space-3d #universe .card .copy,.space-3d #universe:has(#universe-video) .card .copy{background:none!important;text-align:center;text-shadow:0 2px 14px #03050b,0 0 3px #03050b;padding-bottom:.5rem}
+.space-3d #universe .card .scene{height:clamp(11rem,46vw,17rem)}
+.space-3d #universe .card .copy h3 .preview-open{background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;padding:0}
+.space-3d #universe :is(.display-options,.community-strip){background:none;border-color:#9fb6e826}
