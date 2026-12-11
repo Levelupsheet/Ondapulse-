@@ -76,13 +76,37 @@ export function stationFlight(button) {
   stars.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   scene.add(new THREE.Points(stars,new THREE.PointsMaterial({color:0xd2e2ff,size:.55,fog:false})));
   const video=hero.querySelector('video');
-  if(video){
-    const texture=new THREE.VideoTexture(video);
-    texture.colorSpace=THREE.SRGBColorSpace;
-    const sky=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,fog:false,blending:THREE.AdditiveBlending,depthWrite:false}));
-    sky.position.set(-100,85,-270);sky.scale.set(330,186,1);scene.add(sky);
-  }
-
+  const arrivalVideo=document.querySelector('#horizon-video');
+  const textures=[arrivalVideo,video].map(source=>source?new THREE.VideoTexture(source):null);
+  const horizonMaterial=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    uniforms:{footage:{value:null},decoded:{value:0},clock:{value:0}},
+    vertexShader:`varying vec2 coord;
+      void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 coord;uniform sampler2D footage;uniform float decoded,clock;
+      void main(){
+        vec2 p=(coord-.5)*vec2(1.75,1.);
+        float r=length(p);
+        float arc=exp(-36.*abs(r-.19));
+        vec2 tilted=mat2(.98,-.20,.20,.98)*p;
+        float band=exp(-23.*abs(tilted.y))*exp(-2.3*abs(tilted.x));
+        float dust=.76+.24*sin(155.*length(tilted*vec2(1.,3.))+clock*.28);
+        vec3 gas=vec3(1.,.65,.31)*(arc+band*dust);
+        gas*=smoothstep(.135,.186,r);
+        vec3 film=texture2D(footage,coord).rgb;
+        vec3 color=mix(gas,film,decoded);
+        float fade=1.-smoothstep(.32,.55,length((coord-.5)*vec2(.95,1.)));
+        gl_FragColor=vec4(color,fade);
+      }`
+  });
+  const horizon=new THREE.Mesh(new THREE.PlaneGeometry(1,1),horizonMaterial);
+  horizon.scale.set(340,194,1);scene.add(horizon);
+  const shuttleMap=new THREE.TextureLoader().load('/dock-shuttle.png');
+  shuttleMap.colorSpace=THREE.SRGBColorSpace;
+  const shuttle=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),new THREE.MeshBasicMaterial({
+    map:shuttleMap,transparent:true,alphaTest:.15,side:THREE.DoubleSide
+  }));
+  shuttle.rotation.x=-Math.PI/2;scene.add(shuttle);
   const entrance=document.querySelector('#entrance');
   const main=hero.closest('main');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -134,7 +158,18 @@ export function stationFlight(button) {
     const splash=host===entrance;
     const radius=Math.max(60,96/Math.min(camera.aspect,1.35))+(splash?15:0);
     camera.position.set(radius*Math.sin(angle),radius*.54+3*Math.sin(angle),radius*Math.cos(angle));
-    camera.lookAt(0,splash?-1:4,0);renderer.render(scene,camera);
+    camera.lookAt(0,splash?-1:4,0);
+    // Keep the distant accretion disk in the sky as the foreground docks pass the camera.
+    const skyAngle=angle+Math.PI-.24;
+    horizon.position.set(245*Math.sin(skyAngle),splash?87:69,245*Math.cos(skyAngle));
+    horizon.quaternion.copy(camera.quaternion);
+    const source=splash?arrivalVideo:video;
+    horizonMaterial.uniforms.footage.value=textures[splash?0:1];
+    horizonMaterial.uniforms.decoded.value=source?.readyState>=2?1:0;
+    horizonMaterial.uniforms.clock.value=angle*8;
+    shuttle.position.set(24*Math.sin(angle*2),7,24*Math.cos(angle*2));
+    shuttle.rotation.z=-angle*2;
+    renderer.render(scene,camera);
     for(const {anchor,label} of markers){
       point.copy(anchor).project(camera);
       label.hidden=splash||Math.abs(point.x)>.96||Math.abs(point.y)>.91;
@@ -147,7 +182,7 @@ export function stationFlight(button) {
     const low=quality?.value==='low';
     host=entrance.hidden?hero:entrance;
     if(canvas.parentElement!==host)host.prepend(canvas);
-    scene.background=host===entrance?null:new THREE.Color(0x080e1e);
+    scene.background=new THREE.Color(0x080e1e);
     renderer.setClearColor(0x080e1e,host===entrance?0:1);
     canvas.hidden=low;hero.classList.toggle('in-flight',!low&&host===hero);
     button.hidden=low;button.textContent=paused?'Resume orbit':'Pause orbit';

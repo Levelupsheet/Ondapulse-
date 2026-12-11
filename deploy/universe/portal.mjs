@@ -25,6 +25,7 @@ const routes=new Map(Object.entries({
   '/rewards.css':['rewards.css','text/css'],
   '/rewards.js':['rewards.js','text/javascript'],
   '/gaming.html':['gaming.html','text/html; charset=utf-8'],
+  '/dock-shuttle.png':['dock-shuttle.png','image/png'],
   '/station-flight.js':['station-flight.js','text/javascript'],
   '/three.module.min.js':['three.module.min.js','text/javascript'],
   '/three-LICENSE.txt':['three-LICENSE.txt','text/plain'],

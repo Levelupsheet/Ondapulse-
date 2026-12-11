@@ -118,7 +118,7 @@ def build(app, out, work, config, local):
         step('node','build.mjs',env=video_env)
         shutil.copy2(REPO/'deploy/universe/portal.mjs',out/'portal.mjs')
         shutil.copy2(REPO/'deploy/universe/sheet-market.mjs',out/'sheet-market.mjs')
-        files=['station-flight.js','three.module.min.js','three-LICENSE.txt','orbital-observatory.webp','index.html','gaming.html','rewards.html','sweepstakes.html','community.js','community.css','rewards.css','rewards.js','pay.html','sheet.html','pay.css','pay-staging.js','sheet-market.js','whitepaper.html','privacy.html','whitepaper.css','universe.css','experience.js','scenes.js','universe-icon.svg']
+        files=['dock-shuttle.png','station-flight.js','three.module.min.js','three-LICENSE.txt','orbital-observatory.webp','index.html','gaming.html','rewards.html','sweepstakes.html','community.js','community.css','rewards.css','rewards.js','pay.html','sheet.html','pay.css','pay-staging.js','sheet-market.js','whitepaper.html','privacy.html','whitepaper.css','universe.css','experience.js','scenes.js','universe-icon.svg']
         if (source/'horizon.mp4').is_file():
             if video_env.get('PORTAL_VIDEO_RIGHTS_VERIFIED') != 'true':
                 raise ValueError('Verified rights required to package video')
