@@ -1,4 +1,4 @@
-import { drawScenes } from './scenes.js';
+import { drawScenes, createGalaxyDepth } from './scenes.js';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const desktopMotion=matchMedia('(min-width: 861px) and (pointer: fine)');
 function motionDuration(desktopMs,mobileMs){return reduced.matches?0:desktopMotion.matches?desktopMs:mobileMs;}
@@ -265,7 +265,7 @@ if(intro){
     if(note){note.hidden=!['sandbox-return','sandbox-cancel'].includes(checkout);note.textContent=checkout==='sandbox-return'?'Returned from PayPal Sandbox. Payment verification is separate; test SP never appear in your real account.':checkout==='sandbox-cancel'?'Returned from a cancelled sandbox checkout. No payment status is inferred from this page.':'';}
     if(login&&!login.open){login.showModal();login.scrollTop=0;}
   }
-  window.addEventListener('hashchange',()=>{if(location.hash==='#account'){openAccountReturn();return;}if(location.hash==='#entrance')showEntrance();else {const returning=location.hash==='#return';if(returning)history.replaceState(null,'','#universe');reveal();if(returning)returningToUniverse();}});
+  window.addEventListener('hashchange',()=>{if(location.hash==='#account'){openAccountReturn();return;}if(location.hash.startsWith('#destination-')){reveal(false);document.getElementById(location.hash.slice(1))?.scrollIntoView();return;}if(location.hash==='#entrance')showEntrance();else {const returning=location.hash==='#return';if(returning)history.replaceState(null,'','#universe');reveal();if(returning)returningToUniverse();}});
   reduced.addEventListener('change',()=>{if(reduced.matches){settleEntrance();video?.pause();universeVideo?.pause();video?.classList.remove('playing','has-frame','pixel-reveal','has-poster');universeVideo?.classList.remove('playing','has-frame');if(intro.classList.contains('entering'))enter(true);}else {startVideo();startUniverseVideo();}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(videoLoadTimer);clearTimeout(firstFrameTimer);videoLoadTimer=firstFrameTimer=undefined;video?.pause();universeVideo?.pause();}else{startVideo();startUniverseVideo();}});
   const isReturning=location.hash==='#return' || (location.hash==='#universe' && performance.getEntriesByType('navigation')[0]?.type==='back_forward');
@@ -273,6 +273,7 @@ if(intro){
   if(returnParams.get('view')==='account'){const checkout=returnParams.get('checkout');history.replaceState(null,'','/#account');openAccountReturn(checkout);}
   else if(location.hash==='#account')openAccountReturn();
   else if(isReturning){history.replaceState(null,'','#universe');reveal(false);returningToUniverse();}
+  else if(location.hash.startsWith('#destination-')){reveal(false);document.getElementById(location.hash.slice(1))?.scrollIntoView();}
   else if(location.hash==='#universe'||(remember.checked && location.hash!=='#entrance'))reveal(false);else showEntrance();
   new ResizeObserver(()=>{drawScenes();fitVideo();}).observe(document.documentElement);
 }
@@ -290,6 +291,16 @@ if (orbitalCanvas) {
     }));
     let visible = false, frame = 0, pointerX = 0, pointerY = 0;
     const quality = document.querySelector('#universe-quality');
+    const depthCanvas = document.querySelector('.galaxy-depth');
+    let drawDepth;
+    function renderDepth() {
+      if (!depthCanvas) return;
+      depthCanvas.hidden = !animated();
+      if (depthCanvas.hidden) return;
+      if (drawDepth === undefined) drawDepth = createGalaxyDepth(depthCanvas);
+      if (!drawDepth) {depthCanvas.hidden=true;return;}
+      drawDepth(pointerX,pointerY,quality?.value==='high'?1:.75);
+    }
     function animated() {
       if (reduced.matches || navigator.connection?.saveData || quality?.value === 'low') return false;
       return quality?.value === 'high' || desktopMotion.matches;
@@ -324,7 +335,7 @@ if (orbitalCanvas) {
     }
     function refresh() {
       cancelAnimationFrame(frame);
-      if (visible && !document.hidden) render();
+      if (visible && !document.hidden) {renderDepth();render();}
     }
     new IntersectionObserver(([entry]) => {visible = entry.isIntersecting; refresh();}).observe(orbitalCanvas);
     new ResizeObserver(refresh).observe(orbitalCanvas);
@@ -335,6 +346,7 @@ if (orbitalCanvas) {
       const bounds = orbitalCanvas.getBoundingClientRect();
       pointerX = (event.clientX - bounds.left) / bounds.width - .5;
       pointerY = (event.clientY - bounds.top) / bounds.height - .5;
+      if (visible) renderDepth();
     });
   }
 }

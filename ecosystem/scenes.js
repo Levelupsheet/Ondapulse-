@@ -49,4 +49,70 @@ function paint(canvas){
     line(outline,'#ff914e',3);line([[-46,-9],[-26,-9]],'#ffd3a0',3);line([[-36,-19],[-36,1]],'#ffd3a0',3);disk(35,-13,3,'#ffb070');disk(45,-5,3,'#ffb070');
   }
 }
-export function drawScenes(){document.querySelectorAll('canvas:not(.orbital-space)').forEach(paint);}
+export function drawScenes(){document.querySelectorAll('canvas:not(.orbital-space):not(.galaxy-depth)').forEach(paint);}
+
+
+// A small WebGL scene traces rays against a sphere and a tilted orbital disc.
+// The DOM destination links and 2D stars remain usable if graphics are unavailable.
+export function createGalaxyDepth(canvas) {
+  const gl = canvas.getContext('webgl', {alpha: true, antialias: false, powerPreference: 'low-power'});
+  if (!gl) return null;
+  const vertex = 'attribute vec2 position; void main(){gl_Position=vec4(position,0.,1.);}';
+  const fragment = `
+    precision mediump float;
+    uniform vec2 resolution;
+    uniform vec2 pointer;
+    void main(){
+      vec2 uv=(gl_FragCoord.xy-resolution*.5)/resolution.y;
+      vec3 eye=vec3(pointer*.18,3.);
+      vec3 ray=normalize(vec3(uv,-1.));
+      vec3 normal=normalize(vec3(.16,.71,.68));
+      float denom=dot(ray,normal);
+      float t=-dot(eye,normal)/denom;
+      vec3 p=eye+t*ray;
+      float radius=length(p);
+      float a=(radius-.73)*9., c=(radius-1.02)*19., r=(radius-.53)*35.;
+      float stripe=exp(-a*a)*.78+exp(-c*c)*.22;
+      float rim=exp(-r*r);
+      vec3 col=vec3(.27,.54,.83)*stripe+vec3(.64,.43,.95)*rim*.55;
+      float b=dot(eye,ray);
+      float d=b*b-dot(eye,eye)+.19;
+      float silhouette=step(0.,d)*step(b,0.);
+      float l=exp(-abs(length(cross(eye,ray))-.435)*24.);
+      col=mix(col,vec3(.015,.02,.04),silhouette);
+      col+=vec3(.36,.64,.92)*l*.6;
+      float opacity=clamp(max(max(col.r,col.g),col.b)*1.5+silhouette*.5,0.,1.);
+      gl_FragColor=vec4(col,opacity);
+    }`;
+  function shader(type, source) {
+    const object=gl.createShader(type);
+    gl.shaderSource(object,source); gl.compileShader(object);
+    if (!gl.getShaderParameter(object,gl.COMPILE_STATUS)) {gl.deleteShader(object);return null;}
+    return object;
+  }
+  const vs=shader(gl.VERTEX_SHADER,vertex), fs=shader(gl.FRAGMENT_SHADER,fragment);
+  if (!vs || !fs) return null;
+  const program=gl.createProgram();
+  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
+  gl.deleteShader(vs);gl.deleteShader(fs);
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) return null;
+  gl.useProgram(program);
+  const buffer=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const position=gl.getAttribLocation(program,'position');
+  const resolution=gl.getUniformLocation(program,'resolution');
+  const pointer=gl.getUniformLocation(program,'pointer');
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
+  canvas.addEventListener('webglcontextlost',()=>{canvas.hidden=true;});
+  return (x,y,scale) => {
+    if (gl.isContextLost() || canvas.hidden) return;
+    const width=Math.max(1,Math.round(canvas.clientWidth*scale));
+    const height=Math.max(1,Math.round(canvas.clientHeight*scale));
+    if(canvas.width!==width || canvas.height!==height){canvas.width=width;canvas.height=height;}
+    gl.viewport(0,0,width,height);
+    gl.uniform2f(resolution,width,height);gl.uniform2f(pointer,x,y);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  };
+}

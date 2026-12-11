@@ -1,5 +1,18 @@
 """Integrate approved builds with their environment's portal; never edit the source checkout."""
 from pathlib import Path
+from html.parser import HTMLParser
+
+
+class Stylesheets(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links=[]
+
+    def handle_starttag(self, tag, attrs):
+        attrs=dict(attrs)
+        if tag=="link" and attrs.get("rel")=="stylesheet" and attrs.get("href"):
+            self.links.append(attrs["href"])
+
 
 ORIGINS={'https://www.sheethole.net','https://www-staging.sheethole.net'}
 
@@ -15,6 +28,14 @@ def integrate(app, source, origin):
         'abyss': source/'dist-guest/style.css',
     }
     stylesheet=styles[app]
+    if app=='abyss' and not stylesheet.is_file():
+        output=source/'dist-guest'
+        parser=Stylesheets()
+        parser.feed((output/'SheeTyGame.html').read_text())
+        candidates=[output/link.lstrip('/') for link in parser.links if link.startswith('/assets/') and link.endswith('.css')]
+        if len(candidates)!=1 or not candidates[0].resolve().is_relative_to(output.resolve()):
+            raise ValueError('Expected exactly one local game stylesheet')
+        stylesheet=candidates[0]
     if stylesheet.is_file():
         theme=(theme_root/f'{app}-theme.css').read_text()
         marker='/* SheeTy cinematic theme */'

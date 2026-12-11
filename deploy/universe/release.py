@@ -435,8 +435,8 @@ def main():
         (release/'manifest.json').write_text(json.dumps(records,indent=2)+'\n')
         print('Built',release,flush=True)
         record('built',generation=release.name)
-        if args.build_only:return
         run('python3',str(REPO/'deploy/universe/check-package.py'),str(release))
+        if args.build_only:return
         for app in APPS:
             prior=root/'current'/app
             if app not in apps and prior.is_dir(): (release/app).symlink_to(prior.resolve())

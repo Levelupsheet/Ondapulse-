@@ -217,3 +217,8 @@ body{background-color:var(--space-night)}
 @media(min-width:900px){.orbit-map{min-height:clamp(360px,45vw,540px);gap:2rem 1rem;padding:5rem 2rem}.orbit-core{width:clamp(3rem,6vw,6rem);box-shadow:0 0 2px 2px #e5f8ff,0 0 24px #91dcff,0 0 70px #9073ff}}
 .graphics-controls{display:flex;gap:.65rem;align-items:center;justify-content:flex-end;flex-wrap:wrap;color:#b4c4df;font-size:.85rem}
 .graphics-controls select{border:1px solid #526a8c;border-radius:6px;padding:.45rem .65rem;background:#101b30;color:#edf4ff;font:inherit}
+.galaxy-depth{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1;opacity:.8}
+.galaxy-depth[hidden]{display:none}
+.service-navigation{display:flex;flex-wrap:wrap;gap:.55rem;margin:1.5rem 0}
+.service-navigation a{border:1px solid #53668c;border-radius:6px;padding:.65rem .85rem;color:#c4e8f4;background:#101b2a}
+.service-navigation a:hover{border-color:#93ecf5}
