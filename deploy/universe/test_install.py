@@ -19,8 +19,8 @@ import release
 class Database(unittest.TestCase):
     def test_managed_urls_are_private_and_isolated(self):
         with tempfile.TemporaryDirectory() as dest:
-            root=Path(dest)
-            (root/'config').mkdir()
+            root=Path(dest)/'production'
+            (root/'config').mkdir(parents=True)
             file=root/'config/onda.env'
             file.write_text('DATABASE_URL=postgresql://sheety_onda_prod:fixture@127.0.0.1:5432/sheety_onda_prod\n')
             file.chmod(0o600)
@@ -37,13 +37,13 @@ class Database(unittest.TestCase):
         def sql(target,statement,**kwargs):
             if kwargs.get('capture'):return target.rsplit('/',1)[1]
         with patch.object(database,'database_urls',return_value=(live,scratch)),patch.object(database,'sql',side_effect=sql),patch.object(database,'validate_migrations'),patch.object(database.sp,'run') as command,patch.object(database,'apply') as apply:
-            database.backup_and_migrate(Path('/fixture'),'onda',Path('/release'),{},Path('/backup'),None)
+            database.backup_and_migrate(Path('/fixture/production'),'onda',Path('/release'),{},Path('/backup'),None)
             self.assertEqual([call.args[2] for call in apply.call_args_list],[scratch,live])
             self.assertEqual([call.args[0][0] for call in command.call_args_list],['pg_dump','pg_restore','pg_restore'])
             self.assertIn('--dbname=sheety_restore_test_onda_prod',command.call_args_list[-1].args[0])
             apply.reset_mock();apply.side_effect=RuntimeError('scratch failed')
             with self.assertRaises(RuntimeError):
-                database.backup_and_migrate(Path('/fixture'),'onda',Path('/release'),{},Path('/backup'),None)
+                database.backup_and_migrate(Path('/fixture/production'),'onda',Path('/release'),{},Path('/backup'),None)
             self.assertEqual(apply.call_count,1)
     def test_rollback_compatible_additions_only(self):
         with tempfile.TemporaryDirectory() as dest:
@@ -141,6 +141,7 @@ class ReleaseCommands(unittest.TestCase):
                 return record
             built=stack.enter_context(patch.object(release,'build',side_effect=build))
             stack.enter_context(patch.object(release,'backup_and_migrate'))
+            stack.enter_context(patch.object(release,'prepare_cheat_data'))
             stack.enter_context(patch.object(release,'restart'))
             stack.enter_context(patch.object(release,'check'))
             stack.enter_context(patch.object(release,'check_public'))

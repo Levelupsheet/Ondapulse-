@@ -1,0 +1,7 @@
+/* Academy atmosphere stays behind the functional battle interface. */
+body{background-color:#080c19}
+a:focus-visible,button:focus-visible{outline:2px solid #93ecf5;outline-offset:3px}
+.whatsNextCard{border-color:#52668c}
+.learningInsightsPage .card{border-color:#52668c}
+.dashboardProgressGameCard{border-color:#655b96}
+@media(prefers-reduced-motion:reduce){.whatsNextTrack{animation:none}}

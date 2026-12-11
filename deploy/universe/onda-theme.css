@@ -1,0 +1,6 @@
+/* SheeTy Universe intelligence station theme. Analytical controls stay compact. */
+:root{--bg:#070d1b;--panel:#111e30;--line:#32445d;--text:#edf4ff;--muted:#a4b5ce;--accent:#66e4ee}
+.sidebar{background:linear-gradient(180deg,#111e33,#080f1e);border-right-color:#354760}
+.brand span,.eyebrow{color:#93ecf5}
+.sidebar nav a[aria-current=page]{border-color:#64d4df60}
+:focus-visible{outline-color:#93ecf5}

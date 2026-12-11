@@ -276,3 +276,65 @@ if(intro){
   else if(location.hash==='#universe'||(remember.checked && location.hash!=='#entrance'))reveal(false);else showEntrance();
   new ResizeObserver(()=>{drawScenes();fitVideo();}).observe(document.documentElement);
 }
+
+
+// A projected star field with depth-aware parallax, suspended outside the viewport.
+const orbitalCanvas = document.querySelector('.orbital-space');
+if (orbitalCanvas) {
+  const context = orbitalCanvas.getContext('2d');
+  if (context) {
+    let seed = 2186;
+    const random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
+    const stars = Array.from({length: 180}, () => ({
+      x: random() * 2 - 1, y: random() * 2 - 1, z: .3 + random() * 2
+    }));
+    let visible = false, frame = 0, pointerX = 0, pointerY = 0;
+    const quality = document.querySelector('#universe-quality');
+    function animated() {
+      if (reduced.matches || navigator.connection?.saveData || quality?.value === 'low') return false;
+      return quality?.value === 'high' || desktopMotion.matches;
+    }
+    quality?.addEventListener('change', refresh);
+    desktopMotion.addEventListener('change', refresh);
+    function render(time = 0) {
+      frame = 0;
+      const width = orbitalCanvas.clientWidth, height = orbitalCanvas.clientHeight;
+      if (!width || !height) return;
+      const pixelRatio = Math.min(devicePixelRatio || 1, quality?.value === 'high' ? 2 : 1.25);
+      const pixelWidth = Math.round(width * pixelRatio);
+      const pixelHeight = Math.round(height * pixelRatio);
+      if (orbitalCanvas.width !== pixelWidth || orbitalCanvas.height !== pixelHeight) {
+        orbitalCanvas.width = pixelWidth;
+        orbitalCanvas.height = pixelHeight;
+      }
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      context.clearRect(0, 0, width, height);
+      for (const star of stars) {
+        const depth = !animated() ? star.z : .3 + ((star.z + time * .00006) % 2);
+        const x = width / 2 + (star.x + pointerX * .035) * width / depth;
+        const y = height / 2 + (star.y + pointerY * .035) * height / depth;
+        context.fillStyle = 'rgba(171,213,255,' + Math.min(.8, .25/depth) + ')';
+        context.beginPath();
+        context.arc(x, y, Math.min(1.8, .7/depth), 0, Math.PI * 2);
+        context.fill();
+      }
+      if (visible && !document.hidden && animated()) {
+        frame = requestAnimationFrame(render);
+      }
+    }
+    function refresh() {
+      cancelAnimationFrame(frame);
+      if (visible && !document.hidden) render();
+    }
+    new IntersectionObserver(([entry]) => {visible = entry.isIntersecting; refresh();}).observe(orbitalCanvas);
+    new ResizeObserver(refresh).observe(orbitalCanvas);
+    document.addEventListener('visibilitychange', refresh);
+    reduced.addEventListener('change', refresh);
+    orbitalCanvas.parentElement.addEventListener('pointermove', event => {
+      if (reduced.matches || event.pointerType !== 'mouse') return;
+      const bounds = orbitalCanvas.getBoundingClientRect();
+      pointerX = (event.clientX - bounds.left) / bounds.width - .5;
+      pointerY = (event.clientY - bounds.top) / bounds.height - .5;
+    });
+  }
+}

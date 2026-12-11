@@ -1,0 +1,6 @@
+/* Hangar only: preserve the flight canvas and HUD geometry. */
+#startScreen{background-color:#091123dd;border:1px solid #5777a680;box-shadow:0 12px 45px #03061099}
+#startScreen h1{color:#eff7ff;text-shadow:0 2px 14px #5472a480}
+#startScreen .ship-account,#startScreen #previousClaimsBox,#startScreen #legend{border-color:#5777a680}
+#startScreen #slot{border-color:#8bbcec!important;box-shadow:inset 0 0 22px #7598e438}
+#startScreen button:focus-visible,#startScreen a:focus-visible{outline:2px solid #93ecf5;outline-offset:3px}

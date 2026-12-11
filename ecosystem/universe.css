@@ -197,3 +197,23 @@ body{background-color:var(--space-night)}
 .card:target{outline:2px solid var(--space-ice);outline-offset:3px;scroll-margin:6rem}
 @media(min-width:720px) and (prefers-reduced-motion:no-preference){.orbit-node i{transition:transform .28s}.orbit-node:is(:focus-visible,:hover) i{transform:translateY(-5px) scale(1.12)}}
 @media(max-width:540px){.orbit-map{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;padding:1rem .5rem}.orbit-core{width:1rem}.orbit-node{font-size:.88rem}}
+.orbital-space{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+.orbit-onda{--slot:0}.orbit-cheat{--slot:1}.orbit-abyss{--slot:2}.orbit-gaming{--slot:3}.orbit-ascension{--slot:4}.orbit-quantum{--slot:5}
+.orbit-node i{width:clamp(2.6rem,6vw,5rem);box-shadow:inset -10px -9px 18px #000a,0 8px 22px #0009}
+.orbit-node span{max-width:100%;overflow-wrap:anywhere}
+#universe .card{border-radius:10px;border-color:#56668a60}
+#universe .card.onda{--wash:#123c49}#universe .card.cheat{--wash:#302149}#universe .card.abyss{--wash:#1c244c}#universe .card.ascension{--wash:#34315c}#universe .card.quantum{--wash:#114859}
+#project-preview{border:1px solid #627baa80;border-radius:12px;background:linear-gradient(145deg,#121e35,#090e1d);color:#eef5ff}
+#project-preview::backdrop{background:#020511c9;backdrop-filter:blur(6px)}
+@media(prefers-reduced-motion:reduce){.orbit-node i{transition:none}}
+/* Cohesive portal and entertainment surfaces. */
+.login-button{background:#a8e9f1;color:#08121d;border-color:#86c9df;border-radius:6px}
+.creator-hero{border-color:#53688d;background:radial-gradient(ellipse at 78% 45%,#35315d 0,transparent 48%),linear-gradient(125deg,#111d32,#080d19)}
+.creator-hero h1 em{color:#ae96ff}
+.creator-hero-art span{border-color:#93ecf56b;box-shadow:0 0 2rem #7b90ef26}
+.creator-video{background:#101827;border-color:#5c729640}
+#universe .heading .kicker{color:#93ecf5}
+.orbit-node:focus-visible{outline-color:#93ecf5;outline-offset:3px}
+@media(min-width:900px){.orbit-map{min-height:clamp(360px,45vw,540px);gap:2rem 1rem;padding:5rem 2rem}.orbit-core{width:clamp(3rem,6vw,6rem);box-shadow:0 0 2px 2px #e5f8ff,0 0 24px #91dcff,0 0 70px #9073ff}}
+.graphics-controls{display:flex;gap:.65rem;align-items:center;justify-content:flex-end;flex-wrap:wrap;color:#b4c4df;font-size:.85rem}
+.graphics-controls select{border:1px solid #526a8c;border-radius:6px;padding:.45rem .65rem;background:#101b30;color:#edf4ff;font:inherit}

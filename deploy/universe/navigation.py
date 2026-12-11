@@ -8,6 +8,21 @@ def integrate(app, source, origin):
         raise ValueError('Expected a verified Universe origin')
     copyright='© 2026 SheeTy Universe. All rights reserved.'
     link=f'<a href="{origin}/#return" aria-label="Return to SheeTy Universe">← Return to Universe</a>'
+    theme_root=Path(__file__).resolve().parent
+    styles={
+        'onda': source/'dist/style.css',
+        'cheat': source/'src/app/globals.css',
+        'abyss': source/'dist-guest/style.css',
+    }
+    stylesheet=styles[app]
+    if stylesheet.is_file():
+        theme=(theme_root/f'{app}-theme.css').read_text()
+        marker='/* SheeTy cinematic theme */'
+        existing=stylesheet.read_text()
+        if marker not in existing:
+            stylesheet.write_text(existing+'\n'+marker+'\n'+theme)
+    else:
+        raise ValueError(f'Missing production stylesheet: {stylesheet}')
     if app=='cheat':
         path=source/'src/app/layout.tsx'
         text=path.read_text()
