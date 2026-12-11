@@ -222,3 +222,26 @@ body{background-color:var(--space-night)}
 .service-navigation{display:flex;flex-wrap:wrap;gap:.55rem;margin:1.5rem 0}
 .service-navigation a{border:1px solid #53668c;border-radius:6px;padding:.65rem .85rem;color:#c4e8f4;background:#101b2a}
 .service-navigation a:hover{border-color:#93ecf5}
+
+/* The observatory establishes the location before destination selection. */
+.observatory {position:relative;isolation:isolate;display:grid;align-items:end;min-height:clamp(24rem,45vw,39rem);overflow:hidden;background:#0a1020}
+.observatory img,.observatory::after {position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.observatory img {object-fit:cover;object-position:57% center}
+.observatory::after {content:"";background:linear-gradient(0deg,#040913e8,transparent 65%)}
+.observatory-copy {padding:clamp(1.4rem,5vw,4rem);color:#fcf7ef}
+.observatory h2,.intro h1 {font-family:Georgia,serif;font-weight:400;line-height:.94;letter-spacing:-.055em}
+.observatory h2 {font-size:clamp(3.4rem,7vw,7.2rem);margin:.65rem 0 0}
+.observatory h2 em,.intro h1 em {font-weight:400;color:#bdebf0}
+.display-options {margin:.7rem 0;color:#d0d9e4;font-size:.85rem}
+.display-options summary {cursor:pointer;padding:.75rem 0;width:fit-content}
+.display-options .graphics-controls {justify-content:flex-start}
+@media(max-width:700px){
+  #universe {padding-top:0}
+  .observatory {margin-inline:calc(-1 * clamp(1.2rem,5vw,6rem));min-height:clamp(19rem,46svh,28rem)}
+  #universe .orbit-map {display:none}
+  #universe .community-strip {margin:.25rem 0 1rem}
+  #universe .grid {gap:1.4rem}
+  #universe .card {border-radius:0;border-width:0 0 1px}
+  #universe .scene {height:clamp(9rem,39vw,14rem)}
+  #entrance .intro h1 {font-size:clamp(2.6rem,10.9vw,4.5rem)}
+}

@@ -3,6 +3,7 @@ const counterEls=[...document.querySelectorAll('[data-community-counter]')];
 async function count(){
  if(!broker||!counterEls.length)return;
  try{const r=await fetch(broker+'api/community/count',{cache:'no-store'});const d=await r.json();if(!r.ok||!Number.isInteger(d.registeredMembers))throw Error();
+ for(const label of document.querySelectorAll('[data-member-label]')) label.textContent=d.registeredMembers===1?'registered member':'registered members';
  for(const el of counterEls){const next=d.registeredMembers.toLocaleString();if(el.textContent!==next){el.textContent=next;el.classList.remove('stat-updated');void el.offsetWidth;el.classList.add('stat-updated');}}
  }catch{for(const el of counterEls)el.textContent='Unavailable';}
 }
