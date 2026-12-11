@@ -245,3 +245,35 @@ body{background-color:var(--space-night)}
   #universe .scene {height:clamp(9rem,39vw,14rem)}
   #entrance .intro h1 {font-size:clamp(2.6rem,10.9vw,4.5rem)}
 }
+
+/* Register the sky matte to the 16:9 artwork so its edges follow the
+   observatory tower and dish through both landscape and portrait crops. */
+.observatory {container-type:size}
+.observatory-plate {
+  position:absolute;z-index:-2;top:50%;left:57%;
+  width:max(100cqw,177.7778cqh);aspect-ratio:16/9;
+  transform:translate(-57%,-50%);pointer-events:none;
+}
+.observatory .observatory-plate img {z-index:auto;object-fit:fill}
+.observatory-sky {
+  position:absolute;inset:0;
+  clip-path:polygon(63.6% 0,100% 0,100% 48%,85% 48%,84.2% 32%,82.1% 24%,79.7% 18%,76.8% 13.2%,72.7% 9.6%,74.7% 15.1%,76.6% 22%,77.4% 30%,76.3% 35%,73.2% 34.8%,69.5% 31%,64% 20%,63% 19%);
+}
+.observatory-sky :is(video,.sky-composite) {
+  position:absolute;width:56%;height:56%;left:53%;top:-10%;
+  object-fit:cover;opacity:0;filter:saturate(.82);
+  -webkit-mask-image:radial-gradient(ellipse 50% 53% at 50% 50%,black 43%,transparent 100%);
+  mask-image:radial-gradient(ellipse 50% 53% at 50% 50%,black 43%,transparent 100%);
+  transition:opacity .8s ease;
+}
+.observatory-sky video:is(.playing,.has-frame) {opacity:.96}
+@media(max-width:700px){
+  .observatory-plate {left:83%;transform:translate(-83%,-50%)}
+}
+@media(prefers-reduced-motion:reduce){.observatory-sky {display:none}}
+.observatory-sky .sky-composite {opacity:.96}
+.observatory-sky:has(.sky-composite:not([hidden])) video {opacity:0}
+.observatory:has(~ .display-options #universe-quality option[value="low"]:checked) .observatory-sky {display:none}
+.observatory {--plate-height:clamp(24rem,45vw,39rem);height:var(--plate-height)}
+.observatory-plate {width:max(100%,calc(var(--plate-height) * 16 / 9))}
+@media(max-width:700px){.observatory {--plate-height:clamp(19rem,46svh,28rem)}}

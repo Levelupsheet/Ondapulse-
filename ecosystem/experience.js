@@ -1,4 +1,4 @@
-import { drawScenes, createGalaxyDepth } from './scenes.js';
+import { drawScenes, createGalaxyDepth, renderObservatorySky } from './scenes.js';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const desktopMotion=matchMedia('(min-width: 861px) and (pointer: fine)');
 function motionDuration(desktopMs,mobileMs){return reduced.matches?0:desktopMotion.matches?desktopMs:mobileMs;}
@@ -70,6 +70,7 @@ window.addEventListener('pageshow',event=>{
 if(intro){
   const video=document.querySelector('#horizon-video');
   const universeVideo=document.querySelector('#universe-video');
+  if(universeVideo) renderObservatorySky(universeVideo);
   const remember=document.querySelector('#remember');
   // The approved nebula's black hole is near the upper-right of the source.
   // Align both the hotspot and camera zoom to the visible center after cover cropping.

@@ -34,7 +34,7 @@ if (env.PORTAL_UNIVERSE_VIDEO) {
   const frame=spawnSync('ffmpeg',['-nostdin','-loglevel','error','-y','-i',fileURLToPath(file('universe-background.mp4')),'-vf','scale=960:-2','-frames:v','1',still],{timeout:10000});
   if(frame.status===0)pageBackdrop='<div class="page-backdrop" aria-hidden="true"><img src="/universe-poster.jpg" alt=""></div>';
   else await rm(still,{force:true});
-  universeVideo='<div class="universe-backdrop" aria-hidden="true"><video id="universe-video" data-src="/universe-background.mp4" muted loop playsinline preload="none" tabindex="-1"></video></div>';
+  universeVideo='<div class="observatory-sky" aria-hidden="true"><video id="universe-video" data-src="/universe-background.mp4" muted loop playsinline preload="none" tabindex="-1"></video><canvas class="sky-composite" hidden></canvas></div>';
 }
 const signInLinks = [
   links.onda && `<a class="sheet-central-login" href="${links.onda}api/auth/google?return=universe"><span class="provider-g" aria-hidden="true">G</span> <span>Continue with Google</span><span aria-hidden="true">↗</span></a>`,

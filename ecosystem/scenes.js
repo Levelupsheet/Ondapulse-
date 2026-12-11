@@ -116,3 +116,86 @@ export function createGalaxyDepth(canvas) {
     gl.drawArrays(gl.TRIANGLES,0,3);
   };
 }
+
+// Grade the moving accretion disk against the observatory's cool sky.
+// Only schedule a draw when the decoder presents a new frame.
+export function renderObservatorySky(video) {
+  const canvas = video.parentElement.querySelector('.sky-composite');
+  if (!canvas || !video.requestVideoFrameCallback) return;
+  let gl, program, frame;
+  let visible = false;
+  const quality = document.querySelector('#universe-quality');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  function initialize() {
+    gl = canvas.getContext('webgl', {alpha:false, antialias:false, depth:false});
+    if (!gl) return false;
+    program = gl.createProgram();
+    const sources = [
+      [gl.VERTEX_SHADER, 'attribute vec2 point; varying vec2 uv; void main(){uv=point*.5+.5; gl_Position=vec4(point,0.,1.);}'],
+      [gl.FRAGMENT_SHADER, `precision mediump float;
+        varying vec2 uv;
+        uniform sampler2D footage;
+        void main(){
+          vec2 p=uv-vec2(.49,.52);
+          float halo=exp(-9.*dot(p,p));
+          vec3 disk=texture2D(footage,uv+p*.012*halo).rgb;
+          float luma=dot(disk,vec3(.2126,.7152,.0722));
+          vec3 ambient=vec3(.028,.042,.075)*(1.-luma);
+          gl_FragColor=vec4(ambient+mix(vec3(luma),disk,.79)*vec3(1.04,.98,1.02),1.);
+        }`]
+    ];
+    for (const [type, source] of sources) {
+      const shader=gl.createShader(type);
+      gl.shaderSource(shader,source);
+      gl.compileShader(shader);
+      gl.attachShader(program,shader);
+      gl.deleteShader(shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program,gl.LINK_STATUS)) return false;
+    gl.useProgram(program);
+    const buffer=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const point=gl.getAttribLocation(program,'point');
+    gl.enableVertexAttribArray(point);
+    gl.vertexAttribPointer(point,2,gl.FLOAT,false,0,0);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+    for(const filter of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,filter,gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+    return true;
+  }
+  function enabled() {
+    return visible && !document.hidden && !motion.matches && quality?.value!=='low' && !video.paused;
+  }
+  function schedule() {
+    if (!enabled()) {
+      if(frame!=null) video.cancelVideoFrameCallback(frame);
+      frame=null;
+      canvas.hidden=true;
+    } else if(frame==null) frame=video.requestVideoFrameCallback(draw);
+  }
+  function draw() {
+    frame=null;
+    if(!enabled()) return;
+    try {
+      if(!gl && !initialize()) return;
+      if(gl.isContextLost()) return;
+      const width=Math.max(1, Math.min(1024,Math.round(video.clientWidth*devicePixelRatio)));
+      const height=Math.max(1,Math.round(width*video.videoHeight/video.videoWidth));
+      if(canvas.width!==width || canvas.height!==height){canvas.width=width;canvas.height=height;}
+      gl.viewport(0,0,width,height);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,video);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      canvas.hidden=false;
+      schedule();
+    } catch {canvas.hidden=true;}
+  }
+  canvas.addEventListener('webglcontextlost',()=>{canvas.hidden=true;});
+  new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;schedule();}).observe(video.closest('.observatory'));
+  for(const event of ['playing','pause','error']) video.addEventListener(event,schedule);
+  document.addEventListener('visibilitychange',schedule);
+  motion.addEventListener('change',schedule);
+  quality?.addEventListener('change',schedule);
+}
