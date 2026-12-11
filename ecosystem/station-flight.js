@@ -9,9 +9,9 @@ export function stationFlight(button) {
   canvas.hidden = true;
   hero.append(canvas);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x080e1e);
-  scene.fog = new THREE.FogExp2(0x15213b,.0042);
-  const camera = new THREE.PerspectiveCamera(49,1,.2,850);
+  scene.background = new THREE.Color(0x03050b);
+  scene.fog = new THREE.FogExp2(0x101a30,.0036);
+  const camera = new THREE.PerspectiveCamera(49,1,.2,1400);
   const hull = new THREE.MeshStandardMaterial({color:0x38475c,roughness:.62,metalness:.35});
   const armor = new THREE.MeshStandardMaterial({color:0x627387,roughness:.58,metalness:.42});
   const gold = new THREE.MeshBasicMaterial({color:0xffc07a});
@@ -65,42 +65,175 @@ export function stationFlight(button) {
   scene.add(new THREE.HemisphereLight(0xcadfff,0x27304a,2.1));
   const sun=new THREE.DirectionalLight(0xffce94,3.8);
   sun.position.set(-42,33,-18);scene.add(sun);
+  // Layered starfield: near, mid and far shells give parallax as the camera orbits,
+  // and a denser band reads as the galactic plane. Each star twinkles on its own phase.
   let seed=103;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const positions=[];
-  for(let i=0;i<1600;i++){
-    const a=random()*Math.PI*2,y=random()*2-1,r=Math.sqrt(1-y*y);
-    positions.push(390*r*Math.sin(a),390*y,390*r*Math.cos(a));
+  const starPositions=[],starData=[];
+  const tints=[[.75,.85,1],[1,.95,.88],[1,.82,.62],[.86,.9,1]];
+  for(let i=0;i<3400;i++){
+    const band=i>=2200;
+    let a=random()*Math.PI*2,y=random()*2-1;
+    if(band)y=(random()+random()+random()-1.5)*.16;
+    const r=Math.sqrt(Math.max(0,1-y*y)),d=360+random()*460;
+    const v=new THREE.Vector3(r*Math.sin(a),y,r*Math.cos(a)).applyAxisAngle(new THREE.Vector3(1,0,.35).normalize(),band?.52:0);
+    starPositions.push(v.x*d,v.y*d,v.z*d);
+    const t=tints[Math.floor(random()*tints.length)],bright=band?.35+random()*.5:.45+random()*.55;
+    starData.push(t[0]*bright,t[1]*bright,t[2]*bright,(band?.9:1.2)+random()*random()*3.4,random()*6.283);
   }
-  const stars=new THREE.BufferGeometry();
-  stars.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  scene.add(new THREE.Points(stars,new THREE.PointsMaterial({color:0xd2e2ff,size:.55,fog:false})));
-  const video=hero.querySelector('video');
-  const arrivalVideo=document.querySelector('#horizon-video');
-  const textures=[arrivalVideo,video].map(source=>source?new THREE.VideoTexture(source):null);
-  const horizonMaterial=new THREE.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    uniforms:{footage:{value:null},decoded:{value:0},clock:{value:0}},
-    vertexShader:`varying vec2 coord;
-      void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 coord;uniform sampler2D footage;uniform float decoded,clock;
+  const starGeometry=new THREE.BufferGeometry();
+  starGeometry.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
+  const packed=new Float32Array(starData);
+  starGeometry.setAttribute('tint',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(packed,5),3,0));
+  starGeometry.setAttribute('size',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(packed,5),1,3));
+  starGeometry.setAttribute('phase',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(packed,5),1,4));
+  const pixelRatio={value:1};
+  const starMaterial=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    uniforms:{clock:{value:0},pixelRatio},
+    vertexShader:`attribute vec3 tint;attribute float size,phase;uniform float clock,pixelRatio;varying vec3 vTint;
       void main(){
-        vec2 p=(coord-.5)*vec2(1.75,1.);
-        float r=length(p);
-        float arc=exp(-36.*abs(r-.19));
-        vec2 tilted=mat2(.98,-.20,.20,.98)*p;
-        float band=exp(-23.*abs(tilted.y))*exp(-2.3*abs(tilted.x));
-        float dust=.76+.24*sin(155.*length(tilted*vec2(1.,3.))+clock*.28);
-        vec3 gas=vec3(1.,.65,.31)*(arc+band*dust);
-        gas*=smoothstep(.135,.186,r);
-        vec3 film=texture2D(footage,coord).rgb;
-        vec3 color=mix(gas,film,decoded);
-        float fade=1.-smoothstep(.32,.55,length((coord-.5)*vec2(.95,1.)));
-        gl_FragColor=vec4(color,fade);
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        float twinkle=.72+.28*sin(clock*(1.3+fract(phase)*2.2)+phase*7.);
+        vTint=tint*twinkle;
+        gl_PointSize=clamp(size*pixelRatio*(760./-mv.z),1.2,8.*pixelRatio);
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`varying vec3 vTint;
+      void main(){float d=length(gl_PointCoord-.5);float core=smoothstep(.5,.0,d);gl_FragColor=vec4(vTint*core*core*2.2,1.);}`
+  });
+  const starfield=new THREE.Points(starGeometry,starMaterial);
+  starfield.renderOrder=-2;starfield.frustumCulled=false;scene.add(starfield);
+
+  // Drifting dust that catches the black hole's light, close enough to stream past the lens.
+  const dustPositions=[];
+  for(let i=0;i<420;i++)dustPositions.push((random()-.5)*260,(random()-.4)*120,(random()-.5)*260,random()*6.283);
+  const dustGeometry=new THREE.BufferGeometry();
+  const dustBuffer=new THREE.InterleavedBuffer(new Float32Array(dustPositions),4);
+  dustGeometry.setAttribute('position',new THREE.InterleavedBufferAttribute(dustBuffer,3,0));
+  dustGeometry.setAttribute('phase',new THREE.InterleavedBufferAttribute(dustBuffer,1,3));
+  const dustMaterial=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    uniforms:{clock:{value:0},pixelRatio},
+    vertexShader:`attribute float phase;uniform float clock,pixelRatio;varying float glow;
+      void main(){
+        vec3 p=position;
+        p.y+=mod(clock*1.6+phase*20.,120.)-60.;
+        p.x+=sin(clock*.3+phase*4.)*6.;p.z+=cos(clock*.27+phase*3.)*6.;
+        vec4 mv=modelViewMatrix*vec4(p,1.);
+        glow=(.45+.55*sin(clock*1.7+phase*9.))*smoothstep(260.,40.,-mv.z);
+        gl_PointSize=clamp(pixelRatio*(150./-mv.z)*(1.+fract(phase)),1.,9.*pixelRatio);
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`varying float glow;
+      void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(1.,.66,.34)*glow*smoothstep(.5,0.,d),1.);}`
+  });
+  const dust=new THREE.Points(dustGeometry,dustMaterial);
+  dust.frustumCulled=false;scene.add(dust);
+
+  // A real 3D black hole: each pixel of a bounding sphere traces a light ray that
+  // bends around the event horizon, so the far side of the accretion disk arcs over
+  // the shadow. The disk spins in the same sense as the station appears to turn.
+  const BOUND=12.;
+  const holeMaterial=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    uniforms:{clock:{value:0},center:{value:new THREE.Vector3()},basis:{value:new THREE.Matrix3()},invUnit:{value:1}},
+    vertexShader:`varying vec3 world;void main(){vec4 w=modelMatrix*vec4(position,1.);world=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader:`precision highp float;
+      varying vec3 world;uniform float clock,invUnit;uniform vec3 center;uniform mat3 basis;
+      const float BOUND=${BOUND.toFixed(1)},INNER=2.6,OUTER=9.5,SPIN=-1.;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+      float fbm(vec2 p){return noise(p)*.55+noise(p*2.3+7.1)*.3+noise(p*5.1+3.7)*.15;}
+      vec2 turn(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(p.x*c+p.y*s,-p.x*s+p.y*c);}
+      // Gas orbits faster near the hole. Two phases cross-fade so the spiral never winds tight.
+      float gas(vec2 p,float r,float omega){
+        float period=36.,t1=mod(clock,period),t2=mod(clock+period*.5,period);
+        float w=abs(t1/period*2.-1.);
+        vec2 q=p*vec2(1.)*1.15;
+        float a=fbm(turn(q,-omega*t1)*1.4+vec2(r*.9,0.)),b=fbm(turn(q,-omega*t2)*1.4+vec2(r*.9,5.3));
+        return mix(a,b,w);
+      }
+      void main(){
+        vec3 ro=basis*(cameraPosition-center)*invUnit;
+        vec3 rd=normalize(basis*(world-cameraPosition));
+        float b=dot(ro,rd),c=dot(ro,ro)-BOUND*BOUND,disc=b*b-c;
+        if(disc<0.)discard;
+        vec3 pos=ro+rd*max(0.,-b-sqrt(disc)),vel=rd;
+        vec3 col=vec3(0.);float alpha=0.,closest=99.;bool captured=false;
+        for(int i=0;i<120;i++){
+          float r2=dot(pos,pos),r=sqrt(r2);
+          if(r<1.){captured=true;break;}
+          closest=min(closest,r);
+          float h2=dot(cross(pos,vel),cross(pos,vel));
+          float dt=clamp(.07*r,.035,.55);
+          vec3 prev=pos;
+          vel+=-1.5*h2*pos/(r2*r2*r)*dt;
+          pos+=vel*dt;
+          if(prev.y*pos.y<0.){
+            vec3 p=mix(prev,pos,prev.y/(prev.y-pos.y));
+            float dr=length(p.xz);
+            if(dr>INNER-.4&&dr<OUTER){
+              float speed=min(sqrt(.5/dr),.62);
+              float omega=SPIN*speed/dr*1.8;
+              float density=gas(p.xz,dr,omega);
+              float edge=smoothstep(INNER-.4,INNER+.5,dr)*(1.-smoothstep(OUTER-3.5,OUTER,dr));
+              vec3 flow=SPIN*vec3(p.z,0.,-p.x)/dr;
+              float cosine=dot(flow,-normalize(vel));
+              float doppler=pow(clamp(1./((1.-speed*cosine)/sqrt(1.-speed*speed)),.2,2.4),3.);
+              float heat=pow(INNER/dr,1.25);
+              vec3 tone=mix(vec3(.9,.28,.07),vec3(1.,.82,.55),heat);
+              tone=mix(tone,vec3(1.,.97,.92),heat*heat*.6);
+              float intensity=edge*(.35+density*1.25)*heat*1.9*doppler*sqrt(max(0.,1.-1./dr));
+              float a=clamp(edge*(.25+density*.9)*min(1.,heat*2.2),0.,.93);
+              col+=(1.-alpha)*tone*intensity;
+              alpha+=(1.-alpha)*a;
+              if(alpha>.97)break;
+            }
+          }
+          if(r>BOUND+.3&&dot(pos,vel)>0.)break;
+        }
+        float ring=captured?0.:exp(-abs(closest-1.55)*7.)*.9+exp(-(closest-1.)*1.1)*.18;
+        col+=(1.-alpha)*vec3(1.,.72,.42)*ring;
+        float outAlpha=captured?1.:clamp(alpha+ring*.8,0.,1.);
+        col=1.-exp(-col*1.25);
+        float fade=1.-smoothstep(BOUND*.82,BOUND,length(cross(ro,rd)));
+        gl_FragColor=vec4(col,outAlpha*fade);
       }`
   });
-  const horizon=new THREE.Mesh(new THREE.PlaneGeometry(1,1),horizonMaterial);
-  horizon.scale.set(340,194,1);scene.add(horizon);
+  const hole=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),holeMaterial);
+  hole.renderOrder=-1;hole.frustumCulled=false;scene.add(hole);
+  const holeFrame=new THREE.Object3D();
+  const toCamera=new THREE.Vector3(),forward=new THREE.Vector3(),upward=new THREE.Vector3(),sideways=new THREE.Vector3();
+  const tilt=new THREE.Quaternion(),wobble=new THREE.Quaternion(),basisMatrix=new THREE.Matrix4();
+  // Keep the black hole framed in the upper sky for any screen shape; the station
+  // sweeps past in front of it while the disk turns the same way.
+  function placeHole(splash,clock){
+    const half=THREE.MathUtils.degToRad(camera.fov/2);
+    const halfX=Math.atan(Math.tan(half)*camera.aspect);
+    const distance=330;
+    camera.getWorldDirection(forward);
+    sideways.crossVectors(forward,camera.up).normalize();
+    upward.crossVectors(sideways,forward).normalize();
+    const lift=Math.tan(half)*(splash?.42:.5),shift=Math.tan(halfX)*(splash?.08:.22);
+    toCamera.copy(forward).addScaledVector(upward,lift).addScaledVector(sideways,shift).normalize();
+    hole.position.copy(camera.position).addScaledVector(toCamera,distance);
+    const outer=distance*Math.min(Math.tan(halfX)*(splash?1.0:.9),Math.tan(half)*(splash?.62:.48));
+    const unit=outer/9.5;
+    hole.scale.setScalar(unit*BOUND);
+    holeFrame.position.copy(hole.position);
+    holeFrame.lookAt(camera.position);
+    tilt.setFromAxisAngle(new THREE.Vector3(1,0,0),.13+.05*Math.sin(clock*.11));
+    wobble.setFromAxisAngle(new THREE.Vector3(0,0,1),-.18+.05*Math.sin(clock*.07));
+    holeFrame.quaternion.multiply(wobble).multiply(tilt);
+    holeFrame.updateMatrixWorld();
+    basisMatrix.copy(holeFrame.matrixWorld).invert();
+    holeMaterial.uniforms.basis.value.setFromMatrix4(basisMatrix);
+    holeMaterial.uniforms.center.value.copy(hole.position);
+    holeMaterial.uniforms.invUnit.value=1/unit;
+    holeMaterial.uniforms.clock.value=clock;
+  }
   const shuttleMap=new THREE.TextureLoader().load('/dock-shuttle.png');
   shuttleMap.colorSpace=THREE.SRGBColorSpace;
   const shuttle=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),new THREE.MeshBasicMaterial({
@@ -142,12 +275,12 @@ export function stationFlight(button) {
     const hit=ray.intersectObjects(hitTargets,false)[0];
     if(hit)markers[hitTargets.indexOf(hit.object)].open();
   });
-  let paused=motion.matches, angle=.38,frame=0,previous=0,host,visible=true;
+  let paused=motion.matches, angle=.38,frame=0,previous=0,host,visible=true,clock=0,approach=0;
   const point=new THREE.Vector3();
   function resize(){
     const {width,height}=host.getBoundingClientRect();
     if(!width||!height)return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(width,height,false);
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));pixelRatio.value=renderer.getPixelRatio();renderer.setSize(width,height,false);
     camera.aspect=width/height;camera.updateProjectionMatrix();
   }
   function draw(now){
@@ -156,17 +289,17 @@ export function stationFlight(button) {
     previous=now;
     if(!paused&&!preview.open&&!document.activeElement?.matches('.pod-label'))angle+=dt*.12;
     const splash=host===entrance;
-    const radius=Math.max(60,96/Math.min(camera.aspect,1.35))+(splash?15:0);
-    camera.position.set(radius*Math.sin(angle),radius*.54+3*Math.sin(angle),radius*Math.cos(angle));
+    if(splash&&entrance.classList.contains('entering'))approach=Math.min(1,approach+dt/1.85);
+    else if(!splash)approach=Math.max(0,approach-dt/1.6);
+    else approach=0;
+    const ease=approach*approach*(3-2*approach);
+    const radius=(Math.max(60,96/Math.min(camera.aspect,1.35))+(splash?15:0))*(1-.42*ease);
+    camera.position.set(radius*Math.sin(angle+ease*.35),radius*(.54-.2*ease)+3*Math.sin(angle),radius*Math.cos(angle+ease*.35));
     camera.lookAt(0,splash?-1:4,0);
-    // Keep the distant accretion disk in the sky as the foreground docks pass the camera.
-    const skyAngle=angle+Math.PI-.24;
-    horizon.position.set(245*Math.sin(skyAngle),splash?87:69,245*Math.cos(skyAngle));
-    horizon.quaternion.copy(camera.quaternion);
-    const source=splash?arrivalVideo:video;
-    horizonMaterial.uniforms.footage.value=textures[splash?0:1];
-    horizonMaterial.uniforms.decoded.value=source?.readyState>=2?1:0;
-    horizonMaterial.uniforms.clock.value=angle*8;
+    clock+=dt;
+    placeHole(splash,clock);
+    starMaterial.uniforms.clock.value=dustMaterial.uniforms.clock.value=clock;
+    starfield.rotation.y-=dt*.0035;
     shuttle.position.set(24*Math.sin(angle*2),7,24*Math.cos(angle*2));
     shuttle.rotation.z=-angle*2;
     renderer.render(scene,camera);
@@ -182,8 +315,8 @@ export function stationFlight(button) {
     const low=quality?.value==='low';
     host=entrance.hidden?hero:entrance;
     if(canvas.parentElement!==host)host.prepend(canvas);
-    scene.background=new THREE.Color(0x080e1e);
-    renderer.setClearColor(0x080e1e,host===entrance?0:1);
+    scene.background=new THREE.Color(0x03050b);
+    renderer.setClearColor(0x03050b,host===entrance?0:1);
     canvas.hidden=low;hero.classList.toggle('in-flight',!low&&host===hero);
     button.hidden=low;button.textContent=paused?'Resume orbit':'Pause orbit';
     button.setAttribute('aria-pressed',String(paused));
@@ -193,6 +326,8 @@ export function stationFlight(button) {
   }
   button.addEventListener('click',()=>{paused=!paused;sync();});
   new MutationObserver(sync).observe(entrance,{attributes:true,attributeFilter:['hidden']});
+  // When the visitor enters, carry the fly-in through the switch from arrival to station.
+  new MutationObserver(()=>{if(entrance.classList.contains('entering'))approach=Math.max(approach,.001);}).observe(entrance,{attributes:true,attributeFilter:['class']});
   const observer=new ResizeObserver(sync);observer.observe(hero);observer.observe(entrance);
   const intersection=new IntersectionObserver(sync);intersection.observe(hero);intersection.observe(entrance);
   motion.addEventListener('change',()=>{paused=motion.matches;sync();});
