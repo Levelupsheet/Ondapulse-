@@ -12,9 +12,16 @@ const validToken = value => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.t
 const apps = new Set(['abyss','cheat']);
 const colors = new Set(['red','green','blue','orange','purple']);
 
+// The Unreal desktop game receives its code on this computer (RFC 8252 loopback redirect, PKCE as for the web).
+const desktopPort = value => typeof value === 'string' && /^[1-9][0-9]{4}$/.test(value) && Number(value) >= 49152 && Number(value) <= 65535;
 export function sheetFlow(params) {
-  const app=params.get('app'), state=params.get('state'), challenge=params.get('challenge');
-  return apps.has(app) && validToken(state) && validToken(challenge) ? {app,state,challenge} : null;
+  const app=params.get('app'), state=params.get('state'), challenge=params.get('challenge'), port=params.get('port');
+  if (!(apps.has(app) && validToken(state) && validToken(challenge))) return null;
+  if (port === null) return {app,state,challenge};
+  return app === 'abyss' && desktopPort(port) ? {app,state,challenge,port} : null;
+}
+export function sheetDesktopCallback(flow) {
+  return flow?.port && desktopPort(flow.port) ? 'http://127.0.0.1:'+flow.port+'/callback' : null;
 }
 export function sheetAuthorizePath(flow) {
   return '/api/auth/sheet/authorize?' + new URLSearchParams(flow);
@@ -134,7 +141,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const code=token();
       await pool.query('DELETE FROM sheet_login_codes WHERE expires_at<=now()');
       await pool.query("INSERT INTO sheet_login_codes(code_hash,subject,app,challenge,expires_at) VALUES($1,$2,$3,$4,now()+interval '90 seconds')",[hash(code),session.subject,flow.app,flow.challenge]);
-      const target=sheetApplicationOrigin(origin,flow.app)+(flow.app==='abyss'?'/api/sheet/callback':'/api/auth/sheet/callback');
+      const target=sheetDesktopCallback(flow)||sheetApplicationOrigin(origin,flow.app)+(flow.app==='abyss'?'/api/sheet/callback':'/api/auth/sheet/callback');
       return redirect(res,target+'?'+new URLSearchParams({code,state:flow.state}));
     }
     if(path==='/api/auth/sheet/exchange'&&method==='POST'){

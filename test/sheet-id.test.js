@@ -134,3 +134,32 @@ test('portal returns the real balance only for the authenticated account and tru
  assert.deepEqual((await invoke(path,'GET',null,{origin:'https://www.sheethole.net'})).body,{signedIn:false});
  assert.equal((await invoke(path,'GET',null,{origin:'https://evil.example',fixtureSubject:'google:one'})).status,403);
 });
+
+test('Unreal desktop sign-in returns the code to a loopback port and exchanges it like the web',async()=>{
+ const {invoke}=fixture();
+ const start=async(params,subject='google:one')=>{
+  const state=random(),verifier=random(),challenge=hash(verifier);
+  const response=await invoke('/api/auth/sheet/authorize?'+new URLSearchParams({app:'abyss',state,challenge,...params}),'GET',null,subject?{fixtureSubject:subject}:{});
+  return {state,verifier,challenge,response};
+ };
+ const ok=await start({port:'51734'});
+ assert.equal(ok.response.status,303);
+ const back=new URL(ok.response.headers.Location);
+ assert.equal(back.origin,'http://127.0.0.1:51734');assert.equal(back.pathname,'/callback');
+ assert.equal(back.searchParams.get('state'),ok.state);
+ const auth=await invoke('/api/auth/sheet/exchange','POST',{app:'abyss',code:back.searchParams.get('code'),verifier:ok.verifier});
+ assert.equal(auth.status,200);
+ assert.equal((await invoke('/api/auth/sheet/abyss-profile','GET',null,{authorization:'Bearer '+auth.body.session})).body.displayName,'One');
+ // Ports outside the private range, malformed ports and other apps are refused before any code is issued.
+ for(const port of ['80','8080','49151','65536','051734','5173a','',' 51734','51734/evil'])assert.equal((await start({port})).response.status,400,port);
+ const state=random(),challenge=hash(random());
+ assert.equal((await invoke('/api/auth/sheet/authorize?'+new URLSearchParams({app:'cheat',state,challenge,port:'51734'}),'GET',null,{fixtureSubject:'google:one'})).status,400);
+ // Without a broker session the port survives the Google round trip, so the code still comes back to the game.
+ const fresh=await start({port:'51734'},null);
+ const google=new URL(fresh.response.headers.Location,'https://onda.sheethole.net');
+ assert.equal(google.pathname,'/api/auth/google');assert.equal(google.searchParams.get('port'),'51734');
+ const after=await invoke('/api/auth/sheet/authorize?'+google.searchParams,'GET',null,{fixtureSubject:'google:two'});
+ assert.equal(new URL(after.headers.Location).origin,'http://127.0.0.1:51734');
+ // The web flow is unchanged.
+ assert.equal(new URL((await start({})).response.headers.Location).origin,'https://abyss.sheethole.net');
+});
