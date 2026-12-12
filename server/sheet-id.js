@@ -169,7 +169,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
         return reply(res,reward?200:404,{reward});
       }
       const result=await authorityOperation(pool,subject,digest,input,earn);
-      if(earn&&result.status===200&&['completed','death','timeout'].includes(result.data.status)) result.data.reward=await rewardReceipt(pool,ledger,subject,result.data.runId);
+      if(earn&&result.status===200&&['completed','death','timeout','extracted'].includes(result.data.status)) result.data.reward=await rewardReceipt(pool,ledger,subject,result.data.runId);
       return reply(res,result.status,result.data);
     }
     if(path==='/api/auth/sheet/abyss-practice')return reply(res,410,{error:'Score submission retired'});

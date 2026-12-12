@@ -1,7 +1,12 @@
 import {queueReward} from './abyss-rewards.js';
 import {reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
 import {startAuthority,advanceAuthority,inspectAuthority,parseAuthorityAction,MAX_INPUT_GAP_MS} from './abyss-authority.js';
-import {RULES_VERSION} from './abyss-simulation.js';
+import {RULES_VERSION,TERMINAL} from './abyss-simulation.js';
+// The run table predates extraction. An extracted run is stored as 'completed' (a
+// finished, rewarded run); the exact outcome stays in private_state.
+const storedStatus=status=>status==='extracted'?'completed':status;
+// server_stage is constrained to 1-6 by the original schema; the full ten-stage
+// result is kept in private_state until a reviewed migration widens the column.
 const response=(status,data)=>({status,data});
 // Deliberately staging-only until the renderer, campaign parity and capacity gates pass.
 export function authorityEnabled(env){
@@ -49,10 +54,10 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
   if(now-run.lastAt<50)return await finish(429,{error:'Input rate limit; retry same sequence'});
   const advanced=advanceAuthority(run,action,now);
   if(advanced.status!==200)return await finish(advanced.status,{error:advanced.error});
-  const status=run.simulation.status,terminal=['death','timeout','completed'].includes(status);
+  const status=storedStatus(run.simulation.status),terminal=TERMINAL.includes(run.simulation.status);
   // The only score written here is computed by the server simulation and never supplied by a client.
   await db.query("UPDATE sheet_abyss_authoritative_runs SET private_state=$4::jsonb,status=$5,updated_at=clock_timestamp(),finished_at=CASE WHEN $5='active' THEN NULL ELSE clock_timestamp() END,server_score=$6,server_stage=$7 WHERE id=$1 AND subject=$2 AND session_hash=$3 AND status='active'",
-   [action.runId,subject,sessionHash,JSON.stringify(run),status,terminal?run.simulation.score:null,terminal?run.simulation.stage:null]);
+   [action.runId,subject,sessionHash,JSON.stringify(run),status,terminal?run.simulation.score:null,terminal?Math.min(6,run.simulation.stage):null]);
   if(terminal&&earn)await queueReward(db,subject,run);
   return await finish(200,advanced.state);
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}

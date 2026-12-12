@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSimulation,stepSimulation,publicState,parseInput,NEUTRAL_INPUT,TICK_HZ,WIDTH,HEIGHT} from '../server/abyss-simulation.js';
+import {createSimulation,stepSimulation,publicState,parseInput,rewardPoints,NEUTRAL_INPUT,TICK_HZ,WIDTH,HEIGHT,STAGES,EXTRACT_TICKS,EXTRACT_UNLOCK} from '../server/abyss-simulation.js';
+import {queueReward} from '../server/abyss-rewards.js';
+import {readFile} from 'node:fs/promises';
 import {startAuthority,advanceAuthority,parseAuthorityAction,inspectAuthority} from '../server/abyss-authority.js';
 const tick=(s,input=NEUTRAL_INPUT)=>stepSimulation(s,input);
 test('fixed-step simulation is deterministic under equal seed and inputs',()=>{
@@ -14,26 +16,34 @@ test('inputs reject fake score, position, time and nonfinite movement',()=>{
  for(const input of [{dx:0,dy:0,fire:true,score:10000},{dx:5,dy:0,fire:true},{dx:0,dy:NaN,fire:false},{dx:0,dy:0,fire:1},{dx:0,dy:0,fire:false,tick:9}])assert.equal(parseInput(input),null);
  for(const input of [{action:'start',score:9000},{action:'finish',score:9000},{action:'input',runId:'not-a-uuid',sequence:1,input:NEUTRAL_INPUT}])assert.equal(parseAuthorityAction(input),null);
 });
-test('kills, level thresholds, split fragments and boss death are simulated, not supplied by input',()=>{
- const s=createSimulation(7);s.score=98;
- const enemy={asset:'meteorBrown_small2.png',baseHp:2,hp:1,x:100,y:100,width:30,height:30,vx:0,vy:0,rogue:false,lastShot:0};
- s.enemies=[enemy];s.bullets=[{x:105,y:115,width:10,height:20}];tick(s);
- assert.equal(s.score,100);assert.equal(s.stage,2);assert.equal(s.enemies.length,0);
- for(let stage=2;stage<6;stage++){s.score=stage*100;tick(s);assert.equal(s.stage,stage+1);}
- assert.equal(s.boss.hp,300);
- s.boss.hp=1;s.bullets=[{x:s.boss.x+10,y:70,width:10,height:20}];tick(s);
- assert.equal(s.status,'completed');const score=s.score;tick(s);assert.equal(s.score,score);
- const f=createSimulation(9);f.enemies=[{...enemy,asset:'meteorBrown_big2.png',baseHp:4}];f.bullets=[{x:105,y:115,width:10,height:20}];tick(f);assert.equal(f.score,10);assert.equal(f.enemies.length,3);
+test('stages, kills and bosses are simulated on the server, never supplied by input',()=>{
+ const s=createSimulation(7);s.nextSpawn=1e9;s.nextDrop=1e9;s.nextTime=1e9;s.score=98;
+ s.enemies=[{asset:'meteorBrown_small2.png',baseHp:2,hp:1,role:'rock',x:100,y:100,width:30,height:30,vx:0,vy:0,rogue:false,phase:0,lastShot:0,born:0,id:900}];
+ s.bullets=[{x:105,y:115,width:10,height:22,vx:0,vy:0,damage:1,pierce:0,id:901}];tick(s);
+ assert.equal(s.score,100);assert.equal(s.stage,2);
+ for(let stage=2;stage<4;stage++){s.score=s.stageStart+STAGES[stage].quota;tick(s);assert.equal(s.stage,stage+1);}
+ tick(s);assert.equal(s.boss.kind,'warden');
+ assert.equal(parseInput({dx:0,dy:0,fire:true,stage:10}),null);assert.equal(parseInput({dx:0,dy:0,fire:true,loot:99}),null);
 });
-test('movement bounds, cooldown, ammunition, upgrades, death, time-limit and gravity are server rules',()=>{
- const s=createSimulation(11);s.player.x=WIDTH-80;s.player.y=HEIGHT-108;
- for(let i=0;i<5;i++)tick(s,{dx:1,dy:1,fire:true});assert.equal(s.player.x,WIDTH-80);assert.equal(s.player.y,HEIGHT-108);assert.equal(s.ammo,499);
- s.nextFire=0;s.ammo=2;s.upgradedUntil=s.tick+600;tick(s,{dx:0,dy:0,fire:true});assert.equal(s.ammo,2);
- s.ammo=3;tick(s,{dx:0,dy:0,fire:true});assert.equal(s.ammo,0);
- const t=createSimulation(42);t.remaining=1;tick(t);assert.equal(t.status,'timeout');
- const g=createSimulation(3);g.stage=3;g.player.x=WIDTH/2-40;g.player.y=HEIGHT/2-40;g.player.hp=1;g.player.burnSince=0;g.tick=60;tick(g);assert.equal(g.status,'death');
- const u=createSimulation(3);u.ammo=10;u.powerups[0]={kind:'ammo',active:true,x:u.player.x,y:u.player.y,width:32,height:32,spawn:0};tick(u);assert.equal(u.ammo,210);assert.ok(u.upgradedUntil>u.tick);
- u.player.hp=5;const remain=u.remaining;u.powerups[1]={kind:'time',active:true,x:u.player.x,y:u.player.y,width:32,height:32,spawn:0};tick(u);assert.equal(u.player.hp,9);assert.equal(u.remaining,remain-1+25*TICK_HZ);
+test('extraction keeps loot, death forfeits it, and the reward is computed by the server',async()=>{
+ const s=createSimulation(8);s.nextSpawn=1e9;s.nextDrop=1e9;s.nextTime=1e9;
+ while(s.tick<EXTRACT_UNLOCK)tick(s);s.score=40;s.loot=25;
+ tick(s,{dx:0,dy:0,fire:false,extract:true});for(let i=0;i<EXTRACT_TICKS;i++)tick(s);
+ assert.equal(s.status,'extracted');assert.equal(rewardPoints(s),65);
+ const d=createSimulation(9);d.nextSpawn=1e9;d.score=40;d.loot=25;d.player.hp=1;d.enemyBullets=[{x:d.player.x+5,y:d.player.y+5,width:10,height:18,vx:0,vy:0,id:1}];tick(d);
+ assert.equal(d.status,'death');assert.equal(rewardPoints(d),40);
+ const writes=[];const db={query:async(sql,args)=>{writes.push(args);return {rows:[]};}};
+ await queueReward(db,'google:1',{runId:'r',simulation:s});await queueReward(db,'google:1',{runId:'d',simulation:d});
+ assert.deepEqual(writes.map(w=>w[2]),[65,40]);
+ await assert.rejects(queueReward(db,'google:1',{runId:'a',simulation:{...s,status:'active'}}));
+ const store=await readFile(new URL('../server/abyss-authority-store.js',import.meta.url),'utf8');
+ assert.match(store,/status==='extracted'\?'completed':status/);assert.match(store,/Math\.min\(6,run\.simulation\.stage\)/);
+});
+test('rarity sets armor and ammunition, and the world matches the client',()=>{
+ const common=createSimulation(42,'red'),epic=createSimulation(42,'orange');
+ assert.deepEqual([common.player.hp,common.ammo],[12,300]);assert.deepEqual([epic.player.hp,epic.ammo],[26,650]);
+ assert.throws(()=>createSimulation(42,'invalid'));
+ assert.equal(WIDTH,720);assert.equal(HEIGHT,1280);
 });
 test('server clock and sequence prevent fast-forward, duplicate or retroactive commands',()=>{
  const r=startAuthority(1000,42),msg=(sequence,input=NEUTRAL_INPUT)=>({action:'input',runId:r.runId,sequence,input});
@@ -89,18 +99,6 @@ test('database fixture writes only server-derived result, enforces identity and 
  const next=await authorityOperation(pool,'A','token',{action:'start',requestId:'00000000-0000-4000-8000-000000000002'});assert.notEqual(next.data.runId,id);
  assert.equal((await authorityOperation(pool,'A','token',{action:'abandon',runId:next.data.runId})).data.status,'abandoned');
  assert.equal(rows[1].status,'abandoned');
-});
-
-test('rarity increases armor and ammunition; restore powerups respect loadout',()=>{
- const common=createSimulation(42,'red'),epic=createSimulation(42,'orange');
- assert.deepEqual([common.player.hp,common.ammo],[12,300]);assert.deepEqual([epic.player.hp,epic.ammo],[26,650]);
- common.ammo=299;common.powerups[0]={kind:'ammo',active:true,x:common.player.x,y:common.player.y,width:32,height:32,spawn:0};tick(common);assert.equal(common.ammo,300);
- epic.player.hp=25;epic.powerups[1]={kind:'time',active:true,x:epic.player.x,y:epic.player.y,width:32,height:32,spawn:0};tick(epic);assert.equal(epic.player.hp,26);
- assert.throws(()=>createSimulation(42,'invalid'));
-});
-test('level four gravity only burns in the outer eighteen percent after three seconds',()=>{
- const safe=createSimulation(45);safe.stage=4;safe.score=300;safe.player.x=WIDTH*.65-40;safe.player.burnSince=0;safe.tick=180;const hp=safe.player.hp;tick(safe);assert.equal(safe.player.hp,hp);assert.equal(safe.player.burnSince,null);
- const edge=createSimulation(46);edge.stage=4;edge.score=300;edge.player.x=WIDTH-80;edge.player.burnSince=0;edge.tick=2*TICK_HZ;const armor=edge.player.hp;tick(edge);assert.equal(edge.player.hp,armor);edge.tick=3*TICK_HZ;tick(edge);assert.equal(edge.player.hp,armor-1);
 });
 
 test('touch steering is speed limited and settles at target without oscillation',()=>{

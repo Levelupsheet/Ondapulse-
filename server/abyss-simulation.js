@@ -1,136 +1,398 @@
 import {shipLoadout} from './abyss-loadout.js';
-// Server-only deterministic version of the original six-stage Abyss campaign.
-// The client must never receive RNG state or supply score, health, collisions or tick count.
-export const RULES_VERSION='abyss-fixed-step-v5';
+// SheeTy Abyss rules. One deterministic fixed-step simulation shared by local guest
+// flights (in the browser) and verified flights (on the server). Keep this file
+// byte-identical in SheeT/src and Ondapulse-/server.
+// On the server the client must never receive RNG state or supply score, health,
+// collisions, loot or tick count; it only sends steering, fire and extract commands.
+export const RULES_VERSION='abyss-fixed-step-v6';
 export const TICK_HZ=60;
-export const WIDTH=720,HEIGHT=1000;
+export const WIDTH=720,HEIGHT=1280,FLOOR=28;
 export const MAX_TICKS=45*60*TICK_HZ;
-const PLAYER_SIZE=80;
+export const EXTRACT_TICKS=3*TICK_HZ,EXTRACT_UNLOCK=5*TICK_HZ;
+export const FINAL_STAGE=10,BOSS_BONUS=80;
+const S=TICK_HZ;
+const PLAYER_SIZE=84;
 const MAX_ENTITIES=1024;
-const stages=[
- [['meteorBrown_small2.png',2],['meteorBrown_big2.png',4]],
- [['meteorGrey_med2.png',3],['meteorGrey_small2.png',3],['meteorGrey_big1.png',4]],
- [['meteorBrown_med3.png',4],['meteorBrown_big2.png',4]],
- [['enemyGreen2.png',4],['enemyBlack3.png',4]],
- [['rogue-optimized.gif',6],['enemyBlack4.png',4]],
- [['rogue-optimized.gif',6]]
-];
-const shooters=new Set(['enemyGreen2.png','enemyBlack3.png','enemyBlack4.png']);
+// Timed effects. Weapons replace the blaster; missiles, overdrive, shield and magnet stack.
+export const DURATIONS=Object.freeze({spread:18*S,laser:14*S,plasma:16*S,missiles:16*S,overdrive:8*S,shield:12*S,magnet:14*S});
+export const POWERUP_KINDS=Object.freeze(['spread','laser','plasma','missiles','overdrive','shield','magnet','nova','time','ammo','repair']);
+export const WEAPONS=Object.freeze(['blaster','spread','laser','plasma']);
+// Ten-stage campaign. Pool entries: [sprite, base armor, role, weight].
+// Ordinary stages clear on a score quota; boss stages clear when the boss falls.
+export const STAGES=Object.freeze([null,
+ {name:'Asteroid Run',quota:100,spawn:60,rogue:0,pool:[['meteorBrown_small2.png',2,'rock'],['meteorBrown_big2.png',4,'rock']]},
+ {name:'Ice Field',quota:110,spawn:54,rogue:0,pool:[['meteorGrey_med2.png',3,'rock'],['meteorGrey_small2.png',3,'rock'],['meteorGrey_big1.png',4,'rock'],['enemyBlue1.png',3,'scout',.8]]},
+ {name:'Gravity Well',quota:120,spawn:50,rogue:.1,hazard:'core',pull:.00025,radius:140,pool:[['meteorBrown_med3.png',4,'rock'],['meteorBrown_big2.png',4,'rock'],['enemyBlue2.png',3,'scout',.8]]},
+ {name:'The Warden',boss:'warden',spawn:120,rogue:0,pool:[['meteorGrey_small2.png',3,'rock'],['enemyBlue1.png',3,'scout',.6]]},
+ {name:'Solar Flare',quota:130,spawn:46,rogue:.1,hazard:'burn',pool:[['enemyGreen2.png',4,'shooter'],['enemyBlack3.png',4,'shooter'],['enemyRed1.png',3,'diver'],['meteorBrown_big2.png',4,'rock',.7]]},
+ {name:'Rogue Storm',quota:140,spawn:42,rogue:.12,pool:[['enemyBlack3.png',4,'shooter'],['enemyRed2.png',3,'diver'],['enemyBlue4.png',9,'gunship',.45],['meteorGrey_big1.png',4,'rock',.8]]},
+ {name:'Hive Carrier',boss:'carrier',spawn:100,rogue:0,pool:[['enemyRed1.png',3,'diver']]},
+ {name:'Nebula Abyss',quota:150,spawn:40,rogue:.1,hazard:'core',pull:.00035,radius:150,pool:[['enemyGreen1.png',4,'shooter'],['enemyRed3.png',5,'interceptor'],['enemyBlue3.png',5,'interceptor'],['enemyRed4.png',10,'gunship',.4],['meteorGrey_big1.png',4,'rock',.7]]},
+ {name:'Inferno',quota:160,spawn:36,rogue:.16,hazard:'burn',pool:[['enemyGreen2.png',4,'shooter'],['enemyRed2.png',3,'diver'],['enemyGreen4.png',10,'gunship',.45],['enemyBlue2.png',3,'scout'],['rogue-optimized.gif',6,'rock',.8]]},
+ {name:'The Dreadnought',boss:'dreadnought',spawn:56,rogue:.1,hazard:'core',pull:.00045,radius:160,pool:[['rogue-optimized.gif',6,'rock']]}
+]);
+export const BOSSES=Object.freeze({
+ warden:{name:'The Warden',hp:240,width:190,height:190,y:110,speed:2.2,bonus:40,art:['ufoGreen.png','ufoYellow.png','ufoRed.png']},
+ carrier:{name:'Hive Carrier',hp:320,width:220,height:292,y:50,speed:1.4,bonus:50,art:['enemyBlack4.png','enemyBlack4.png','enemyBlack4.png']},
+ dreadnought:{name:'The Dreadnought',hp:400,width:230,height:140,y:90,speed:2,bonus:BOSS_BONUS,art:['enemyGreen5.png','enemyBlue5.png','enemyRed5.png','enemyBlack5.png']}
+});
+const KILL_SCORE={scout:6,shooter:10,diver:8,interceptor:12,gunship:25,drone:3};
+const KILL_SHARDS={scout:1,shooter:2,diver:2,interceptor:2,gunship:4,drone:0};
+const KILL_DROP={scout:.04,shooter:.1,diver:.06,interceptor:.1,gunship:.3,drone:.02};
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const intersects=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
+const live=(s,until)=>until>s.tick;
 export const NEUTRAL_INPUT=Object.freeze({dx:0,dy:0,fire:false});
 export function parseInput(input){
- if(!input||Array.isArray(input)||typeof input!=='object'||![3,4].includes(Object.keys(input).length)||
- ![-1,0,1].includes(input.dx)||![-1,0,1].includes(input.dy)||typeof input.fire!=='boolean')return null;
+ if(!input||Array.isArray(input)||typeof input!=='object')return null;
  const keys=Object.keys(input);
- if(keys.some(k=>!['dx','dy','fire','target'].includes(k)))return null;
- if(keys.length===4){const t=input.target;if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).length!==2||!Number.isFinite(t.x)||!Number.isFinite(t.y)||t.x<0||t.x>WIDTH||t.y<0||t.y>HEIGHT||input.dx!==0||input.dy!==0)return null;return {dx:0,dy:0,fire:input.fire,target:{x:t.x,y:t.y}};}
- return {dx:input.dx,dy:input.dy,fire:input.fire};
+ if(keys.length<3||keys.length>5||keys.some(k=>!['dx','dy','fire','target','extract'].includes(k)))return null;
+ if(![-1,0,1].includes(input.dx)||![-1,0,1].includes(input.dy)||typeof input.fire!=='boolean')return null;
+ if('extract' in input&&typeof input.extract!=='boolean')return null;
+ const out={dx:input.dx,dy:input.dy,fire:input.fire};
+ if('target' in input){
+  const t=input.target;
+  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).length!==2||!Number.isFinite(t.x)||!Number.isFinite(t.y)||t.x<0||t.x>WIDTH||t.y<0||t.y>HEIGHT||input.dx!==0||input.dy!==0)return null;
+  out.target={x:t.x,y:t.y};
+ }
+ if(input.extract===true)out.extract=true;
+ return out;
 }
 function random(s){
  let n=s.rng>>>0;n^=n<<13;n^=n>>>17;n^=n<<5;s.rng=n>>>0;
  return s.rng/4294967296;
 }
 const range=(s,min,max)=>min+random(s)*(max-min);
-const time=(s,min,max)=>s.tick+Math.floor(range(s,min,max)*TICK_HZ);
+const time=(s,min,max)=>s.tick+Math.floor(range(s,min,max)*S);
+function pick(s,table){
+ let total=0;for(const e of table)total+=e[1];
+ let roll=random(s)*total;
+ for(const e of table){roll-=e[1];if(roll<0)return e;}
+ return table[table.length-1];
+}
 export function createSimulation(seed,color='blue'){
  if(!Number.isInteger(seed)||seed<1||seed>0xffffffff)throw Error('Invalid server seed');
  const loadout=shipLoadout(color);
- const s={version:RULES_VERSION,rng:seed>>>0,tick:0,nextEntityId:1,stage:1,score:0,ammo:loadout.ammo,maxAmmo:loadout.ammo,rarity:loadout.rarity,remaining:100*TICK_HZ,status:'active',
- player:{x:(WIDTH-PLAYER_SIZE)/2,y:HEIGHT-PLAYER_SIZE-40,width:PLAYER_SIZE,height:PLAYER_SIZE,hp:loadout.armor,maxHP:loadout.armor,vx:0,vy:0,burnSince:null},
- bullets:[],enemies:[],enemyBullets:[],boss:null,upgradedUntil:0,nextFire:0,nextSpawn:TICK_HZ,timeSpawns:0,powerups:[]};
- s.powerups=[newPowerup(s,'ammo',10,20),newPowerup(s,'time',20,35)];
+ const s={version:RULES_VERSION,rng:seed>>>0,tick:0,nextEntityId:1,stage:1,stageStart:0,score:0,ammo:loadout.ammo,maxAmmo:loadout.ammo,rarity:loadout.rarity,remaining:100*S,status:'active',
+  player:{x:(WIDTH-PLAYER_SIZE)/2,y:HEIGHT-PLAYER_SIZE-120,width:PLAYER_SIZE,height:PLAYER_SIZE,hp:loadout.armor,maxHP:loadout.armor,vx:0,vy:0,burnSince:null,hurtUntil:0},
+  weapon:{kind:'blaster',level:1,until:0},buffs:{shield:0,magnet:0,overdrive:0,missiles:0},missileLevel:0,shieldHits:0,
+  bullets:[],missiles:[],enemies:[],enemyBullets:[],shards:[],powerups:[],boss:null,beam:null,
+  nextFire:0,nextMissile:0,nextBeamHit:0,nextSpawn:S,nextDrop:0,nextTime:0,timeSpawns:0,
+  loot:0,lootLost:0,kills:0,shots:0,hits:0,bossesDown:0,extract:null,pickup:null,pickupSeq:0,novaSeq:0,shardSeq:0,clear:null,clearSeq:0};
+ s.nextDrop=time(s,8,13);s.nextTime=time(s,20,32);
  return s;
 }
-function newPowerup(s,kind,min,max){return {id:s.nextEntityId++,kind,active:false,spawn:time(s,min,max),x:0,y:-50,width:32,height:32};}
 function append(s,list,item){if(list.length<MAX_ENTITIES)list.push({...item,id:s.nextEntityId++});}
+function enemy(s,asset,baseHp,role,x,y,size,vx,vy,extra={}){
+ append(s,s.enemies,{asset,baseHp,hp:baseHp+Math.floor((s.stage-1)/2),role,x,y,width:size,height:size,vx,vy,rogue:false,phase:Math.floor(random(s)*628),lastShot:s.tick,born:s.tick,...extra});
+}
 function spawnEnemy(s){
- const set=stages[s.stage-1], [asset,baseHp]=set[Math.floor(random(s)*set.length)];
- let size=range(s,30,70),x=range(s,0,WIDTH-size),y=-size,vx=0,vy=range(s,1,4),rogue=false;
- if(s.stage>=3&&random(s)<.1){
-  rogue=true;size*=1.5;
-  const corner=Math.floor(random(s)*4);
-  x=corner%2?WIDTH-size:0;y=corner>=2?HEIGHT-size:0;
-  vx=corner%2?-2.5:2.5;vy=corner>=2?-2.5:2.5;
+ const stage=STAGES[s.stage],[asset,baseHp,role]=pick(s,stage.pool.map(e=>[e,e[3]??1]))[0];
+ if(stage.rogue&&random(s)<stage.rogue){
+  const size=range(s,34,78)*1.5,corner=Math.floor(random(s)*4);
+  enemy(s,'rogue-optimized.gif',6,'rock',corner%2?WIDTH-size:0,corner>=2?HEIGHT-size:0,size,corner%2?-2.5:2.5,corner>=2?-3.2:3.2,{rogue:true});
+  return;
  }
- append(s,s.enemies,{asset:rogue?'rogue-optimized.gif':asset,baseHp,hp:baseHp+s.stage-1,x,y,width:size,height:size,vx,vy,rogue,lastShot:s.tick});
+ if(role==='rock'){const size=range(s,34,78);enemy(s,asset,baseHp,role,range(s,0,WIDTH-size),-size,size,0,range(s,1.2,4.4));return;}
+ if(role==='scout'){const size=range(s,58,70);enemy(s,asset,baseHp,role,range(s,20,WIDTH-size-20),-size,size,0,range(s,2,3.4));return;}
+ if(role==='shooter'){const size=range(s,62,76);enemy(s,asset,baseHp,role,range(s,20,WIDTH-size-20),-size,size,0,range(s,1.4,2.6));return;}
+ if(role==='diver'){const size=range(s,56,66);enemy(s,asset,baseHp,role,range(s,20,WIDTH-size-20),-size,size,0,2.4);return;}
+ if(role==='interceptor'){const size=range(s,64,74);enemy(s,asset,baseHp,role,range(s,40,WIDTH-size-40),-size,size,0,3);return;}
+ if(role==='gunship'){const size=range(s,100,116);enemy(s,asset,baseHp,role,range(s,40,WIDTH-size-40),-size,size,0,1.6,{holdY:range(s,170,330),hold:0});return;}
 }
 function fragment(s,e){
  if(e.rogue||!['meteorGrey_big1.png','meteorBrown_big2.png'].includes(e.asset))return;
  for(let i=0;i<3;i++){const a=range(s,0,2*Math.PI),v=range(s,1,3);
-  append(s,s.enemies,{asset:e.asset.includes('Grey')?'meteorGrey_tiny1.png':'meteorBrown_tiny1.png',baseHp:1,hp:1,x:e.x,y:e.y,width:25,height:25,vx:Math.cos(a)*v,vy:Math.sin(a)*v,rogue:false,lastShot:s.tick});
+  append(s,s.enemies,{asset:e.asset.includes('Grey')?'meteorGrey_tiny1.png':'meteorBrown_tiny1.png',baseHp:1,hp:1,role:'rock',x:e.x,y:e.y,width:26,height:26,vx:Math.cos(a)*v,vy:Math.sin(a)*v,rogue:false,phase:0,lastShot:s.tick,born:s.tick,fragment:true});
  }
 }
-function damage(s){s.player.hp=Math.max(0,s.player.hp-1);if(s.player.hp===0)s.status='death';}
+function dropShards(s,cx,cy,count,spread=1){
+ for(let i=0;i<count;i++)append(s,s.shards,{x:cx-12,y:cy-12,width:24,height:24,vx:range(s,-1.8,1.8)*spread,vy:range(s,-2.6,-.6)*spread,value:s.stage});
+}
+function dropPowerup(s,kind,cx,cy){
+ append(s,s.powerups,{kind,x:clamp(cx-22,0,WIDTH-44),y:cy-22,width:44,height:44,vy:kind==='time'?3.4:2.2});
+}
+function chooseDrop(s,weaponsOnly=false){
+ const p=s.player,ammoNeed=1-s.ammo/s.maxAmmo,hpNeed=1-p.hp/p.maxHP;
+ const table=[['spread',3],['laser',s.stage>=2?2.6:1.2],['plasma',s.stage>=3?2.4:.8],['missiles',s.stage>=2?2.2:1]];
+ if(!weaponsOnly)table.push(['overdrive',1.5],['shield',1.6+hpNeed*2],['magnet',1.3],['nova',s.stage>=3?1.1:.5],['ammo',.8+ammoNeed*5],['repair',.3+hpNeed*4]);
+ return pick(s,table)[0];
+}
+function kill(s,e){
+ s.kills++;
+ s.score+=e.rogue?15:KILL_SCORE[e.role]??(e.baseHp>3?10:e.baseHp>2?5:2);
+ fragment(s,e);
+ if(e.fragment)return;
+ const cx=e.x+e.width/2,cy=e.y+e.height/2,roll=random(s);
+ const shards=e.rogue?3:e.role!=='rock'?KILL_SHARDS[e.role]:e.baseHp>3?(roll<.7?2:0):e.baseHp>2?(roll<.5?1:0):(roll<.3?1:0);
+ dropShards(s,cx,cy,shards);
+ const chance=e.rogue?.22:KILL_DROP[e.role]??(e.baseHp>3?.05:.025);
+ if(random(s)<chance)dropPowerup(s,chooseDrop(s),cx,cy);
+}
+// Returns true when the hit landed on armor.
+function hurt(s){
+ const p=s.player;
+ if(s.tick<p.hurtUntil)return false;
+ if(live(s,s.buffs.shield)&&s.shieldHits>0){s.shieldHits--;if(!s.shieldHits)s.buffs.shield=0;p.hurtUntil=s.tick+12;return false;}
+ p.hp=Math.max(0,p.hp-1);p.hurtUntil=s.tick+45;
+ if(p.hp===0){s.status='death';s.lootLost=s.loot;}
+ return true;
+}
 function gravity(s){
- const p=s.player,dx=WIDTH/2-(p.x+p.width/2),dy=HEIGHT/2-(p.y+p.height/2),dist=Math.hypot(dx,dy);
- let burning=false,rate=TICK_HZ;
- if(s.stage===3||s.stage===6){
-  if(dist>0){const pull=Math.min((s.stage===6?.00045:.00025)*dist,.5);p.vx=clamp((p.vx+dx/dist*pull)*.9,-3,3);p.vy=clamp((p.vy+dy/dist*pull)*.9,-3,3);}
-  p.x+=p.vx;p.y+=p.vy;burning=dist<(s.stage===6?160:140);
- }else if(s.stage===4){
+ const p=s.player,stage=STAGES[s.stage],dx=WIDTH/2-(p.x+p.width/2),dy=HEIGHT/2-(p.y+p.height/2),dist=Math.hypot(dx,dy);
+ let burning=false,rate=S;
+ if(stage.hazard==='core'){
+  if(dist>0){const pull=Math.min(stage.pull*dist,.5);p.vx=clamp((p.vx+dx/dist*pull)*.9,-3,3);p.vy=clamp((p.vy+dy/dist*pull)*.9,-3,3);}
+  p.x+=p.vx;p.y+=p.vy;burning=dist<stage.radius;
+ }else if(stage.hazard==='burn'){
   p.vx=Math.min((p.vx+Math.min(.035*Math.abs(WIDTH-(p.x+p.width/2)),1)*.012)*.96,1.2);
   p.x+=p.vx;if(p.x>WIDTH-p.width)p.vx=0;
-  burning=p.x+p.width/2>=WIDTH*.82;rate=3*TICK_HZ;
+  burning=p.x+p.width/2>=WIDTH*.82;rate=3*S;
  }else{p.vx=p.vy=0;}
- if(burning){if(p.burnSince===null)p.burnSince=s.tick;if(s.tick-p.burnSince>=rate){damage(s);p.burnSince=s.tick;}}else p.burnSince=null;
- p.x=clamp(p.x,0,WIDTH-p.width);p.y=clamp(p.y,0,HEIGHT-p.height-28);
+ if(burning){if(p.burnSince===null)p.burnSince=s.tick;if(s.tick-p.burnSince>=rate){hurt(s);p.burnSince=s.tick;}}else p.burnSince=null;
+ p.x=clamp(p.x,0,WIDTH-p.width);p.y=clamp(p.y,0,HEIGHT-p.height-FLOOR);
+}
+function fireDelay(s){
+ const w=s.weapon;
+ let delay=w.kind==='plasma'?[0,14,12,10][w.level]:w.kind==='spread'&&w.level===3?5:6;
+ if(live(s,s.buffs.overdrive))delay=Math.ceil(delay/2);
+ return delay;
 }
 function shoot(s,input){
- if(!input.fire||s.tick<s.nextFire||s.ammo<=0)return;
- const p=s.player,upgraded=s.tick<s.upgradedUntil;
- // Bounded automatic firing, one volley per six ticks; two actual projectiles consume three ammo as in legacy game.
- const offsets=upgraded?[-15,15]:[-5],cost=upgraded?3:1;
- if(s.ammo<cost)return;
- for(const offset of offsets)append(s,s.bullets,{x:p.x+p.width/2+offset,y:p.y,width:10,height:20});
- s.ammo-=cost;s.nextFire=s.tick+6;
+ s.beam=null;
+ if(!input.fire||s.ammo<=0)return;
+ const p=s.player,cx=p.x+p.width/2,w=s.weapon;
+ if(w.kind==='laser'){
+  // A piercing beam drains one round per volley interval while held.
+  s.beam={x:cx,width:[0,18,26,36][w.level],level:w.level};
+  if(s.tick>=s.nextFire){s.ammo-=1;s.shots++;s.nextFire=s.tick+fireDelay(s);}
+  return;
+ }
+ if(s.tick<s.nextFire)return;
+ if(w.kind==='plasma'&&s.ammo>=2){
+  const size=[0,26,30,36][w.level];
+  append(s,s.bullets,{kind:'plasma',level:w.level,x:cx-size/2,y:p.y-size,width:size,height:size,vx:0,vy:-9,damage:3,pierce:w.level,struck:[]});
+  s.ammo-=2;s.shots++;s.nextFire=s.tick+fireDelay(s);return;
+ }
+ let angles=[0],cost=1,kind='blaster';
+ if(w.kind==='spread'){angles=w.level===1?[-.16,0,.16]:[-.3,-.15,0,.15,.3];cost=w.level===1?2:3;kind='spread';}
+ if(s.ammo<cost){angles=[0];cost=1;kind='blaster';}
+ for(const a of angles)append(s,s.bullets,{kind,level:kind==='blaster'?1:w.level,x:cx-5+Math.sin(a)*14,y:p.y-6,width:10,height:22,vx:Math.sin(a)*11,vy:-Math.cos(a)*11,damage:1,pierce:0});
+ s.ammo-=cost;s.shots+=angles.length;s.nextFire=s.tick+fireDelay(s);
+}
+function launchMissiles(s,input){
+ if(!input.fire||!live(s,s.buffs.missiles)||s.tick<s.nextMissile)return;
+ const p=s.player,count=s.missileLevel>=2?2:1;
+ for(let i=0;i<count;i++){
+  const side=count===1?(s.tick%2?1:-1):(i?1:-1);
+  append(s,s.missiles,{x:p.x+p.width/2-7+side*p.width*.32,y:p.y+p.height*.35,width:14,height:26,vx:side*3.5,vy:-4,target:0,life:170});
+ }
+ s.nextMissile=s.tick+[0,36,26,18][s.missileLevel];
+}
+function bossPhase(b){const k=b.hp/b.maxHP;return k>2/3?1:k>1/3?2:3;}
+function bossArt(b){const art=BOSSES[b.kind].art,k=b.hp/b.maxHP;return art[Math.min(art.length-1,Math.floor((1-k)*art.length))];}
+function bossHit(s,amount){
+ const b=s.boss;if(!b||s.status!=='active')return;
+ const dealt=Math.min(amount,b.hp);b.hp-=dealt;s.score+=dealt;s.hits++;
+ if(b.hp>0)return;
+ const spec=BOSSES[b.kind],cx=b.x+b.width/2,cy=b.y+b.height/2;
+ s.bossesDown++;s.clear={kind:'boss',name:spec.name,seq:++s.clearSeq};
+ if(s.stage>=FINAL_STAGE){s.loot+=spec.bonus;s.status='completed';return;}
+ // A fallen boss bursts into shards and two caches, and buys extra time.
+ s.boss=null;s.enemyBullets.length=0;
+ dropShards(s,cx,cy,Math.round(spec.bonus/s.stage)+6,2.2);
+ dropPowerup(s,chooseDrop(s,true),cx-60,cy);dropPowerup(s,chooseDrop(s),cx+60,cy);
+ s.remaining=Math.min(999*S,s.remaining+30*S);
+ advance(s);
+}
+function advance(s){
+ s.stage++;s.stageStart=s.score;s.timeSpawns=0;s.nextTime=Math.min(s.nextTime,time(s,8,14));
+ s.nextSpawn=s.tick+(STAGES[s.stage].boss?2*S:S);
+}
+function enemyShot(s,from,vx,vy,size=10){
+ append(s,s.enemyBullets,{x:from.x+from.width/2-size/2,y:from.y+from.height*.8,width:size,height:size*1.8,vx,vy});
+}
+function aimAt(s,from,speed,spread=0){
+ const p=s.player,dx=p.x+p.width/2-(from.x+from.width/2),dy=p.y+p.height/2-(from.y+from.height),dist=Math.hypot(dx,dy);
+ if(!dist)return;
+ const a=Math.atan2(dy,dx)+spread;enemyShot(s,from,Math.cos(a)*speed,Math.sin(a)*speed);
+}
+function moveEnemy(s,e){
+ const p=s.player,age=s.tick-e.born;
+ if(e.role==='scout')e.x+=Math.sin((s.tick+e.phase)*.05)*2.4;
+ else if(e.role==='shooter')e.x+=Math.sin((s.tick+e.phase)*.045)*1.6;
+ else if(e.role==='interceptor')e.x+=Math.sin((s.tick+e.phase)*.07)*3.2;
+ else if(e.role==='diver'&&e.y>160){const tx=p.x+p.width/2-(e.x+e.width/2);e.vx=clamp(e.vx+Math.sign(tx)*.22,-5,5);e.vy=Math.min(e.vy+.12,7.5);}
+ else if(e.role==='drone'){const tx=p.x+p.width/2-(e.x+e.width/2);e.vx=clamp(e.vx+Math.sign(tx)*.08,-3,3);if(age>30)e.vy=Math.min(e.vy+.04,4.2);}
+ else if(e.role==='gunship'){
+  if(e.y>=e.holdY&&e.hold<6*S){e.vy=0;e.hold++;e.x+=Math.sin((s.tick+e.phase)*.03)*1.8;}
+  else if(e.hold>=6*S)e.vy=Math.min(e.vy+.04,2.6);
+ }
+ e.x+=e.vx;e.y+=e.vy;
+ if(e.role!=='rock')e.x=clamp(e.x,-e.width*.3,WIDTH-e.width*.7);
 }
 function enemyFire(s,e){
- const p=s.player,dx=p.x+p.width/2-(e.x+e.width/2),dy=p.y+p.height/2-(e.y+e.height),dist=Math.hypot(dx,dy);
- if(!dist)return;
- append(s,s.enemyBullets,{x:e.x+e.width/2-4,y:e.y+e.height,width:8,height:16,vx:dx/dist*4,vy:dy/dist*4});
+ if(e.y<0)return;
+ if(e.role==='shooter'&&s.tick-e.lastShot>=120){aimAt(s,e,4.4);e.lastShot=s.tick;}
+ else if(e.role==='interceptor'&&s.tick-e.lastShot>=90){aimAt(s,e,5,-.06);aimAt(s,e,5,.06);e.lastShot=s.tick;}
+ else if(e.role==='gunship'&&e.hold>0&&s.tick-e.lastShot>=100){for(const a of [-.22,0,.22])aimAt(s,e,4.2,a);e.lastShot=s.tick;}
+}
+function strike(s,e,b){
+ if(b.struck){if(b.struck.includes(e.id))return 'skip';b.struck.push(e.id);}
+ e.hp-=b.damage||1;s.hits++;
+ return b.pierce>0?(b.pierce--,'pass'):'spent';
 }
 function enemyStep(s){
  for(let i=s.enemies.length-1;i>=0;i--){
-  const e=s.enemies[i];e.x+=e.vx;e.y+=e.vy;
-  if(e.x+e.width<0||e.x>WIDTH||e.y+e.height<0||e.y>HEIGHT){s.enemies.splice(i,1);continue;}
-  if(intersects(s.player,e)){s.enemies.splice(i,1);damage(s);if(s.status!=='active')return;continue;}
-  if(s.stage>=4&&shooters.has(e.asset)&&s.tick-e.lastShot>=120){enemyFire(s,e);e.lastShot=s.tick;}
+  const e=s.enemies[i];
+  moveEnemy(s,e);
+  if(e.x+e.width<-60||e.x>WIDTH+60||e.y+e.height<-120||e.y>HEIGHT){s.enemies.splice(i,1);continue;}
+  if(intersects(s.player,e)){s.enemies.splice(i,1);hurt(s);if(s.status!=='active')return;continue;}
+  enemyFire(s,e);
   for(let j=s.bullets.length-1;j>=0;j--){
-   if(!intersects(s.bullets[j],e))continue;
-   s.bullets.splice(j,1);e.hp--;
-   if(e.hp<=0){s.enemies.splice(i,1);s.score+=e.rogue?15:e.baseHp>3?10:e.baseHp>2?5:2;fragment(s,e);}
+   const b=s.bullets[j];
+   if(!intersects(b,e))continue;
+   const result=strike(s,e,b);if(result==='skip')continue;
+   if(result==='spent')s.bullets.splice(j,1);
+   if(e.hp<=0){s.enemies.splice(i,1);kill(s,e);break;}
+   if(result==='spent')break;
+  }
+ }
+}
+function laserStep(s){
+ if(!s.beam||s.tick<s.nextBeamHit)return;
+ const p=s.player,half=s.beam.width/2,x0=s.beam.x-half,x1=s.beam.x+half;
+ s.nextBeamHit=s.tick+Math.ceil((s.weapon.level===3?3:4)*(live(s,s.buffs.overdrive)?.5:1));
+ for(let i=s.enemies.length-1;i>=0;i--){
+  const e=s.enemies[i];
+  if(e.x>x1||e.x+e.width<x0||e.y>p.y||e.y+e.height<0)continue;
+  e.hp--;s.hits++;
+  if(e.hp<=0){s.enemies.splice(i,1);kill(s,e);}
+ }
+ const b=s.boss;if(b&&b.x<=x1&&b.x+b.width>=x0&&b.y<p.y)bossHit(s,1);
+}
+function missileStep(s){
+ for(let i=s.missiles.length-1;i>=0;i--){
+  const m=s.missiles[i];m.life--;
+  let target=s.boss&&m.target===-1?s.boss:s.enemies.find(e=>e.id===m.target);
+  if(!target){
+   let best=Infinity;target=null;m.target=0;
+   for(const e of s.enemies){if(e.y+e.height<0||e.y>m.y)continue;const d=Math.hypot(e.x+e.width/2-m.x,e.y+e.height/2-m.y);if(d<best){best=d;target=e;}}
+   if(target)m.target=target.id;else if(s.boss){target=s.boss;m.target=-1;}
+  }
+  if(target){
+   const dx=target.x+target.width/2-(m.x+m.width/2),dy=target.y+target.height/2-(m.y+m.height/2),d=Math.hypot(dx,dy)||1;
+   m.vx+=dx/d*1.1;m.vy+=dy/d*1.1;
+  }else m.vy-=.5;
+  const v=Math.hypot(m.vx,m.vy)||1,speed=Math.min(13,4+(170-m.life)*.25);m.vx=m.vx/v*speed;m.vy=m.vy/v*speed;
+  m.x+=m.vx;m.y+=m.vy;
+  if(m.life<=0||m.y+m.height<-40||m.y>HEIGHT||m.x+m.width<-40||m.x>WIDTH+40){s.missiles.splice(i,1);continue;}
+  if(s.boss&&intersects(m,s.boss)){s.missiles.splice(i,1);bossHit(s,3);if(s.status!=='active')return;continue;}
+  for(let j=s.enemies.length-1;j>=0;j--){
+   const e=s.enemies[j];if(!intersects(m,e))continue;
+   s.missiles.splice(i,1);e.hp-=3;s.hits++;
+   if(e.hp<=0){s.enemies.splice(j,1);kill(s,e);}
    break;
   }
  }
 }
 function bossStep(s){
- if(s.stage!==6)return;
- if(!s.boss)s.boss={x:WIDTH/2-100,y:50,width:200,height:120,hp:300,dx:2,lastShot:s.tick};
- const b=s.boss;b.x+=b.dx;
- if(b.x<0||b.x+b.width>WIDTH){b.x=clamp(b.x,0,WIDTH-b.width);b.dx*=-1;}
- if(s.tick-b.lastShot>=60){enemyFire(s,b);b.lastShot=s.tick;}
+ const kind=STAGES[s.stage].boss;
+ if(!kind)return;
+ if(!s.boss){
+  const spec=BOSSES[kind];
+  s.boss={kind,x:WIDTH/2-spec.width/2,y:-spec.height,width:spec.width,height:spec.height,hp:spec.hp,maxHP:spec.hp,dx:spec.speed,lastShot:s.tick,lastVolley:s.tick,lastSpawn:s.tick,spin:0,entered:false};
+ }
+ const b=s.boss,spec=BOSSES[b.kind],phase=bossPhase(b);
+ // Bosses glide in before they fight.
+ if(!b.entered){b.y+=2.4;if(b.y>=spec.y){b.y=spec.y;b.entered=true;b.lastShot=b.lastVolley=b.lastSpawn=s.tick;}}
+ else{
+  b.dx=Math.sign(b.dx||1)*spec.speed*(1+(phase-1)*.3);b.x+=b.dx;
+  if(b.kind==='warden')b.y=spec.y+Math.sin(s.tick*.03)*30;
+  if(b.x<0||b.x+b.width>WIDTH){b.x=clamp(b.x,0,WIDTH-b.width);b.dx*=-1;}
+  if(b.kind==='warden'){
+   if(s.tick-b.lastShot>=[0,70,60,50][phase]){aimAt(s,b,5);if(phase>=2)aimAt(s,b,5,.12);b.lastShot=s.tick;}
+   if(s.tick-b.lastVolley>=[0,110,85,70][phase]){
+    const n=[0,10,11,12][phase];b.spin+=.35;
+    for(let k=0;k<n;k++){const a=b.spin+k*Math.PI*2/n;enemyShot(s,{x:b.x,y:b.y-b.height*.3,width:b.width,height:b.height},Math.cos(a)*3.6,Math.sin(a)*3.6);}
+    b.lastVolley=s.tick;
+   }
+  }else if(b.kind==='carrier'){
+   if(s.tick-b.lastShot>=75){aimAt(s,b,4.6);b.lastShot=s.tick;}
+   if(s.tick-b.lastSpawn>=[0,100,85,75][phase]){
+    const count=[0,2,3,3][phase];
+    for(let k=0;k<count;k++)enemy(s,'enemyBlack1.png',2,'drone',b.x+b.width*(k+1)/(count+1)-21,b.y+b.height*.7,42,(k-(count-1)/2)*1.6,1.4);
+    b.lastSpawn=s.tick;
+   }
+   if(phase===3&&s.tick-b.lastVolley>=80){for(const a of [-.5,-.25,0,.25,.5])aimAt(s,b,4.2,a);b.lastVolley=s.tick;}
+  }else{
+   if(s.tick-b.lastShot>=[0,60,55,45][phase]){aimAt(s,b,4.6);b.lastShot=s.tick;}
+   if(phase>=2&&s.tick-b.lastVolley>=(phase===2?90:70)){
+    for(const a of phase===2?[-.28,0,.28]:[-.5,-.25,0,.25,.5])aimAt(s,b,4.2,a);
+    b.lastVolley=s.tick;
+   }
+  }
+ }
  for(let i=s.bullets.length-1;i>=0;i--){
-  if(!intersects(s.bullets[i],b))continue;
-  s.bullets.splice(i,1);b.hp--;s.score++;
-  if(b.hp<=0){s.status='completed';return;}
+  const shot=s.bullets[i];
+  if(!intersects(shot,b))continue;
+  if(shot.struck?.includes(-1))continue;
+  if(shot.struck&&shot.pierce>0){shot.struck.push(-1);shot.pierce--;}else s.bullets.splice(i,1);
+  bossHit(s,shot.damage||1);
+  if(s.status!=='active'||!s.boss)return;
  }
 }
-function powerupStep(s){
- for(let i=0;i<s.powerups.length;i++){
-  const u=s.powerups[i];
-  if(!u.active&&s.tick>=u.spawn&&(u.kind!=='time'||s.timeSpawns<3)){
-   u.active=true;u.x=range(s,0,WIDTH-u.width);u.y=-50;
-   if(u.kind==='time')s.timeSpawns++;
-  }
-  if(!u.active)continue;
-  u.y+=u.kind==='ammo'?2:4;
-  if(intersects(s.player,u)){
-   if(u.kind==='ammo'){s.ammo=Math.min(s.maxAmmo,s.ammo+200);s.upgradedUntil=s.tick+600;}
-   else{s.remaining=Math.min(999*TICK_HZ,s.remaining+25*TICK_HZ);s.player.hp=Math.min(s.player.maxHP,s.player.hp+4);}
-   s.powerups[i]=newPowerup(s,u.kind,10,20);
-  }else if(u.y>HEIGHT)s.powerups[i]=newPowerup(s,u.kind,10,20);
+function nova(s){
+ s.novaSeq++;s.enemyBullets.length=0;
+ for(let i=s.enemies.length-1;i>=0;i--){
+  const e=s.enemies[i];if(e.y+e.height<0)continue;
+  e.hp-=6;if(e.hp<=0){s.enemies.splice(i,1);kill(s,e);}
  }
+ if(s.boss)bossHit(s,25);
+}
+function grant(s,kind){
+ const p=s.player;let level=1;
+ if(kind==='spread'||kind==='laser'||kind==='plasma'){
+  const w=s.weapon;
+  if(w.kind===kind&&live(s,w.until))w.level=Math.min(3,w.level+1);else{w.kind=kind;w.level=1;}
+  w.until=s.tick+DURATIONS[kind];level=w.level;
+  if(kind==='spread')s.ammo=Math.min(s.maxAmmo,s.ammo+100);
+ }else if(kind==='missiles'){
+  s.missileLevel=live(s,s.buffs.missiles)?Math.min(3,s.missileLevel+1):1;s.buffs.missiles=s.tick+DURATIONS.missiles;level=s.missileLevel;
+ }else if(kind==='overdrive'||kind==='magnet'){s.buffs[kind]=s.tick+DURATIONS[kind];}
+ else if(kind==='shield'){s.buffs.shield=s.tick+DURATIONS.shield;s.shieldHits=3;}
+ else if(kind==='nova')nova(s);
+ else if(kind==='time'){s.remaining=Math.min(999*S,s.remaining+25*S);p.hp=Math.min(p.maxHP,p.hp+4);}
+ else if(kind==='ammo')s.ammo=Math.min(s.maxAmmo,s.ammo+200);
+ else if(kind==='repair')p.hp=Math.min(p.maxHP,p.hp+Math.max(4,Math.round(p.maxHP*.3)));
+ s.pickup={kind,level,seq:++s.pickupSeq};
+}
+function supplyStep(s){
+ if(s.tick>=s.nextDrop){dropPowerup(s,chooseDrop(s),range(s,40,WIDTH-40),-30);s.nextDrop=time(s,9,15);}
+ if(s.tick>=s.nextTime&&s.timeSpawns<3){dropPowerup(s,'time',range(s,40,WIDTH-40),-30);s.timeSpawns++;s.nextTime=time(s,18,30);}
+ const p=s.player,magnet=live(s,s.buffs.magnet),pcx=p.x+p.width/2,pcy=p.y+p.height/2;
+ for(let i=s.powerups.length-1;i>=0;i--){
+  const u=s.powerups[i];
+  if(magnet){const dx=pcx-(u.x+u.width/2),dy=pcy-(u.y+u.height/2),d=Math.hypot(dx,dy);if(d<260&&d>0){u.x+=dx/d*6;u.y+=dy/d*6;}else u.y+=u.vy;}else u.y+=u.vy;
+  if(intersects(p,u)){s.powerups.splice(i,1);grant(s,u.kind);if(s.status!=='active')return;}
+  else if(u.y>HEIGHT)s.powerups.splice(i,1);
+ }
+ const reach={x:p.x-14,y:p.y-14,width:p.width+28,height:p.height+28};
+ for(let i=s.shards.length-1;i>=0;i--){
+  const c=s.shards[i];
+  const dx=pcx-(c.x+c.width/2),dy=pcy-(c.y+c.height/2),d=Math.hypot(dx,dy);
+  if(d>0&&(magnet||d<90)){const pull=magnet?11:5;c.vx=dx/d*pull;c.vy=dy/d*pull;}
+  else{c.vy=Math.min(c.vy+.06,2.2);c.vx*=.98;}
+  c.x+=c.vx;c.y+=c.vy;
+  if(c.x<0||c.x>WIDTH-c.width)c.vx*=-1;
+  if(intersects(reach,c)){s.shards.splice(i,1);s.loot+=c.value;s.shardSeq++;}
+  else if(c.y>HEIGHT)s.shards.splice(i,1);
+ }
+}
+function expire(s){
+ if(s.weapon.kind!=='blaster'&&!live(s,s.weapon.until)){s.weapon.kind='blaster';s.weapon.level=1;s.weapon.until=0;}
+ if(!live(s,s.buffs.missiles))s.missileLevel=0;
+ if(!live(s,s.buffs.shield))s.shieldHits=0;
 }
 export function stepSimulation(s,rawInput){
  const input=parseInput(rawInput);if(!input)throw Error('Invalid input');
@@ -138,31 +400,59 @@ export function stepSimulation(s,rawInput){
  if(s.status!=='active')return s;
  s.tick++;s.remaining--;
  if(s.remaining<=0||s.tick>=MAX_TICKS){s.remaining=Math.max(0,s.remaining);s.status='timeout';return s;}
+ if(input.extract&&s.extract===null&&s.tick>=EXTRACT_UNLOCK)s.extract=s.tick;
  const p=s.player;
- // A target is a steering command, never a claimed position. Each axis is still server speed-limited.
+ // A target is a steering command, never a claimed position. Each axis is still speed-limited.
  const dx=input.target?clamp(input.target.x-p.width/2-p.x,-10,10):input.dx*10;
  const dy=input.target?clamp(input.target.y-p.height/2-p.y,-10,10):input.dy*10;
- p.x=clamp(p.x+dx,0,WIDTH-p.width);p.y=clamp(p.y+dy,0,HEIGHT-p.height-28);
- shoot(s,input);
- for(let i=s.bullets.length-1;i>=0;i--){const b=s.bullets[i];b.y-=8;if(b.y+b.height<0)s.bullets.splice(i,1);}
- if(s.tick>=s.nextSpawn){spawnEnemy(s);s.nextSpawn=s.tick+60;}
+ p.x=clamp(p.x+dx,0,WIDTH-p.width);p.y=clamp(p.y+dy,0,HEIGHT-p.height-FLOOR);
+ expire(s);
+ shoot(s,input);launchMissiles(s,input);
+ for(let i=s.bullets.length-1;i>=0;i--){const b=s.bullets[i];b.x+=b.vx;b.y+=b.vy;if(b.y+b.height<0||b.x+b.width<0||b.x>WIDTH)s.bullets.splice(i,1);}
+ if(s.tick>=s.nextSpawn){spawnEnemy(s);s.nextSpawn=s.tick+STAGES[s.stage].spawn;}
  enemyStep(s);if(s.status!=='active')return s;
- if(s.stage<6&&s.score>=s.stage*100){s.stage++;s.timeSpawns=0;const u=s.powerups.find(p=>p.kind==='time');if(!u.active)u.spawn=time(s,10,15);}
+ laserStep(s);if(s.status!=='active')return s;
+ missileStep(s);if(s.status!=='active')return s;
+ const stage=STAGES[s.stage];
+ if(!stage.boss&&s.score-s.stageStart>=stage.quota){
+  s.clear={kind:'stage',name:stage.name,seq:++s.clearSeq};
+  s.remaining=Math.min(999*S,s.remaining+15*S);advance(s);
+ }
  bossStep(s);if(s.status!=='active')return s;
  gravity(s);if(s.status!=='active')return s;
  for(let i=s.enemyBullets.length-1;i>=0;i--){
   const b=s.enemyBullets[i];b.x+=b.vx;b.y+=b.vy;
-  if(intersects(p,b)){s.enemyBullets.splice(i,1);damage(s);if(s.status!=='active')return s;}
+  if(intersects(p,b)){s.enemyBullets.splice(i,1);hurt(s);if(s.status!=='active')return s;}
   else if(b.x+b.width<0||b.x>WIDTH||b.y+b.height<0||b.y>HEIGHT)s.enemyBullets.splice(i,1);
  }
- powerupStep(s);return s;
+ supplyStep(s);if(s.status!=='active')return s;
+ if(s.extract!==null&&s.tick-s.extract>=EXTRACT_TICKS)s.status='extracted';
+ return s;
 }
+// Shards are kept by extraction, a final victory or riding out the clock, and lost on death.
+export function rewardPoints(s){
+ if(s.status==='death')return s.score;
+ if(['extracted','completed','timeout'].includes(s.status))return s.score+s.loot;
+ return 0;
+}
+export const TERMINAL=Object.freeze(['death','timeout','completed','extracted']);
 export function publicState(s){
  // Explicit allowlist; never expose seed, timers for future spawns, or mutable state references.
  const rect=e=>({x:e.x,y:e.y,width:e.width,height:e.height});
  const moving=(e,vx=0,vy=0)=>({...rect(e),...(Number.isSafeInteger(e.id)?{id:e.id}:{}),vx,vy});
- return {version:s.version,tick:s.tick,stage:s.stage,score:s.score,ammo:s.ammo,maxAmmo:s.maxAmmo,rarity:s.rarity,seconds:Math.ceil(s.remaining/TICK_HZ),status:s.status,
-  player:{...rect(s.player),hp:s.player.hp,maxHP:s.player.maxHP},bullets:s.bullets.map(e=>moving(e,0,-8)),enemies:s.enemies.map(e=>({...moving(e,e.vx,e.vy),asset:e.asset,hp:e.hp})),
-  enemyBullets:s.enemyBullets.map(e=>moving(e,e.vx,e.vy)),boss:s.boss?{...rect(s.boss),hp:s.boss.hp}:null,
-  powerups:s.powerups.filter(u=>u.active).map(u=>({...moving(u,0,u.kind==='ammo'?2:4),kind:u.kind})),upgraded:s.tick<s.upgradedUntil};
+ const left=until=>until>s.tick?Math.ceil((until-s.tick)/S):0;
+ const stage=STAGES[s.stage];
+ return {version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,hazard:stage.hazard||null,quota:stage.quota?{done:Math.min(stage.quota,s.score-s.stageStart),of:stage.quota}:null,
+  score:s.score,ammo:s.ammo,maxAmmo:s.maxAmmo,rarity:s.rarity,seconds:Math.ceil(s.remaining/S),status:s.status,
+  loot:s.loot,lootLost:s.lootLost,kills:s.kills,shots:s.shots,hits:s.hits,bossesDown:s.bossesDown,
+  player:{...rect(s.player),hp:s.player.hp,maxHP:s.player.maxHP,hurt:s.tick<s.player.hurtUntil},
+  weapon:{kind:s.weapon.kind,level:s.weapon.level,seconds:s.weapon.kind==='blaster'?0:left(s.weapon.until)},
+  buffs:{shield:left(s.buffs.shield),magnet:left(s.buffs.magnet),overdrive:left(s.buffs.overdrive),missiles:left(s.buffs.missiles)},shieldHits:s.shieldHits,missileLevel:s.missileLevel,
+  bullets:s.bullets.map(e=>({...moving(e,e.vx,e.vy),kind:e.kind,level:e.level})),missiles:s.missiles.map(e=>moving(e,e.vx,e.vy)),
+  enemies:s.enemies.map(e=>({...moving(e,e.vx,e.vy),asset:e.asset,hp:e.hp,role:e.role,rogue:e.rogue})),
+  enemyBullets:s.enemyBullets.map(e=>moving(e,e.vx,e.vy)),shards:s.shards.map(e=>({...moving(e,e.vx,e.vy),value:e.value})),
+  boss:s.boss?{...rect(s.boss),kind:s.boss.kind,name:BOSSES[s.boss.kind].name,art:bossArt(s.boss),hp:s.boss.hp,maxHP:s.boss.maxHP,phase:bossPhase(s.boss)}:null,
+  powerups:s.powerups.map(u=>({...moving(u,0,u.vy),kind:u.kind})),beam:s.beam?{...s.beam}:null,
+  extract:s.extract===null?null:{progress:Math.min(1,(s.tick-s.extract)/EXTRACT_TICKS),seconds:Math.max(0,(EXTRACT_TICKS-(s.tick-s.extract))/S)},extractReady:s.tick>=EXTRACT_UNLOCK,
+  pickup:s.pickup?{...s.pickup}:null,clear:s.clear?{...s.clear}:null,novaSeq:s.novaSeq,shardSeq:s.shardSeq,upgraded:s.weapon.kind!=='blaster'};
 }

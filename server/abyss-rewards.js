@@ -1,11 +1,13 @@
 // The game writes a durable outbox in its own transaction. The Universe ledger
 // deduplicates the event even if the process dies after posting and before acknowledgment.
+import {rewardPoints,TERMINAL} from './abyss-simulation.js';
 export function rewardsEnabled(env,pool){
  return Boolean(pool)&&env.ABYSS_SP_EARNING==='1'&&['https://onda.sheethole.net','https://onda-staging.sheethole.net'].includes(env.ONDAPULSE_PUBLIC_ORIGIN);
 }
+// Score is always earned; shards count only when the pilot extracted, beat the final boss or rode out the clock.
 export async function queueReward(db,subject,run){
- const points=run.simulation.score;
- if(!['death','timeout','completed'].includes(run.simulation.status)||!Number.isSafeInteger(points)||points<0)throw Error('Invalid terminal reward');
+ const points=rewardPoints(run.simulation);
+ if(!TERMINAL.includes(run.simulation.status)||!Number.isSafeInteger(points)||points<0)throw Error('Invalid terminal reward');
  await db.query('INSERT INTO sheet_abyss_reward_outbox(run_id,subject,points) VALUES($1,$2,$3) ON CONFLICT(run_id) DO NOTHING',[run.runId,subject,points]);
 }
 function googleSubject(subject){if(typeof subject!=='string'||!subject.startsWith('google:')||subject.length<=7)throw Error('Invalid Google subject');return subject.slice(7);}
