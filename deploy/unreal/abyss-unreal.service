@@ -1,0 +1,27 @@
+[Unit]
+Description=SheeTy Abyss Unreal dedicated expedition
+After=network-online.target abyss-matchmaker.service
+Wants=network-online.target abyss-matchmaker.service
+
+[Service]
+User=abyss-unreal
+Group=abyss-unreal
+EnvironmentFile=/opt/sheety-universe/production/config/abyss-mm.env
+EnvironmentFile=/etc/abyss-unreal.env
+Environment=HOME=/var/lib/abyss-unreal
+StateDirectory=abyss-unreal
+WorkingDirectory=/opt/abyss-ascension/unreal/current
+ExecStart=/opt/abyss-ascension/unreal/current/SheeTyAbyssAscension/Binaries/Linux/SheeTyAbyssAscensionServer-Linux-Shipping /Game/Abyss/Maps/L_ARPG_Derelict?Coop=1 -port=7777 -unattended -nullrhi -nosound -UserDir=/var/lib/abyss-unreal -AbyssMM=http://127.0.0.1:8787 -AbyssPublicAddr=${ABYSS_PUBLIC_ADDR}
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=45
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryMax=1800M
+CPUQuota=100%
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

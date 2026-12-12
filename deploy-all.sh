@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 repo=$(cd "$(dirname "$0")" && pwd)
+# Unreal is independent of the four web products, including browser Abyss.
+for arg in "$@"; do
+  case "$arg" in
+    --unreal|--matchmaker)
+      exec python3 -I -B "$repo/deploy/unreal/release.py" "$@"
+      ;;
+  esac
+done
 install=false
 update=false
 skip=false
