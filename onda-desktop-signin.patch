@@ -1,0 +1,69 @@
+diff --git a/server/sheet-id.js b/server/sheet-id.js
+index 059f68f..fef030f 100644
+--- a/server/sheet-id.js
++++ b/server/sheet-id.js
+@@ -12,9 +12,16 @@ const validToken = value => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.t
+ const apps = new Set(['abyss','cheat']);
+ const colors = new Set(['red','green','blue','orange','purple']);
+ 
++// The Unreal desktop game receives its code on this computer (RFC 8252 loopback redirect, PKCE as for the web).
++const desktopPort = value => typeof value === 'string' && /^[1-9][0-9]{4}$/.test(value) && Number(value) >= 49152 && Number(value) <= 65535;
+ export function sheetFlow(params) {
+-  const app=params.get('app'), state=params.get('state'), challenge=params.get('challenge');
+-  return apps.has(app) && validToken(state) && validToken(challenge) ? {app,state,challenge} : null;
++  const app=params.get('app'), state=params.get('state'), challenge=params.get('challenge'), port=params.get('port');
++  if (!(apps.has(app) && validToken(state) && validToken(challenge))) return null;
++  if (port === null) return {app,state,challenge};
++  return app === 'abyss' && desktopPort(port) ? {app,state,challenge,port} : null;
++}
++export function sheetDesktopCallback(flow) {
++  return flow?.port && desktopPort(flow.port) ? 'http://127.0.0.1:'+flow.port+'/callback' : null;
+ }
+ export function sheetAuthorizePath(flow) {
+   return '/api/auth/sheet/authorize?' + new URLSearchParams(flow);
+@@ -134,7 +141,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
+       const code=token();
+       await pool.query('DELETE FROM sheet_login_codes WHERE expires_at<=now()');
+       await pool.query("INSERT INTO sheet_login_codes(code_hash,subject,app,challenge,expires_at) VALUES($1,$2,$3,$4,now()+interval '90 seconds')",[hash(code),session.subject,flow.app,flow.challenge]);
+-      const target=sheetApplicationOrigin(origin,flow.app)+(flow.app==='abyss'?'/api/sheet/callback':'/api/auth/sheet/callback');
++      const target=sheetDesktopCallback(flow)||sheetApplicationOrigin(origin,flow.app)+(flow.app==='abyss'?'/api/sheet/callback':'/api/auth/sheet/callback');
+       return redirect(res,target+'?'+new URLSearchParams({code,state:flow.state}));
+     }
+     if(path==='/api/auth/sheet/exchange'&&method==='POST'){
+diff --git a/test/sheet-id.test.js b/test/sheet-id.test.js
+index 462ac95..0a55b03 100644
+--- a/test/sheet-id.test.js
++++ b/test/sheet-id.test.js
+@@ -134,3 +134,32 @@ test('portal returns the real balance only for the authenticated account and tru
+  assert.deepEqual((await invoke(path,'GET',null,{origin:'https://www.sheethole.net'})).body,{signedIn:false});
+  assert.equal((await invoke(path,'GET',null,{origin:'https://evil.example',fixtureSubject:'google:one'})).status,403);
+ });
++
++test('Unreal desktop sign-in returns the code to a loopback port and exchanges it like the web',async()=>{
++ const {invoke}=fixture();
++ const start=async(params,subject='google:one')=>{
++  const state=random(),verifier=random(),challenge=hash(verifier);
++  const response=await invoke('/api/auth/sheet/authorize?'+new URLSearchParams({app:'abyss',state,challenge,...params}),'GET',null,subject?{fixtureSubject:subject}:{});
++  return {state,verifier,challenge,response};
++ };
++ const ok=await start({port:'51734'});
++ assert.equal(ok.response.status,303);
++ const back=new URL(ok.response.headers.Location);
++ assert.equal(back.origin,'http://127.0.0.1:51734');assert.equal(back.pathname,'/callback');
++ assert.equal(back.searchParams.get('state'),ok.state);
++ const auth=await invoke('/api/auth/sheet/exchange','POST',{app:'abyss',code:back.searchParams.get('code'),verifier:ok.verifier});
++ assert.equal(auth.status,200);
++ assert.equal((await invoke('/api/auth/sheet/abyss-profile','GET',null,{authorization:'Bearer '+auth.body.session})).body.displayName,'One');
++ // Ports outside the private range, malformed ports and other apps are refused before any code is issued.
++ for(const port of ['80','8080','49151','65536','051734','5173a','',' 51734','51734/evil'])assert.equal((await start({port})).response.status,400,port);
++ const state=random(),challenge=hash(random());
++ assert.equal((await invoke('/api/auth/sheet/authorize?'+new URLSearchParams({app:'cheat',state,challenge,port:'51734'}),'GET',null,{fixtureSubject:'google:one'})).status,400);
++ // Without a broker session the port survives the Google round trip, so the code still comes back to the game.
++ const fresh=await start({port:'51734'},null);
++ const google=new URL(fresh.response.headers.Location,'https://onda.sheethole.net');
++ assert.equal(google.pathname,'/api/auth/google');assert.equal(google.searchParams.get('port'),'51734');
++ const after=await invoke('/api/auth/sheet/authorize?'+google.searchParams,'GET',null,{fixtureSubject:'google:two'});
++ assert.equal(new URL(after.headers.Location).origin,'http://127.0.0.1:51734');
++ // The web flow is unchanged.
++ assert.equal(new URL((await start({})).response.headers.Location).origin,'https://abyss.sheethole.net');
++});
