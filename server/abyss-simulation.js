@@ -4,7 +4,7 @@ import {shipLoadout} from './abyss-loadout.js';
 // byte-identical in SheeT/src and Ondapulse-/server.
 // On the server the client must never receive RNG state or supply score, health,
 // collisions, loot or tick count; it only sends steering, fire and extract commands.
-export const RULES_VERSION='abyss-fixed-step-v9';
+export const RULES_VERSION='abyss-fixed-step-v10';
 export const TICK_HZ=60;
 export const WIDTH=720,HEIGHT=1280,FLOOR=28;
 export const MAX_TICKS=45*60*TICK_HZ;
@@ -142,8 +142,12 @@ export function createSimulation(seed,color='blue',stage=1,level=1,gear=0){
  return s;
 }
 function append(s,list,item){if(list.length<MAX_ENTITIES)list.push({...item,id:s.nextEntityId++});}
+export function meteorHP(stage,base){
+ // Large bodies gain armor faster than small rocks. Splinters stay easy to clear.
+ return base+Math.ceil((base>=4?3:2)*Math.log2(1+(stage-1)/4));
+}
 function enemy(s,asset,baseHp,role,x,y,size,vx,vy,extra={}){
- append(s,s.enemies,{asset,baseHp,hp:baseHp+Math.floor(2*Math.log2(1+(s.stage-1)/3)),role,x,y,width:size,height:size,vx,vy,rogue:false,phase:Math.floor(random(s)*628),lastShot:s.tick,born:s.tick,...extra});
+ append(s,s.enemies,{asset,baseHp,hp:role==='rock'?meteorHP(s.stage,baseHp):baseHp+Math.floor(2*Math.log2(1+(s.stage-1)/3)),role,x,y,width:size,height:size,vx,vy,rogue:false,phase:Math.floor(random(s)*628),lastShot:s.tick,born:s.tick,...extra});
 }
 function spawnEnemy(s){
  const stage=stageAt(s.stage),[asset,baseHp,role]=pick(s,stage.pool.map(e=>[e,e[3]??1]))[0];
@@ -203,8 +207,8 @@ function gravity(s){
  const p=s.player,stage=stageAt(s.stage),dx=WIDTH/2-(p.x+p.width/2),dy=HEIGHT/2-(p.y+p.height/2),dist=Math.hypot(dx,dy);
  let burning=false,rate=S;
  if(stage.hazard==='core'){
-  if(dist>0){const pull=Math.min(stage.pull*dist,.5);p.vx=clamp((p.vx+dx/dist*pull)*.9,-3,3);p.vy=clamp((p.vy+dy/dist*pull)*.9,-3,3);}
-  p.x+=p.vx;p.y+=p.vy;burning=dist<stage.radius;
+  if(dist>0){const pull=Math.min(stage.pull*(dist+Math.min(150,dist)) * 1.15,.5);p.vx=clamp((p.vx+dx/dist*pull)*.9,-3,3);p.vy=clamp((p.vy+dy/dist*pull)*.9,-3,3);}
+  p.x+=p.vx;p.y+=p.vy;burning=dist<stage.radius;rate=52;
  }else if(stage.hazard==='burn'){
   p.vx=Math.min((p.vx+Math.min(.035*Math.abs(WIDTH-(p.x+p.width/2)),1)*.012)*.96,1.2);
   p.x+=p.vx;if(p.x>WIDTH-p.width)p.vx=0;

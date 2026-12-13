@@ -10,6 +10,11 @@ export function hull(progress,ship){
 }
 export function launch(progress,ship,fresh=false){
  const h=hull(progress,ship);
+ if(fresh&&!h.disabled&&h.saved){
+  const record=progress.hulls[key(ship)];
+  record.stage=1;
+  record.saved=false;
+ }
  return h.disabled?{ship:{shipNum:1,color:'red'},loaner:true,stage:1,level:1,gear:0}
                   :{ship,loaner:false,gear:h.gear,stage:fresh?1:h.stage,level:h.level};
 }

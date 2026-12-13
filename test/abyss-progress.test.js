@@ -34,13 +34,20 @@ test('death keeps bank, free loaner funds exactly one repair, XP survives',()=>{
  assert.equal(Object.keys(p.hulls).length,1);
 });
 
-test('uncapped level, fresh game and manual extraction checkpoint survive timeout',()=>{
+test('new game erases only the selected checkpoint and timeout cannot restore it',()=>{
  const p={shards:0,hulls:{}};
  settle(p,{ship,simulation:{status:'extracted',stage:29,score:100000,loot:30}});
  assert.ok(hull(p,ship).level>20);
+ const other={...ship,shipNum:3};
+ settle(p,{ship:other,simulation:{status:'extracted',stage:6,score:100,loot:20}});
+ const before=hull(p,ship),bank=p.shards;
  assert.equal(launch(p,ship,true).stage,1);
+ assert.deepEqual(hull(p,ship),{...before,stage:1,saved:false});
+ assert.equal(launch(p,other).stage,6);
+ assert.equal(p.shards,bank);
  settle(p,{ship,simulation:{status:'timeout',stage:2,score:20,loot:0}});
- assert.equal(launch(p,ship).stage,29);
+ assert.equal(launch(p,ship).stage,1);
+ assert.equal(hull(p,ship).saved,false);
  settle(p,{ship,simulation:{status:'extracted',stage:1,score:10,loot:20}});
  assert.equal(hull(p,ship).saved,true);
  assert.equal(launch(p,ship).stage,1);

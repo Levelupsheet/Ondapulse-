@@ -27,7 +27,7 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
   if(!Number.isSafeInteger(now))throw Error('Server clock unavailable');
   if(action.action==='start'){
    await expireRuns(db,subject);
-   const ship=(await db.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
+   const ship=(await db.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0];
    if(!ship)return await finish(409,{error:'Confirm a ship first'});
    const duplicate=(await db.query("SELECT * FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND private_state->>'requestId'=$2 LIMIT 1",[subject,action.requestId])).rows[0];
    if(duplicate){
@@ -37,6 +37,7 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
    if(!await reserveStart(db,subject,'authority'))return await finish(429,{error:'Daily flight limit reached'});
    await abandonActive(db,subject);
    const flight=launch(ship.progression,{shipNum:ship.ship_number,color:ship.color},action.fresh);
+   if(action.fresh&&!flight.loaner&&ship.progression)await saveProgress(db,subject,ship.progression);
    const run=startAuthority(now,undefined,flight.ship.color,flight.stage,flight.level,flight.gear);
    run.ship=flight.ship;run.loaner=flight.loaner;run.requestId=action.requestId;
    await db.query("INSERT INTO sheet_abyss_authoritative_runs(id,subject,session_hash,rules_version,status,private_state) VALUES($1,$2,$3,$4,'active',$5::jsonb)",[run.runId,subject,sessionHash,RULES_VERSION,JSON.stringify(run)]);
