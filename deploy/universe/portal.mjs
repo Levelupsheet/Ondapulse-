@@ -26,6 +26,7 @@ const routes=new Map(Object.entries({
   '/rewards.js':['rewards.js','text/javascript'],
   '/gaming.html':['gaming.html','text/html; charset=utf-8'],
   '/dock-shuttle.png':['dock-shuttle.png','image/png'],
+  '/orbital-observatory.webp':['orbital-observatory.webp','image/webp'],
   '/station-flight.js':['station-flight.js','text/javascript'],
   '/galaxy-map.js':['galaxy-map.js','text/javascript'],
   '/three.module.min.js':['three.module.min.js','text/javascript'],
