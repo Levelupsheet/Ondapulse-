@@ -1,6 +1,7 @@
 import {sheetMarket} from './sheet-market.mjs';
 const market=sheetMarket();
 import http from 'node:http';
+import {createHash} from 'node:crypto';
 import {readFile,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
@@ -24,6 +25,7 @@ const routes=new Map(Object.entries({
   '/rewards':['rewards.html','text/html; charset=utf-8'],
   '/rewards.css':['rewards.css','text/css'],
   '/rewards.js':['rewards.js','text/javascript'],
+  '/quantum':['quantum-sheet.html','text/html; charset=utf-8'],
   '/gaming.html':['gaming.html','text/html; charset=utf-8'],
   '/dock-shuttle.png':['dock-shuttle.png','image/png'],
   '/orbital-observatory.webp':['orbital-observatory.webp','image/webp'],
@@ -40,6 +42,20 @@ if((await stat(new URL('universe-poster.jpg',root)).catch(()=>null))?.isFile())r
 if((await stat(new URL('horizon-poster.jpg',root)).catch(()=>null))?.isFile())routes.set('/horizon-poster.jpg',['horizon-poster.jpg','image/jpeg']);
 const cache=new Map();
 for(const [path,[file,type]] of routes)cache.set(path,{body:await readFile(new URL(file,root)),type});
+const portalPolicy="default-src 'none'; connect-src 'self' https://onda.sheethole.net https://onda-staging.sheethole.net; style-src 'self'; img-src 'self' https://abyss.sheethole.net https://abyss-staging.sheethole.net; script-src 'self'; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.tiktok.com; frame-ancestors 'none'; base-uri 'none'";
+const quantumHtml=cache.get('/quantum').body.toString('utf8');
+const cspHash=source=>"'sha256-"+createHash('sha256').update(source.replace(/\r\n?/g,'\n')).digest('base64')+"'";
+const quantumScripts=Array.from(quantumHtml.matchAll(/<script>([\s\S]*?)<\/script>/g),match=>cspHash(match[1]));
+const quantumStyles=Array.from(quantumHtml.matchAll(/<style>([\s\S]*?)<\/style>/g),match=>cspHash(match[1]));
+const quantumPolicy=[
+  "default-src 'none'",
+  'script-src '+quantumScripts.join(' '),
+  'style-src '+quantumStyles.join(' ')+" 'unsafe-hashes' "+cspHash('width:48%'),
+  "connect-src https://onda.sheethole.net wss://onda.sheethole.net",
+  "frame-ancestors 'none'",
+  "base-uri 'none'",
+  "form-action 'none'"
+].join('; ');
 const movies=new Map();
 for(const name of ['horizon.mp4','universe-background.mp4']){
   const file=new URL(name,root);
@@ -51,7 +67,7 @@ http.createServer(async(req,res)=>{
   const path=req.url.split('?')[0];
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
-  res.setHeader('Content-Security-Policy',"default-src 'none'; connect-src 'self' https://onda.sheethole.net https://onda-staging.sheethole.net; style-src 'self'; img-src 'self' https://abyss.sheethole.net https://abyss-staging.sheethole.net; script-src 'self'; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.tiktok.com; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy',path==='/quantum'?quantumPolicy:portalPolicy);
   if(path==='/api/sheet-market'){const data=await market();res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'public, max-age=60'});return res.end(req.method==='HEAD'?undefined:JSON.stringify(data));}
   if(movies.has(path)){
     const {file:movie,size:movieSize}=movies.get(path);
