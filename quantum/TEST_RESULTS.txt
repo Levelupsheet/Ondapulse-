@@ -32,3 +32,22 @@ link ok
 b''
 b''
 link ok
+All 15 model combinations, keyboard state, analog dead zone, touch release, pause, 30 Hz synthetic frame times and ghost replay setup passed.
+2 rooms / 8 authenticated test doubles / 4 AI. All humans finished three laps without state injection.
+[
+  [ 'pilot1', 0, 1, '71.91' ],
+  [ 'pilot2', 0, 2, '72.64' ],
+  [ 'pilot5', 0, 3, '72.72' ],
+  [ 'pilot0', 0, 4, '73.29' ],
+  [ 'pilot3', 0, 5, '73.32' ],
+  [ 'pilot4', 0, 6, '74.99' ],
+  [ 'pilot7', 1, 1, '91.55' ],
+  [ 'pilot6', 1, 2, '92.10' ]
+]
+{
+  wallSeconds: 95.58983969500001,
+  cpuMicroseconds: { user: 6715309, system: 1411729 },
+  peakSampledRssMiB: 79.6953125,
+  received: 12870,
+  bytes: 7610641
+}

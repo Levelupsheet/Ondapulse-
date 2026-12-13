@@ -57,3 +57,11 @@ smoke.cjs executes the bundled application using real Three.js geometry with a s
 ## Ascension handoff contract for future implementation
 
 Use an authenticated service-to-service race creation request with stable universe account ID, owned ship number/color, mode, track, idempotency key and allowlisted return destination ID. Resolve subject and inventory server-side. Return a short-lived single-use opaque code bound to the authenticated account and race, exchanged over TLS for a browser session. Never pass a Google cookie or account bearer token through a URL. On completion publish a signed versioned event containing race UUID, account ID, ship key, checked results, separate racing XP and reward receipt status. Deduplicate by race and account. Ascension retrieves the authoritative receipt, updates progression once, and resumes the saved location using its destination ID. No Unreal files were modified and these endpoints are not implemented.
+
+## Additional validation
+
+input-test.cjs exercises all 15 hull and livery combinations, keyboard events, gamepad dead zones and triggers, simultaneous virtual joystick, gas and boost, release, pause on focus loss, a one-lap Time Trial driven at synthetic 30 Hz, and ghost persistence and loading. These checks passed against the same HTML using mock peripherals and a renderer stub. They do not measure real frame time.
+
+Run node endurance.mjs separately for a live-clock loopback race test. It starts six synthetic WebSocket clients on Gateway and two on Neon with four AI opponents on the latter grid. Each synthetic driver steers from received snapshots. Only input messages are sent. Every nineteenth input is suppressed and remaining inputs are delayed 20–64 ms. There is no direct state injection, database or external service.
+
+All eight synthetic drivers completed all three laps and produced eight distinct settlement callbacks. The combined server and synthetic client process ran 95.59 seconds with 6.72 user and 1.41 system CPU seconds and 79.70 MiB peak sampled resident memory. Clients received 12,870 messages totaling 7,610,641 bytes of application payload. This measures two rooms on the isolated worker, excluding TLS, PostgreSQL, actual browsers and production load.
