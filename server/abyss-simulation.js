@@ -4,7 +4,7 @@ import {shipLoadout} from './abyss-loadout.js';
 // byte-identical in SheeT/src and Ondapulse-/server.
 // On the server the client must never receive RNG state or supply score, health,
 // collisions, loot or tick count; it only sends steering, fire and extract commands.
-export const RULES_VERSION='abyss-fixed-step-v10';
+export const RULES_VERSION='abyss-fixed-step-v11';
 export const TICK_HZ=60;
 export const WIDTH=720,HEIGHT=1280,FLOOR=28;
 export const MAX_TICKS=45*60*TICK_HZ;
@@ -323,13 +323,13 @@ function strike(s,e,b){
  damage(s,e,b.damage||1);s.hits++;
  return b.pierce>0?(b.pierce--,'pass'):'spent';
 }
-function enemyStep(s){
+function enemyStep(s,follow){
  for(let i=s.enemies.length-1;i>=0;i--){
   const e=s.enemies[i];
-  moveEnemy(s,e);
+  if(!follow)moveEnemy(s,e);
   if(e.x+e.width<-60||e.x>WIDTH+60||e.y+e.height<-120||e.y>HEIGHT){s.enemies.splice(i,1);continue;}
   if(intersects(s.player,e)){s.enemies.splice(i,1);hurt(s);if(s.status!=='active')return;continue;}
-  enemyFire(s,e);
+  if(!follow)enemyFire(s,e);
   for(let j=s.bullets.length-1;j>=0;j--){
    const b=s.bullets[j];
    if(!intersects(b,e))continue;
@@ -377,19 +377,20 @@ function missileStep(s){
   }
  }
 }
-function bossStep(s){
+function bossStep(s,follow){
  const kind=stageAt(s.stage).boss;
  if(!kind)return;
+ if(!s.boss&&follow)return;
  if(!s.boss){
   const spec=BOSSES[kind];
   const sector=Math.floor((s.stage-1)/SECTOR_SIZE);
-  const strength=spec.hp+Math.round(320*Math.log2(1+sector));
+  const strength=Math.round((spec.hp+320*Math.log2(1+sector))*(s.paired?1.45:1));
   s.boss={kind,x:WIDTH/2-spec.width/2,y:-spec.height,width:spec.width,height:spec.height,hp:strength,maxHP:strength,dx:spec.speed,lastShot:s.tick,lastVolley:s.tick,lastSpawn:s.tick,spin:0,entered:false};
  }
  const b=s.boss,spec=BOSSES[b.kind],phase=bossPhase(b);
  // Bosses glide in before they fight.
- if(!b.entered){b.y+=2.4;if(b.y>=spec.y){b.y=spec.y;b.entered=true;b.lastShot=b.lastVolley=b.lastSpawn=s.tick;}}
- else{
+ if(!follow&&!b.entered){b.y+=2.4;if(b.y>=spec.y){b.y=spec.y;b.entered=true;b.lastShot=b.lastVolley=b.lastSpawn=s.tick;}}
+ else if(!follow){
   b.dx=Math.sign(b.dx||1)*spec.speed*(1+(phase-1)*.3);b.x+=b.dx;
   if(b.kind==='warden')b.y=spec.y+Math.sin(s.tick*.03)*30;
   if(b.x<0||b.x+b.width>WIDTH){b.x=clamp(b.x,0,WIDTH-b.width);b.dx*=-1;}
@@ -499,7 +500,7 @@ function expire(s){
  if(!live(s,s.buffs.missiles))s.missileLevel=0;
  if(!live(s,s.buffs.shield))s.shieldHits=0;
 }
-export function stepSimulation(s,rawInput){
+export function stepSimulation(s,rawInput,follow=false){
  const input=parseInput(rawInput);if(!input)throw Error('Invalid input');
  if(s.version!==RULES_VERSION)throw Error('Rules version mismatch');
  if(s.status!=='active')return s;
@@ -520,19 +521,19 @@ export function stepSimulation(s,rawInput){
  expire(s);
  shoot(s,input);launchMissiles(s,input);
  for(let i=s.bullets.length-1;i>=0;i--){const b=s.bullets[i];b.x+=b.vx;b.y+=b.vy;if(b.y+b.height<0||b.x+b.width<0||b.x>WIDTH)s.bullets.splice(i,1);}
- if(s.tick>=s.nextSpawn){spawnEnemy(s);s.nextSpawn=s.tick+stageAt(s.stage).spawn;}
- enemyStep(s);if(s.status!=='active')return s;
+ if(!follow&&s.tick>=s.nextSpawn){spawnEnemy(s);s.nextSpawn=s.tick+stageAt(s.stage).spawn;}
+ enemyStep(s,follow);if(s.status!=='active')return s;
  laserStep(s);if(s.status!=='active')return s;
  missileStep(s);if(s.status!=='active')return s;
  const stage=stageAt(s.stage);
- if(!stage.boss&&s.score-s.stageStart>=stage.quota){
+ if(!s.paired&&!stage.boss&&s.score-s.stageStart>=stage.quota){
   s.clear={kind:'stage',name:stage.name,seq:++s.clearSeq};
   s.remaining=Math.min(999*S,s.remaining+15*S);advance(s);
  }
- bossStep(s);if(s.status!=='active')return s;
+ bossStep(s,follow);if(s.status!=='active')return s;
  gravity(s);if(s.status!=='active')return s;
  for(let i=s.enemyBullets.length-1;i>=0;i--){
-  const b=s.enemyBullets[i];b.x+=b.vx;b.y+=b.vy;
+  const b=s.enemyBullets[i];if(!follow){b.x+=b.vx;b.y+=b.vy;}
   if(intersects(p,b)){s.enemyBullets.splice(i,1);hurt(s);if(s.status!=='active')return s;}
   else if(b.x+b.width<0||b.x>WIDTH||b.y+b.height<0||b.y>HEIGHT)s.enemyBullets.splice(i,1);
  }
@@ -553,7 +554,7 @@ export function publicState(s){
  const moving=(e,vx=0,vy=0)=>({...rect(e),...(Number.isSafeInteger(e.id)?{id:e.id}:{}),vx,vy});
  const left=until=>until>s.tick?Math.ceil((until-s.tick)/S):0;
  const stage=stageAt(s.stage);
- return {power:s.stats.power,gear:s.gear,color:s.color,level:s.level,immune:s.immune,warp:s.warp,immuneSeconds:left(s.invincible),bonus:s.bonus,version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,hazard:stage.hazard||null,quota:stage.quota?{done:Math.min(stage.quota,s.score-s.stageStart),of:stage.quota}:null,
+ return {power:s.stats.power,gear:s.gear,color:s.color,level:s.level,immune:s.immune,warp:s.warp,immuneSeconds:left(s.invincible),bonus:s.bonus,version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,hazard:stage.hazard||null,quota:stage.quota?{done:Math.min(stage.quota,s.teamProgress??(s.score-s.stageStart)),of:stage.quota}:null,
   score:s.score,ammo:s.ammo,maxAmmo:s.maxAmmo,rarity:s.rarity,seconds:Math.ceil(s.remaining/S),status:s.status,
   loot:s.loot,lootLost:s.lootLost,kills:s.kills,shots:s.shots,hits:s.hits,bossesDown:s.bossesDown,
   player:{...rect(s.player),hp:s.player.hp,maxHP:s.player.maxHP,hurt:s.tick<s.player.hurtUntil},
@@ -566,4 +567,45 @@ export function publicState(s){
   powerups:s.powerups.map(u=>({...moving(u,0,u.vy),kind:u.kind})),beam:s.beam?{...s.beam}:null,
   extract:s.extract===null?null:{progress:Math.min(1,(s.tick-s.extract)/EXTRACT_TICKS),seconds:Math.max(0,(EXTRACT_TICKS-(s.tick-s.extract))/S)},extractReady:s.tick>=EXTRACT_UNLOCK&&s.loot>=SHARD_GATE,
   pickup:s.pickup?{...s.pickup}:null,clear:s.clear?{...s.clear}:null,novaSeq:s.novaSeq,shardSeq:s.shardSeq,upgraded:s.weapon.kind!=='blaster'};
+}
+
+// A wing has one world clock. Alternate the lead for aiming and collision priority.
+// Inventory, pickups, projectiles, damage and receipts belong to individual pilots.
+function copyWorld(from,to){
+ for(const key of ['enemies','enemyBullets','boss','nextSpawn','nextEntityId'])to[key]=from[key];
+}
+function creditWingBoss(winner,other){
+ if(other.status!=='active')return;
+ other.bossesDown++;
+ other.clear={...winner.clear,seq:++other.clearSeq};
+ const prize=other.clear.prize;
+ if(prize==='bonus')other.bonus+=75;else other[prize]++;
+ other.loot+=BOSSES[stageAt(other.stage).boss].bonus;
+ advance(other);
+}
+export function stepWing(a,b,first,second){
+ if(a.tick%2){[a,b]=[b,a];[first,second]=[second,first];}
+ const stage=a.stage,previous=a.teamProgress||0,total=a.score+b.score;
+ a.paired=b.paired=true;
+ stepSimulation(a,first);
+ copyWorld(a,b);
+ stepSimulation(b,second,true);
+ copyWorld(b,a);
+ let progress=previous+a.score+b.score-total;
+ if(a.stage!==stage||b.stage!==stage){
+  if(a.stage!==stage)creditWingBoss(a,b);else creditWingBoss(b,a);
+  progress=0;
+ }else if(!stageAt(stage).boss&&progress>=stageAt(stage).quota){
+  for(const s of [a,b])if(s.status==='active'){
+   s.clear={kind:'stage',name:stageAt(stage).name,seq:++s.clearSeq};
+   s.remaining=Math.min(999*S,s.remaining+15*S);advance(s);
+  }
+  progress=0;
+ }
+ a.teamProgress=b.teamProgress=progress;
+}
+export function continueAlone(s){
+ if(!s.paired)return;
+ s.stageStart=s.score-(s.teamProgress||0);
+ delete s.teamProgress;delete s.paired;
 }

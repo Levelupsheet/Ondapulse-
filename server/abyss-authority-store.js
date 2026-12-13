@@ -1,3 +1,4 @@
+import {matchOperation} from './abyss-match.js';
 import {launch,settle,saveProgress} from './abyss-progress.js';
 import {queueReward} from './abyss-rewards.js';
 import {reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
@@ -14,6 +15,7 @@ export function authorityEnabled(env){
  return env.ONDAPULSE_PUBLIC_ORIGIN==='https://onda-staging.sheethole.net'&&env.ABYSS_AUTHORITATIVE_STAGING==='1';
 }
 export async function authorityOperation(pool,subject,sessionHash,raw,earn=false){
+ if(earn&&['queue','leave','accept','ready','wing','watch'].includes(raw?.action))return matchOperation(pool,subject,sessionHash,raw);
  const action=parseAuthorityAction(raw);if(!action)return response(400,{error:'Invalid input'});
  const db=await pool.connect();
  try{
@@ -52,6 +54,7 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
   }
   if(row.rules_version!==RULES_VERSION)return await finish(409,{error:'Rules changed; start a new run'});
   const run=row.private_state;
+  if(run.partner)return await finish(409,{error:'Use wing input'});
   if(row.status==='abandoned'){run.simulation.status='abandoned';return await finish(200,inspectAuthority(run));}
   if(row.status!=='active')return await finish(200,inspectAuthority(run));
   if(action.sequence===run.sequence)return await finish(200,inspectAuthority(run));

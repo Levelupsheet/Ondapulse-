@@ -1,0 +1,151 @@
+import {randomUUID} from 'node:crypto';
+import {parseAuthorityAction} from './abyss-authority.js';
+import {RULES_VERSION,SHARD_GATE,EXTRACT_UNLOCK,TERMINAL} from './abyss-simulation.js';
+import {launch,saveProgress,settle} from './abyss-progress.js';
+import {reserveStart,trimHistory} from './abyss-lifecycle.js';
+import {queueReward} from './abyss-rewards.js';
+import {startWing,advanceWing,wingView} from './abyss-wing.js';
+
+const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
+const runs='sheet_abyss_authoritative_runs';
+const ok=data=>({status:200,data});
+const fail=status=>({status,data:{error:'Flight unavailable'}});
+const ended=()=>ok({phase:'closed'});
+export function matchRequest(raw){
+ if(!raw||!uuid(raw.runId))return null;
+ const n=Object.keys(raw).length;
+ if(raw.action==='wing')return parseAuthorityAction({...raw,action:'input'});
+ if(n===2&&['queue','leave','watch'].includes(raw.action))return raw;
+ if(n===3&&['accept','ready'].includes(raw.action)&&uuid(raw.ticket))return raw;
+ return null;
+}
+async function setMatch(db,row,m){
+ row.private_state.match=m;
+ await db.query("UPDATE sheet_abyss_authoritative_runs SET private_state=jsonb_set(private_state,'{match}',$2::jsonb) WHERE id=$1",[row.id,JSON.stringify(m)]);
+}
+function eligible(row){
+ const s=row.private_state.simulation;
+ return row.status==='active'&&s.status==='active'&&s.loot>=SHARD_GATE&&s.tick>=EXTRACT_UNLOCK&&s.extract===null;
+}
+async function enqueue(db,row,now){
+ const m=row.private_state.match;
+ const waiting={seen:now,since:m?.since||now,eligible:eligible(row)};
+ if(waiting.eligible){
+  const peer=(await db.query(`SELECT * FROM ${runs} WHERE status='active' AND subject<>$1 AND rules_version=$2
+   AND private_state->'match'->>'eligible'='true' AND (private_state->'match'->>'seen')::bigint>$3
+   AND updated_at>clock_timestamp()-interval '2 seconds'
+   ORDER BY (private_state->'match'->>'since')::bigint LIMIT 1 FOR UPDATE SKIP LOCKED`,[row.subject,RULES_VERSION,now-4500])).rows[0];
+  if(peer&&eligible(peer)&&!peer.private_state.partner){
+   const offer={ticket:randomUUID(),until:now+30000,seen:now};
+   await setMatch(db,peer,{...offer,other:row.id});
+   await setMatch(db,row,{...offer,other:peer.id});
+   return ok({phase:'offer',ticket:offer.ticket,stage:Math.min(row.private_state.simulation.stage,peer.private_state.simulation.stage)});
+  }
+ }
+ await setMatch(db,row,waiting);
+ return ok({phase:'search'});
+}
+async function saveWing(db,row){
+ if(row.status!=='active')return;
+ const run=row.private_state,s=run.simulation,terminal=TERMINAL.includes(s.status);
+ const status=s.status==='extracted'?'completed':s.status;
+ await db.query(`UPDATE ${runs} SET private_state=$2::jsonb,status=$3,updated_at=clock_timestamp(),
+   finished_at=CASE WHEN $3='active' THEN NULL ELSE clock_timestamp() END,server_score=$4,server_stage=$5 WHERE id=$1 AND status='active'`,
+   [row.id,JSON.stringify(run),status,terminal?s.score:null,terminal?Math.min(6,s.stage):null]);
+ if(terminal){
+  const p=(await db.query('SELECT progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[row.subject])).rows[0].progression??{shards:0,hulls:{}};
+  settle(p,run);await saveProgress(db,row.subject,p);await queueReward(db,row.subject,run);
+ }
+}
+async function formWing(db,rows,now){
+ const flights=[];
+ for(const r of rows){
+  const old=r.private_state;
+  const profile=(await db.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[r.subject])).rows[0];
+  if(!profile||!(await db.query('SELECT subject FROM sheet_abyss_sessions WHERE token_hash=$1 AND subject=$2 AND expires_at>now()',[r.session_hash,r.subject])).rows.length)return ended();
+  const f=launch(profile.progression,{shipNum:profile.ship_number,color:profile.color});
+  if(f.ship.shipNum!==old.ship.shipNum||f.ship.color!==old.ship.color||f.loaner!==old.loaner)return ended();
+  if((await db.query(`SELECT id FROM ${runs} WHERE subject=$1 ORDER BY started_at DESC LIMIT 1`,[r.subject])).rows[0]?.id!==r.id)return ended();
+  flights.push({...f,stage:old.simulation.stage});
+ }
+ await db.query('SAVEPOINT wing_limits');
+ for(const r of rows)if(!await reserveStart(db,r.subject,'authority')){
+  await db.query('ROLLBACK TO SAVEPOINT wing_limits');return ended();
+ }
+ const pair=startWing(now,flights);
+ for(const [i,r] of rows.entries()){
+  const run=pair[i];
+  await db.query(`INSERT INTO ${runs}(id,subject,session_hash,rules_version,status,private_state) VALUES($1,$2,$3,$4,'active',$5::jsonb)`,
+    [run.runId,r.subject,r.session_hash,RULES_VERSION,JSON.stringify(run)]);
+  await setMatch(db,r,{ticket:r.private_state.match.ticket,next:run.runId});
+  await trimHistory(db,r.subject);
+ }
+ return ok({phase:'joined',state:wingView(pair[0],pair[1])});
+}
+async function operate(db,subject,hash,raw,action){
+ // Resolve the partner only from a session-bound server record. Acquire both profile
+ // locks in canonical order before locking either run, including simultaneous accepts.
+ const hint=(await db.query(`SELECT private_state->>'partner' AS partner,private_state->'match'->>'other' AS other FROM ${runs}
+  WHERE id=$1 AND subject=$2 AND session_hash=$3 AND rules_version=$4`,[action.runId,subject,hash,RULES_VERSION])).rows[0];
+ if(!hint)return fail(404);
+ const ids=[action.runId,hint.partner||hint.other].filter(Boolean);
+ await db.query(`SELECT subject FROM sheet_identity_profiles WHERE subject IN (SELECT subject FROM ${runs} WHERE id=ANY($1::uuid[])) ORDER BY subject FOR UPDATE`,[ids]);
+ if(!(await db.query('SELECT subject FROM sheet_abyss_sessions WHERE token_hash=$1 AND subject=$2 AND expires_at>now()',[hash,subject])).rows.length)return fail(401);
+ const rows=(await db.query(`SELECT * FROM ${runs} WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE`,[ids])).rows;
+ const row=rows.find(r=>r.id===action.runId&&r.subject===subject&&r.session_hash===hash);
+ if(!row)return fail(404);
+ const peer=rows.find(r=>r.subject!==subject);
+ const now=Number((await db.query('SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS ms')).rows[0].ms);
+ const run=row.private_state,m=run.match;
+ if(run.partner){
+  const partner=peer?.id===run.partner&&peer.private_state.partner===row.id&&peer.status==='active'?peer.private_state:null;
+  if(raw.action==='watch'){
+   if(row.status!=='death'||!partner)return ended();
+   const state=wingView(partner,null);
+   delete state.runId;delete state.sequence;
+   return ok({phase:'watch',state});
+  }
+  if(raw.action!=='wing')return fail(409);
+  if(row.status==='abandoned')return fail(409);
+  if(row.status==='active'&&action.sequence!==run.sequence){
+   const code=advanceWing(run,partner,action,now);
+   if(code!==200)return fail(code);
+   await saveWing(db,row);if(partner)await saveWing(db,peer);
+  }
+  return ok(wingView(run,partner));
+ }
+ if(raw.action==='watch'||raw.action==='wing')return fail(409);
+ if(m?.next){
+  if(action.action!=='ready'||m.ticket!==action.ticket)return ended();
+  const next=(await db.query(`SELECT private_state FROM ${runs} WHERE id=$1 AND subject=$2 AND session_hash=$3 AND status='active'`,[m.next,subject,hash])).rows[0];
+  return next?ok({phase:'joined',state:wingView(next.private_state,null)}):ended();
+ }
+ if(action.action==='leave'){await setMatch(db,row,null);return ended();}
+ if(!m?.other)return action.action==='queue'&&row.status==='active'?enqueue(db,row,now):ended();
+ if(hint.other!==m.other)return ok({phase:'search'});
+ const other=peer?.private_state.match;
+ if(!peer||peer.id!==m.other||other?.ticket!==m.ticket||other.other!==row.id||now>m.until||now-other.seen>9000||
+  ![row,peer].every(r=>r.status==='active'||r.private_state.simulation.status==='extracted')){
+  await setMatch(db,row,null);return ended();
+ }
+ if(action.ticket&&action.ticket!==m.ticket)return ended();
+ if(action.action==='accept'&&eligible(row))m.accepted=true;
+ if(action.action==='ready'){
+  if(!m.accepted||run.simulation.status!=='extracted'||row.status!=='completed')return ended();
+  m.ready=true;
+  if(other.ready&&now-other.seen<1800&&peer.status==='completed'&&peer.private_state.simulation.status==='extracted')return formWing(db,[row,peer],now);
+ }
+ m.seen=now;
+ await setMatch(db,row,m);
+ return ok({phase:m.ready?'waiting':m.accepted?(other.accepted?'extract':'accepted'):'offer',ticket:m.ticket,
+  stage:Math.min(run.simulation.stage,peer.private_state.simulation.stage)});
+}
+export async function matchOperation(pool,subject,hash,raw){
+ const action=matchRequest(raw);if(!action)return fail(400);
+ const db=await pool.connect();
+ try{
+  await db.query('BEGIN');
+  const result=await operate(db,subject,hash,raw,action);
+  await db.query('COMMIT');return result;
+ }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
+}
