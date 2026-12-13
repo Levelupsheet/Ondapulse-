@@ -233,11 +233,11 @@ def check_public(app,conf):
 def check_flight_pair(onda,abyss):
     with urllib.request.urlopen(urljoin(onda,'/api/health'),timeout=5) as r:
         state=json.load(r)
-    if state.get('abyssRules')!='abyss-fixed-step-v10' or state.get('abyssLive') is not True:
-        raise ValueError('Abyss v10 requires the live Onda flight service and rewards ledger')
+    if state.get('abyssRules')!='abyss-fixed-step-v11' or state.get('abyssLive') is not True:
+        raise ValueError('Abyss v11 requires the live Onda flight service and rewards ledger')
     with urllib.request.urlopen(urljoin(abyss,'/'),timeout=5) as r:
-        if r.headers.get('X-Abyss-Live')!='1' or b'LIVE \xc2\xb7 V10' not in r.read(131072):
-            raise ValueError('Abyss v10 hangar or ABYSS_SP_EARNING unavailable')
+        if r.headers.get('X-Abyss-Live')!='1' or b'LIVE \xc2\xb7 V11' not in r.read(131072):
+            raise ValueError('Abyss v11 hangar or ABYSS_SP_EARNING unavailable')
 
 def activate(env, root, target, selected, conf):
     current=root/'current'
