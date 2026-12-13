@@ -122,7 +122,7 @@ test('server render IDs and velocity are stable across snapshots and do not expo
 test('a pilot can request stage one but cannot set a stage, charge or score',()=>{
  const start={action:'start',requestId:'00000000-0000-4000-8000-000000000011'};
  assert.equal(parseAuthorityAction({...start,fresh:true}).fresh,true);
- for(const extra of [{stage:300},{fresh:true,stage:4},{immune:3},{bonus:500},{fresh:'true'}]){
+ for(const extra of [{gear:4},{power:99},{level:20},{stage:300},{fresh:true,stage:4},{immune:3},{bonus:500},{fresh:'true'}]){
   assert.equal(parseAuthorityAction({...start,...extra}),null);
  }
 });

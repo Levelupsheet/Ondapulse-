@@ -1,17 +1,17 @@
-import {rewardPoints} from './abyss-simulation.js';
+import {rewardPoints,MODULES} from './abyss-simulation.js';
 
 const key=ship=>ship.shipNum+'-'+ship.color;
 const price=25;
 export function hull(progress,ship){
  progress??={hulls:{}};
- const {xp=0,stage=1,disabled=false}=progress.hulls[key(ship)]||{};
+ const {xp=0,stage=1,disabled=false,gear=0}=progress.hulls[key(ship)]||{};
  const level=1+Math.floor((Math.sqrt(1+8*xp/250)-1)/2);
- return {xp,stage,disabled,level,saved:progress.hulls[key(ship)]?.saved??(stage>1),next:125*level*(level+1),cost:price};
+ return {xp,stage,disabled,gear,level,saved:progress.hulls[key(ship)]?.saved??(stage>1),next:125*level*(level+1),cost:price};
 }
 export function launch(progress,ship,fresh=false){
  const h=hull(progress,ship);
- return h.disabled?{ship:{shipNum:1,color:'red'},loaner:true,stage:1,level:1}
-                  :{ship,loaner:false,stage:fresh?1:h.stage,level:h.level};
+ return h.disabled?{ship:{shipNum:1,color:'red'},loaner:true,stage:1,level:1,gear:0}
+                  :{ship,loaner:false,gear:h.gear,stage:fresh?1:h.stage,level:h.level};
 }
 export function settle(progress,{ship,loaner,simulation:s}){
  if(s.status!=='death')progress.shards+=s.loot;
@@ -19,6 +19,7 @@ export function settle(progress,{ship,loaner,simulation:s}){
  const h=hull(progress,ship);
  progress.hulls[key(ship)]={
   xp:h.xp+rewardPoints(s),
+  gear:s.status==='extracted'?Math.min(MODULES.length,h.gear+(s.bossesDown||0)):h.gear,
   disabled:s.status==='death',
   saved:s.status==='extracted'||h.saved,
   stage:s.status==='extracted'?s.stage:h.stage

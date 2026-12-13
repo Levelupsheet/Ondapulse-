@@ -37,7 +37,7 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
    if(!await reserveStart(db,subject,'authority'))return await finish(429,{error:'Daily flight limit reached'});
    await abandonActive(db,subject);
    const flight=launch(ship.progression,{shipNum:ship.ship_number,color:ship.color},action.fresh);
-   const run=startAuthority(now,undefined,flight.ship.color,flight.stage,flight.level);
+   const run=startAuthority(now,undefined,flight.ship.color,flight.stage,flight.level,flight.gear);
    run.ship=flight.ship;run.loaner=flight.loaner;run.requestId=action.requestId;
    await db.query("INSERT INTO sheet_abyss_authoritative_runs(id,subject,session_hash,rules_version,status,private_state) VALUES($1,$2,$3,$4,'active',$5::jsonb)",[run.runId,subject,sessionHash,RULES_VERSION,JSON.stringify(run)]);
    await trimHistory(db,subject);

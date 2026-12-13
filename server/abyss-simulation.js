@@ -4,7 +4,7 @@ import {shipLoadout} from './abyss-loadout.js';
 // byte-identical in SheeT/src and Ondapulse-/server.
 // On the server the client must never receive RNG state or supply score, health,
 // collisions, loot or tick count; it only sends steering, fire and extract commands.
-export const RULES_VERSION='abyss-fixed-step-v8';
+export const RULES_VERSION='abyss-fixed-step-v9';
 export const TICK_HZ=60;
 export const WIDTH=720,HEIGHT=1280,FLOOR=28;
 export const MAX_TICKS=45*60*TICK_HZ;
@@ -36,6 +36,29 @@ const templates=[null,
  {name:'Eclipse Engine',boss:'eclipse',spawn:94,rogue:.06,hazard:'core',pull:.00032,radius:145,pool:[['meteorGrey_med2.png',3,'rock']]}
 ];
 export const SHARD_GATE=20;
+export const MODULES=Object.freeze(['Pulse amplifier','Reactive plating','Flux injector','Core breaker']);
+const rarityPower={red:0,green:1,blue:2,orange:3,purple:4};
+export function recommendedPower(stage){
+ // Smooth out the transition from Eclipse back to the first waves of a deeper sector.
+ if(stage<=14)return [0,1,1,2,3,4,5,7,8,9,11,12,14,15,17][stage];
+ return 17+Math.floor(7*Math.log2(stage/14));
+}
+export function buildStats(color,level,gear){
+ const power=level+rarityPower[color]+gear;
+ return {power,armorBonus:gear>=2?5:0,
+  attack:100+Math.round(4*(level-1)**.85)+rarityPower[color]*3+(gear>=1?15:0)};
+}
+// Keep fractional damage on each target. Score and reward ledger stay integer-only.
+function damage(s,target,base,boss=false){
+ const deficit=Math.max(0,recommendedPower(s.stage)-s.stats.power);
+ const penetration=boss?Math.max(.04,1/(1+.075*deficit**2)):Math.max(.55,1-.05*deficit);
+ const power=s.stats.attack+(boss&&s.gear>=4?25:0);
+ const total=(target.remainder||0)+Math.round(base*power*penetration);
+ const points=Math.min(target.hp,Math.floor(total/100));
+ target.remainder=total%100;
+ target.hp-=points;
+ return points;
+}
 export const PERKS={
  blue:'Tractor · extended shard range',
  orange:'Tractor + 3 ammo per second',
@@ -59,10 +82,10 @@ export function stageAt(n){
  return recent.data;
 }
 export const BOSSES=Object.freeze({
- prism:{name:'The Prism',hp:430,width:205,height:205,y:95,speed:2.6,bonus:65,art:['enemyBlue4.png','enemyGreen4.png','enemyRed4.png']},
- eclipse:{name:'Eclipse Engine',hp:510,width:238,height:238,y:60,speed:1.8,bonus:BOSS_BONUS,art:['ufoGreen.png','ufoYellow.png','ufoRed.png']},
- warden:{name:'The Warden',hp:240,width:190,height:190,y:110,speed:2.2,bonus:40,art:['ufoGreen.png','ufoYellow.png','ufoRed.png']},
- carrier:{name:'Hive Carrier',hp:320,width:220,height:292,y:50,speed:1.4,bonus:50,art:['enemyBlack4.png','enemyBlack4.png','enemyBlack4.png']},
+ prism:{name:'The Prism',hp:480,width:205,height:205,y:95,speed:2.6,bonus:65,art:['enemyBlue4.png','enemyGreen4.png','enemyRed4.png']},
+ eclipse:{name:'Eclipse Engine',hp:790,width:238,height:238,y:60,speed:1.8,bonus:BOSS_BONUS,art:['ufoGreen.png','ufoYellow.png','ufoRed.png']},
+ warden:{name:'The Warden',hp:195,width:190,height:190,y:110,speed:2.2,bonus:40,art:['ufoGreen.png','ufoYellow.png','ufoRed.png']},
+ carrier:{name:'Hive Carrier',hp:275,width:220,height:292,y:50,speed:1.4,bonus:50,art:['enemyBlack4.png','enemyBlack4.png','enemyBlack4.png']},
  dreadnought:{name:'The Dreadnought',hp:400,width:230,height:140,y:90,speed:2,bonus:BOSS_BONUS,art:['enemyGreen5.png','enemyBlue5.png','enemyRed5.png','enemyBlack5.png']}
 });
 const KILL_SCORE={scout:6,shooter:10,diver:8,interceptor:12,gunship:25,drone:3};
@@ -103,12 +126,13 @@ function pick(s,table){
  for(const e of table){roll-=e[1];if(roll<0)return e;}
  return table[table.length-1];
 }
-export function createSimulation(seed,color='blue',stage=1,level=1){
+export function createSimulation(seed,color='blue',stage=1,level=1,gear=0){
  if(!Number.isInteger(seed)||seed<1||seed>0xffffffff)throw Error('Invalid server seed');
  if(!Number.isSafeInteger(stage)||stage<1||!Number.isSafeInteger(level)||level<1)throw Error('Invalid progression');
- const base=shipLoadout(color);
- const loadout={...base,armor:base.armor+level-1,ammo:base.ammo+25*(level-1)};
- const s={version:RULES_VERSION,rng:seed>>>0,tick:0,color,level,immune:0,warp:0,invincible:0,bonus:0,nextEntityId:1,stage,nextSupply:0,stageStart:0,score:0,ammo:loadout.ammo,maxAmmo:loadout.ammo,rarity:loadout.rarity,remaining:150*S,status:'active',
+ if(!Number.isInteger(gear)||gear<0||gear>MODULES.length)throw Error('Invalid equipment');
+ const base=shipLoadout(color),stats=buildStats(color,level,gear);
+ const loadout={...base,armor:base.armor+level-1+stats.armorBonus,ammo:base.ammo+25*(level-1)};
+ const s={version:RULES_VERSION,rng:seed>>>0,tick:0,color,level,gear,stats,immune:0,warp:0,invincible:0,bonus:0,nextEntityId:1,stage,nextSupply:0,stageStart:0,score:0,ammo:loadout.ammo,maxAmmo:loadout.ammo,rarity:loadout.rarity,remaining:150*S,status:'active',
   player:{x:(WIDTH-PLAYER_SIZE)/2,y:HEIGHT-PLAYER_SIZE-120,width:PLAYER_SIZE,height:PLAYER_SIZE,hp:loadout.armor,maxHP:loadout.armor,vx:0,vy:0,burnSince:null,hurtUntil:0},
   weapon:{kind:'blaster',level:1,until:0},buffs:{shield:0,magnet:0,overdrive:0,missiles:0},missileLevel:0,shieldHits:0,
   bullets:[],missiles:[],enemies:[],enemyBullets:[],shards:[],powerups:[],boss:null,beam:null,
@@ -169,7 +193,9 @@ function hurt(s){
  const p=s.player;
  if(s.tick<s.invincible||s.tick<p.hurtUntil)return false;
  if(live(s,s.buffs.shield)&&s.shieldHits>0){s.shieldHits--;if(!s.shieldHits)s.buffs.shield=0;p.hurtUntil=s.tick+12;return false;}
- p.hp=Math.max(0,p.hp-1);p.hurtUntil=s.tick+45;
+ const deficit=recommendedPower(s.stage)-s.stats.power;
+ const incoming=deficit>=10?3:deficit>=5?2:1;
+ p.hp=Math.max(0,p.hp-incoming);p.hurtUntil=s.tick+45;
  if(p.hp===0){s.status='death';s.lootLost=s.loot;}
  return true;
 }
@@ -190,6 +216,7 @@ function gravity(s){
 function fireDelay(s){
  const w=s.weapon;
  let delay=w.kind==='plasma'?[0,14,12,10][w.level]:w.kind==='spread'&&w.level===3?5:6;
+ if(s.gear>=3)delay--;
  if(live(s,s.buffs.overdrive))delay=Math.ceil(delay/2);
  return delay;
 }
@@ -228,7 +255,7 @@ function bossPhase(b){const k=b.hp/b.maxHP;return k>2/3?1:k>1/3?2:3;}
 function bossArt(b){const art=BOSSES[b.kind].art,k=b.hp/b.maxHP;return art[Math.min(art.length-1,Math.floor((1-k)*art.length))];}
 function bossHit(s,amount){
  const b=s.boss;if(!b||s.status!=='active')return;
- const dealt=Math.min(amount,b.hp);b.hp-=dealt;s.score+=dealt;s.hits++;
+ const dealt=damage(s,b,amount,true);s.score+=dealt;s.hits++;
  if(b.hp>0)return;
  const spec=BOSSES[b.kind],cx=b.x+b.width/2,cy=b.y+b.height/2;
  s.bossesDown++;s.clear={kind:'boss',name:spec.name,seq:++s.clearSeq};
@@ -244,7 +271,7 @@ function bossHit(s,amount){
  advance(s);
 }
 function advance(s){
- s.stage++;s.remaining=Math.max(s.remaining,150*S);s.stageStart=s.score;s.timeSpawns=0;s.nextTime=Math.min(s.nextTime,time(s,8,14));
+ s.stage++;s.player.hp=Math.min(s.player.maxHP,s.player.hp+Math.ceil(s.player.maxHP*.18));s.remaining=Math.max(s.remaining,150*S);s.stageStart=s.score;s.timeSpawns=0;s.nextTime=Math.min(s.nextTime,time(s,8,14));
  s.nextSpawn=s.tick+(stageAt(s.stage).boss?2*S:S);
 }
 function enemyShot(s,from,vx,vy,size=10){
@@ -289,7 +316,7 @@ function enemyFire(s,e){
 }
 function strike(s,e,b){
  if(b.struck){if(b.struck.includes(e.id))return 'skip';b.struck.push(e.id);}
- e.hp-=b.damage||1;s.hits++;
+ damage(s,e,b.damage||1);s.hits++;
  return b.pierce>0?(b.pierce--,'pass'):'spent';
 }
 function enemyStep(s){
@@ -316,7 +343,7 @@ function laserStep(s){
  for(let i=s.enemies.length-1;i>=0;i--){
   const e=s.enemies[i];
   if(e.x>x1||e.x+e.width<x0||e.y>p.y||e.y+e.height<0)continue;
-  e.hp--;s.hits++;
+  damage(s,e,1);s.hits++;
   if(e.hp<=0){s.enemies.splice(i,1);kill(s,e);}
  }
  const b=s.boss;if(b&&b.x<=x1&&b.x+b.width>=x0&&b.y<p.y)bossHit(s,1);
@@ -340,7 +367,7 @@ function missileStep(s){
   if(s.boss&&intersects(m,s.boss)){s.missiles.splice(i,1);bossHit(s,3);if(s.status!=='active')return;continue;}
   for(let j=s.enemies.length-1;j>=0;j--){
    const e=s.enemies[j];if(!intersects(m,e))continue;
-   s.missiles.splice(i,1);e.hp-=3;s.hits++;
+   s.missiles.splice(i,1);damage(s,e,3);s.hits++;
    if(e.hp<=0){s.enemies.splice(j,1);kill(s,e);}
    break;
   }
@@ -351,7 +378,8 @@ function bossStep(s){
  if(!kind)return;
  if(!s.boss){
   const spec=BOSSES[kind];
-  const strength=spec.hp+300*Math.floor((s.stage-1)/SECTOR_SIZE);
+  const sector=Math.floor((s.stage-1)/SECTOR_SIZE);
+  const strength=spec.hp+Math.round(320*Math.log2(1+sector));
   s.boss={kind,x:WIDTH/2-spec.width/2,y:-spec.height,width:spec.width,height:spec.height,hp:strength,maxHP:strength,dx:spec.speed,lastShot:s.tick,lastVolley:s.tick,lastSpawn:s.tick,spin:0,entered:false};
  }
  const b=s.boss,spec=BOSSES[b.kind],phase=bossPhase(b);
@@ -363,12 +391,12 @@ function bossStep(s){
   if(b.x<0||b.x+b.width>WIDTH){b.x=clamp(b.x,0,WIDTH-b.width);b.dx*=-1;}
   if(b.kind==='prism'){
    b.y=spec.y+45*Math.sin(s.tick*.035);
-   if(s.tick-b.lastShot>=78-phase*9){
+   if(s.tick-b.lastShot>=92-phase*9){
     for(let i=-phase;i<=phase;i++)aimAt(s,b,4.4,i*.22);
     b.lastShot=s.tick;
    }
   }else if(b.kind==='eclipse'){
-   if(s.tick-b.lastVolley>=56-phase*6){
+   if(s.tick-b.lastVolley>=56-phase*7){
     b.spin+=.25;
     for(let i=0;i<8;i++){
      const a=b.spin+i*Math.PI/4;
@@ -376,7 +404,7 @@ function bossStep(s){
     }
     b.lastVolley=s.tick;
    }
-   if(phase>1&&s.tick-b.lastShot>=70){aimAt(s,b,5);b.lastShot=s.tick;}
+   if(phase>1&&s.tick-b.lastShot>=75){aimAt(s,b,5);if(phase===3)aimAt(s,b,4.5,b.dx>0?.18:-.18);b.lastShot=s.tick;}
   }else if(b.kind==='warden'){
    if(s.tick-b.lastShot>=[0,70,60,50][phase]){aimAt(s,b,5);if(phase>=2)aimAt(s,b,5,.12);b.lastShot=s.tick;}
    if(s.tick-b.lastVolley>=[0,110,85,70][phase]){
@@ -387,13 +415,13 @@ function bossStep(s){
   }else if(b.kind==='carrier'){
    if(s.tick-b.lastShot>=75){aimAt(s,b,4.6);b.lastShot=s.tick;}
    if(s.tick-b.lastSpawn>=[0,100,85,75][phase]){
-    const count=[0,2,3,3][phase];
+    const count=[0,2,2,3][phase];
     for(let k=0;k<count;k++)enemy(s,'enemyBlack1.png',2,'drone',b.x+b.width*(k+1)/(count+1)-21,b.y+b.height*.7,42,(k-(count-1)/2)*1.6,1.4);
     b.lastSpawn=s.tick;
    }
    if(phase===3&&s.tick-b.lastVolley>=80){for(const a of [-.5,-.25,0,.25,.5])aimAt(s,b,4.2,a);b.lastVolley=s.tick;}
   }else{
-   if(s.tick-b.lastShot>=[0,60,55,45][phase]){aimAt(s,b,4.6);b.lastShot=s.tick;}
+   if(s.tick-b.lastShot>=[0,70,60,52][phase]){aimAt(s,b,4.6);b.lastShot=s.tick;}
    if(phase>=2&&s.tick-b.lastVolley>=(phase===2?90:70)){
     for(const a of phase===2?[-.28,0,.28]:[-.5,-.25,0,.25,.5])aimAt(s,b,4.2,a);
     b.lastVolley=s.tick;
@@ -413,7 +441,7 @@ function nova(s){
  s.novaSeq++;s.enemyBullets.length=0;
  for(let i=s.enemies.length-1;i>=0;i--){
   const e=s.enemies[i];if(e.y+e.height<0)continue;
-  e.hp-=6;if(e.hp<=0){s.enemies.splice(i,1);kill(s,e);}
+  damage(s,e,6);if(e.hp<=0){s.enemies.splice(i,1);kill(s,e);}
  }
  if(s.boss)bossHit(s,25);
 }
@@ -521,7 +549,7 @@ export function publicState(s){
  const moving=(e,vx=0,vy=0)=>({...rect(e),...(Number.isSafeInteger(e.id)?{id:e.id}:{}),vx,vy});
  const left=until=>until>s.tick?Math.ceil((until-s.tick)/S):0;
  const stage=stageAt(s.stage);
- return {color:s.color,level:s.level,immune:s.immune,warp:s.warp,immuneSeconds:left(s.invincible),bonus:s.bonus,version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,hazard:stage.hazard||null,quota:stage.quota?{done:Math.min(stage.quota,s.score-s.stageStart),of:stage.quota}:null,
+ return {power:s.stats.power,gear:s.gear,color:s.color,level:s.level,immune:s.immune,warp:s.warp,immuneSeconds:left(s.invincible),bonus:s.bonus,version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,hazard:stage.hazard||null,quota:stage.quota?{done:Math.min(stage.quota,s.score-s.stageStart),of:stage.quota}:null,
   score:s.score,ammo:s.ammo,maxAmmo:s.maxAmmo,rarity:s.rarity,seconds:Math.ceil(s.remaining/S),status:s.status,
   loot:s.loot,lootLost:s.lootLost,kills:s.kills,shots:s.shots,hits:s.hits,bossesDown:s.bossesDown,
   player:{...rect(s.player),hp:s.player.hp,maxHP:s.player.maxHP,hurt:s.tick<s.player.hurtUntil},

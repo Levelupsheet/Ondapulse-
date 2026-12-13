@@ -45,3 +45,19 @@ test('uncapped level, fresh game and manual extraction checkpoint survive timeou
  assert.equal(hull(p,ship).saved,true);
  assert.equal(launch(p,ship).stage,1);
 });
+test('only extracted boss kills install permanent gear on the active owned hull',()=>{
+ const p={shards:25,hulls:{}};
+ const run=(status,bossesDown,loaner=false)=>settle(p,{ship,loaner,simulation:{status,stage:8,bossesDown,loot:20,score:0}});
+ run('timeout',2);run('extracted',1,true);
+ assert.equal(launch(p,ship).gear,0);
+ run('extracted',2);
+ run('death',1);
+ assert.equal(launch(p,ship).gear,0);
+ assert.ok(repair(p,ship));
+ const f=launch(p,ship,true);
+ assert.equal(f.gear,2);
+ assert.equal(startAuthority(1,1,ship.color,1,f.level,f.gear).simulation.player.maxHP,25+f.level-1);
+ run('extracted',3);
+ assert.equal(launch(p,ship).gear,4);
+ assert.equal(launch(p,{...ship,shipNum:3}).gear,0);
+});
