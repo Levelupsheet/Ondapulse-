@@ -230,6 +230,15 @@ def check_public(app,conf):
     path={'portal':'/','onda':'/api/health','cheat':'/','abyss':'/healthz'}[app]
     check(app,{'health':{app:origin+path}})
 
+def check_flight_pair(onda,abyss):
+    with urllib.request.urlopen(urljoin(onda,'/api/health'),timeout=5) as r:
+        state=json.load(r)
+    if state.get('abyssRules')!='abyss-fixed-step-v8' or state.get('abyssLive') is not True:
+        raise ValueError('Abyss v8 requires the live Onda flight service and rewards ledger')
+    with urllib.request.urlopen(urljoin(abyss,'/'),timeout=5) as r:
+        if r.headers.get('X-Abyss-Live')!='1' or b'LIVE \xc2\xb7 V8' not in r.read(131072):
+            raise ValueError('Abyss v8 hangar or ABYSS_SP_EARNING unavailable')
+
 def activate(env, root, target, selected, conf):
     current=root/'current'
     old=current.resolve() if current.is_symlink() else None
@@ -249,6 +258,11 @@ def activate(env, root, target, selected, conf):
         for app in selected: wait_healthy(app)
         if conf.get('public_routing_verified'):
             for app in selected: check_public(app,conf)
+        if conf.get('verify_flight_pair'):
+            check_flight_pair(conf['health']['onda'],conf['health']['abyss'])
+            if conf.get('public_routing_verified'):
+                sites=conf['portal_build']
+                check_flight_pair(sites['ONDA_LAUNCH_ORIGIN'],sites['ABYSS_LAUNCH_ORIGIN'])
     except BaseException:
         if old: link(current,old)
         else: current.unlink()
@@ -510,7 +524,7 @@ def main():
                         cache.mkdir(exist_ok=True)
                         run('setfacl','-m','u:'+account+':rwx',str(cache))
             try:
-                activate(env,root,release,apps,conf)
+                activate(env,root,release,apps,{**conf,'verify_flight_pair':args.abyss_live and args.production})
             except Exception:
                 record('activation-failed',generation=release.name)
                 raise
