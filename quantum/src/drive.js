@@ -1,0 +1,107 @@
+let cameraDt=1/60,brakeCue=0,keys={},touch={},axis=0,buttons=[],last=performance.now(),accum=0,scale=1,elapsed=0,frames=0,notice='',until=0,ms=0,ping=0
+function resize(){
+ let w=innerWidth,h=innerHeight
+ camera.aspect=w/h;renderer.setPixelRatio(min(devicePixelRatio,[.72,1,1.45,2][quality])*scale);renderer.setSize(w,h)
+}
+window.onresize=resize
+function say(s,d=1){notice=s;until=performance.now()+1000*d}
+function changeCam(){cam=(cam+1)%5;say(['Chase','Close','Wide','Cockpit','Side chase'][cam],.6)}
+$('cam').onclick=changeCam;$('pause').onclick=pause
+window.onkeydown=e=>{
+ if(!e.repeat){sound();if(e.code==='Escape')game?pause():home();if(game&&e.code==='KeyC')changeCam()}
+ if(!menu.hidden)return
+ e.preventDefault();keys[e.code]=1
+}
+window.onkeyup=e=>delete keys[e.code]
+window.onblur=()=>{keys={};touch={};axis=0;if(game&&!online&&!paused&&!game.finished)pause()}
+for(let b of document.querySelectorAll('#touch button,#joy')){
+ function drag(e){if(b.id==='joy'&&b.hasPointerCapture(e.pointerId)){axis=clamp((e.clientX-b.getBoundingClientRect().left-58)/41,-1,1);b.firstChild.style.transform='translateX('+axis*34+'px)'}}
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);touch[b.id]=1;drag(e)}
+ b.onpointermove=drag;b.onlostpointercapture=()=>{delete touch[b.id];if(b.id==='joy'){axis=0;b.firstChild.style.transform=''}}
+}
+function input(){
+ let pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean),b=pad?.buttons.map(v=>v.value)||[],edge=i=>b[i]&&!buttons[i],x=pad?.axes[0]||0
+ if(pad){
+  if(!menu.hidden){
+   let items=[...menu.querySelectorAll('button,a,select,input')],i=items.indexOf(document.activeElement),dir=edge(12)?-1:edge(13)?1:0,el=items[i]
+   if(dir||i<0)items[i<0?0:(i+dir+items.length)%items.length]?.focus()
+   let dx=edge(14)?-1:edge(15)?1:0
+   if(dx&&el?.tagName==='SELECT'){el.selectedIndex=clamp(el.selectedIndex+dx,0,el.options.length-1);el.dispatchEvent(new Event('change',{bubbles:true}))}
+   else if(dx&&el?.type==='range'){el.value=+el.value+dx*.05;el.dispatchEvent(new Event('change',{bubbles:true}))}
+   else if(dx)items[(i+dx+items.length)%items.length]?.focus()
+   if(edge(0))el?.click()
+   if(edge(1))game&&!game.finished?pause():home()
+  }else if(edge(1))changeCam()
+  if(edge(9))pause()
+  if(edge(8)&&game)say(tracks[track]+' · '+mode)
+ }
+ buttons=b
+ const k=(...a)=>+a.some(v=>keys[v])
+ return [clamp(axis+(abs(x)>cfg.dead?x:0)+k('KeyD','ArrowRight')-k('KeyA','ArrowLeft'),-1,1),touch.gas||k('KeyW','ArrowUp')||b[7]||+cfg.auto,touch.brake||k('KeyS','ArrowDown')||b[6]||0,+(!!(touch.boost||keys.Space||b[0])),(touch.right||k('KeyE')||b[5]||0)-(touch.left||k('KeyQ')||b[4]||0),+(!!(touch.reset||keys.KeyR||b[3]))]
+}
+function instruments(){
+ let p=game.cars[watch],c=game.c,rank=order(game).indexOf(p)+1,z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length
+ hud.className=(p.fire?'fire ':'')+(p.immune>.31?'hit ':'')+(cam===3?'pilot':'')
+ $('place').innerHTML='<strong>'+rank+'</strong> / '+game.cars.length+'　<small>LAP '+min(p.lap+1,game.laps)+' / '+(mode==='Practice'?'∞':game.laps)+'</small>'
+ $('clock').innerHTML='<b>'+fmt(game.t-p.start||.001)+'</b><br><small>'+fmt(game.t||.001)+' · BEST '+fmt(p.best)+(online?' · '+ping+' MS':'')+'</small>'
+ $('speed').innerHTML='<strong>'+Math.round(p.v*3.6)+'</strong> <small>KM/H</small>'
+ $('shield').value=p.h/specs[p.ship[0]-1][6];$('energy').value=p.e/100
+ $('shieldText').textContent=(p.h<26?'⚠ Low ':'Shield ')+Math.ceil(p.h)
+ $('boostStatus').textContent=(p.fire?'Overdrive ':'Boost ')+Math.round(p.e)+'%'
+ $('raceLine').value=(p.s%game.c.length)/game.c.length
+ $('speed').className=p.fire?'pushed':''
+ $('nextTurn').textContent=abs(c.at(p.s+145).k)>.41?(c.at(p.s+145).k<0?'❮❮  LEFT':'RIGHT  ❯❯'):''
+ $('notice').textContent=count>0?Math.ceil(count):performance.now()<until?notice:d<230&&['danger','beam'].includes(z.kind)?z.x<0?'Keep right ›':z.x>0?'‹ Keep left':'Avoid center':''
+ let m=$('map').getContext('2d');m.clearRect(0,0,280,220);m.beginPath()
+ for(let i=0;i<=2048;i+=8){let a=c.points[i];m.lineTo(140+a.x*.047,110+a.z*.047)}
+ m.strokeStyle='#08152a';m.lineWidth=11;m.stroke();m.strokeStyle='#a2eaff';m.lineWidth=4;m.stroke()
+ for(let a of [...game.cars].reverse()){let v=c.at(a.s);m.beginPath();m.arc(140+v.x*.047,110+v.z*.047,a===p?10:6,0,TAU);m.fillStyle=a===p?'#48feff':'#ff458d';m.fill()}
+}
+function loop(now){
+ requestAnimationFrame(loop)
+ let raw=(now-last)/1000,dt=min(.25,raw);last=now;cameraDt=dt
+ if(document.hidden)return
+ lastInput=input()
+ let active=game&&!game.finished&&(!paused||online)
+ if(active){
+  let oldRank=order(game).indexOf(game.cars[me]),p=game.cars[me],was=p.lap,hit=p.hits,turbo=p.fire,zone=p.zone,previous=Math.ceil(count),begin=performance.now()
+  if(online)networkFrame(dt)
+  else if(count>0)count-=dt
+  else{
+   accum+=dt
+   while(accum>=step&&!p.done&&!p.out){
+    tick(game,[lastInput]);accum-=step
+    if(mode==='Time Trial'&&record.length<=game.t*10)record.push([+p.s.toFixed(2),+p.x.toFixed(2)])
+   }
+  }
+  ms=performance.now()-begin
+  if(oldRank>order(game).indexOf(p)&&game.t>2)say('Pass  +1',.52)
+  if(previous>Math.ceil(count)){tone(count<=0?960:480,.2);if(count<=0)say('GO',.6)}
+  if(zone!==p.zone&&p.zone%5===0){
+   tone(800,.1,'sine',.13,1300)
+   let ref=playback?.findIndex(s=>s[0]>=p.s)??-1
+   say('Split '+fmt(game.t)+(ref>=0?'   '+(game.t-ref/10>=0?'+':'')+(game.t-ref/10).toFixed(2):''),1.2)
+  }
+  if(zone!==p.zone&&game.c.zones[zone%20].kind==='warp'){tone(750,.48,'sine',.34,60);setTimeout(()=>tone(80,.5,'triangle',.32,680),380)}
+  if(p.lap!==was){say(p.lap===game.laps-1?'Final lap':'Lap '+(p.lap+1));tone(530,.35,'sine',.3,840)}
+  if(p.hits!==hit){tone(160,.28,'sawtooth',.2,28);navigator.getGamepads?.()[0]?.vibrationActuator?.playEffect?.('dual-rumble',{duration:140,strongMagnitude:.45,weakMagnitude:.25})?.catch(()=>{})}
+  if(abs(lastInput[4])>.2&&now>brakeCue){tone(740,.24,'triangle',.084,95);brakeCue=now+430}
+  if(p.fire&&!turbo)tone(110,.46,'triangle',.48,780)
+  if(zone!==p.zone&&game.c.zones[zone%20].kind==='heal'&&abs(p.x-game.c.zones[zone%20].x)<8){tone(410,.33,'sine',.36,990);say('Recharged',.55)}
+  if(!online&&(p.out||p.done||mode==='Survival'&&game.cars.slice(1).every(a=>a.out)))results()
+  else instruments()
+ }
+ if(audio){let p=active&&game.cars[me];engine.frequency.setTargetAtTime(p?43+p.v*.39+(p.fire?54:0):35,audio.currentTime,.07);thrust.gain.setTargetAtTime((p?p.fire?.36:.18:.025)*cfg.fx,audio.currentTime,.1)}
+ mix(active&&game.cars[me]);render(now*.001)
+ elapsed+=raw;frames++
+ if(elapsed>=1){
+  let fps=frames/elapsed
+  if((active||show)&&fps<32&&scale>.61){scale-=.1;resize()}else if(fps>56&&scale<.98){scale+=.05;resize()}
+  let r=renderer.info.render
+  $('perf').textContent=cfg.perf?Math.round(fps)+' FPS · '+(1000/fps).toFixed(1)+' ms · '+r.calls+' calls · '+r.triangles+' tris · sim '+ms.toFixed(2)+' ms · Q'+quality+' ×'+scale.toFixed(2)+' · '+ping+' ms':''
+  frames=elapsed=0
+ }
+}
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();window.onblur()})
+renderer.domElement.addEventListener('webglcontextrestored',()=>{if(show){show.detailLevel=-1;hangar()}else circuit(game);resize();render(performance.now()*.001)})
+resize();home();refresh();requestAnimationFrame(loop)

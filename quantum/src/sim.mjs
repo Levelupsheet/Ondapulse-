@@ -1,0 +1,176 @@
+export const TAU=Math.PI*2, {sin,cos,abs,min,max,floor}=Math, clamp=(v,a,b)=>max(a,min(b,v))
+export const tracks=['Quantum Gateway','Neon Singularity','Abyssal Horizon','Titan’s Descent','Pulsar Reactor','Frozen Expanse','Wormhole Velocity','TON 619: Ascension']
+export const colors={blue:0x215bef,red:0xf22c43,green:0x00bd83,orange:0xff600a,purple:0x9b42ff}
+export const rarity={blue:'Rare',red:'Common',green:'Uncommon',orange:'Epic',purple:'SHEET'}
+export const specs=[
+// top, acceleration, handling, drift, stability, efficiency, shield, repair, drag, toughness
+[286,65,49,1.5,4,32,95,22,.066,1],
+[269,78,56,1.7,5,30,86,26,.085,.96],
+[279,72,45,1.4,4.6,27,112,20,.075,1.14]]
+export function random(seed){return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)}
+export function course(id,seed=619+id){
+ const rng=random(seed),phase=rng()*TAU,w=[32,25,24,28,21,26,25,23][id]
+ const points=[],zones=[]
+ let length=0
+ for(let j=0;j<=2048;j++){
+  let u=j/2048,a=u*TAU,r=1+.015*sin(5*a+phase)
+  let [x,y,z]=[
+   [1450*cos(a),75*sin(2*a),-1120*sin(a)+120*sin(2*a)],
+   [1370*cos(a)+270*cos(3*a),220*sin(3*a),-1300*sin(a)+160*sin(4*a)],
+   [1550*cos(a)+195*cos(4*a),285*sin(2*a),-1470*sin(a)-150*cos(3*a)],
+   [1800*cos(a),550*sin(a+.6)+155*sin(3*a),-1120*sin(a)+330*cos(2*a)],
+   [1450*cos(a)+220*sin(4*a),200*cos(5*a),-1500*sin(a)-200*sin(3*a)],
+   [1630*cos(a)+300*sin(2*a),140*sin(4*a),-1090*sin(a)+185*cos(3*a)],
+   [2080*cos(a),360*sin(3*a),-1380*sin(a)+450*cos(2*a)],
+   [2300*cos(a)+360*cos(3*a),550*sin(2*a),-1830*sin(a)+220*cos(4*a)]
+  ][id]
+  x*=r;z*=r
+  if(id===7&&abs(u-.5)<.145){
+   let t=u-.5,blend=clamp((abs(t)-.055)/.09,0,1)
+   blend=blend*blend*(3-2*blend)
+   let b=clamp((t+.05)*10,0,1)*TAU
+   x=x*blend+(-2600+1800*t)*(1-blend)
+   y=y*blend+450*(1-cos(b))*(1-blend)
+   z=z*blend+(12000*t+470*sin(b))*(1-blend)
+  }
+  let p=points[j-1]
+  if(p)length+=Math.hypot(x-p.x,y-p.y,z-p.z)
+  points.push({x,y,z,s:length,u})
+ }
+ for(let i=0;i<2048;i++){
+  let p=points[i],b=points[(i+2047)%2048],n=points[i+1]
+  let dx=n.x-b.x,dz=n.z-b.z
+  p.heading=Math.atan2(dx,-dz)
+  if(id===7&&abs(p.u-.5)<.055)p.heading=Math.PI
+ }
+ for(let i=0;i<2048;i++){
+  let p=points[i],turn=points[(i+14)%2048].heading-points[(i+2034)%2048].heading
+  p.k=clamp(Math.atan2(sin(turn),cos(turn))*.79,-.95,.95)
+  p.bank=p.k+[.12,.24,1.02,.33,.55,.33,.65,.73][id]*sin(p.u*TAU*4)
+  if(id>=6)for(let start of [.1,.64]){
+   let t=clamp((p.u-start)/.145,0,1);p.bank+=TAU*t*t*(3-2*t)
+  }
+ }
+ for(let pass=0;pass<3;pass++){
+  let banks=points.map(p=>p.bank)
+  for(let i=18;i<2030;i++){
+   let sum=0
+   for(let j=-12;j<=12;j++)sum+=banks[i+j]
+   points[i].bank=sum/25
+  }
+ }
+ Object.assign(points[2048],points[0],{s:length,u:1})
+ for(let i=0;i<20;i++){
+  let kind=['pad','gate','heal','pad','danger'][i%5]
+  if([3,6,7].includes(id)&&i===6)kind='jump'
+  if(id===0&&kind==='danger')kind='heal'
+  if(id===6&&kind==='gate')kind='warp'
+  if(id===5&&kind==='danger')kind='ice'
+  if(id===4&&kind==='danger')kind='beam'
+  zones.push({s:length*(i+.52)/20,kind,x:['gate','warp','ice','jump'].includes(kind)?0:((i+id)%3-1)*w*.54,b:['gate','warp','ice','jump'].includes(kind)?w:8})
+ }
+ function at(s){
+  s=(s%length+length)%length
+  let i=0,h=2048
+  while(h-i>1){let m=i+h>>1;if(points[m].s<=s)i=m;else h=m}
+  let p=points[i],n=points[h],t=(s-p.s)/(n.s-p.s)
+  return {x:p.x+(n.x-p.x)*t,y:p.y+(n.y-p.y)*t,z:p.z+(n.z-p.z)*t,k:p.k+(n.k-p.k)*t,bank:p.bank+(n.bank-p.bank)*t,heading:p.heading}
+ }
+ if(!Number.isFinite(length)||points.some((p,i)=>i&&p.s<=points[i-1].s)||zones.some(z=>abs(z.x)+z.b>w+.01))throw Error('Invalid course')
+ // Sample centerline clearance and bend radius before admitting a generated route.
+ const cells=new Map(),size=w*2+18
+ for(let s=0;s<length;s+=10){
+  let p=at(s),q=at(s-10),r=at(s+10)
+  if(Math.hypot(q.x+r.x-2*p.x,q.y+r.y-2*p.y,q.z+r.z-2*p.z)>100/(w+17))throw Error('Bend too tight')
+  let x=floor(p.x/size),z=floor(p.z/size)
+  for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++){
+   let peers=cells.get(i*1000+j)
+   if(peers)for(let a of peers)if(min(s-a.s,length-s+a.s)>size*1.5&&Math.hypot(a.x-p.x,a.y-p.y,a.z-p.z)<size)throw Error('Insufficient track clearance')
+  }
+  let key=x*1000+z;if(!cells.has(key))cells.set(key,[])
+  cells.get(key).push({...p,s})
+ }
+ return {at,w,id,length,points,zones}
+}
+export function race(id,laps,mode,level,ships){
+ let c=course(id),cars=Array.from({length:['Time Trial','Practice'].includes(mode)?1:6},(_,i)=>{
+  let ship=ships[i]||[i%3+1,Object.keys(colors)[i%5]]
+  return {i,ship,s:-floor(i/2)*32,x:mode==='Time Trial'?0:i%2?6:-6,v:0,dx:0,h:specs[ship[0]-1][6],e:70,immune:0,turbo:0,lap:0,start:0,best:0,zone:0,hits:0}
+ })
+ return {c,cars,laps,mode,level,t:0}
+}
+export const step=1/60
+export function bot(g,p){
+ let {c,level:l,t}=g,near=c.at(p.s+48+p.v*(.13+l*.022)),z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length
+ let target=near.k*(8+p.i%3)+sin(p.i*5+t*(.56+p.i*.051))*(6-l),danger=['danger','beam'].includes(z.kind)
+ if(d<180+l*13)target=danger?(z.x>=0?-12:12):z.kind==='heal'&&p.h>76?target:z.x
+ const urgent=d<106&&danger
+ for(let q of g.cars)if(q!==p&&!q.out&&!q.done&&q.s>p.s&&q.s-p.s<38+l*4&&abs(q.x-target)<6&&!urgent){
+  const offset=q.x>0?-8:8
+  target=clamp(q.x+offset,5-c.w,c.w-5)
+ }
+ let sharp=max(abs(near.k),abs(c.at(p.s+68+p.v*.43).k))
+ let drift=sharp>.53&&p.v>176&&abs(target-p.x)>7&&l>1?Math.sign(target-p.x)*.29:0
+ let steer=clamp((target-p.x)*(.09+l*.018)-p.dx*.019+near.k*.6,-1,1)
+ return [steer,clamp(.63+l*.084+.041*sin(p.i*12+t*.5)-abs(near.k)*.18,.45,1),sharp>.71&&p.v>218?.52:0,p.e>21+p.i*2&&sharp<.32&&sin(t*1.2+p.i)> .52-l*.12,drift,0]
+}
+function hit(g,p,d){
+ if(p.immune>0)return
+ p.h-=d/specs[p.ship[0]-1][9];p.hits++;p.immune=.55;p.v*=.79
+ if(p.h<=0){
+  if(g.mode==='Survival'){p.out=g.t;return}
+  p.x=p.dx=p.steer=p.turbo=0;p.h=54;p.immune=2;p.v=68
+ }
+}
+export function tick(g,inputs=[]){
+ const {c,cars}=g;g.t+=step
+ for(let p of cars){
+  if(p.done||p.out)continue
+  let [a,gas,brake,boost,slide,recover]=inputs[p.i]||bot(g,p)
+  let [top,acc,hand,drift,stab,cost,shield,repair,drag]=specs[p.ship[0]-1]
+  p.immune-=step;p.turbo-=step
+  if(recover&&!p.recoverHeld&&p.immune<=0){p.x=p.dx=p.steer=0;p.v*=.45;p.immune=1;p.turbo=0}
+  p.recoverHeld=!!recover
+  p.fire=p.turbo>0||!!boost&&p.e>1&&gas>0&&brake<.1
+  p.e=clamp(p.e+step*(p.fire&&p.turbo<=0?-cost:boost?0:3),0,100)
+  let k=c.at(p.s).k
+  let cap=top*(p.fire?1.54:1)*(.46+.54*gas)-abs(slide)*24
+  // Ease into the limiter, retaining momentum as the boost fades.
+  const launch=1+.19*max(0,1-p.v/165)
+  const drive=gas*acc*launch*(p.fire?2.7:1)*(1-.82*brake)
+  const resistance=drag*p.v+(gas?0:22)+abs(slide)*15
+  const fall=p.v>cap?min(214,(p.v-cap)*6+drive):0
+  p.v=clamp(p.v+step*(drive-brake*181-resistance-fall),0,cap+max(0,p.v-cap))
+  if(p.v>cap&&p.v<cap+3)p.v=cap
+  const request=clamp(a+slide*.8,-1,1)
+  let steer=p.steer=(p.steer||0)+(request-(p.steer||0))*step*(slide?31:request?20:30)
+  p.dx+=(steer*hand*(1+abs(slide)*(drift-1))-k*min(58,p.v*p.v*.00048)-p.dx)*step*stab*(p.ice>g.t?.38:1)
+  p.x+=p.dx*step*min(1,p.v*.04)
+  if(abs(p.x)>c.w-2.8){p.x=Math.sign(p.x)*(c.w-2.95);p.dx*=-.55;hit(g,p,14)}
+  let before=p.s;p.s+=p.v*step
+  let z=c.zones[p.zone%20],gate=z.s+floor(p.zone/20)*c.length
+  if(before<gate&&p.s>=gate){
+   p.zone++
+   if(abs(p.x-z.x)<=z.b){
+    if(z.kind==='pad'||z.kind==='warp')p.turbo=z.kind==='warp'?2:1.1
+    if(z.kind==='heal'){p.h=min(shield,p.h+repair);p.e=min(100,p.e+42)}
+    if(z.kind==='jump')p.jump=g.t+.94
+    if(z.kind==='ice')p.ice=g.t+2
+    if(z.kind==='danger'||z.kind==='beam'&&sin(g.t*2)>0)hit(g,p,24)
+   }
+  }
+  if(!p.out&&p.s>=(p.lap+1)*c.length&&p.zone===(p.lap+1)*20){
+   let finish=g.t-(p.s-(p.lap+1)*c.length)/max(1,p.v)
+   p.last=finish-p.start;p.best=min(p.best||Infinity,p.last);p.start=finish
+   if(++p.lap===g.laps&&g.mode!=='Practice')p.done=finish
+  }
+  // All cars advance first. Minimize relative separation over this tick to catch passes.
+ }
+ for(let p of cars)if(!p.out&&!p.done)for(let q of cars)if(q.i<p.i&&!q.out&&!q.done){
+   const ds=p.s-q.s,dv=p.v-q.v,back=clamp(ds*dv/(dv*dv+.000001),0,step)
+   if(abs(ds-back*dv)>=6||abs(p.x-q.x-back*(p.dx-q.dx))>=4.4)continue
+   let n=p.x>=q.x?1:-1;p.dx=23*n;q.dx=-23*n
+   if(p.immune<=0&&q.immune<=0){hit(g,p,5);hit(g,q,5)}
+  }
+}
+export function order(g){return [...g.cars].sort((a,b)=>a.out||b.out?(b.out||Infinity)-(a.out||Infinity):a.done||b.done?(a.done||Infinity)-(b.done||Infinity):b.s-a.s)}

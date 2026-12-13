@@ -1,0 +1,81 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test
+> node build.mjs && node smoke.cjs && node input-test.cjs && node test.mjs
+
+Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation
+Quantum Gateway 1.0000
+Neon Singularity 0.9997
+Abyssal Horizon 0.9997
+Titan’s Descent 1.0000
+Pulsar Reactor 0.9992
+Frozen Expanse 0.9992
+Wormhole Velocity 0.9994
+TON 619: Ascension 0.9983
+Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation
+All 15 model combinations, keyboard state, analog dead zone, touch release, pause, 30 Hz synthetic frame times and ghost replay setup passed.
+1 92.44 88.81 78.51 73.48 67.99
+2 117.92 107.53 100.88 94.60 86.48
+3 122.24 113.53 105.37 98.78 92.45
+4 124.44 116.58 107.70 100.32 94.02
+5 129.13 122.89 113.07 105.26 99.78
+6 112.54 102.78 95.47 88.72 83.84
+7 143.09 133.49 124.39 115.38 105.80
+8 217.74 201.75 191.35 181.50 169.44
+240 finishes. simulated room seconds 4869.58 wall ms 4204 cpu us { user: 4524637, system: 186833 } rss MiB 146
+2 + 6 client rooms, cancel, mixed AI, rejected duplicate, unauthorized ship, resume, forced finish and single callback per human passed. 306 snapshots 150588 bytes
+Pass-through collision, immunity, held recovery and forward progress passed.
+2 rooms / 8 authenticated test doubles / 4 AI. All humans finished three laps without state injection.
+[
+  [ 'pilot0', 0, 1, '72.97' ],
+  [ 'pilot2', 0, 2, '73.65' ],
+  [ 'pilot5', 0, 3, '75.69' ],
+  [ 'pilot1', 0, 4, '76.53' ],
+  [ 'pilot3', 0, 5, '76.84' ],
+  [ 'pilot4', 0, 6, '77.00' ],
+  [ 'pilot6', 1, 1, '93.99' ],
+  [ 'pilot7', 1, 2, '94.42' ]
+]
+{
+  wallSeconds: 96.887005128,
+  cpuMicroseconds: { user: 2848561, system: 588784 },
+  peakSampledRssMiB: 79.359375,
+  received: 13202,
+  bytes: 7905671
+}
+11007799 /tmp/qs.gz
+HTTP/1.1 200 OK
+HTTP/1.1 200 OK
+HTTP/1.1 200 OK
+Chromium 133.0.6943.0
+touch False menu ms 2286 init []
+sample 6 FPS · 172.2 ms · 133 calls · 41430 tris · sim 0.50 ms · Q1 ×0.60 · 0 ms {'frames': 28, 'fps': 5.695224147750385, 'p95': 316.60000000000036, 'heap': 60300000}
+issues []
+touch True menu ms 1973 init []
+sample 12 FPS · 85.9 ms · 132 calls · 39102 tris · sim 0.10 ms · Q1 ×0.60 · 0 ms {'frames': 40, 'fps': 7.869213668824142, 'p95': 366.60000000000036, 'heap': 60300000}
+issues []
+home 3.92 []
+hangar 4.9 []
+hull2 6.32 []
+hull3 7.56 []
+hull1 8.82 []
+setup 10.58 []
+grid 14.32 []
+boost 15.22 []
+race0 15.79 []
+race2 21.07 []
+race1 27.52 []
+race6 34.0 []
+race3 44.09 []
+race4 54.59 []
+race5 64.48 []
+race7 71.37 []
+impact 76.98 []
+results 79.33 []
+mobile 84.54 []
+portrait 87.22 []
+{'geometries': 47, 'textures': 9} []
+apex 14.17 []
+apex 5.66 []
+race3 10.77 []
+race5 16.77 []

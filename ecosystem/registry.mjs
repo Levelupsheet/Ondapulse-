@@ -6,7 +6,6 @@ export const products = [
 ];
 export const futureExperiences = [
   {id:'ascension', name:'SheeTy Abyss: Ascension', role:'PC extraction adventure', tagline:'Choose a faction. Recover the keys to a dying galaxy.', preview:'In 2186, two factions race to recover three keys before TON 619 consumes the Milky Way. Fly to contested planets, defeat their guardians and extract with your discoveries.', status:'Coming soon'},
-  {id:'quantum', name:'Quantum SheeT', role:'Wormhole racing', tagline:'Race your Abyss ship through the wormhole circuit.', preview:'A future six-racer competition across original orbital circuits. Take your Abyss ship through the gates against pilots and AI rivals.', status:'Coming soon'}
 ];
 export const services = [
   ['SheeT Wallet & Rewards', 'View your shared account balance and available reward redemptions through SheeT ID. Wallet linking availability depends on the configured service.'],
@@ -26,4 +25,3 @@ export function productLauncher(product, origin) {
   if (!['onda','abyss'].includes(product) || !['https://' + product + '.sheethole.net', 'https://' + product + '-staging.sheethole.net'].includes(origin)) throw new Error('Unexpected product destination');
   return origin + '/';
 }
-

@@ -1,3 +1,4 @@
+import {gzipSync} from 'node:zlib';
 import {sheetMarket} from './sheet-market.mjs';
 const market=sheetMarket();
 import http from 'node:http';
@@ -44,11 +45,15 @@ if((await stat(new URL('horizon-poster.jpg',root)).catch(()=>null))?.isFile())ro
 const cache=new Map();
 for(const [path,[file,type]] of routes)cache.set(path,{body:await readFile(new URL(file,root)),type});
 const portalPolicy="default-src 'none'; connect-src 'self' https://onda.sheethole.net https://onda-staging.sheethole.net; style-src 'self'; img-src 'self' https://abyss.sheethole.net https://abyss-staging.sheethole.net; script-src 'self'; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.tiktok.com; frame-ancestors 'none'; base-uri 'none'";
+const raceBytes=cache.get('/quantum').body
+const raceTag='"'+createHash('sha256').update(raceBytes).digest('hex')+'"'
+let raceGzip
 const quantumHtml=cache.get('/quantum').body.toString('utf8');
 const cspHash=source=>"'sha256-"+createHash('sha256').update(source.replace(/\r\n?/g,'\n')).digest('base64')+"'";
 const quantumScripts=Array.from(quantumHtml.matchAll(/<script>([\s\S]*?)<\/script>/g),match=>cspHash(match[1]));
 const quantumStyles=Array.from(quantumHtml.matchAll(/<style>([\s\S]*?)<\/style>/g),match=>cspHash(match[1]));
 const quantumPolicy=[
+  "img-src data:", "media-src data:",
   "default-src 'none'",
   'script-src '+quantumScripts.join(' '),
   'style-src '+quantumStyles.join(' ')+" 'unsafe-hashes' "+cspHash('width:48%'),
@@ -99,6 +104,18 @@ http.createServer(async(req,res)=>{
     if(req.method==='HEAD')return res.end();
     try{await pipeline(createReadStream(movie,{start,end}),res);}catch{res.destroy();}
     return;
+  }
+  if(path==='/quantum'){
+    res.setHeader('Vary','Accept-Encoding')
+    res.setHeader('Cache-Control','public, max-age=0, must-revalidate')
+    res.setHeader('ETag','W/'+raceTag)
+    if(req.headers['if-none-match']==='W/'+raceTag)return res.writeHead(304).end()
+    const zip=(req.headers['accept-encoding']||'').split(',').some(t=>/^gzip$/i.test(t.trim()))
+    if(zip&&!raceGzip)raceGzip=gzipSync(raceBytes,{level:3})
+    const body=zip?raceGzip:raceBytes
+    if(zip)res.setHeader('Content-Encoding','gzip')
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':body.length})
+    return res.end(req.method==='HEAD'?undefined:body)
   }
   const asset=cache.get(path);
   if(!asset)return res.writeHead(404).end();

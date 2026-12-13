@@ -1,0 +1,347 @@
+const T=THREE,V=(...a)=>new T.Vector3(...a),cyan=0x43faff,white=0xe5faff,dark=0x101729
+const renderer=new T.WebGLRenderer({antialias:quality>=2,powerPreference:'high-performance'})
+$('view').append(renderer.domElement)
+const camera=new T.PerspectiveCamera(62,1,.18,11000),scene=new T.Scene()
+let shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
+function mesh(parent,geo,material,x=0,y=0,z=0){
+ let m=new T.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m
+}
+const solid=(color,metalness=.48,roughness=.33)=>quality<2?new T.MeshPhongMaterial({color,shininess:44,side:T.DoubleSide}):new T.MeshStandardMaterial({color,metalness,roughness,side:T.DoubleSide})
+const lit=color=>new T.MeshBasicMaterial({color,side:T.DoubleSide})
+function box(group,m,x,y,z,w,h,d){return mesh(group,new T.BoxGeometry(w,h,d),m,x,y,z)}
+function hoop(g,r,t,m,x,y,z){return mesh(g,new T.TorusGeometry(r,t,6,80),m,x,y,z)}
+function glow(parent,x,y,z,size,color){
+ let s=new T.Sprite(new T.SpriteMaterial({map:flare,color,blending:T.AdditiveBlending,transparent:true,depthWrite:false}))
+ s.scale.setScalar(size);s.position.set(x,y,z);parent.add(s);return s
+}
+function texture(w,h,draw){
+ let c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
+}
+const flare=texture(128,128,c=>{let g=c.createRadialGradient(64,64,0,64,64,64);['#fff','#ffffff70','#ffffff20','#ffffff09','#ffffff00'].forEach((s,i)=>g.addColorStop(i/4,s));c.fillStyle=g;c.fillRect(0,0,128,128)})
+// Symmetric polygonal cross sections, ordered from the nose to the nozzle.
+function ship([num,color],detail=true){
+ let root=new T.Group(),paint=solid(colors[color],.39,.22),steel=solid(0xbed1e3),gold=solid(0xf4ab48),body=solid(dark),edge=lit(cyan),glass=solid(0x14446c,.77,.1)
+ world.add(root);root.detailLevel=quality;root.jets=[];root.burn=[]
+ function loft(rows,m,side=1){
+  let pos=[],idx=[],uv=[]
+  for(let [z,x,w,y,h] of rows){
+   for(let [a,b] of [[-1,0],[-.56,.82],[0,1],[.56,.82],[1,0],[.6,-.7],[-.6,-.7]])pos.push((x+a*w)*side,y+b*h,z)
+  }
+  for(let i=0;i<pos.length;i+=3)uv.push(.5+pos[i]/8,.5-pos[i+2]/10)
+  for(let i=7;i<pos.length/3;i++){
+   let j=i%7===6?i-6:i+1;idx.push(i-7,i,j,j,j-7,i-7)
+  }
+  for(let i=1,n=pos.length/3-7;i<6;i++)idx.push(0,i,i+1,n,n+i+1,n+i)
+  let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();mesh(root,geo,m)
+ }
+ const fork=num===3,blade=num===2,nose=fork?-1.65:blade?-3.2:-4.5
+ loft([[nose,0,.09,0,.1],[-1,0,.68,0,.5],[.85,0,.79,.04,.61],[fork?1.9:3.6,0,.19,0,.26]],blade?steel:paint)
+ loft([[nose+.24,0,.04,.21,.04],[-.5,0,.49,.42,.53],[.38,0,.45,.57,.45],[1.42,0,.22,.49,.12]],glass)
+ for(let s of [-1,1]){
+  let engine=fork?2.48:blade?1.95:1.14
+  if(fork){
+   box(root,body,s*1.25,0,.55,2,.26,.62)
+   loft([[-4.3,.58,.13,0,.11],[-2.1,1.03,.46,.04,.23],[.95,1.69,.51,.08,.46],[3.4,1.67,.16,.15,.25]],paint,s)
+   loft([[-4.25,.62,.08,.13,.05],[.9,1.7,.25,.52,.06],[3.3,1.67,.06,.42,.04]],steel,s)
+  }else if(blade){
+   loft([[-4.5,.72,.025,.12,.04],[-1.2,1.83,.65,.1,.24],[1.3,2.17,.93,.08,.34],[3.85,2.74,.08,-.12,.15]],steel,s)
+   loft([[-1.8,1.49,.09,.28,.1],[.5,1.39,1,.18,.31],[3.2,1.33,.52,.15,.37]],body,s)
+   loft([[.52,2.92,.05,0,.1],[2.34,3.32,.34,.1,.19],[4.05,3.82,.02,.2,.02]],steel,s)
+   loft([[-2,1.36,.04,.25,.06],[1,1.61,.46,.44,.09],[3.25,1.92,.1,.48,.06]],paint,s)
+  }else{
+   loft([[-2.16,.6,.12,.08,.1],[.6,1.18,1.1,0,.38],[2.64,1.7,1.62,0,.25],[3.13,1.34,.63,0,.14]],paint,s)
+   loft([[.15,2.4,.03,.1,.08],[2.42,2.68,.85,.04,.27],[2.98,2.33,.25,.04,.12]],paint,s)
+   for(let x of [.47,.62])loft([[-2.18,x,.04,.18,.06],[.69,1.2+x,.12,.29,.09],[2.64,2.37+x,.09,.19,.05]],gold,s)
+  }
+  let x=s*engine
+  loft([[-.52,engine,.16,.1,.17],[1.36,engine,.62,.1,.6],[2.9,engine,.51,.1,.45]],fork?paint:body,s)
+  loft([[.42,engine,.05,.53,.04],[2.76,engine+.27,.1,.91,.56],[3.28,engine+.33,.04,.85,.19]],paint,s)
+  for(let j=0;j<(detail?5:2);j++){
+   let m=mesh(root,new T.CylinderGeometry(.48-j*.023,.51-j*.02,.16,16),j===3?edge:j%2?body:steel,x,.08,2.72+j*.14);m.rotation.x=Math.PI/2
+  }
+  jet(root,x,detail?3.49:3,edge,num)
+  if(detail)for(let i=0;i<6;i++)box(root,i===0?edge:steel,x,.69,1.14+i*.16,.53,.026,.065)
+  loft([[nose+.45,.09,.02,.21,.025],[-.6,.54,.054,.48,.065],[1.36,.52,.044,.54,.05]],num===1?gold:edge,s)
+ }
+ fittings(root,num,loft,paint,steel,body,edge,gold,detail)
+ batchHull(root);return root
+}
+const themes=[0x258aff,0xaa36ff,0xff762f,0xff9355,0xff285e,0x54dfff,0x853eff,0xffb445]
+function cosmos(id){
+ let rng=random(68),tone=themes[id],land=id===3||id===5
+ scene.fog=new T.FogExp2(land?id===3?0xe6a880:0x93bfea:0x101738,land?.00118:.00046)
+ let sun=new T.DirectionalLight(0xffeedc,3.1);sun.position.set(70,110,-38);world.add(sun,new T.HemisphereLight(0xdaeeff,0x7782c9,1.65))
+ let rim=new T.DirectionalLight(0x6adfff,3);rim.position.set(-4,1,2);world.add(rim)
+ let env=envMap??=texture(512,256,c=>{let g=c.createLinearGradient(0,0,0,256);['#354579','#d8edff','#577394','#051330','#a0dfff','#0f1f37','#151831'].forEach((a,i)=>g.addColorStop(i/6,a));c.fillStyle=g;c.fillRect(0,0,512,256)})
+ env.mapping=T.EquirectangularReflectionMapping;scene.environment=quality>=2?env:null
+ sky=mesh(world,new T.SphereGeometry(7800,36,22),new T.ShaderMaterial({side:T.BackSide,uniforms:{tint:{value:new T.Color(tone)},land:{value:+land},time:{value:0}},vertexShader:`varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
+ varying vec3 d;uniform vec3 tint;uniform float land,time;
+ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+ float noise(vec2 p){vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+ void main(){vec3 v=normalize(d);vec2 p=vec2(v.x+v.z*.63,v.y)*4.;float f=0.,a=.57;
+ for(int i=0;i<5;i++){f+=noise(p)*a;p=p*2.21+f;a*=.51;}
+ float h=abs(v.y+.35*v.x-.13+.25*(f-.5));
+ vec3 col=vec3(.013,.022,.065)+(.14+tint)*pow(f,3.)*exp(-h*4.)*2.+vec3(.04,.09,.21)*exp(-abs(v.y)*6.);
+ if(land>.5)col=mix(vec3(.12,.32,.59),.65+.32*tint,clamp(1.-v.y+f*.36,0.,1.));
+ gl_FragColor=vec4(col,1.);}`}))
+ skyPlate(id,sky)
+ let xyz=[]
+ for(let i=0;i<[900,3200,7400,13500][quality];i++){let v=V(rng()-.5,rng()-.5,rng()-.5).normalize().multiplyScalar(6100);xyz.push(...v.toArray())}
+ stars=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(xyz,3)),new T.PointsMaterial({size:1.4,sizeAttenuation:false,fog:false,color:0xddefff}));world.add(stars)
+ const hole=id===2||id===7
+ let radius=hole?id===7?1030:790:1580
+ orb=mesh(world,new T.SphereGeometry(radius,quality<2?40:72,quality<2?28:48),new T.ShaderMaterial({uniforms:{hole:{value:+hole},tint:{value:new T.Color(tone)}},vertexShader:`varying vec3 n;varying vec3 p;void main(){n=normalMatrix*normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
+ varying vec3 n,p;uniform float hole;uniform vec3 tint;
+ void main(){vec3 v=normalize(n);float rim=pow(1.-max(0.,v.z),3.);
+ vec3 q=normalize(p)*7.;float a=0.;for(int i=0;i<6;i++){q=q.yzx*1.77+sin(q.zxy*1.2);a+=sin(q.x+sin(q.z)+q.y)/exp2(float(i));}
+ float light=max(0.,dot(v,normalize(vec3(-.7,.7,.12))));
+ vec3 c=(.18+tint)*(.06+light*(.66+.17*a))+.61*smoothstep(.65,1.4,a)*light+rim*vec3(.3,.79,1.);
+ if(hole>.5)c=vec3(.004,.003,.016)+pow(rim,5.)*(.55+tint);
+ if(hole>.5){float arc=abs(length(v.xy)-.947+.035*sin(v.x*4.));c+=vec3(1.,.6,.23)*.37*exp(-arc*82.);}
+ gl_FragColor=vec4(c,1.);}`}))
+ if(hole){
+  orb.position.set(0,360,0)
+  ring=mesh(world,new T.RingGeometry(radius*1.02,radius*2.58,144,2),new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{time:{value:0}},vertexShader:`varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 v;uniform float time;void main(){float r=length(v),a=atan(v.y,v.x)+time*.27;
+ float f=.59+.19*sin(560.*r+3.*sin(a*5.+64.*r))+.18*sin(1240.*r+6.*sin(a*4.+r*94.));
+ gl_FragColor=vec4(1.,.4+f*.4,.16+f*.39,(1.-smoothstep(.2,.5,r))*f*1.9);}`}),0,360,0)
+  ring.rotation.set(1.34,.24,-.13);glow(world,0,360,0,radius*4,tone)
+ }else orb.position.set(1900,1040,-4220)
+}
+function dispose(){
+ if(world){world.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();if(o.material?.map!==flare)o.material?.map?.dispose();o.material?.dispose()});scene.remove(world);}
+ scene.add(world=new T.Group());beams=[];craft=[];ring=ghost=show=null
+}
+function hangar(){
+ if(show&&show.detailLevel===quality){
+   world.remove(show)
+   show.traverse(o=>{o.geometry?.dispose();if(o.material?.map!==flare)o.material?.map?.dispose();o.material?.dispose()})
+   show=ship(selected);return
+ }
+ dispose();cosmos(0);show=ship(selected);orb.position.set(-950,320,-3440)
+ let metal=solid(0x172544),blue=lit(cyan)
+ mesh(world,new T.CylinderGeometry(6.2,6.5,.38,80),metal,0,-1.54,0)
+ for(let i=0;i<6;i++)hoop(world,3.9+i*.48,i===2?.046:.015,i%3?blue:lit(0x7284ff),0,-1.33,0).rotation.x=1.57
+ for(let i=0;i<52;i++){
+  let a=i*TAU/52
+  box(world,i%4?metal:blue,5.9*sin(a),-1.29,5.9*cos(a),.09,.05,.4).rotation.y=a
+ }
+ for(let i=0;i<3;i++){
+  hoop(world,12,.42,metal,0,1,-6-i*5)
+  hoop(world,11.56,.06,i===1?lit(0x9849ff):blue,0,1,-6-i*5)
+ }
+ for(let i=-16;i<=16;i++){
+  let h=1+abs(sin(i*345))*8
+  box(world,metal,i*2,-7+h/2,-23,1.85,h,2)
+  box(world,blue,i*2,-7+h/2,-21.98,.065,h,.1)
+ }
+ rotor=bay()
+}
+function circuit(g){
+ dispose();let c=g.c,id=c.id,w=c.w,rng=random(id+74)
+ cosmos(id)
+ let n=Math.ceil(c.length/[15,10,8,6][quality]),frames=[],last=V(0,1,0)
+ const vec=s=>{let p=c.at(s);return V(p.x,p.y,p.z)}
+ for(let i=0;i<=n;i++){
+  let s=i/n*c.length,f=vec(s+6).sub(vec(s-6)).normalize(),r=f.clone().cross(last).normalize()
+  last=r.clone().cross(f).normalize();frames.push({s,f,r,o:vec(s)})
+ }
+ let end=frames[n],first=frames[0],twist=Math.atan2(end.r.clone().cross(first.r).dot(end.f),end.r.dot(first.r))
+ for(let {s,r,f} of frames)r.applyAxisAngle(f,twist*s/c.length+c.at(s).bank)
+ frame=s=>{
+  let u=(s%c.length+c.length)%c.length*n/c.length,i=min(n-1,floor(u)),a=frames[i],b=frames[i+1],t=u-i
+  let f=a.f.clone().lerp(b.f,t).normalize(),r=a.r.clone().lerp(b.r,t).normalize(),up=r.clone().cross(f).normalize(),o=a.o.clone().lerp(b.o,t)
+  return {o,r,f,up,point:(x,y,z=0)=>o.clone().addScaledVector(r,x).addScaledVector(up,y).addScaledVector(f,z),q:new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(r,up,f.clone().negate()))}
+ }
+ let tex=roadSurface(id)
+ let road=solid(0xffffff,.22,.54);road.map=tex
+ function strip(x,y,X,Y,m,from=0,to=n){
+  const span=Math.ceil(n/8)
+  if(to-from>span){
+    for(let j=from;j<to;j+=span)strip(x,y,X,Y,m,j,min(to,j+span))
+    return
+  }
+  let a=[],uv=[],ix=[]
+  for(let i=from;i<=to;i++){
+   let {r,o,f,s}=frames[i],up=r.clone().cross(f),j=(i-from)*2
+   for(let [u,v] of [[x,y],[X,Y]])a.push(...o.clone().addScaledVector(r,u).addScaledVector(up,v).toArray())
+   uv.push(0,s/68,1,s/68)
+   if(j)ix.push(j-2,j-1,j,j,j-1,j+1)
+  }
+  let geo=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(a,3)).setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();mesh(world,geo,m)
+ }
+ strip(-w,0,w,0,road)
+ let rail=solid(0x263457),neon=lit(cyan),pink=lit(0xff40ae)
+ for(let s of [-1,1]){
+  strip(w*s,-4,w*s,2.4,rail);strip(w*s,2.4,(w+1)*s,2.6,s>0?pink:neon)
+  strip((w-1.4)*s,.09,(w-.72)*s,.09,s>0?pink:neon)
+ }
+ function place(m,f,x,y){m.position.copy(f.point(x,y));m.quaternion.copy(f.q);return m}
+ let instances=[]
+ function inst(f,x,y,z,width,height,depth,color,angle=0){
+  let q=f.q.clone().multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),angle))
+  instances.push([new T.Matrix4().compose(f.point(x,y,z),q,V(width,height,depth)),color])
+ }
+ for(let s=0;s<c.length;s+=42){
+  let f=frame(s)
+  if(abs(c.at(s+72).k)>.18){
+   let side=-Math.sign(c.at(s+72).k)
+   for(let sign of [-1,1])inst(f,(w+1)*side,8+sign*1.25,0,4,.88,1.2,0xffd22b,side*sign*.74)
+  }
+  for(let k of [-1,1]){
+   inst(f,(w+.7)*k,2,0,1.8,5,3,0x647892)
+   inst(f,w*k,4.6,0,1.8,.65,3,k>0?0xff3093:cyan)
+   if(s%168===0){
+    inst(f,(w+6)*k,9,0,2,24,4,0x475570,-k*.26)
+    inst(f,(w+6)*k,9,-2.1,1,23,.3,cyan,-k*.26)
+    inst(f,(w+6)*k,9,2.1,1,23,.3,cyan,-k*.26)
+   }
+  }
+  if(s%504===0||id===2&&s%210===0)station(f,w,s,id,inst)
+  else if(id===1&&s<c.length*.2){
+   inst(f,0,21,0,w*2+20,2,5,0x465d83);inst(f,0,20,2.6,w*2,.7,.2,themes[id])
+  }
+ }
+ if(id===2||id===7){
+  // Deep-space observatories spanning the inside of each long bank.
+  for(const u of [.052,.298,.587,.864]){
+    const start=c.length*u
+    for(let j=0;j<6;j++){
+      const f=frame(start+j*30),rad=w+6
+      place(hoop(world,rad,j%5?1.3:2.2,rail),f,0,0)
+      place(hoop(world,rad-1.29,.2,lit(j%5?0xff8348:0xffe1a1)),f,0,0)
+      for(let k=0;k<12;k++){
+       let a=k*TAU/12
+       inst(f,cos(a)*(rad+2),sin(a)*(rad+2),0,4,4,13,0x36435a,a)
+      }
+    }
+  }
+ }
+ if(id===1||id===4||id===6){
+  let a=floor(n*.08),b=floor(n*.2),tiles=tunnelWall(id)
+  for(let j=a;j<b;j+=5){
+   const f=frame(frames[j].s)
+   for(let k of [-1,1]){
+    inst(f,(w+1)*k,8,0,.75,11,1.6,themes[id],k*.3)
+    inst(f,w*.58*k,21,0,.65,12,2,j%2?white:cyan,k*.96)
+   }
+  }
+  for(let i=0;i<12;i++){
+   let p=i*Math.PI/12,q=(i+1)*Math.PI/12
+   strip((w+3)*cos(p),3+24*sin(p),(w+3)*cos(q),3+24*sin(q),tiles,a,b)
+  }
+ }
+ for(let i=0;i<16;i++)inst(firstFrame(),(i-7.5)*w/8,.1,0,w/8,.1,2,i%2?white:dark)
+ function firstFrame(){return frame(0)}
+ for(let z of c.zones){
+  let f=frame(z.s),color={pad:0xffba25,heal:0x27ff95,danger:0xff1843,ice:white,warp:0xbb56ff,jump:0x69acff,beam:0xff1228,gate:cyan}[z.kind]
+  if(['warp','gate'].includes(z.kind)){
+   place(hoop(world,w+2,.6,lit(color),0,0,0),f,0,2)
+   if(z.kind==='warp')for(let j=1;j<=10;j++)place(hoop(world,w+1,.25,lit(j%2?cyan:color)),frame(z.s+j*7),0,2)
+  }else{
+   for(let j=0;j<4;j++){
+    let a=frame(z.s-j*5)
+    for(let side of [-1,1]){
+     let m=place(box(world,lit(color),0,0,0,z.b,.12,1.8),a,z.x+side*z.b*.46,.21)
+     m.rotateY(-side*.32)
+    }
+   }
+   if(['danger','beam'].includes(z.kind)){
+    let m=place(box(world,lit(color),0,0,0,15,2.6,1),f,z.x,1.42);if(z.kind==='beam')beams.push(m)
+   }
+  }
+ }
+ let land=id===3||id===5
+ // Reject scenery whose bounding volume would cover the racing corridor.
+ function clear(v,radius){
+  for(let j=0;j<2048;j+=4)if(v.distanceToSquared(c.points[j])<(radius+w+36)**2)return false
+  return true
+ }
+ let count=(land?420:260)*[.42,.82,1.45,2][quality]|0
+ let rocks=new T.InstancedMesh(land?formation(id===5):new T.IcosahedronGeometry(1,quality<2?0:1),solid(land?0xffffff:0x526183,.15,id===3?.94:.35),count)
+ rocks.material.vertexColors=land
+ for(let i=0;i<count;i++){
+  let f=frame(rng()*c.length),side=rng()<.5?-1:1,h=70+rng()*480,x=(180+rng()*850)*side
+  if((id===1||id===4||id===0||id===7)&&i%5===0){
+   let tall=id===1?h:100+rng()*100
+   if(clear(f.point(x,-85),tall*.52+32)){inst(f,x,-85,0,56,tall,52,0x283956)
+   for(let j=0;j<5;j++)inst(f,x,-85+tall*(j/5-.43),0,57,2,53,j%3?themes[id]:cyan)}
+  }
+  let size=land?min(abs(x)*.42,h*.5):3+rng()*(id===0||id===1?6:28)
+  let pos=f.point(x,land?-125:rng()*640-320)
+  if(!clear(pos,land?Math.hypot(size,h/2):size))pos.y-=2000
+  let orientation=f.q
+  if(land){
+   orientation=new T.Quaternion().setFromAxisAngle(V(0,1,0),rng()*TAU)
+   rocks.setColorAt(i,new T.Color().setScalar(.48+.48*rng()))
+  }
+  rocks.setMatrixAt(i,new T.Matrix4().compose(pos,orientation,V(size,land?h:size,land?size*(.45+.55*rng()):size)))
+ }
+ world.add(rocks)
+ if([0,1,4,7].includes(id))architecture(id,w,c,inst,clear,rng)
+ // Keep instance bounds local so distant districts and the rear half of the circuit can be culled.
+ const blocks=new Map(),blockGeo=new T.BoxGeometry(),blockPaint=new T.MeshBasicMaterial()
+ for(const item of instances){
+   const e=item[0].elements,key=floor(e[12]/800)+32*floor(e[14]/800)
+   if(!blocks.has(key))blocks.set(key,[])
+   blocks.get(key).push(item)
+ }
+ for(const group of blocks.values()){
+   const batch=new T.InstancedMesh(blockGeo,blockPaint,group.length)
+   group.forEach(([m,col],i)=>{batch.setMatrixAt(i,m);batch.setColorAt(i,new T.Color(col))})
+   batch.computeBoundingSphere();world.add(batch)
+ }
+ const streaks=[]
+ for(let i=0;i<32*(quality+1);i++){
+  let a=rng()*TAU,r=5+rng()*13,z=-rng()*90
+  streaks.push(r*cos(a),r*sin(a),z,r*cos(a),r*sin(a),z-2-rng()*5)
+ }
+ trail=new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(streaks,3)),new T.LineBasicMaterial({color:cyan,transparent:true,opacity:.38,depthWrite:false,blending:T.AdditiveBlending}))
+ world.add(trail)
+ shadows=g.cars.map(skid)
+ craft=g.cars.map(p=>ship(p.ship,p.i===me))
+ traffic=cityMotion(id,c,w)
+ paths=[contrails(),contrails()];sparks=feedbackFX()
+ if(playback?.length){ghost=ship(selected,false);ghost.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=.27;o.material.depthWrite=false}})}
+}
+function lift(p){return p.jump>game.t?4.8*sin(Math.PI*(p.jump-game.t)/.94):0}
+function render(t){
+ if(show){
+  rotor.rotation.z=cfg.calm?0:t*.28
+  thrustFX(show,0,previewUntil>t,0,t)
+  show.rotation.y=spin-1.02+(cfg.calm?0:.24*sin(t*.46));show.position.y=cfg.calm?0:.13*sin(t*1.8)
+  camera.up.set(0,1,0);camera.fov=43
+  let narrow=innerWidth<=720&&innerHeight>innerWidth,dist=narrow?max(15,11/camera.aspect):max(13,21/camera.aspect)
+  camera.position.set(0,dist*.35,dist);camera.lookAt(narrow?0:-dist*camera.aspect*.154,narrow?-dist*.208:0,0)
+ }else{
+  let p=game.cars[watch],f=frame(p.s),reduced=cfg.calm
+  game.cars.forEach((a,i)=>{
+   let b=craft[i],pose=frame(a.s)
+   let shadow=shadows[i];shadow.visible=!a.out
+   shadow.position.copy(pose.point(a.x,.115));shadow.quaternion.copy(pose.q);shadow.rotateX(-Math.PI/2)
+   shadow.material.opacity=.9-.1*lift(a)
+   b.visible=!a.out&&!(cam===3&&watch===i)&&(i===watch||pose.o.distanceToSquared(f.o)<900**2)
+   b.position.copy(pose.point(a.x,1.58+lift(a)+.085*sin(t*6+i)));b.quaternion.copy(pose.q);b.rotateZ(-a.dx*.009);b.rotateY(-a.dx*.002)
+   thrustFX(b,a.v,a.fire,i===me?max(lastInput[2]||0,abs(lastInput[4]||0)):0,t)
+  })
+  traffic(game.t);paths[0](p,-1);paths[1](p,1);sparks(p)
+  if(ghost){let a=playback[floor(game.t*10)];ghost.visible=!!a;if(a){let b=frame(a[0]);ghost.position.copy(b.point(a[1],1.62));ghost.quaternion.copy(b.q)}}
+  let [dist,y]=[[13,5.25],[10,4.2],[20,9],[0,2.5],[19,6]][cam]
+  let intro=cfg.calm||online||cam!==0?0:clamp((count-.65)/2.35,0,1)
+  dist+=intro*18;y+=intro*8
+  let back=frame(p.s-dist),aim=frame(p.s+clamp(26+p.v*.058,26,51))
+  camera.position.copy(back.point(clamp(p.x+intro*7+(cam===4?6:0)-clamp(p.dx*.046,-1.6,1.6),2-game.c.w,game.c.w-2),y+lift(p)*.63+(p.immune>.4&&!reduced?.1*sin(t*78):0)))
+  camera.up.copy(f.up);camera.lookAt(aim.point(p.x*.94+clamp(p.dx*.07,-2,2),cam===3?2.3:.3))
+  camera.fov+=((cam===2?75:60)+max(0,.85-camera.aspect)*59+(reduced?0:p.v*.036+(p.fire?9:0))-camera.fov)*(1-Math.exp(-10*cameraDt))
+  trail.visible=(p.fire||p.v>223)&&!reduced
+  trail.material.opacity=clamp((p.v-190)/510,.05,.36);trail.quaternion.copy(camera.quaternion);trail.position.copy(camera.position);trail.translateZ((p.s*.52)%19)
+  if(game.c.id===6&&sky.material.map)sky.material.color.lerp(new T.Color([0x958bc5,0x69d3ff,0xff848c,0xde87ff][floor(p.zone/5)%4]),.035)
+  if(game.c.id===6&&sky.material.uniforms)sky.material.uniforms.tint.value.setHex(themes[[6,0,2,1][floor(p.zone/5)%4]])
+  if(game.c.id===7&&p.lap===game.laps-1)ring.rotation.y=.24+.18*sin(t*.6)
+  for(let b of beams)b.visible=sin(game.t*2)>0
+  if(!ring)orb.position.copy(camera.position).add(V(1200,1030,-4170))
+  orb.rotation.y=t*.008
+ }
+ sky.position.copy(camera.position);stars.position.copy(camera.position)
+ if(ring)ring.material.uniforms.time.value=t
+ camera.updateProjectionMatrix();renderer.render(scene,camera)
+}
