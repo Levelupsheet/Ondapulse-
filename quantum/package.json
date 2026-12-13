@@ -1,0 +1,1 @@
+{"name":"quantum-sheet","private":true,"scripts":{"build":"node build.mjs","test":"node build.mjs && node smoke.cjs && node test.mjs","start":"node service.mjs"},"dependencies":{"ws":"8.23.2","pg":"^8.16.3"}}

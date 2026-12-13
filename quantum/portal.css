@@ -1,0 +1,6 @@
+.quantum-launch{display:flex;flex-wrap:wrap;gap:1.6rem;align-items:center;padding:1.3rem;margin:2rem auto;max-width:78rem;border:1px solid #36dfff55;border-radius:18px;background:linear-gradient(117deg,#0b1936,#100d25);color:#f3faff}
+.quantum-launch svg{width:min(100%,23rem);border-radius:12px;transition:filter .35s}
+.quantum-launch:hover svg{filter:brightness(1.35)}
+.quantum-launch div{flex:1 1 18rem}.quantum-launch h2{margin:.4rem 0;font:italic 900 2rem system-ui;letter-spacing:-.045em}
+.quantum-launch p{font-size:1rem;color:#bed0e7}.quantum-launch small{color:#71efff;letter-spacing:.1em}
+.quantum-launch strong{padding:.8rem 1rem;border-radius:8px;background:#55eeff;color:#04122c}

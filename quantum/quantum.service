@@ -1,0 +1,17 @@
+[Unit]
+Description=Quantum SheeT multiplayer
+After=network.target
+[Service]
+User=quantum
+WorkingDirectory=/srv/quantum/current
+EnvironmentFile=/etc/quantum.env
+ExecStart=/usr/bin/env node service.mjs
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=256M
+TasksMax=32
+[Install]
+WantedBy=multi-user.target
