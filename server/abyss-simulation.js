@@ -4,12 +4,12 @@ import {shipLoadout} from './abyss-loadout.js';
 // byte-identical in SheeT/src and Ondapulse-/server.
 // On the server the client must never receive RNG state or supply score, health,
 // collisions, loot or tick count; it only sends steering, fire and extract commands.
-export const RULES_VERSION='abyss-fixed-step-v6';
+export const RULES_VERSION='abyss-fixed-step-v7';
 export const TICK_HZ=60;
 export const WIDTH=720,HEIGHT=1280,FLOOR=28;
 export const MAX_TICKS=45*60*TICK_HZ;
 export const EXTRACT_TICKS=3*TICK_HZ,EXTRACT_UNLOCK=5*TICK_HZ;
-export const FINAL_STAGE=10,BOSS_BONUS=80;
+export const FINAL_STAGE=14,BOSS_BONUS=80;
 const S=TICK_HZ;
 const PLAYER_SIZE=84;
 const MAX_ENTITIES=1024;
@@ -17,7 +17,7 @@ const MAX_ENTITIES=1024;
 export const DURATIONS=Object.freeze({spread:18*S,laser:14*S,plasma:16*S,missiles:16*S,overdrive:8*S,shield:12*S,magnet:14*S});
 export const POWERUP_KINDS=Object.freeze(['spread','laser','plasma','missiles','overdrive','shield','magnet','nova','time','ammo','repair']);
 export const WEAPONS=Object.freeze(['blaster','spread','laser','plasma']);
-// Ten-stage campaign. Pool entries: [sprite, base armor, role, weight].
+// Fourteen-stage campaign. Pool entries: [sprite, base armor, role, weight].
 // Ordinary stages clear on a score quota; boss stages clear when the boss falls.
 export const STAGES=Object.freeze([null,
  {name:'Asteroid Run',quota:100,spawn:60,rogue:0,pool:[['meteorBrown_small2.png',2,'rock'],['meteorBrown_big2.png',4,'rock']]},
@@ -29,9 +29,15 @@ export const STAGES=Object.freeze([null,
  {name:'Hive Carrier',boss:'carrier',spawn:100,rogue:0,pool:[['enemyRed1.png',3,'diver']]},
  {name:'Nebula Abyss',quota:150,spawn:40,rogue:.1,hazard:'core',pull:.00035,radius:150,pool:[['enemyGreen1.png',4,'shooter'],['enemyRed3.png',5,'interceptor'],['enemyBlue3.png',5,'interceptor'],['enemyRed4.png',10,'gunship',.4],['meteorGrey_big1.png',4,'rock',.7]]},
  {name:'Inferno',quota:160,spawn:36,rogue:.16,hazard:'burn',pool:[['enemyGreen2.png',4,'shooter'],['enemyRed2.png',3,'diver'],['enemyGreen4.png',10,'gunship',.45],['enemyBlue2.png',3,'scout'],['rogue-optimized.gif',6,'rock',.8]]},
- {name:'The Dreadnought',boss:'dreadnought',spawn:56,rogue:.1,hazard:'core',pull:.00045,radius:160,pool:[['rogue-optimized.gif',6,'rock']]}
+ {name:'The Dreadnought',boss:'dreadnought',spawn:56,rogue:.1,hazard:'core',pull:.00045,radius:160,pool:[['rogue-optimized.gif',6,'rock']]},
+ {name:'Aurora Drift',quota:170,spawn:39,rogue:.12,pool:[['meteorGrey_big1.png',5,'rock'],['enemyBlue3.png',4,'interceptor']]},
+ {name:'The Prism',boss:'prism',spawn:105,rogue:0,pool:[['enemyBlue1.png',3,'scout']]},
+ {name:'Cinder Rift',quota:180,spawn:38,rogue:.14,hazard:'burn',pool:[['enemyRed2.png',4,'diver'],['enemyGreen4.png',9,'gunship'],['meteorBrown_big2.png',5,'rock']]},
+ {name:'Eclipse Engine',boss:'eclipse',spawn:94,rogue:.06,hazard:'core',pull:.00032,radius:145,pool:[['meteorGrey_med2.png',3,'rock']]}
 ]);
 export const BOSSES=Object.freeze({
+ prism:{name:'The Prism',hp:430,width:205,height:205,y:95,speed:2.6,bonus:65,art:['enemyBlue4.png','enemyGreen4.png','enemyRed4.png']},
+ eclipse:{name:'Eclipse Engine',hp:510,width:238,height:238,y:60,speed:1.8,bonus:BOSS_BONUS,art:['ufoGreen.png','ufoYellow.png','ufoRed.png']},
  warden:{name:'The Warden',hp:240,width:190,height:190,y:110,speed:2.2,bonus:40,art:['ufoGreen.png','ufoYellow.png','ufoRed.png']},
  carrier:{name:'Hive Carrier',hp:320,width:220,height:292,y:50,speed:1.4,bonus:50,art:['enemyBlack4.png','enemyBlack4.png','enemyBlack4.png']},
  dreadnought:{name:'The Dreadnought',hp:400,width:230,height:140,y:90,speed:2,bonus:BOSS_BONUS,art:['enemyGreen5.png','enemyBlue5.png','enemyRed5.png','enemyBlack5.png']}
@@ -70,10 +76,12 @@ function pick(s,table){
  for(const e of table){roll-=e[1];if(roll<0)return e;}
  return table[table.length-1];
 }
-export function createSimulation(seed,color='blue'){
+export function createSimulation(seed,color='blue',stage=1,level=1){
  if(!Number.isInteger(seed)||seed<1||seed>0xffffffff)throw Error('Invalid server seed');
- const loadout=shipLoadout(color);
- const s={version:RULES_VERSION,rng:seed>>>0,tick:0,nextEntityId:1,stage:1,stageStart:0,score:0,ammo:loadout.ammo,maxAmmo:loadout.ammo,rarity:loadout.rarity,remaining:100*S,status:'active',
+ if(!Number.isInteger(stage)||!STAGES[stage]||!Number.isInteger(level)||level<1||level>20)throw Error('Invalid progression');
+ const base=shipLoadout(color);
+ const loadout={...base,armor:base.armor+level-1,ammo:base.ammo+25*(level-1)};
+ const s={version:RULES_VERSION,rng:seed>>>0,tick:0,nextEntityId:1,stage,nextSupply:0,stageStart:0,score:0,ammo:loadout.ammo,maxAmmo:loadout.ammo,rarity:loadout.rarity,remaining:100*S,status:'active',
   player:{x:(WIDTH-PLAYER_SIZE)/2,y:HEIGHT-PLAYER_SIZE-120,width:PLAYER_SIZE,height:PLAYER_SIZE,hp:loadout.armor,maxHP:loadout.armor,vx:0,vy:0,burnSince:null,hurtUntil:0},
   weapon:{kind:'blaster',level:1,until:0},buffs:{shield:0,magnet:0,overdrive:0,missiles:0},missileLevel:0,shieldHits:0,
   bullets:[],missiles:[],enemies:[],enemyBullets:[],shards:[],powerups:[],boss:null,beam:null,
@@ -115,7 +123,7 @@ function dropPowerup(s,kind,cx,cy){
 function chooseDrop(s,weaponsOnly=false){
  const p=s.player,ammoNeed=1-s.ammo/s.maxAmmo,hpNeed=1-p.hp/p.maxHP;
  const table=[['spread',3],['laser',s.stage>=2?2.6:1.2],['plasma',s.stage>=3?2.4:.8],['missiles',s.stage>=2?2.2:1]];
- if(!weaponsOnly)table.push(['overdrive',1.5],['shield',1.6+hpNeed*2],['magnet',1.3],['nova',s.stage>=3?1.1:.5],['ammo',.8+ammoNeed*5],['repair',.3+hpNeed*4]);
+ if(!weaponsOnly)table.push(['overdrive',1.5],['shield',1.6+hpNeed*2],['magnet',1.3],['nova',s.stage>=3?1.1:.5],['ammo',.8+ammoNeed*12],['repair',.3+hpNeed*4]);
  return pick(s,table)[0];
 }
 function kill(s,e){
@@ -310,7 +318,23 @@ function bossStep(s){
   b.dx=Math.sign(b.dx||1)*spec.speed*(1+(phase-1)*.3);b.x+=b.dx;
   if(b.kind==='warden')b.y=spec.y+Math.sin(s.tick*.03)*30;
   if(b.x<0||b.x+b.width>WIDTH){b.x=clamp(b.x,0,WIDTH-b.width);b.dx*=-1;}
-  if(b.kind==='warden'){
+  if(b.kind==='prism'){
+   b.y=spec.y+45*Math.sin(s.tick*.035);
+   if(s.tick-b.lastShot>=78-phase*9){
+    for(let i=-phase;i<=phase;i++)aimAt(s,b,4.4,i*.22);
+    b.lastShot=s.tick;
+   }
+  }else if(b.kind==='eclipse'){
+   if(s.tick-b.lastVolley>=56-phase*6){
+    b.spin+=.25;
+    for(let i=0;i<8;i++){
+     const a=b.spin+i*Math.PI/4;
+     enemyShot(s,b,3.4*Math.cos(a),3.4*Math.sin(a));
+    }
+    b.lastVolley=s.tick;
+   }
+   if(phase>1&&s.tick-b.lastShot>=70){aimAt(s,b,5);b.lastShot=s.tick;}
+  }else if(b.kind==='warden'){
    if(s.tick-b.lastShot>=[0,70,60,50][phase]){aimAt(s,b,5);if(phase>=2)aimAt(s,b,5,.12);b.lastShot=s.tick;}
    if(s.tick-b.lastVolley>=[0,110,85,70][phase]){
     const n=[0,10,11,12][phase];b.spin+=.35;
@@ -363,17 +387,22 @@ function grant(s,kind){
  else if(kind==='shield'){s.buffs.shield=s.tick+DURATIONS.shield;s.shieldHits=3;}
  else if(kind==='nova')nova(s);
  else if(kind==='time'){s.remaining=Math.min(999*S,s.remaining+25*S);p.hp=Math.min(p.maxHP,p.hp+4);}
- else if(kind==='ammo')s.ammo=Math.min(s.maxAmmo,s.ammo+200);
+ else if(kind==='ammo')s.ammo=Math.min(s.maxAmmo,s.ammo+Math.max(200,Math.ceil(s.maxAmmo*.55)));
  else if(kind==='repair')p.hp=Math.min(p.maxHP,p.hp+Math.max(4,Math.round(p.maxHP*.3)));
  s.pickup={kind,level,seq:++s.pickupSeq};
 }
 function supplyStep(s){
+ if(s.ammo<=s.maxAmmo*.35&&s.tick>=s.nextSupply){
+  dropPowerup(s,'ammo',s.player.x+s.player.width/2,Math.max(0,s.player.y-230));
+  s.nextSupply=s.tick+5*S;
+ }
+ if(!s.ammo&&s.tick%S===0)s.ammo=12;
  if(s.tick>=s.nextDrop){dropPowerup(s,chooseDrop(s),range(s,40,WIDTH-40),-30);s.nextDrop=time(s,9,15);}
  if(s.tick>=s.nextTime&&s.timeSpawns<3){dropPowerup(s,'time',range(s,40,WIDTH-40),-30);s.timeSpawns++;s.nextTime=time(s,18,30);}
  const p=s.player,magnet=live(s,s.buffs.magnet),pcx=p.x+p.width/2,pcy=p.y+p.height/2;
  for(let i=s.powerups.length-1;i>=0;i--){
   const u=s.powerups[i];
-  if(magnet){const dx=pcx-(u.x+u.width/2),dy=pcy-(u.y+u.height/2),d=Math.hypot(dx,dy);if(d<260&&d>0){u.x+=dx/d*6;u.y+=dy/d*6;}else u.y+=u.vy;}else u.y+=u.vy;
+  if(magnet||u.kind==='ammo'){const dx=pcx-(u.x+u.width/2),dy=pcy-(u.y+u.height/2),d=Math.hypot(dx,dy);if(d<260&&d>0){u.x+=dx/d*6;u.y+=dy/d*6;}else u.y+=u.vy;}else u.y+=u.vy;
   if(intersects(p,u)){s.powerups.splice(i,1);grant(s,u.kind);if(s.status!=='active')return;}
   else if(u.y>HEIGHT)s.powerups.splice(i,1);
  }
@@ -381,7 +410,7 @@ function supplyStep(s){
  for(let i=s.shards.length-1;i>=0;i--){
   const c=s.shards[i];
   const dx=pcx-(c.x+c.width/2),dy=pcy-(c.y+c.height/2),d=Math.hypot(dx,dy);
-  if(d>0&&(magnet||d<90)){const pull=magnet?11:5;c.vx=dx/d*pull;c.vy=dy/d*pull;}
+  if(d>0&&(magnet||d<130)){const pull=magnet?11:7;c.vx=dx/d*pull;c.vy=dy/d*pull;}
   else{c.vy=Math.min(c.vy+.06,2.2);c.vx*=.98;}
   c.x+=c.vx;c.y+=c.vy;
   if(c.x<0||c.x>WIDTH-c.width)c.vx*=-1;

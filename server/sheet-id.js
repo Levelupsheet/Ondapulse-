@@ -1,6 +1,8 @@
 import {recordCommunityActivity} from './community.js';
 import {stagingPayBridge} from './pay/staging-bridge.js';
 import {rewardCatalog,redeemReward,unlockedResearch} from './portal-rewards.js';
+import {repairSelected,hull} from './abyss-progress.js';
+import {RULES_VERSION} from './abyss-simulation.js';
 import {respinsEnabled,respinOperation,recoverRespin} from './abyss-respin.js';
 import {closeAbyssSession} from './abyss-lifecycle.js';
 import {authorityEnabled,authorityOperation} from './abyss-authority-store.js';
@@ -193,6 +195,10 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const subject=rows[0].subject;
       if(method==='POST'){
         const input=await body(req);
+        if(input?.action==='repair'&&Object.keys(input).length===2&&validShip(input.ship)){
+          if(!earn)return reply(res,503,{error:'Hangar unavailable'});
+          return await repairSelected(pool,subject,input.ship)?reply(res,200,{repaired:true}):reply(res,409,{error:'Check the selected hull and shard balance.'});
+        }
         if(input?.action==='respin'){
           if(!respin)return reply(res,503,{error:'Respins are not available yet'});
           if((![2,3].includes(Object.keys(input).length)||(Object.keys(input).length===3&&!validShip(input.removeShip)))||typeof input.requestId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.requestId))return reply(res,400,{error:'Invalid request'});
@@ -204,14 +210,11 @@ export function sheetIdentity(pool,google,env,ledger=null) {
         return reply(res,result.status,result.data);
       }
       if(respin)await recoverRespin(pool,ledger,subject);
-      const ship=(await pool.query('SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
+      const ship=(await pool.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
       const pending=(await pool.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0];
       const profile=(await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[subject])).rows[0];
-      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),ownedShips:await ownedShips(pool,subject),pendingShip:shipFromRow(pending),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
+      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
     }
     return reply(res,404,{error:'Unavailable'});
   };
 }
-
-
-

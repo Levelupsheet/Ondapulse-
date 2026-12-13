@@ -70,7 +70,7 @@ test('database fixture writes only server-derived result, enforces identity and 
   if(sql.startsWith('SELECT subject FROM sheet_abyss_sessions'))return {rows:[{subject:args[1]}]};
   if(sql.startsWith('SELECT subject FROM sheet_identity_profiles'))return {rows:[{subject:args[0]}]};
   if(sql.includes('clock_timestamp())*1000'))return {rows:[{ms:now}]};
-  if(sql.startsWith('SELECT ship_number'))return {rows:[{ship_number:1,color:'red'}]};
+  if(sql.startsWith('SELECT ship_number'))return {rows:[{ship_number:1,color:'red',progression:{shards:0,hulls:{}}}]};
   if(sql.includes("private_state->>'requestId'"))return {rows:rows.filter(r=>r.subject===args[0]&&r.private_state.requestId===args[1])};
   if(sql.includes('sheet_abyss_run_daily_limits'))return {rows:[{starts:1}]};
   if(sql.startsWith('WITH ranked')||sql.includes('sheet_abyss_practice_runs')||sql.includes("interval '2 seconds'"))return {rows:[]};

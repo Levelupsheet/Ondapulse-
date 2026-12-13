@@ -410,3 +410,6 @@ CREATE TABLE IF NOT EXISTS sheet_community_entry_network (
  PRIMARY KEY(subject,campaign_id,request_id,ip_address)
 );
 CREATE INDEX IF NOT EXISTS sheet_community_entry_network_observed ON sheet_community_entry_network(observed_at);
+
+-- A shared shard bank and per-hull progress, initialized on the first settled run.
+ALTER TABLE sheet_abyss_profiles ADD COLUMN IF NOT EXISTS progression jsonb;

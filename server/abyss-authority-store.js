@@ -1,3 +1,4 @@
+import {launch,settle,saveProgress} from './abyss-progress.js';
 import {queueReward} from './abyss-rewards.js';
 import {reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
 import {startAuthority,advanceAuthority,inspectAuthority,parseAuthorityAction,MAX_INPUT_GAP_MS} from './abyss-authority.js';
@@ -5,7 +6,7 @@ import {RULES_VERSION,TERMINAL} from './abyss-simulation.js';
 // The run table predates extraction. An extracted run is stored as 'completed' (a
 // finished, rewarded run); the exact outcome stays in private_state.
 const storedStatus=status=>status==='extracted'?'completed':status;
-// server_stage is constrained to 1-6 by the original schema; the full ten-stage
+// server_stage is constrained to 1-6 by the original schema; the full campaign
 // result is kept in private_state until a reviewed migration widens the column.
 const response=(status,data)=>({status,data});
 // Deliberately staging-only until the renderer, campaign parity and capacity gates pass.
@@ -26,19 +27,21 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
   if(!Number.isSafeInteger(now))throw Error('Server clock unavailable');
   if(action.action==='start'){
    await expireRuns(db,subject);
-   const ship=(await db.query('SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
+   const ship=(await db.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
    if(!ship)return await finish(409,{error:'Confirm a ship first'});
    const duplicate=(await db.query("SELECT * FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND private_state->>'requestId'=$2 LIMIT 1",[subject,action.requestId])).rows[0];
    if(duplicate){
     if(duplicate.session_hash!==sessionHash||duplicate.status!=='active'||duplicate.rules_version!==RULES_VERSION)return await finish(409,{error:'Run no longer active'});
-    return await finish(200,{...inspectAuthority(duplicate.private_state),ship:{shipNum:ship.ship_number,color:ship.color}});
+    return await finish(200,{...inspectAuthority(duplicate.private_state),ship:duplicate.private_state.ship,loaner:duplicate.private_state.loaner});
    }
-   if(!await reserveStart(db,subject,'authority'))return await finish(429,{error:'Staging session limit reached'});
+   if(!await reserveStart(db,subject,'authority'))return await finish(429,{error:'Daily flight limit reached'});
    await abandonActive(db,subject);
-   const run=startAuthority(now,undefined,ship.color);run.requestId=action.requestId;
+   const flight=launch(ship.progression,{shipNum:ship.ship_number,color:ship.color});
+   const run=startAuthority(now,undefined,flight.ship.color,flight.stage,flight.level);
+   run.ship=flight.ship;run.loaner=flight.loaner;run.requestId=action.requestId;
    await db.query("INSERT INTO sheet_abyss_authoritative_runs(id,subject,session_hash,rules_version,status,private_state) VALUES($1,$2,$3,$4,'active',$5::jsonb)",[run.runId,subject,sessionHash,RULES_VERSION,JSON.stringify(run)]);
    await trimHistory(db,subject);
-   return await finish(200,{...inspectAuthority(run),ship:{shipNum:ship.ship_number,color:ship.color}});
+   return await finish(200,{...inspectAuthority(run),ship:run.ship,loaner:run.loaner});
   }
   const row=(await db.query('SELECT * FROM sheet_abyss_authoritative_runs WHERE id=$1 AND subject=$2 AND session_hash=$3 FOR UPDATE',[action.runId,subject,sessionHash])).rows[0];
   if(!row)return await finish(404,{error:'Run unavailable'});
@@ -58,7 +61,12 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
   // The only score written here is computed by the server simulation and never supplied by a client.
   await db.query("UPDATE sheet_abyss_authoritative_runs SET private_state=$4::jsonb,status=$5,updated_at=clock_timestamp(),finished_at=CASE WHEN $5='active' THEN NULL ELSE clock_timestamp() END,server_score=$6,server_stage=$7 WHERE id=$1 AND subject=$2 AND session_hash=$3 AND status='active'",
    [action.runId,subject,sessionHash,JSON.stringify(run),status,terminal?run.simulation.score:null,terminal?Math.min(6,run.simulation.stage):null]);
-  if(terminal&&earn)await queueReward(db,subject,run);
+  if(terminal&&earn){
+   const progression=(await db.query('SELECT progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0].progression??{shards:0,hulls:{}};
+   settle(progression,run);
+   await saveProgress(db,subject,progression);
+   await queueReward(db,subject,run);
+  }
   return await finish(200,advanced.state);
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
 }
