@@ -17,10 +17,10 @@ test('inputs reject fake score, position, time and nonfinite movement',()=>{
  for(const input of [{action:'start',score:9000},{action:'finish',score:9000},{action:'input',runId:'not-a-uuid',sequence:1,input:NEUTRAL_INPUT}])assert.equal(parseAuthorityAction(input),null);
 });
 test('stages, kills and bosses are simulated on the server, never supplied by input',()=>{
- const s=createSimulation(7);s.nextSpawn=1e9;s.nextDrop=1e9;s.nextTime=1e9;s.score=98;
+ const s=createSimulation(7);s.nextSpawn=1e9;s.nextDrop=1e9;s.nextTime=1e9;s.score=STAGES[1].quota-2;
  s.enemies=[{asset:'meteorBrown_small2.png',baseHp:2,hp:1,role:'rock',x:100,y:100,width:30,height:30,vx:0,vy:0,rogue:false,phase:0,lastShot:0,born:0,id:900}];
  s.bullets=[{x:105,y:115,width:10,height:22,vx:0,vy:0,damage:1,pierce:0,id:901}];tick(s);
- assert.equal(s.score,100);assert.equal(s.stage,2);
+ assert.equal(s.score,STAGES[1].quota);assert.equal(s.stage,2);
  for(let stage=2;stage<4;stage++){s.score=s.stageStart+STAGES[stage].quota;tick(s);assert.equal(s.stage,stage+1);}
  tick(s);assert.equal(s.boss.kind,'warden');
  assert.equal(parseInput({dx:0,dy:0,fire:true,stage:10}),null);assert.equal(parseInput({dx:0,dy:0,fire:true,loot:99}),null);
@@ -117,4 +117,12 @@ test('server render IDs and velocity are stable across snapshots and do not expo
  const s=createSimulation(31);for(let i=0;i<65;i++)stepSimulation(s,{dx:0,dy:0,fire:true});
  const a=publicState(s),e=a.enemies[0];assert.ok(Number.isSafeInteger(e.id));assert.ok(Number.isFinite(e.vy));
  stepSimulation(s,NEUTRAL_INPUT);const b=publicState(s);assert.equal(b.enemies.find(n=>n.id===e.id).id,e.id);assert.equal('rng' in b,false);
+});
+
+test('a pilot can request stage one but cannot set a stage, charge or score',()=>{
+ const start={action:'start',requestId:'00000000-0000-4000-8000-000000000011'};
+ assert.equal(parseAuthorityAction({...start,fresh:true}).fresh,true);
+ for(const extra of [{stage:300},{fresh:true,stage:4},{immune:3},{bonus:500},{fresh:'true'}]){
+  assert.equal(parseAuthorityAction({...start,...extra}),null);
+ }
 });

@@ -1,4 +1,6 @@
 import {communityHandler,startCommunityJob,recordCommunityActivity} from './community.js';
+import {RULES_VERSION} from './abyss-simulation.js';
+import {rewardsEnabled} from './abyss-rewards.js';
 import {startAbyssSweeper} from './abyss-lifecycle.js';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -359,7 +361,7 @@ const service = createServer(async (request, response) => {
     if (path === '/wallet-sdk.js') return reply(response, 200, 'application/javascript', await readFile(new URL('../node_modules/magic-sdk/dist/magic.js', import.meta.url)));
     if (path === '/api/health') {
       if (pool) await pool.query('SELECT 1');
-      return json(response, 200, { status: 'ok', database: Boolean(pool) });
+      return json(response, 200, { status: 'ok', database: Boolean(pool), abyssRules:RULES_VERSION, abyssLive:Boolean(sheet&&rewardsEnabled(process.env,rewardLedger)) });
     }
     if (path === '/api/market/status') {
       if (!pool) return json(response, 503, { error: 'Market status is unavailable.' });
@@ -420,4 +422,3 @@ const stopCommunity=startCommunityJob(rewardLedger,process.env,pool);
 const stopAbyssSweeper=startAbyssSweeper(pool);
 service.listen(Number(process.env.PORT ?? 3000), process.env.BIND_ADDRESS ?? '127.0.0.1');
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopCommunity();stopAbyssSweeper();service.close(() => {void pool?.end();void rewardLedger?.end();});});
-

@@ -5,13 +5,13 @@ const price=25;
 export function hull(progress,ship){
  progress??={hulls:{}};
  const {xp=0,stage=1,disabled=false}=progress.hulls[key(ship)]||{};
- const level=Math.min(20,1+Math.floor((Math.sqrt(1+8*xp/250)-1)/2));
- return {xp,stage,disabled,level,next:level===20?null:125*level*(level+1),cost:price};
+ const level=1+Math.floor((Math.sqrt(1+8*xp/250)-1)/2);
+ return {xp,stage,disabled,level,saved:progress.hulls[key(ship)]?.saved??(stage>1),next:125*level*(level+1),cost:price};
 }
-export function launch(progress,ship){
+export function launch(progress,ship,fresh=false){
  const h=hull(progress,ship);
  return h.disabled?{ship:{shipNum:1,color:'red'},loaner:true,stage:1,level:1}
-                  :{ship,loaner:false,stage:h.stage,level:h.level};
+                  :{ship,loaner:false,stage:fresh?1:h.stage,level:h.level};
 }
 export function settle(progress,{ship,loaner,simulation:s}){
  if(s.status!=='death')progress.shards+=s.loot;
@@ -20,7 +20,8 @@ export function settle(progress,{ship,loaner,simulation:s}){
  progress.hulls[key(ship)]={
   xp:h.xp+rewardPoints(s),
   disabled:s.status==='death',
-  stage:s.status==='completed'?1:s.status==='death'?h.stage:s.stage
+  saved:s.status==='extracted'||h.saved,
+  stage:s.status==='extracted'?s.stage:h.stage
  };
 }
 export function repair(progress,ship){
