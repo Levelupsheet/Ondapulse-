@@ -341,6 +341,7 @@ def main():
     for name in ['staging','production']: envs.add_argument('--'+name,action='store_true')
     scope=p.add_mutually_exclusive_group()
     for name in APPS+['all','shared']: scope.add_argument('--'+name,action='store_true')
+    scope.add_argument('--abyss-live',action='store_true',help='Release the flight server and game together')
     mode=p.add_mutually_exclusive_group()
     for name in ['build-only','status','rollback','dry-run']: mode.add_argument('--'+name,action='store_true')
     p.add_argument('--approve-production',action='store_true')
@@ -351,6 +352,9 @@ def main():
     conf=json.loads(cfg.read_text()) if cfg.exists() else {}
     if args.shared: p.error('Shared identity, rewards and membership services have no deployable release.')
     apps=next(([a] for a in APPS if getattr(args,a)),APPS.copy())
+    if args.abyss_live:
+        if args.rollback: p.error('Rollback applies to the entire previous generation')
+        apps=['onda','abyss']
     if 'abyss' in apps:
         if PINS['abyss'].get('media_policy') != ABYSS_MEDIA_POLICY:
             p.error('Abyss requires the reviewed owner-authorized guest release')
@@ -434,6 +438,10 @@ def main():
             records=[]
             for app in apps:
                 records.append(build(app,release/app,Path(work),conf,conf.get('repository_mirrors',{})))
+                if app=='abyss' and 'onda' in apps:
+                    for filename in ('abyss-simulation.js','abyss-loadout.js'):
+                        if digest(release/'onda'/'server'/filename)!=digest(Path(work)/app/'src'/filename):
+                            raise ValueError('Flight rules differ between Onda and Abyss: '+filename)
                 shutil.rmtree(Path(work)/app)
         run(str(REPO/'deploy/universe/archive-config.sh'),str(release))
         (release/'manifest.json').write_text(json.dumps(records,indent=2)+'\n')
@@ -519,5 +527,3 @@ def main():
 
 if __name__=='__main__':
     main()
-
-

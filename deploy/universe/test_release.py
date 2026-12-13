@@ -13,6 +13,13 @@ release=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
 
 class Selection(unittest.TestCase):
+    def test_abyss_live_pairs_only_flight_services(self):
+        with tempfile.TemporaryDirectory() as dest:
+            output=subprocess.check_output(
+                ['python3',release.__file__,'--production','--dry-run','--abyss-live'],
+                env={**os.environ,'UNIVERSE_ROOT':dest},text=True)
+            self.assertIn("['onda', 'abyss']",output)
+
     def test_standard_workflow_includes_abyss_in_both_environments(self):
         with tempfile.TemporaryDirectory() as dest:
             for environment in ['staging','production']:
@@ -122,7 +129,7 @@ class PortalSwitch(unittest.TestCase):
                 shutil.copy(Path(__file__).with_name('portal.mjs'),folder)
                 shutil.copy(Path(__file__).with_name('sheet-market.mjs'),folder)
                 (folder/'index.html').write_text('SheeTy Universe '+version)
-                for file in ['universe.css','gaming.html','whitepaper.html','whitepaper.css','experience.js','scenes.js','universe-icon.svg','privacy.html','pay.html','sheet.html','sheet-market.js','pay-staging.js','pay.css','sweepstakes.html','community.js','community.css','rewards.html','rewards.css','rewards.js']:
+                for file in ['dock-shuttle.png','station-flight.js','galaxy-map.js','three.module.min.js','three-LICENSE.txt','universe.css','gaming.html','whitepaper.html','whitepaper.css','experience.js','scenes.js','universe-icon.svg','privacy.html','pay.html','sheet.html','sheet-market.js','pay-staging.js','pay.css','sweepstakes.html','community.js','community.css','rewards.html','rewards.css','rewards.js']:
                     (folder/file).write_text('')
                 paths.append(folder.parent)
             process=None
@@ -209,4 +216,3 @@ class EducationDataACL(unittest.TestCase):
                 run.assert_not_called()
 
 if __name__=='__main__': unittest.main()
-
