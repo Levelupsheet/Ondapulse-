@@ -21,6 +21,9 @@ test('6 and 3 start at 3 with distinct pilots, one world clock and no client sco
  assert.deepEqual(a.simulation.enemies,b.simulation.enemies);
  assert.ok(a.simulation.enemies.length);
  assert.ok(!JSON.stringify(wingView(a,b)).includes(b.runId));
+ const wing=wingView(a,b).wing;
+ assert.deepEqual(Object.keys(wing.buffs).sort(),['magnet','missiles','overdrive','shield']);
+ assert.equal(wing.weapon.kind,'blaster');assert.equal(wing.shieldHits,0);assert.equal(typeof wing.immuneSeconds,'number');
 });
 test('shared quota and boss damage advance both pilots, personal loot stays separate',()=>{
  const [a,b]=startWing(0,flights).map(r=>r.simulation);

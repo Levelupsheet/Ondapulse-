@@ -17,7 +17,8 @@ export function wingView(run,peer){
  state.ship=run.ship;state.loaner=run.loaner;state.coop=true;
  if(peer?.simulation.status==='active'){
   const p=inspectAuthority(peer);
-  state.wing={ship:peer.ship,player:p.player,bullets:p.bullets,missiles:p.missiles,beam:p.beam,extract:p.extract};
+  state.wing={ship:peer.ship,player:p.player,bullets:p.bullets,missiles:p.missiles,beam:p.beam,extract:p.extract,
+   buffs:p.buffs,shieldHits:p.shieldHits,immuneSeconds:p.immuneSeconds,weapon:p.weapon};
  }
  return state;
 }
