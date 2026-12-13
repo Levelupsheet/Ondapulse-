@@ -1,0 +1,662 @@
+{
+  "version": 1,
+  "map": {
+    "id": "quantum_outpost",
+    "width": 88,
+    "height": 44,
+    "walls": [
+      [
+        -14,
+        -9
+      ],
+      [
+        14,
+        -9
+      ],
+      [
+        -14,
+        9
+      ],
+      [
+        14,
+        9
+      ]
+    ],
+    "camps": [
+      [
+        0,
+        -16
+      ],
+      [
+        0,
+        16
+      ]
+    ],
+    "core": 35,
+    "towers": [
+      21,
+      29
+    ],
+    "reactor": 5
+  },
+  "heroes": [
+    {
+      "id": "vanguard",
+      "name": "Vanguard",
+      "role": "Tank",
+      "color": "#48caff",
+      "hp": 1760,
+      "shield": 240,
+      "range": 3,
+      "power": 85,
+      "speed": 5,
+      "passive": "Bulwark · 16% damage resistance",
+      "abilities": [
+        {
+          "id": "vanguard_energy_shield",
+          "name": "Energy Shield",
+          "effect": "shield",
+          "value": 450,
+          "range": 0,
+          "radius": 4,
+          "cooldown": 12,
+          "duration": 0,
+          "ultimate": false
+        },
+        {
+          "id": "vanguard_kinetic_charge",
+          "name": "Kinetic Charge",
+          "effect": "dash",
+          "value": 160,
+          "range": 8,
+          "radius": 3,
+          "cooldown": 9,
+          "duration": 1,
+          "ultimate": false
+        },
+        {
+          "id": "vanguard_ground_shockwave",
+          "name": "Ground Shockwave",
+          "effect": "stun",
+          "value": 175,
+          "range": 0,
+          "radius": 5,
+          "cooldown": 11,
+          "duration": 1.1,
+          "ultimate": false
+        },
+        {
+          "id": "vanguard_fortress_field",
+          "name": "Fortress Field",
+          "effect": "guard",
+          "value": 220,
+          "range": 0,
+          "radius": 7,
+          "cooldown": 42,
+          "duration": 3,
+          "ultimate": true
+        },
+        {
+          "id": "vanguard_orbital_slam",
+          "name": "Orbital Slam",
+          "effect": "slam",
+          "value": 480,
+          "range": 11,
+          "radius": 5,
+          "cooldown": 38,
+          "duration": 1.5,
+          "ultimate": true
+        }
+      ]
+    },
+    {
+      "id": "nova_wraith",
+      "name": "Nova Wraith",
+      "role": "Ranged assassin",
+      "color": "#ec79ff",
+      "hp": 930,
+      "shield": 145,
+      "range": 9,
+      "power": 106,
+      "speed": 6,
+      "passive": "Deadeye · every third attack hits twice as hard",
+      "abilities": [
+        {
+          "id": "nova_wraith_charged_quantum_shot",
+          "name": "Charged Quantum Shot",
+          "effect": "bolt",
+          "value": 300,
+          "range": 15,
+          "radius": 0.75,
+          "cooldown": 6,
+          "duration": 0,
+          "ultimate": false
+        },
+        {
+          "id": "nova_wraith_phase_blink",
+          "name": "Phase Blink",
+          "effect": "blink",
+          "value": 0,
+          "range": 8,
+          "radius": 0,
+          "cooldown": 10,
+          "duration": 0.5,
+          "ultimate": false
+        },
+        {
+          "id": "nova_wraith_sensor_dart",
+          "name": "Sensor Dart",
+          "effect": "mark",
+          "value": 80,
+          "range": 12,
+          "radius": 3,
+          "cooldown": 9,
+          "duration": 5,
+          "ultimate": false
+        },
+        {
+          "id": "nova_wraith_singularity_shot",
+          "name": "Singularity Shot",
+          "effect": "bolt",
+          "value": 680,
+          "range": 19,
+          "radius": 1.2,
+          "cooldown": 35,
+          "duration": 0,
+          "ultimate": true
+        },
+        {
+          "id": "nova_wraith_phantom_barrage",
+          "name": "Phantom Barrage",
+          "effect": "volley",
+          "value": 150,
+          "range": 14,
+          "radius": 2,
+          "cooldown": 32,
+          "duration": 0,
+          "ultimate": true
+        }
+      ]
+    },
+    {
+      "id": "graviton",
+      "name": "Graviton",
+      "role": "Controller",
+      "color": "#9773ff",
+      "hp": 1230,
+      "shield": 275,
+      "range": 7,
+      "power": 75,
+      "speed": 5.3,
+      "passive": "Mass sink · casts restore 55 shield",
+      "abilities": [
+        {
+          "id": "graviton_gravity_pull",
+          "name": "Gravity Pull",
+          "effect": "pull",
+          "value": 120,
+          "range": 10,
+          "radius": 5,
+          "cooldown": 9,
+          "duration": 0,
+          "ultimate": false
+        },
+        {
+          "id": "graviton_temporal_slow_field",
+          "name": "Temporal Slow Field",
+          "effect": "slow",
+          "value": 100,
+          "range": 10,
+          "radius": 5,
+          "cooldown": 11,
+          "duration": 4,
+          "ultimate": false
+        },
+        {
+          "id": "graviton_gravitational_repulsion",
+          "name": "Gravitational Repulsion",
+          "effect": "push",
+          "value": 155,
+          "range": 0,
+          "radius": 6,
+          "cooldown": 10,
+          "duration": 0,
+          "ultimate": false
+        },
+        {
+          "id": "graviton_gravity_well",
+          "name": "Gravity Well",
+          "effect": "well",
+          "value": 100,
+          "range": 11,
+          "radius": 6,
+          "cooldown": 38,
+          "duration": 4,
+          "ultimate": true
+        },
+        {
+          "id": "graviton_event_horizon",
+          "name": "Event Horizon",
+          "effect": "root",
+          "value": 410,
+          "range": 10,
+          "radius": 6,
+          "cooldown": 41,
+          "duration": 2,
+          "ultimate": true
+        }
+      ]
+    },
+    {
+      "id": "pulse_medic",
+      "name": "Pulse Medic",
+      "role": "Support",
+      "color": "#45ffc3",
+      "hp": 1050,
+      "shield": 210,
+      "range": 7,
+      "power": 72,
+      "speed": 5.8,
+      "passive": "Triage · attacks heal the most injured nearby hero",
+      "abilities": [
+        {
+          "id": "pulse_medic_nanite_healing_beam",
+          "name": "Nanite Healing Beam",
+          "effect": "heal",
+          "value": 290,
+          "range": 11,
+          "radius": 0,
+          "cooldown": 5,
+          "duration": 0,
+          "ultimate": false
+        },
+        {
+          "id": "pulse_medic_purification_pulse",
+          "name": "Purification Pulse",
+          "effect": "cleanse",
+          "value": 160,
+          "range": 0,
+          "radius": 7,
+          "cooldown": 12,
+          "duration": 0,
+          "ultimate": false
+        },
+        {
+          "id": "pulse_medic_shield_drone",
+          "name": "Shield Drone",
+          "effect": "shield",
+          "value": 300,
+          "range": 9,
+          "radius": 3,
+          "cooldown": 9,
+          "duration": 0,
+          "ultimate": false
+        },
+        {
+          "id": "pulse_medic_restoration_wave",
+          "name": "Restoration Wave",
+          "effect": "cleanse",
+          "value": 700,
+          "range": 0,
+          "radius": 13,
+          "cooldown": 38,
+          "duration": 0,
+          "ultimate": true
+        },
+        {
+          "id": "pulse_medic_stasis_sanctuary",
+          "name": "Stasis Sanctuary",
+          "effect": "guard",
+          "value": 135,
+          "range": 7,
+          "radius": 6,
+          "cooldown": 46,
+          "duration": 3,
+          "ultimate": true
+        }
+      ]
+    },
+    {
+      "id": "ion_reaper",
+      "name": "Ion Reaper",
+      "role": "Melee assassin",
+      "color": "#ff6845",
+      "hp": 1120,
+      "shield": 130,
+      "range": 3.3,
+      "power": 124,
+      "speed": 6.8,
+      "passive": "Predator · bonus damage below 35% health",
+      "abilities": [
+        {
+          "id": "ion_reaper_ion_dash",
+          "name": "Ion Dash",
+          "effect": "dash",
+          "value": 145,
+          "range": 9,
+          "radius": 3,
+          "cooldown": 6,
+          "duration": 0.55,
+          "ultimate": false
+        },
+        {
+          "id": "ion_reaper_plasma_blade_combo",
+          "name": "Plasma Blade Combo",
+          "effect": "combo",
+          "value": 310,
+          "range": 0,
+          "radius": 4,
+          "cooldown": 7,
+          "duration": 0,
+          "ultimate": false
+        },
+        {
+          "id": "ion_reaper_target_mark",
+          "name": "Target Mark",
+          "effect": "mark",
+          "value": 90,
+          "range": 9,
+          "radius": 2,
+          "cooldown": 10,
+          "duration": 5,
+          "ultimate": false
+        },
+        {
+          "id": "ion_reaper_ion_execution",
+          "name": "Ion Execution",
+          "effect": "execute",
+          "value": 400,
+          "range": 5,
+          "radius": 2,
+          "cooldown": 32,
+          "duration": 0,
+          "ultimate": true
+        },
+        {
+          "id": "ion_reaper_phase_storm",
+          "name": "Phase Storm",
+          "effect": "rift",
+          "value": 145,
+          "range": 4,
+          "radius": 5,
+          "cooldown": 39,
+          "duration": 3,
+          "ultimate": true
+        }
+      ]
+    },
+    {
+      "id": "sentinel",
+      "name": "Sentinel-7",
+      "role": "Bruiser",
+      "color": "#ffb54c",
+      "hp": 1560,
+      "shield": 190,
+      "range": 6,
+      "power": 92,
+      "speed": 4.9,
+      "passive": "Reactive plating · resistance at low health",
+      "abilities": [
+        {
+          "id": "sentinel_arm_cannon",
+          "name": "Arm Cannon",
+          "effect": "bolt",
+          "value": 210,
+          "range": 12,
+          "radius": 1,
+          "cooldown": 5,
+          "duration": 0,
+          "ultimate": false
+        },
+        {
+          "id": "sentinel_armor_surge",
+          "name": "Armor Surge",
+          "effect": "armor",
+          "value": 230,
+          "range": 0,
+          "radius": 1,
+          "cooldown": 12,
+          "duration": 4,
+          "ultimate": false
+        },
+        {
+          "id": "sentinel_seismic_stomp",
+          "name": "Seismic Stomp",
+          "effect": "stun",
+          "value": 150,
+          "range": 0,
+          "radius": 4,
+          "cooldown": 10,
+          "duration": 1,
+          "ultimate": false
+        },
+        {
+          "id": "sentinel_siege_mode",
+          "name": "Siege Mode",
+          "effect": "siege",
+          "value": 0,
+          "range": 0,
+          "radius": 1,
+          "cooldown": 36,
+          "duration": 10,
+          "ultimate": true
+        },
+        {
+          "id": "sentinel_guardian_protocol",
+          "name": "Guardian Protocol",
+          "effect": "guard",
+          "value": 340,
+          "range": 0,
+          "radius": 6,
+          "cooldown": 44,
+          "duration": 2.6,
+          "ultimate": true
+        }
+      ]
+    },
+    {
+      "id": "starforge",
+      "name": "Starforge",
+      "role": "Specialist",
+      "color": "#ffee76",
+      "hp": 1160,
+      "shield": 160,
+      "range": 7,
+      "power": 74,
+      "speed": 5.5,
+      "passive": "Salvager · +35% structure damage",
+      "abilities": [
+        {
+          "id": "starforge_deploy_turret",
+          "name": "Deploy Turret",
+          "effect": "turret",
+          "value": 64,
+          "range": 6,
+          "radius": 1,
+          "cooldown": 17,
+          "duration": 12,
+          "ultimate": false
+        },
+        {
+          "id": "starforge_repair_systems",
+          "name": "Repair Systems",
+          "effect": "repair",
+          "value": 225,
+          "range": 6,
+          "radius": 5,
+          "cooldown": 12,
+          "duration": 0,
+          "ultimate": false
+        },
+        {
+          "id": "starforge_quantum_mine",
+          "name": "Quantum Mine",
+          "effect": "mine",
+          "value": 320,
+          "range": 9,
+          "radius": 2.6,
+          "cooldown": 10,
+          "duration": 20,
+          "ultimate": false
+        },
+        {
+          "id": "starforge_forge_colossus",
+          "name": "Forge Colossus",
+          "effect": "colossus",
+          "value": 150,
+          "range": 6,
+          "radius": 2,
+          "cooldown": 50,
+          "duration": 28,
+          "ultimate": true
+        },
+        {
+          "id": "starforge_orbital_foundry",
+          "name": "Orbital Foundry",
+          "effect": "forge",
+          "value": 80,
+          "range": 6,
+          "radius": 3,
+          "cooldown": 48,
+          "duration": 25,
+          "ultimate": true
+        }
+      ]
+    },
+    {
+      "id": "void_weaver",
+      "name": "Void Weaver",
+      "role": "Mage",
+      "color": "#b296ff",
+      "hp": 935,
+      "shield": 185,
+      "range": 7.5,
+      "power": 78,
+      "speed": 5.7,
+      "passive": "Entropy · +45% basic damage to slowed targets",
+      "abilities": [
+        {
+          "id": "void_weaver_void_bolt",
+          "name": "Void Bolt",
+          "effect": "bolt",
+          "value": 240,
+          "range": 13,
+          "radius": 1,
+          "cooldown": 5,
+          "duration": 0,
+          "ultimate": false
+        },
+        {
+          "id": "void_weaver_quantum_rift",
+          "name": "Quantum Rift",
+          "effect": "rift",
+          "value": 88,
+          "range": 10,
+          "radius": 4,
+          "cooldown": 10,
+          "duration": 3,
+          "ultimate": false
+        },
+        {
+          "id": "void_weaver_dimensional_displacement",
+          "name": "Dimensional Displacement",
+          "effect": "swap",
+          "value": 165,
+          "range": 8,
+          "radius": 4,
+          "cooldown": 11,
+          "duration": 0,
+          "ultimate": false
+        },
+        {
+          "id": "void_weaver_rupture",
+          "name": "Rupture",
+          "effect": "slam",
+          "value": 510,
+          "range": 12,
+          "radius": 5,
+          "cooldown": 37,
+          "duration": 0.9,
+          "ultimate": true
+        },
+        {
+          "id": "void_weaver_dimensional_prison",
+          "name": "Dimensional Prison",
+          "effect": "prison",
+          "value": 90,
+          "range": 10,
+          "radius": 5,
+          "cooldown": 43,
+          "duration": 4,
+          "ultimate": true
+        }
+      ]
+    }
+  ],
+  "factions": [
+    {
+      "id": "continuum_pact",
+      "name": "Continuum Pact"
+    },
+    {
+      "id": "meridian_throne",
+      "name": "Meridian Throne"
+    }
+  ],
+  "talents": [
+    {
+      "id": "tier_2",
+      "choices": [
+        "Sprint +14%",
+        "Hull +250"
+      ]
+    },
+    {
+      "id": "tier_4",
+      "choices": [
+        "Reach +20%",
+        "Cooldown −15%"
+      ]
+    },
+    {
+      "id": "tier_6",
+      "choices": [
+        "Ultimate A",
+        "Ultimate B"
+      ]
+    },
+    {
+      "id": "tier_8",
+      "choices": [
+        "Damage +18%",
+        "Shield +180"
+      ]
+    },
+    {
+      "id": "tier_10",
+      "choices": [
+        "Rapid fire",
+        "Regenerate"
+      ]
+    },
+    {
+      "id": "tier_12",
+      "choices": [
+        "Overcharge +25%",
+        "Second wind"
+      ]
+    }
+  ],
+  "cosmetics": [
+    "outpost",
+    "prismatic"
+  ],
+  "outcomes": [
+    "victory",
+    "defeat"
+  ],
+  "progression": [
+    "nexus_xp",
+    "hero_xp"
+  ]
+}

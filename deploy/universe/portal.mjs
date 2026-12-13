@@ -25,6 +25,7 @@ const routes=new Map(Object.entries({
   '/rewards':['rewards.html','text/html; charset=utf-8'],
   '/rewards.css':['rewards.css','text/css'],
   '/rewards.js':['rewards.js','text/javascript'],
+  '/nexus':['sheety-nexus.html','text/html; charset=utf-8'],
   '/quantum':['quantum-sheet.html','text/html; charset=utf-8'],
   '/gaming.html':['gaming.html','text/html; charset=utf-8'],
   '/dock-shuttle.png':['dock-shuttle.png','image/png'],
@@ -56,6 +57,19 @@ const quantumPolicy=[
   "base-uri 'none'",
   "form-action 'none'"
 ].join('; ');
+const nexusHtml=cache.get('/nexus').body.toString('utf8');
+const nexusScripts=Array.from(nexusHtml.matchAll(/<script>([\s\S]*?)<\/script>/g),match=>cspHash(match[1]));
+const nexusStyles=Array.from(nexusHtml.matchAll(/<style>([\s\S]*?)<\/style>/g),match=>cspHash(match[1]));
+const nexusPolicy=[
+  "default-src 'none'",
+  "img-src data:",
+  'script-src '+nexusScripts.join(' '),
+  'style-src '+nexusStyles.join(' '),
+  "connect-src https://onda.sheethole.net wss://onda.sheethole.net",
+  "frame-ancestors 'none'",
+  "base-uri 'none'",
+  "form-action 'none'"
+].join('; ');
 const movies=new Map();
 for(const name of ['horizon.mp4','universe-background.mp4']){
   const file=new URL(name,root);
@@ -67,7 +81,7 @@ http.createServer(async(req,res)=>{
   const path=req.url.split('?')[0];
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
-  res.setHeader('Content-Security-Policy',path==='/quantum'?quantumPolicy:portalPolicy);
+  res.setHeader('Content-Security-Policy',path==='/nexus'?nexusPolicy:path==='/quantum'?quantumPolicy:portalPolicy);
   if(path==='/api/sheet-market'){const data=await market();res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'public, max-age=60'});return res.end(req.method==='HEAD'?undefined:JSON.stringify(data));}
   if(movies.has(path)){
     const {file:movie,size:movieSize}=movies.get(path);

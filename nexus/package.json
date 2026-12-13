@@ -1,0 +1,16 @@
+{
+  "name": "sheety-nexus",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test.mjs && node network-test.mjs && node db-test.mjs && node soak.mjs",
+    "start": "node service.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.14"
+  },
+  "dependencies": {
+    "ws": "8.23.2",
+    "pg": "^8.16.3"
+  }
+}

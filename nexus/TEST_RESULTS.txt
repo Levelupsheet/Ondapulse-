@@ -1,0 +1,76 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test
+> node build.mjs && node test.mjs && node network-test.mjs && node db-test.mjs && node soak.mjs
+
+40 ability casts, cooldown locks, talent limits, obstruction, contested and captured reactor passed.
+{
+  durations: [
+    614, 564, 561, 444,
+    343, 662, 593, 787,
+    729, 444, 577, 896
+  ],
+  mean: 601.1666666666666,
+  wallMs: 3686.4352980000003,
+  cpu: { user: 3972400, system: 187796 },
+  rss: 69148672
+}
+Passed solo + autofill, coop, private four, origin, duplicate, reconnect, takeover, forced final combat, private exclusion.
+{
+  updates: 212,
+  bytes: 377197,
+  ms: 3877.0114620000004,
+  cpu: { user: 156986, system: 29642 },
+  rss: 56410112
+}
+Passed embedded Postgres schema reapplication, session expiry, idempotent settlement and blocked SP writes.
+{
+  seconds: 401.35,
+  winner: 0,
+  bytes: 48877138,
+  count: 16068,
+  cpu: { user: 2290695, system: 186298 },
+  wall: 6151.641915,
+  rss: 71610368
+}
+mobile False 18 fps · 54.2 ms · 18 units · 156 calls · 22750 tris · 0 ms net · 0.50 ms sim 4
+VOID
+W
+QUANTUM
+E
+DIMENSI
+Lv 6
+RUPTURE
+errors []
+Simulated D-pad focus changed
+mobile True 9 fps · 116.7 ms · 18 units · 156 calls · 22294 tris · 0 ms net · 2.80 ms sim 3
+VOID
+W
+QUANTUM
+E
+DIMENSI
+Lv 6
+RUPTURE
+errors []
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {},
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "dependencies": {
+      "prod": 15,
+      "dev": 1,
+      "optional": 1,
+      "peer": 0,
+      "peerOptional": 0,
+      "total": 16
+    }
+  }
+}

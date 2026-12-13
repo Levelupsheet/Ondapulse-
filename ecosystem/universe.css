@@ -437,3 +437,5 @@ dialog#project-preview::backdrop{background:rgba(2,3,9,.35)}
 .quantum-launch div{flex:1 1 18rem}.quantum-launch h2{margin:.4rem 0;font:italic 900 2rem system-ui;letter-spacing:-.045em}
 .quantum-launch p{font-size:1rem;color:#bed0e7}.quantum-launch small{color:#71efff;letter-spacing:.1em}
 .quantum-launch strong{padding:.8rem 1rem;border-radius:8px;background:#55eeff;color:#04122c}
+
+.nexus-launch{background:linear-gradient(117deg,#071931,#211047)}@media(prefers-reduced-motion:no-preference){.nexus-launch:hover circle:last-of-type{animation:nexus-shift 3s linear infinite}}@keyframes nexus-shift{to{stroke-dashoffset:-112}}

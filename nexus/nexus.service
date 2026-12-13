@@ -1,0 +1,19 @@
+[Unit]
+Description=SheeTy Nexus authoritative rooms
+After=network.target
+[Service]
+User=nexus
+WorkingDirectory=/srv/nexus/current
+EnvironmentFile=/etc/nexus.env
+ExecStart=/usr/bin/env node service.mjs
+Restart=on-failure
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=256M
+TasksMax=32
+LogRateLimitIntervalSec=60
+LogRateLimitBurst=30
+[Install]
+WantedBy=multi-user.target
