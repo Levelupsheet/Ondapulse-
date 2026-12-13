@@ -1,7 +1,7 @@
 export const products = [
   { id:'onda', preview:'Coming soon: a unified workspace for market research, watchlists, portfolios and financial health.', name:'OndaSheeT', role:'Financial intelligence', tagline:'A smarter financial workspace is coming soon.', action:'Preview · Coming soon', status:'In development' },
   { id:'cheat', preview:'Practice certification questions, train for technical interviews and progress through fantasy battles.', name:'CheaTSheeT', role:'Learning and career development', tagline:'Knowledge is your weapon.', action:'Launch Experience' },
-  { id:'abyss', preview:'Fly the six-stage guest campaign. Guest high scores stay on your device.', name:'SheeTy Abyss', role:'Arcade gaming', tagline:'Enter the abyss. Defy gravity. Survive.', action:'Play Game', status:'Launch awaiting deployment' },
+  { id:'abyss', preview:'Sign in to fly through endless sectors. Collect 20 shards to extract, save your stage and upgrade your ship.', name:'SheeTy Abyss', role:'Arcade gaming', tagline:'Enter the abyss. Defy gravity. Survive.', action:'Play Game', status:'Launch awaiting deployment' },
   { id:'gaming', preview:'Browse Warzone, Apex Legends and Battlefield highlights in Creator Corner.', name:'SheeT Gaming', role:'Creator Corner', tagline:'Clutch moments. Insane plays. Unfiltered gaming.', action:'Explore highlights' }
 ];
 export const futureExperiences = [

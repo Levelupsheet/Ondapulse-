@@ -21,18 +21,29 @@ test('production portal generates visible login modal and direct dashboard launc
     await cp(new URL('../ecosystem/',import.meta.url),dir,{recursive:true});
     execFileSync(process.execPath,['build.mjs'],{cwd:dir,env:{...process.env,PORTAL_ORIGIN:'https://www.sheethole.net',EDUCATION_ORIGIN:'https://cheat.sheethole.net',ONDA_LAUNCH_ORIGIN:'https://onda.sheethole.net',ABYSS_LAUNCH_ORIGIN:'https://abyss.sheethole.net',PORTAL_CREATOR_JSON:'{}',PORTAL_APPROVED_VIDEO:'',PORTAL_UNIVERSE_VIDEO:''}});
     const html=await readFile(join(dir,'index.html'),'utf8');
-    for (const destination of ['onda','cheat','abyss','gaming','ascension','quantum']) {
-      assert.ok(html.includes('href="#destination-'+destination+'"'));
-      assert.ok(html.includes('id="destination-'+destination+'"'));
+    const launchTargets={
+      onda:'https://onda.sheethole.net/', cheat:'https://cheat.sheethole.net/dashboard',
+      abyss:'https://abyss.sheethole.net/', gaming:'/gaming.html'
+    };
+    for (const destination of [...Object.keys(launchTargets),'ascension','quantum']) {
+      const parts=html.split('id="destination-'+destination+'"');
+      assert.equal(parts.length,2,'Expected one card for '+destination);
+      const card=parts[1].split('</article>')[0];
+      assert.ok(card.includes('data-scene="'+destination+'"'),destination);
+      assert.match(card,/class="preview-open" aria-haspopup="dialog" data-preview="[^"]+"/);
+      if(launchTargets[destination]){
+        assert.ok(card.includes('class="launch" href="'+launchTargets[destination]+'"'),destination);
+      }else{
+        assert.match(card,/Coming soon/);
+        assert.doesNotMatch(card,/class="launch"/);
+      }
     }
     assert.match(html,/id="universe-quality"/);
-    assert.match(html,/class="galaxy-depth"/);
+    assert.match(html,/class="observatory"/);
+    assert.doesNotMatch(html,/six-stage guest campaign|Guest play and Creator Corner/i);
+    assert.match(html,/Sign in to fly SheeTy Abyss/);
+    assert.match(html,/id="project-preview"/);
     assert.doesNotMatch(html,/style="--slot:/);
-    for (const id of ['ascension','quantum']) {
-      const card=html.split('id="destination-'+id+'"')[1].split('</article>')[0];
-      assert.match(card,/Coming soon/);
-      assert.doesNotMatch(card,/class="launch"/);
-    }
     const gaming=await readFile(join(dir,'gaming.html'),'utf8');
     const rewards=await readFile(join(dir,'rewards.html'),'utf8');
     assert.match(rewards,/data-community-counter/);

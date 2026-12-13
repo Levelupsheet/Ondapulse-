@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomBytes} from 'node:crypto';
 import {Readable} from 'node:stream';
+import {RULES_VERSION} from '../server/abyss-simulation.js';
 import {sheetIdentity,sheetApplicationOrigin,validShip} from '../server/sheet-id.js';
 const random=()=>randomBytes(32).toString('base64url');
 const hash=v=>createHash('sha256').update(v).digest('base64url');
@@ -60,7 +61,10 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  assert.equal((await exchange('abyss',a.code,a.verifier)).status,401);
  const headers={authorization:'Bearer '+auth.body.session};
  const profile='/api/auth/sheet/abyss-profile';
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship:null,ownedShips:[],pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ const emptyProfile={signedIn:true,displayName:'One',rulesVersion:RULES_VERSION,shards:0,
+  ship:null,ownedShips:[],pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false};
+ const initialProgress={xp:0,stage:1,disabled:false,level:1,saved:false,next:250,cost:25};
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,emptyProfile);
  assert.equal((await invoke(profile,'POST',{shipNum:1,color:'green',subject:'google:two'},headers)).status,400);
  assert.equal((await invoke(profile,'POST',{shipNum:3,color:'purple'},headers)).status,400);
  assert.equal((await invoke(profile,'POST',{action:'confirm'},headers)).status,409);
@@ -68,9 +72,9 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  assert.equal(rolled.status,200);assert.ok(validShip(rolled.body.pendingShip));
  const ship=rolled.body.pendingShip;
  assert.deepEqual((await invoke(profile,'POST',{action:'roll'},headers)).body,{pendingShip:ship});
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship:null,ownedShips:[],pendingShip:ship,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{...emptyProfile,pendingShip:ship});
  assert.deepEqual((await invoke(profile,'POST',{action:'confirm'},headers)).body,{ship});
- assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{signedIn:true,displayName:'One',ship,ownedShips:[ship],pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false});
+ assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{...emptyProfile,ship,ownedShips:[{...ship,progress:initialProgress}]});
  assert.equal((await invoke(profile,'POST',{action:'roll'},headers)).status,409);
  const other={shipNum:ship.shipNum===1?2:1,color:'purple'};
  assert.equal((await invoke(profile,'POST',{action:'select',ship:other},headers)).status,403);
