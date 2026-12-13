@@ -1,4 +1,5 @@
 import {communityHandler,startCommunityJob,recordCommunityActivity} from './community.js';
+import {flushLive} from './abyss-match.js';
 import {RULES_VERSION} from './abyss-simulation.js';
 import {rewardsEnabled} from './abyss-rewards.js';
 import {startAbyssSweeper} from './abyss-lifecycle.js';
@@ -421,4 +422,4 @@ const service = createServer(async (request, response) => {
 const stopCommunity=startCommunityJob(rewardLedger,process.env,pool);
 const stopAbyssSweeper=startAbyssSweeper(pool);
 service.listen(Number(process.env.PORT ?? 3000), process.env.BIND_ADDRESS ?? '127.0.0.1');
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopCommunity();stopAbyssSweeper();service.close(() => {void pool?.end();void rewardLedger?.end();});});
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopCommunity();stopAbyssSweeper();service.close(async () => {await flushLive().catch(() => {});void pool?.end();void rewardLedger?.end();});});

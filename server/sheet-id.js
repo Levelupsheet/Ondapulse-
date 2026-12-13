@@ -1,7 +1,7 @@
 import {recordCommunityActivity} from './community.js';
 import {stagingPayBridge} from './pay/staging-bridge.js';
 import {rewardCatalog,redeemReward,unlockedResearch} from './portal-rewards.js';
-import {repairSelected,hull} from './abyss-progress.js';
+import {repairSelected,hull,buyWarpSelected,ownedWarps,WARP_PRICE} from './abyss-progress.js';
 import {RULES_VERSION} from './abyss-simulation.js';
 import {respinsEnabled,respinOperation,recoverRespin} from './abyss-respin.js';
 import {closeAbyssSession} from './abyss-lifecycle.js';
@@ -12,6 +12,18 @@ const token = () => randomBytes(32).toString('base64url');
 const hash = value => createHash('sha256').update(value).digest('base64url');
 const validToken = value => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
 const apps = new Set(['abyss','cheat']);
+// Flight polls arrive many times a second; a verified session is trusted for a few
+// seconds. Signing out (DELETE) removes it at once.
+const liveSessions=new Map(),SESSION_TTL_MS=5000;
+async function liveSession(pool,digest){
+  const hit=liveSessions.get(digest);
+  if(hit&&hit.until>Date.now())return hit.subject;
+  const {rows}=await pool.query('SELECT subject FROM sheet_abyss_sessions WHERE token_hash=$1 AND expires_at>now()',[digest]);
+  if(!rows[0]){liveSessions.delete(digest);return null;}
+  if(liveSessions.size>10000)liveSessions.clear();
+  liveSessions.set(digest,{subject:rows[0].subject,until:Date.now()+SESSION_TTL_MS});
+  return rows[0].subject;
+}
 const colors = new Set(['red','green','blue','orange','purple']);
 
 // The Unreal desktop game receives its code on this computer (RFC 8252 loopback redirect, PKCE as for the web).
@@ -169,9 +181,9 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const session=req.headers.authorization?.startsWith('Bearer ')?req.headers.authorization.slice(7):null;
       if(!validToken(session))return reply(res,401,{error:'Sign in first'});
       const digest=hash(session);
-      const {rows}=await pool.query('SELECT subject FROM sheet_abyss_sessions WHERE token_hash=$1 AND expires_at>now()',[digest]);
-      if(!rows[0])return reply(res,401,{error:'Session expired'});
-      const subject=rows[0].subject,input=await body(req);
+      const subject=await liveSession(pool,digest);
+      if(!subject)return reply(res,401,{error:'Session expired'});
+      const input=await body(req);
       if(origin==='https://onda.sheethole.net')void recordCommunityActivity(pool,subject,'abyss').catch(()=>{});
       if(earn&&input?.action==='claim'&&Object.keys(input).length===2&&typeof input.runId==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.runId)){
         const reward=await rewardReceipt(pool,ledger,subject,input.runId);
@@ -187,6 +199,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       if(!validToken(session))return reply(res,401,{error:'Sign in first'});
       const digest=hash(session);
       if(method==='DELETE'){
+        liveSessions.delete(digest);
         await closeAbyssSession(pool,digest);
         return reply(res,200,{ok:true});
       }
@@ -198,6 +211,11 @@ export function sheetIdentity(pool,google,env,ledger=null) {
         if(input?.action==='repair'&&Object.keys(input).length===2&&validShip(input.ship)){
           if(!earn)return reply(res,503,{error:'Hangar unavailable'});
           return await repairSelected(pool,subject,input.ship)?reply(res,200,{repaired:true}):reply(res,409,{error:'Check the selected hull and shard balance.'});
+        }
+        if(input?.action==='warp'&&Object.keys(input).length===1){
+          if(!earn)return reply(res,503,{error:'Hangar unavailable'});
+          const bought=await buyWarpSelected(pool,subject);
+          return bought?reply(res,200,bought):reply(res,409,{error:'Need '+WARP_PRICE+' shards and a free warp slot (max 3).'});
         }
         if(input?.action==='respin'){
           if(!respin)return reply(res,503,{error:'Respins are not available yet'});
@@ -213,7 +231,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const ship=(await pool.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
       const pending=(await pool.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0];
       const profile=(await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[subject])).rows[0];
-      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
+      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,warps:ownedWarps(ship?.progression),warpPrice:WARP_PRICE,ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
     }
     return reply(res,404,{error:'Unavailable'});
   };

@@ -1,5 +1,5 @@
 import {matchOperation} from './abyss-match.js';
-import {launch,settle,saveProgress} from './abyss-progress.js';
+import {launch,settle,saveProgress,loadWarps} from './abyss-progress.js';
 import {queueReward} from './abyss-rewards.js';
 import {reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
 import {startAuthority,advanceAuthority,inspectAuthority,parseAuthorityAction,MAX_INPUT_GAP_MS} from './abyss-authority.js';
@@ -39,8 +39,9 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
    if(!await reserveStart(db,subject,'authority'))return await finish(429,{error:'Daily flight limit reached'});
    await abandonActive(db,subject);
    const flight=launch(ship.progression,{shipNum:ship.ship_number,color:ship.color},action.fresh);
-   if(action.fresh&&!flight.loaner&&ship.progression)await saveProgress(db,subject,ship.progression);
+   if((action.fresh&&!flight.loaner||flight.warp)&&ship.progression)await saveProgress(db,subject,ship.progression);
    const run=startAuthority(now,undefined,flight.ship.color,flight.stage,flight.level,flight.gear);
+   loadWarps(run,flight);
    run.ship=flight.ship;run.loaner=flight.loaner;run.requestId=action.requestId;
    await db.query("INSERT INTO sheet_abyss_authoritative_runs(id,subject,session_hash,rules_version,status,private_state) VALUES($1,$2,$3,$4,'active',$5::jsonb)",[run.runId,subject,sessionHash,RULES_VERSION,JSON.stringify(run)]);
    await trimHistory(db,subject);

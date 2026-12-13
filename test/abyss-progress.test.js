@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {launch,settle,repair,hull} from '../server/abyss-progress.js';
+import {launch,settle,repair,hull,buyWarp,loadWarps,WARP_PRICE} from '../server/abyss-progress.js';
 import {startAuthority} from '../server/abyss-authority.js';
 const ship={shipNum:2,color:'blue'};
 test('existing ships start with no migration balance or free upgrades',()=>{
@@ -67,4 +67,21 @@ test('only extracted boss kills install permanent gear on the active owned hull'
  run('extracted',3);
  assert.equal(launch(p,ship).gear,4);
  assert.equal(launch(p,{...ship,shipNum:3}).gear,0);
+});
+test('hangar warps cost shards, cap at 3, ride the next flight and return only when unused and alive',()=>{
+ const p={shards:WARP_PRICE*4+5,hulls:{}};
+ assert.ok(buyWarp(p)&&buyWarp(p)&&buyWarp(p));
+ assert.equal(buyWarp(p),false);
+ assert.deepEqual([p.shards,p.warps],[WARP_PRICE+5,3]);
+ assert.equal(buyWarp({shards:WARP_PRICE-1,hulls:{}}),false);
+ const flight=launch(p,ship);
+ assert.equal(flight.warp,3);assert.equal(p.warps,0);
+ const run=startAuthority(0,1,'blue');run.ship=ship;loadWarps(run,flight);
+ assert.equal(run.simulation.warp,3);
+ run.simulation.warp=4;run.simulation.status='extracted';run.simulation.stage=2;
+ settle(p,run);
+ assert.equal(p.warps,3);
+ const lost={...run,simulation:{...run.simulation,status:'death'}};
+ const q={shards:0,hulls:{}};settle(q,lost);
+ assert.equal(q.warps,undefined);
 });

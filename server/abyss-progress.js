@@ -2,6 +2,10 @@ import {rewardPoints,MODULES} from './abyss-simulation.js';
 
 const key=ship=>ship.shipNum+'-'+ship.color;
 const price=25;
+// Instant extraction warps bought in the hangar. Owned warps ride along on the next
+// flight; any bought warp left unused comes back when the pilot survives.
+export const WARP_PRICE=30,WARP_CAP=3;
+export const ownedWarps=progress=>Math.max(0,Math.min(WARP_CAP,Math.floor(progress?.warps||0)));
 export function hull(progress,ship){
  progress??={hulls:{}};
  const {xp=0,stage=1,disabled=false,gear=0}=progress.hulls[key(ship)]||{};
@@ -9,17 +13,19 @@ export function hull(progress,ship){
  return {xp,stage,disabled,gear,level,saved:progress.hulls[key(ship)]?.saved??(stage>1),next:125*level*(level+1),cost:price};
 }
 export function launch(progress,ship,fresh=false){
- const h=hull(progress,ship);
+ const h=hull(progress,ship),warp=ownedWarps(progress);
+ if(warp)progress.warps=0;
  if(fresh&&!h.disabled&&h.saved){
   const record=progress.hulls[key(ship)];
   record.stage=1;
   record.saved=false;
  }
- return h.disabled?{ship:{shipNum:1,color:'red'},loaner:true,stage:1,level:1,gear:0}
-                  :{ship,loaner:false,gear:h.gear,stage:fresh?1:h.stage,level:h.level};
+ return h.disabled?{ship:{shipNum:1,color:'red'},loaner:true,stage:1,level:1,gear:0,warp}
+                  :{ship,loaner:false,gear:h.gear,stage:fresh?1:h.stage,level:h.level,warp};
 }
-export function settle(progress,{ship,loaner,simulation:s}){
+export function settle(progress,{ship,loaner,boughtWarps=0,simulation:s}){
  if(s.status!=='death')progress.shards+=s.loot;
+ if(s.status!=='death'&&boughtWarps)progress.warps=Math.min(WARP_CAP,ownedWarps(progress)+Math.min(boughtWarps,s.warp||0));
  if(loaner)return;
  const h=hull(progress,ship);
  progress.hulls[key(ship)]={
@@ -37,6 +43,18 @@ export function repair(progress,ship){
  h.disabled=false;
  return true;
 }
+export function buyWarp(progress){
+ if(!progress||ownedWarps(progress)>=WARP_CAP||!(progress.shards>=WARP_PRICE))return false;
+ progress.shards-=WARP_PRICE;
+ progress.warps=ownedWarps(progress)+1;
+ return true;
+}
+// Load the warps launch() took from the hangar into a fresh flight.
+export function loadWarps(run,flight){
+ if(!flight.warp)return;
+ run.simulation.warp=(run.simulation.warp||0)+flight.warp;
+ run.boughtWarps=flight.warp;
+}
 export async function saveProgress(db,subject,progress){
  await db.query('UPDATE sheet_abyss_profiles SET progression=$2::jsonb WHERE subject=$1',[subject,JSON.stringify(progress)]);
 }
@@ -49,5 +67,16 @@ export async function repairSelected(pool,subject,ship){
   if(ok)await saveProgress(db,subject,row.progression);
   await db.query('COMMIT');
   return Boolean(ok);
+ }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
+}
+export async function buyWarpSelected(pool,subject){
+ const db=await pool.connect();
+ try{
+  await db.query('BEGIN');
+  const row=(await db.query('SELECT progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0];
+  const ok=Boolean(row?.progression)&&buyWarp(row.progression);
+  if(ok)await saveProgress(db,subject,row.progression);
+  await db.query('COMMIT');
+  return ok?{shards:row.progression.shards,warps:ownedWarps(row.progression)}:null;
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
 }

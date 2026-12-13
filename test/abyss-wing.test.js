@@ -67,6 +67,7 @@ function database(){
   if(sql.includes('clock_timestamp())*1000'))return [{ms:now}];
   if(sql.includes('SKIP LOCKED'))return rows.filter(x=>x.subject!==a&&x.private_state.match?.eligible);
   if(sql.includes('jsonb_set')){r.private_state.match=JSON.parse(b);return [];}
+  if(sql.startsWith('SELECT p.display_name'))return [{display_name:'Nova Pilot'+a,progression:{hulls:{'1-red':{xp:750}}}}];
   if(sql.startsWith('SELECT ship_number')||sql.startsWith('SELECT progression'))return [profiles[a]];
   if(sql.startsWith('SELECT id FROM'))return rows.filter(x=>x.subject===a).reverse();
   if(sql.includes('daily_limits'))return [{starts:2}];
@@ -99,8 +100,9 @@ test('20 shards required, wrong session rejected and declining leaves both fligh
 test('dual consent, extraction, idempotent transfer, death settlement and read-only spectating',async()=>{
  const {rows,call,credits,tick}=database();
  await call(0,'queue');
- const {ticket,stage}=(await call(1,'queue')).data;
+ const {ticket,stage,peer}=(await call(1,'queue')).data;
  assert.equal(stage,3);
+ assert.deepEqual(peer,{name:'Nova',level:3,shipLevel:rows[0].private_state.simulation.level,ship:rows[0].private_state.ship});
  assert.equal((await call(0,'accept',{ticket})).data.phase,'accepted');
  assert.equal((await call(1,'accept',{ticket})).data.phase,'extract');
  assert.equal((await call(0,'queue')).data.phase,'extract');
@@ -121,4 +123,23 @@ test('dual consent, extraction, idempotent transfer, death settlement and read-o
  assert.equal((await call(3,'watch')).data.phase,'closed');
  assert.deepEqual(credits,[rows[2].id]);
  assert.equal(rows[3].status,'active');
+});
+test('a joined pair is stepped in memory and written at most once a second',async()=>{
+ const {rows,call,tick}=database();
+ await call(0,'queue');const {ticket}=(await call(1,'queue')).data;
+ await call(0,'accept',{ticket});await call(1,'accept',{ticket});
+ for(const r of rows){r.status='completed';r.private_state.simulation.status='extracted';}
+ await call(0,'ready',{ticket});await call(1,'ready',{ticket});
+ const realNow=Date.now;let clock=realNow();Date.now=()=>clock;
+ const wait=ms=>{clock+=ms;};
+ try{
+ tick();await call(2,'wing',command(1));
+ assert.equal(rows[2].private_state.sequence,1);
+ for(let i=2;i<=4;i++){wait(60);assert.equal((await call(2,'wing',command(i))).data.sequence,i);}
+ assert.equal(rows[2].private_state.sequence,1);
+ wait(1000);
+ await call(2,'wing',command(5));
+ assert.equal(rows[2].private_state.sequence,5);
+ assert.equal((await matchOperation(database().pool,'9','s9',{action:'wing',runId:rows[2].id,...command(6)})).status,404);
+ }finally{Date.now=realNow;}
 });
