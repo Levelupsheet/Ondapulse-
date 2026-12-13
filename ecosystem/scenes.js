@@ -49,7 +49,10 @@ function paint(canvas){
     line(outline,'#ff914e',3);line([[-46,-9],[-26,-9]],'#ffd3a0',3);line([[-36,-19],[-36,1]],'#ffd3a0',3);disk(35,-13,3,'#ffb070');disk(45,-5,3,'#ffb070');
   }
 }
-export function drawScenes(){document.querySelectorAll('canvas:not(.orbital-space):not(.galaxy-depth)').forEach(paint);}
+// Only the 2D artwork canvases. Resizing any other canvas here would clear it, and on a
+// WebGL canvas (station, page backdrop, splash depth) it leaves the renderer's viewport
+// at the old size, so the scene draws shrunk into one corner until something resizes it.
+export function drawScenes(){document.querySelectorAll('canvas[data-scene],canvas.sky').forEach(paint);}
 
 
 // A small WebGL scene traces rays against a sphere and a tilted orbital disc.

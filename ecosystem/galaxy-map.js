@@ -158,11 +158,24 @@ export function galaxyMap(){
   document.body.append(readout);
   const readoutValue=readout.querySelector('b');
   let beltTop=0,beltBottom=1,pageEnd=2000;
+  // Page positions of everything the sky tracks, measured on layout changes only, so the
+  // per-frame loop never reads layout while the page scrolls.
+  const layout=new Map();
+  function place(element){
+    const box=element.getBoundingClientRect();
+    layout.set(element,{top:box.top+scrollY,left:box.left,width:box.width,height:box.height});
+  }
+  function screenBox(element){
+    const box=layout.get(element);if(!box)return {top:-1e5,bottom:-1e5,left:0,width:0,height:0};
+    const top=box.top-scrollY;return {top,bottom:top+box.height,left:box.left,width:box.width,height:box.height};
+  }
   function measureBelt(){
     const hero=main.querySelector('.observatory'),first=cards[0];
     const top=(hero?hero.getBoundingClientRect().bottom:0)+scrollY,end=first.getBoundingClientRect().top+scrollY;
     beltTop=Math.max(0,top-innerHeight*1.05);beltBottom=Math.max(beltTop+200,end-innerHeight*.7);
     pageEnd=Math.max(beltBottom+400,document.documentElement.scrollHeight);
+    for(const card of cards)place(card.querySelector('.scene'));
+    if(globe)place(globe.host);
   }
 
   // ---------- Holographic globe of registered members ----------
@@ -254,27 +267,38 @@ export function galaxyMap(){
       [...text].forEach((ch,i)=>{const s=document.createElement('span');s.className='lt';s.setAttribute('aria-hidden','true');s.style.setProperty('--i',i);s.textContent=ch;title.append(s);});
     }
   }
-  const reveal=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting)entry.target.classList.add('in-view');}),{threshold:.25});
+  // Reveal as soon as any part is about to enter (a ratio threshold never fires for
+  // sections taller than the screen, leaving them blank), and never leave content above
+  // the viewport hidden, e.g. after jumping to a destination link.
+  const reveal=new IntersectionObserver(entries=>entries.forEach(entry=>{
+    const box=entry.boundingClientRect;
+    if(entry.isIntersecting||(box.height&&box.bottom<0)){entry.target.classList.add('in-view');reveal.unobserve(entry.target);}
+  }),{rootMargin:'0px 0px 12% 0px'});
   cards.forEach(card=>reveal.observe(card));
   for(const section of main.querySelectorAll('.member-globe,.community-strip,.service-navigation,.services,.token-disclaimer,.universe-faq')){section.classList.add('drift-in');reveal.observe(section);}
+  // The globe's panel drifts up into place; re-measure once it settles.
+  globe?.host.addEventListener('transitionend',event=>{if(event.target===globe.host&&event.propertyName==='transform')place(globe.host);});
   main.querySelectorAll('.service-navigation a,.services details,.faq-list details').forEach((item,i)=>item.style.setProperty('--i',i%8));
 
   let frame=0,previous=0,clock=0,lastScroll=scrollY,speed=0,active=null;
   preview?.addEventListener('close',()=>{active=null;});
   for(const g of galaxies)g.trigger.addEventListener('click',()=>{active=g;});
   const ndc=new THREE.Vector3();
+  let bufferWidth=0,bufferHeight=0,lost=false;
   function resize(){
     renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.15:1.5));pixelRatio.value=renderer.getPixelRatio();
     renderer.setSize(innerWidth,innerHeight,false);
+    bufferWidth=canvas.width;bufferHeight=canvas.height;
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   }
   function shouldRun(){
-    return !main.hidden&&!document.hidden&&quality?.value!=='low';
+    return !lost&&!main.hidden&&!document.hidden&&quality?.value!=='low';
   }
   function draw(now){
     frame=0;
     if(!shouldRun()){canvas.hidden=true;document.body.classList.remove('space-3d');previous=0;return;}
-    if(canvas.hidden){canvas.hidden=false;document.body.classList.add('space-3d');}
+    if(canvas.hidden){canvas.hidden=false;document.body.classList.add('space-3d');measureBelt();}
+    if(canvas.width!==bufferWidth||canvas.height!==bufferHeight)resize();
     const dt=previous?Math.min((now-previous)/1000,.08):0;previous=now;
     const still=motion.matches;
     clock+=still?0:dt;
@@ -304,10 +328,10 @@ export function galaxyMap(){
     }
     for(const mesh of beltMeshes)mesh.instanceMatrix.needsUpdate=true;
     const inBelt=crossing>0&&crossing<1;
-    readout.classList.toggle('show',inBelt);
+    if(readout.classList.contains('show')!==inBelt)readout.classList.toggle('show',inBelt);
     if(inBelt){const km=String(Math.round((1-crossing)*4812)).padStart(4,'0');if(readoutValue.textContent!==km)readoutValue.textContent=km;}
     if(globe){
-      const box=globe.host.getBoundingClientRect(),visible=box.bottom>-60&&box.top<innerHeight+60;
+      const box=screenBox(globe.host),visible=box.bottom>-60&&box.top<innerHeight+60;
       globe.group.visible=visible;
       if(visible){
         const depth=70,cy=box.top+box.height*.5;
@@ -324,7 +348,7 @@ export function galaxyMap(){
       }
     }
     for(const g of galaxies){
-      const box=g.art.getBoundingClientRect();
+      const box=screenBox(g.art);
       const visible=box.bottom>-80&&box.top<innerHeight+80;
       g.pivot.visible=visible;
       if(!visible)continue;
@@ -351,9 +375,12 @@ export function galaxyMap(){
     frame=requestAnimationFrame(draw);
   }
   function wake(){if(!frame&&shouldRun()){resize();previous=0;frame=requestAnimationFrame(draw);}}
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;cancelAnimationFrame(frame);frame=0;});
+  canvas.addEventListener('webglcontextrestored',()=>{lost=false;wake();});
   addEventListener('scroll',wake,{passive:true});
   addEventListener('resize',()=>{resize();measureBelt();wake();});
   addEventListener('load',measureBelt);new ResizeObserver(measureBelt).observe(main);
+  document.fonts?.ready.then(measureBelt);
   document.addEventListener('visibilitychange',wake);
   quality?.addEventListener('change',wake);
   new MutationObserver(wake).observe(main,{attributes:true,attributeFilter:['hidden']});

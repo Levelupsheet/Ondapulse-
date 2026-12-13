@@ -257,7 +257,8 @@ if(intro){
     const playing=canShowVideo()&&!video.paused&&video.readyState>=2;
     video.classList.toggle('playing',Boolean(playing));
     if(!playing&&still&&video.readyState>=2&&video.videoWidth){
-      try{still.width=video.videoWidth;still.height=video.videoHeight;still.getContext('2d').drawImage(video,0,0);still.classList.add('has-frame');}catch{}
+      // A 4K still costs ~33 MB of canvas memory on phones; 1920 wide is plenty behind the copy.
+      try{const k=Math.min(1,1920/video.videoWidth);still.width=Math.round(video.videoWidth*k);still.height=Math.round(video.videoHeight*k);still.getContext('2d').drawImage(video,0,0,still.width,still.height);still.classList.add('has-frame');}catch{}
     }
   }
   function showFirstFrame(){
@@ -325,6 +326,8 @@ if(intro){
   }
   function startUniverseVideo(){
     if(!universeVideo||main.hidden||document.hidden||reduced.matches||navigator.connection?.saveData)return;
+    // Not rendered (the live station replaces the static plate): do not decode it.
+    if(!universeVideo.getClientRects().length){universeVideo.pause();return;}
     prepareUniverseVideo();
     showUniverseFrame();
     universeVideo.muted=true;
@@ -335,6 +338,9 @@ if(intro){
   }
   universeVideo?.addEventListener('loadeddata',showUniverseFrame);
   universeVideo?.addEventListener('error',()=>universeVideo.classList.remove('playing','has-frame'));
+  // Pause the sky footage while it is scrolled away or hidden behind the live station
+  // (display:none reports no intersection), so it does not decode during scrolling.
+  if(universeVideo)new IntersectionObserver(([entry])=>{if(entry.isIntersecting)startUniverseVideo();else universeVideo.pause();}).observe(universeVideo);
   video?.addEventListener('loadedmetadata',fitVideo);
   for(const event of ['loadeddata','canplay','playing','timeupdate'])video?.addEventListener(event,decodedFrame);
   video?.addEventListener('pause',syncVideoVisibility);

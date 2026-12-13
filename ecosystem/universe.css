@@ -423,3 +423,10 @@ dialog#project-preview::backdrop{background:rgba(2,3,9,.35)}
   .space-3d #universe :is(.services,.token-disclaimer,.universe-faq){background:linear-gradient(rgba(7,10,22,.82),rgba(7,10,22,.82)) padding-box,linear-gradient(135deg,#ffc27a66,#5fe3f222 40%,#9d7bff44 75%,#ffc27a33) border-box}
   .space-3d #universe :is(.services,.universe-faq)::before{animation:none;display:none}
 }
+/* The large panels sit over the live WebGL sky, which redraws every frame, so a backdrop
+   blur there is recomputed over most of the screen on every frame. A denser tint reads
+   the same against deep space and keeps desktop scrolling smooth. */
+@media not all and (pointer: coarse){
+  .space-3d #universe :is(.services,.token-disclaimer,.universe-faq){-webkit-backdrop-filter:none;backdrop-filter:none}
+  .space-3d #universe :is(.services,.universe-faq){background:linear-gradient(rgba(7,10,22,.74),rgba(7,10,22,.74)) padding-box,linear-gradient(135deg,#ffc27a66,#5fe3f222 40%,#9d7bff44 75%,#ffc27a33) border-box}
+}

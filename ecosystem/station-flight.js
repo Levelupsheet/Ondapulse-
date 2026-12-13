@@ -279,6 +279,8 @@ export function stationFlight(button) {
     const label=document.createElement('button');
     const name=trigger.getAttribute('aria-label')||trigger.textContent;
     label.type='button';label.className='pod-label';label.setAttribute('aria-label',name);
+    // Anchored at the corner and moved with translate, so following the orbit never relayouts.
+    label.style.left=label.style.top='0';
     label.style.setProperty('--pod-color','#'+colors[i].toString(16).padStart(6,'0'));
     label.style.setProperty('--pod-delay',(i*.9)+'s');
     const text=document.createElement('span');text.className='pod-text';text.textContent=name;
@@ -320,16 +322,22 @@ export function stationFlight(button) {
     if(hit)markers[hitTargets.indexOf(hit.object)].open();
   });
   let paused=motion.matches, angle=.38,frame=0,previous=0,host,visible=true,clock=0,emerge=0,lastFocus=0,shared=false;
+  let bufferWidth=0,bufferHeight=0,hostWidth=0,hostHeight=0,lost=false;
   const lookPoint=new THREE.Vector3(),flyTo=new THREE.Vector3();
   const point=new THREE.Vector3();
   function resize(){
     const {width,height}=host.getBoundingClientRect();
     if(!width||!height)return;
     renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer: coarse)').matches?1.2:1.5));pixelRatio.value=renderer.getPixelRatio();renderer.setSize(width,height,false);
+    bufferWidth=canvas.width;bufferHeight=canvas.height;hostWidth=width;hostHeight=height;
     camera.aspect=width/height;camera.updateProjectionMatrix();
   }
   function draw(now){
     frame=0;
+    if(lost)return;
+    // Anything that resizes the canvas behind the renderer's back clears it and strands
+    // the viewport at the old size; re-fit before drawing so the scene stays framed.
+    if(canvas.width!==bufferWidth||canvas.height!==bufferHeight)resize();
     const dt=previous?Math.min((now-previous)/1000,.08):0;
     previous=now;
     if(!paused)angle+=dt*.12;
@@ -349,6 +357,9 @@ export function stationFlight(button) {
       look.lerp(dock,pull);
     }
     camera.lookAt(look);
+    // placeHole reads the camera's world matrix; refresh it now rather than using the
+    // previous frame's (identity on the very first frame, which put the hole off-screen).
+    camera.updateMatrixWorld();
     placeHole(false,clock);
     starMaterial.uniforms.clock.value=dustMaterial.uniforms.clock.value=clock;
     starfield.rotation.y-=dt*.0035;
@@ -362,10 +373,15 @@ export function stationFlight(button) {
       // Front docks read larger and brighter; far docks recede. Labels bob with their beacon.
       const near=THREE.MathUtils.clamp(1-(camera.position.distanceTo(anchor)-(reach-34))/68,0,1);
       point.copy(anchor);point.y+=7+Math.sin(clock*1.3+i*1.7)*.7;point.project(camera);
-      label.hidden=emerge>.15||focus.amount>.2||Math.abs(point.x)>.96||Math.abs(point.y)>.91;
-      label.style.left=((point.x+1)*50)+'%';label.style.top=((1-point.y)*50)+'%';
-      label.style.setProperty('--near',near.toFixed(3));
-      label.style.zIndex=String(1+Math.round(near*10));
+      const hidden=emerge>.15||focus.amount>.2||Math.abs(point.x)>.96||Math.abs(point.y)>.91;
+      if(label.hidden!==hidden)label.hidden=hidden;
+      if(!hidden){
+        // Only touch styles that changed, so an idle orbit does not restyle every frame.
+        const pos=((point.x+1)*.5*hostWidth).toFixed(1)+'px '+((1-point.y)*.5*hostHeight).toFixed(1)+'px',depth=near.toFixed(2),layer=String(1+Math.round(near*10));
+        if(m.pos!==pos){m.pos=pos;label.style.translate=pos;}
+        if(m.depth!==depth){m.depth=depth;label.style.setProperty('--near',depth);}
+        if(m.layer!==layer){m.layer=layer;label.style.zIndex=layer;}
+      }
       const beat=(clock*.45+m.phase)%1;
       m.pulse.scale.setScalar(1+beat*1.5);m.pulse.material.opacity=(1-beat)*.75;
       m.beam.material.uniforms.clock.value=clock+i;
@@ -373,6 +389,9 @@ export function stationFlight(button) {
     });
     if(!paused&&!document.hidden&&visible)frame=requestAnimationFrame(draw);
   }
+  // iOS can drop WebGL contexts under memory pressure; resume once it is restored.
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;cancelAnimationFrame(frame);frame=0;});
+  canvas.addEventListener('webglcontextrestored',()=>{lost=false;bufferWidth=bufferHeight=0;sync();});
   function sync(){
     cancelAnimationFrame(frame);previous=0;
     const low=quality?.value==='low';
