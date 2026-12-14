@@ -1,3 +1,4 @@
+import {loadWarps} from './abyss-progress.js';
 import {startAuthority,inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js';
 import {stepWing,continueAlone,stepSimulation,TICK_HZ} from './abyss-simulation.js';
 
@@ -6,7 +7,7 @@ export function startWing(now,flights){
  const runs=flights.map((f,i)=>{
   const r=startAuthority(now,undefined,f.ship.color,stage,f.level,f.gear);
   r.ship=f.ship;r.loaner=f.loaner;r.simulation.player.x+=i?110:-110;
-  if(f.warp){r.simulation.warp+=f.warp;r.boughtWarps=f.warp;}
+  loadWarps(r,f);
   return r;
  });
  for(const [i,r] of runs.entries())r.partner=runs[1-i].runId;

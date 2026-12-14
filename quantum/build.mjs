@@ -10,4 +10,6 @@ else throw Error('Generate assets with python generate.py')
 if(Object.keys(data).length!==11||Object.values(data).some(d=>d.length<10000))throw Error('Incomplete media')
 let body=['sim.mjs','state.js','detail.js','art.js','ui.js','online.js','drive.js'].map(p=>file('src/'+p).replace(/^export /gm,'')).join('\n')
 new Function(body)
-writeFileSync(dist,file('src/base.html')+'<script>/*'+file('LICENSE-three')+'*/\n'+file('three.min.js')+'</script><script>\n(()=>{\nconst media='+start+JSON.stringify(data)+end+';\n'+body+'\n})();</script></html>')
+const vendor=existsSync('three.min.js')?'<script>/*'+file('LICENSE-three')+'*/\n'+file('three.min.js')+'</script>':file(dist).match(/<script>\/\*[\s\S]+?<\/script>(?=<script>\n\(\(\)=>)/)?.[0]
+if(!vendor)throw Error('Missing Three.js distribution')
+writeFileSync(dist,file('src/base.html')+vendor+'<script>\n(()=>{\nconst media='+start+JSON.stringify(data)+end+';\n'+body+'\n})();</script></html>')

@@ -6,9 +6,30 @@ async function request(path){
  if(!res.ok)throw Error()
  return res.json()
 }
+// Keep the portal identity distinct from room eligibility and service availability.
+let portalIdentity=null
 async function refresh(){
- try{account=await request('me');if($('id'))$('id').innerHTML=profile()}catch{account=null}
+ if(location.origin!=='https://www.sheethole.net')return
+ try{
+  account=await request('me')
+  portalIdentity=null
+ }catch{
+  account=null
+  try{
+   const r=await fetch('https://onda.sheethole.net/api/auth/sheet/status',{credentials:'include',cache:'no-store',signal:AbortSignal.timeout(5000)})
+   const id=r.ok?await r.json():null
+   portalIdentity=id?.signedIn?id:null
+  }catch{portalIdentity=null}
+ }
+ if($('id'))$('id').innerHTML=profile()
+ if(screen==='setup'&&mode===modes[1])setup(mode)
 }
+function identityLabel(){
+ return account?.name||(portalIdentity?(portalIdentity.displayName||'Pilot')+' · Online unavailable':null)
+}
+for(const type of ['dblclick','contextmenu','selectstart'])window.addEventListener(type,e=>{
+ if(!e.target.closest?.('input,textarea,[contenteditable]'))e.preventDefault()
+},{capture:true})
 async function board(id){
  let el=$('leaders')
  try{let rows=await request('board?track='+id);el.innerHTML=id===-1?'Season · Wins / XP<br>'+rows.map((r,i)=>(i+1)+' '+esc(r.name)+'　'+r.wins+' / '+r.xp).join('<br>'):'Online · Total / Lap<br>'+rows.map((r,i)=>(i+1)+' '+esc(r.name)+'　'+fmt(r.total)+' / '+fmt(r.lap)).join('<br>')}catch{}

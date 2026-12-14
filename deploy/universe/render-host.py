@@ -1,5 +1,6 @@
 """Render configuration for operator review. Installs nothing."""
 import argparse
+from room_routes import locations
 import os
 from pathlib import Path
 import re
@@ -7,7 +8,11 @@ import shutil
 p=argparse.ArgumentParser()
 p.add_argument('environment',choices=['staging','production'])
 p.add_argument('output',type=Path)
+p.add_argument('--game-ports',type=int,nargs=2,metavar=('NEXUS','QUANTUM'),
+               help='Route multiplayer on the production Onda host')
 a=p.parse_args()
+if a.game_ports and a.environment!='production':
+    p.error('Games require the production www portal origin')
 env=a.environment
 root=Path(os.environ['UNIVERSE_ROOT']).resolve()/env
 node=os.environ.get('SERVICE_NODE') or shutil.which('node')
@@ -36,6 +41,7 @@ server {{
     client_max_body_size 8m;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
+    {locations(*a.game_ports).lstrip() if app=='onda' and a.game_ports else ''}
     location / {{
         limit_req zone=su_{env}_{app} burst=60 nodelay;
         proxy_pass http://127.0.0.1:{port};

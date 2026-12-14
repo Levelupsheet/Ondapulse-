@@ -124,7 +124,7 @@ test('dual consent, extraction, idempotent transfer, death settlement and read-o
  assert.equal((await call(2,'wing',command(1))).data.status,'death');
  assert.equal((await call(2,'watch')).data.phase,'watch');
  assert.equal((await call(3,'watch')).data.phase,'closed');
- assert.deepEqual(credits,[rows[2].id]);
+ assert.deepEqual(credits,[],'death grants no SP');
  assert.equal(rows[3].status,'active');
 });
 test('a joined pair is stepped in memory and written at most once a second',async()=>{

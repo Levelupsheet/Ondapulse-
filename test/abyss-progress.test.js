@@ -25,7 +25,8 @@ test('death keeps bank, free loaner funds exactly one repair, XP survives',()=>{
  assert.equal(f.loaner,true);
  settle(p,{...f,simulation:{status:'death',stage:1,score:60,loot:20}});
  assert.equal(p.shards,1);
- settle(p,{...f,simulation:{status:'extracted',stage:1,score:60,loot:24}});
+ const {cost}=hull(p,ship);assert.ok(cost>25);
+ settle(p,{...f,simulation:{status:'extracted',stage:1,score:60,loot:cost-1}});
  assert.equal(repair(p,ship),true);
  assert.equal(repair(p,ship),false);
  assert.equal(p.shards,0);
@@ -53,7 +54,7 @@ test('new game erases only the selected checkpoint and timeout cannot restore it
  assert.equal(launch(p,ship).stage,1);
 });
 test('only extracted boss kills install permanent gear on the active owned hull',()=>{
- const p={shards:25,hulls:{}};
+ const p={shards:250,hulls:{}};
  const run=(status,bossesDown,loaner=false)=>settle(p,{ship,loaner,simulation:{status,stage:8,bossesDown,loot:20,score:0}});
  run('timeout',2);run('extracted',1,true);
  assert.equal(launch(p,ship).gear,0);
@@ -84,4 +85,24 @@ test('hangar warps cost shards, cap at 3, ride the next flight and return only w
  const lost={...run,simulation:{...run.simulation,status:'death'}};
  const q={shards:0,hulls:{}};settle(q,lost);
  assert.equal(q.warps,undefined);
+});
+
+test('extraction and new game retain damage, the price follows weight, level, rarity and repair history',()=>{
+ const p={shards:1200,hulls:{}};
+ const wear=(v,xp=0)=>{p.hulls[v.shipNum+'-'+v.color]={xp,damage:7,stage:5,saved:true};return hull(p,v).cost;};
+ const common={shipNum:1,color:'red'};
+ const low=wear(common);assert.ok(wear(common,250)>low);
+ assert.ok(wear({...common,shipNum:3})>low);
+ const price=wear(ship);assert.ok(price>low);
+ for(const fresh of [false,true]){
+  const f=launch(p,ship,fresh);
+  const run=startAuthority(1000,1,f.ship.color,f.stage,f.level);
+  loadWarps(run,f);assert.equal(run.simulation.player.hp,13);
+  run.simulation.status='extracted';settle(p,{ship,simulation:run.simulation});
+  assert.equal(hull(p,ship).damage,7);
+ }
+ assert.ok(repair(p,ship));assert.equal(p.shards,1200-price);
+ assert.equal(hull(p,ship).repairs,1);assert.equal(hull(p,ship).damage,0);assert.equal(hull(p,common).damage,7);
+ settle(p,{ship,simulation:{player:{maxHP:20,hp:13},status:'extracted',score:0,loot:0,stage:5}});
+ assert.ok(hull(p,ship).cost>price);
 });

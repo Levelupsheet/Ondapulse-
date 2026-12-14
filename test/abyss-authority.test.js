@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSimulation,stepSimulation,publicState,parseInput,rewardPoints,NEUTRAL_INPUT,TICK_HZ,WIDTH,HEIGHT,STAGES,EXTRACT_TICKS,EXTRACT_UNLOCK} from '../server/abyss-simulation.js';
-import {queueReward} from '../server/abyss-rewards.js';
 import {readFile} from 'node:fs/promises';
 import {startAuthority,advanceAuthority,parseAuthorityAction,inspectAuthority} from '../server/abyss-authority.js';
 const tick=(s,input=NEUTRAL_INPUT)=>stepSimulation(s,input);
@@ -25,17 +24,13 @@ test('stages, kills and bosses are simulated on the server, never supplied by in
  tick(s);assert.equal(s.boss.kind,'warden');
  assert.equal(parseInput({dx:0,dy:0,fire:true,stage:10}),null);assert.equal(parseInput({dx:0,dy:0,fire:true,loot:99}),null);
 });
-test('extraction keeps loot, death forfeits it, and the reward is computed by the server',async()=>{
+test('extraction keeps loot, death forfeits it, and the server computes hull XP',async()=>{
  const s=createSimulation(8);s.nextSpawn=1e9;s.nextDrop=1e9;s.nextTime=1e9;
  while(s.tick<EXTRACT_UNLOCK)tick(s);s.score=40;s.loot=25;
  tick(s,{dx:0,dy:0,fire:false,extract:true});for(let i=0;i<EXTRACT_TICKS;i++)tick(s);
  assert.equal(s.status,'extracted');assert.equal(rewardPoints(s),65);
  const d=createSimulation(9);d.nextSpawn=1e9;d.score=40;d.loot=25;d.player.hp=1;d.enemyBullets=[{x:d.player.x+5,y:d.player.y+5,width:10,height:18,vx:0,vy:0,id:1}];tick(d);
  assert.equal(d.status,'death');assert.equal(rewardPoints(d),40);
- const writes=[];const db={query:async(sql,args)=>{writes.push(args);return {rows:[]};}};
- await queueReward(db,'google:1',{runId:'r',simulation:s});await queueReward(db,'google:1',{runId:'d',simulation:d});
- assert.deepEqual(writes.map(w=>w[2]),[65,40]);
- await assert.rejects(queueReward(db,'google:1',{runId:'a',simulation:{...s,status:'active'}}));
  const store=await readFile(new URL('../server/abyss-authority-store.js',import.meta.url),'utf8');
  assert.match(store,/status==='extracted'\?'completed':status/);assert.match(store,/Math\.min\(6,run\.simulation\.stage\)/);
 });

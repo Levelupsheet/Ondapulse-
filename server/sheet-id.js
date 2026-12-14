@@ -6,7 +6,7 @@ import {RULES_VERSION} from './abyss-simulation.js';
 import {respinsEnabled,respinOperation,recoverRespin} from './abyss-respin.js';
 import {closeAbyssSession} from './abyss-lifecycle.js';
 import {authorityEnabled,authorityOperation} from './abyss-authority-store.js';
-import {rewardsEnabled,rewardReceipt,rewardBalance,retryRewards} from './abyss-rewards.js';
+import {sellShards,rewardsEnabled,rewardReceipt,rewardBalance,retryRewards} from './abyss-rewards.js';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 const token = () => randomBytes(32).toString('base64url');
 const hash = value => createHash('sha256').update(value).digest('base64url');
@@ -190,7 +190,6 @@ export function sheetIdentity(pool,google,env,ledger=null) {
         return reply(res,reward?200:404,{reward});
       }
       const result=await authorityOperation(pool,subject,digest,input,earn);
-      if(earn&&result.status===200&&['completed','death','timeout','extracted'].includes(result.data.status)) result.data.reward=await rewardReceipt(pool,ledger,subject,result.data.runId);
       return reply(res,result.status,result.data);
     }
     if(path==='/api/auth/sheet/abyss-practice')return reply(res,410,{error:'Score submission retired'});
@@ -208,6 +207,11 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const subject=rows[0].subject;
       if(method==='POST'){
         const input=await body(req);
+        if(input?.action==='sellShards'&&Object.keys(input).length===3){
+          if(!earn)return reply(res,503,{error:'Exchange unavailable'});
+          const sale=await sellShards(pool,ledger,subject,input.requestId,input.points);
+          return reply(res,sale.status,sale.data);
+        }
         if(input?.action==='repair'&&Object.keys(input).length===2&&validShip(input.ship)){
           if(!earn)return reply(res,503,{error:'Hangar unavailable'});
           return await repairSelected(pool,subject,input.ship)?reply(res,200,{repaired:true}):reply(res,409,{error:'Check the selected hull and shard balance.'});

@@ -23,9 +23,9 @@ test('production portal generates visible login modal and direct dashboard launc
     const html=await readFile(join(dir,'index.html'),'utf8');
     const launchTargets={
       onda:'https://onda.sheethole.net/', cheat:'https://cheat.sheethole.net/dashboard',
-      abyss:'https://abyss.sheethole.net/', gaming:'/gaming.html'
+      abyss:'https://abyss.sheethole.net/', gaming:'/gaming.html',quantum:'/quantum',nexus:'/nexus'
     };
-    for (const destination of [...Object.keys(launchTargets),'ascension','quantum']) {
+    for (const destination of [...Object.keys(launchTargets),'ascension']) {
       const parts=html.split('id="destination-'+destination+'"');
       assert.equal(parts.length,2,'Expected one card for '+destination);
       const card=parts[1].split('</article>')[0];
@@ -97,7 +97,7 @@ test('production portal generates visible login modal and direct dashboard launc
 });
 
 
-test('configured horizon video never includes legacy splash artwork; no-video build retains fallback', async () => {
+test('horizon fallback remains available until video playback or poster display', async () => {
   const {mkdtemp,cp,readFile,writeFile,rm}=await import('node:fs/promises');
   const {tmpdir}=await import('node:os');const {join}=await import('node:path');
   const {execFileSync}=await import('node:child_process');
@@ -118,13 +118,14 @@ test('configured horizon video never includes legacy splash artwork; no-video bu
     assert.match(css,/horizon-orbit-spin/);
     assert.match(css,/var\(--wash\) 40%,transparent/);
     assert.match(css,/rgba\(18,18,20,\.62\)/);
-    assert.doesNotMatch(html,/<canvas class="sky"|<div class="accretion"/);
+    assert.match(html,/<canvas class="sky"/);
+    assert.match(css,/cosmos:has\(video\.playing\) :is\(\.sky,\.accretion\)\{visibility:hidden/);
     assert.match(html,/class="enter" href="#universe"/);
     assert.doesNotMatch(html,/class="skip"|id="horizon-play"|Play background video/);
     build('');html=await readFile(join(dir,'index.html'),'utf8');
     assert.match(html,/<canvas class="sky"/);
     assert.doesNotMatch(html,/<video id="horizon-video"/);
-    assert.doesNotMatch(html,/class="horizon-loading"/);
+    assert.match(html,/id="horizon-poster"/);
   } finally {await rm(dir,{recursive:true,force:true});}
 });
 
@@ -157,7 +158,7 @@ test('desktop loader has a minimum dwell without delaying mobile, skip or reduce
   assert.match(js,/setTimeout\(fallback,6500\)/);
   assert.match(js,/clearTimeout\(firstFrameTimer\)/);
   assert.match(js,/if\(skip \|\| reduced.matches\)finish\(\)/);
-  assert.match(js,/motionDuration\(1200,520\)/);
+  assert.match(js,/card\?1000:motionDuration\(900,520\)/);
   assert.match(js,/motionDuration\(1200,850\)/);
 });
 

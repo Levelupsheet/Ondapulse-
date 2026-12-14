@@ -19,3 +19,28 @@ test('Onda Google authorization uses configured public HTTPS callback and host-o
  assert.equal(headers.Location,'/account.html?signin=failed');
  assert.equal(googleAuth({...env,GOOGLE_CLIENT_SECRET:''},{}),null);
 });
+
+test('game sign-in preserves only the two canonical game routes, on active sessions and Google callback', async t=>{
+ const {OAuth2Client}=await import('google-auth-library');
+ const origin='https://onda.sheethole.net';
+ const auth=googleAuth({GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test',ONDAPULSE_PUBLIC_ORIGIN:origin,ONDAPULSE_SESSION_SECRET:'x'.repeat(32)},
+  {async query(){return {rows:[{subject:'google:fixture'}]}}});
+ let headers,nonce;
+ const res={writeHead(status,h){assert.equal(status,303);headers=h;},end(){}};
+ t.mock.method(OAuth2Client.prototype,'getToken',async()=>({tokens:{id_token:'fixture'}}));
+ t.mock.method(OAuth2Client.prototype,'verifyIdToken',async()=>({getPayload:()=>({nonce,sub:'fixture',email:'pilot@example.invalid',email_verified:true})}));
+ for(const game of ['quantum','nexus']){
+  const url=new URL(origin+'/api/auth/google?return='+game);
+  const destination='https://www.sheethole.net/'+game;
+  await auth.handle({method:'GET',headers:{cookie:'__Host-onda-session='+'x'.repeat(43)}},res,url);
+  assert.equal(headers.Location,destination);
+  await auth.handle({method:'GET',headers:{}},res,url);
+  const request=new URL(headers.Location);
+  nonce=request.searchParams.get('nonce');
+  const cookie=headers['Set-Cookie'][0].split(';')[0];
+  await auth.handle({method:'GET',headers:{cookie}},res,new URL(origin+'/api/auth/google/callback?code=test&state='+request.searchParams.get('state')));
+  assert.equal(headers.Location,destination);
+ }
+ await auth.handle({method:'GET',headers:{cookie:'__Host-onda-session='+'x'.repeat(43)}},res,new URL(origin+'/api/auth/google?return=https://example.invalid'));
+ assert.equal(new URL(headers.Location).origin,'https://accounts.google.com');
+});

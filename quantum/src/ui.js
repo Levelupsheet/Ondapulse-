@@ -19,7 +19,7 @@ function home(){
  draw('<small class=tag>SheeTy Universe &nbsp; / &nbsp; 2186</small><h1>Quantum<br><span>SheeT</span> <i></i></h1><div id=id>'+profile()+'</div><div id=nav>'+modes.map((m,i)=>btn(m,()=>setup(m),i===0?'main full':i===1?'full':'')).join('')+btn('Hangar',garage)+btn('Records',records)+btn('Settings',settings)+btn('Controls',guide)+exit.replace('<a ','<a class=full ')+'</div><div id=info><small>'+rarity[selected[1]]+' &nbsp; / &nbsp; '+selected[1]+' &nbsp; / &nbsp; '+(owned(selected)?'Owned':'Loaner')+'</small><h2>ABYSS &nbsp; 0'+selected[0]+'</h2><div>'+btn('‹',()=>cycle(-1))+btn('Select ship',garage)+btn('›',()=>cycle(1))+'</div></div>',true)
 }
 function owned(s){return account?.ships.some(a=>a.join()===s.join())}
-function profile(){return account?esc(account.name)+' · Lv '+(1+floor(account.xp/500))+(account.sp!=null?' · '+account.sp+' SP':''):'Guest &nbsp; / &nbsp; Local racing'}
+function profile(){return account?esc(account.name)+' · Lv '+(1+floor(account.xp/500))+(account.sp!=null?' · '+account.sp+' SP':''):portalIdentity?esc(identityLabel()):'<a href="https://onda.sheethole.net/api/auth/google?return=quantum">Sign in with SheeTy ID ↗</a>'}
 function choose(s){selected=s;save('ship',s);hangar()}
 function cycle(d){choose([(selected[0]+2+d)%3+1,selected[1]]);home()}
 function garage(){
@@ -31,20 +31,20 @@ function setup(m){
  screen='setup';mode=m;actions=[]
  const on=m===modes[1],gp=m===modes[2]
  draw('<h2>'+m+'</h2>'+select(gp?'Opening track':'Circuit',tracks,track,i=>{track=i;setup(m)})+circuitCard(track)+'<small class=tag>'+rating[track]+' · '+(course(track).length/1000).toFixed(2)+' KM</small><p>'+['Follow amber pads for speed and green pads for repairs.','Watch for tight bends under the skyline.','Bank around the event horizon. Avoid red barriers.','Brake early on the canyon descent.','Red reactor gates pulse on and off.','White strips reduce steering grip.','Violet hoops trigger overdrive through the rolls.','Keep your line through the vertical loop.'][track]+'</p>'+
- (on?'<p>Ranked grid · 3 laps · Pilot AI fills vacant seats. Continue practicing while you wait.</p>'+(account?select('Owned hull',account.ships.map(a=>'#'+a.join(' · ')),max(0,account.ships.findIndex(a=>owned(selected)&&a.join()===selected.join())),i=>{choose(account.ships[i]);setup(m)}):'<a href="https://onda.sheethole.net/api/auth/google?return=universe">Sign in with SheeTy ID ↗</a>')+'<p id=status></p>':
+ (on?'<p>Ranked grid · 3 laps · Pilot AI fills vacant seats. Continue practicing while you wait.</p>'+(account?select('Owned hull',account.ships.map(a=>'#'+a.join(' · ')),max(0,account.ships.findIndex(a=>owned(selected)&&a.join()===selected.join())),i=>{choose(account.ships[i]);setup(m)}):portalIdentity?'<p>Signed in as '+esc(portalIdentity.displayName||'Pilot')+'. Multiplayer is unavailable. Local races stay on this device.</p>'+btn('Retry connection',refresh):'<a href="https://onda.sheethole.net/api/auth/google?return=quantum">Sign in with SheeTy ID ↗</a>')+'<p id=status></p>':
  select('Laps',[1,2,3,4,5],laps-1,i=>laps=i+1)+(m==='Practice'?'':m==='Time Trial'?'<p>Beat your fastest local run. A saved ghost appears on your next attempt.</p>':select('AI pilots',levels,difficulty,i=>difficulty=i))+
  (gp?'<p>Four races · 10 / 7 / 5 / 3 / 2 / 1 points by finishing order.</p>':m==='Survival'?'<p>Zero shields eliminates you. Finish first or outlast every rival.</p>':m==='Practice'?'<p>Unlimited laps. No records or rewards.</p>':''))+
- '<section>'+back()+btn(on?'Join grid':'Start race',()=>{if(on)return join();cup=gp?{round:1,scores:Array(6).fill(0)}:null;start()},'main')+'</section>')
+ '<section>'+back()+(on&&!account?'':btn(on?'Join grid':'Start race',()=>{if(on)return join();cup=gp?{round:1,scores:Array(6).fill(0)}:null;start()},'main'))+'</section>')
 }
 function settings(){
  screen='settings';actions=[]
  function set(k,v){cfg[k]=v;save('options',cfg);if(master)master.gain.value=cfg.volume;if(document.body)document.body.className=cfg.calm?"calm":""}
- draw('<h2>Settings</h2>'+select('Graphics',['Low','Medium','High','Ultra','Automatic'],cfg.quality,i=>{quality=i===4?autoQuality():i;set('quality',i);scale=1;resize();if(show)hangar()})+
+ draw('<h2>Settings</h2>'+btn(tiltActive?'Turn tilt off':'Enable tilt steering',toggleTilt)+'<p id=tiltInfo>'+(tiltActive?'Hold your phone level with your usual driving position. Turn tilt off and on to recenter.':'Optional slight banking. Hold your phone steady when enabling.')+'</p>'+select('Graphics',['Low','Medium','High','Ultra','Automatic'],cfg.quality,i=>{quality=i===4?autoQuality():i;set('quality',i);scale=1;resize();if(show)hangar()})+
  ['volume','music','fx','dead','ui'].map((k,i)=>'<label>'+['Master','Music','Effects','Stick dead zone','Interface'][i]+'<input type=range min=0 max="'+(i===3?.45:1)+'" step=.01 value="'+cfg[k]+'" data-i="'+(actions.push(e=>set(k,+e.target.value))-1)+'"></label>').join('')+
  ['auto','calm','perf'].map((k,i)=>select(['Auto accelerate','Reduced motion','Performance'][i],['Off','On'],+cfg[k],v=>set(k,!!v))).join('')+'<section>'+back()+btn('Controls',guide)+'</section>')
 }
 function guide(){
- actions=[];draw('<h2>Controls</h2><p>Steer with A / D or arrows. Hold W or ↑ to accelerate and S or ↓ to brake. Use Q / E for airbrakes, Space for boost and R to recover. C cycles views. Esc opens the race menu.</p><p>Controller · Left stick steers, RT / LT drive and brake, bumpers drift, A boosts, B changes camera, Y recovers and Start pauses. Use the D-pad and A in menus.</p><p>Touch · Rotate to landscape. Drag the left stick, hold GAS and tap BOOST. Auto acceleration is in Settings.</p><p>Boost spends stored energy. Release to recharge. Amber pads grant free overdrive. Green restores shields and boost. Dodge red gates. Tap ◉ to change camera.</p>'+back())
+ actions=[];draw('<h2>Controls</h2><p>Steer with A / D or arrows. Hold W or ↑ to accelerate and S or ↓ to brake. Use Q / E for airbrakes, Space for boost and R to recover. C cycles views. Esc opens the race menu.</p><p>Controller · Left stick steers, RT / LT drive and brake, bumpers drift, A boosts, B changes camera, Y recovers and Start pauses. Use the D-pad and A in menus.</p><p>Touch · Drag the left stick. Slide from GAS to BOOST and back with one thumb. BOOST also accelerates. Enable optional tilt in Settings. Auto acceleration is in Settings.</p><p>Boost spends stored energy. Release to recharge. Amber pads grant free overdrive. Green restores shields and boost. Dodge red gates. Tap ◉ to change camera.</p>'+back())
 }
 function records(){
  actions=[];screen='records'

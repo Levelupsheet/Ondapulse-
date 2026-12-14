@@ -37,6 +37,45 @@ class Selection(unittest.TestCase):
             self.assertEqual(result.returncode,2)
             self.assertIn('match the deployment environment',result.stderr)
 
+class RoomRouting(unittest.TestCase):
+    def test_proxy_and_credentialed_account_probe(self):
+        import http.server
+        import threading
+        from room_routes import locations
+        with self.assertRaises(ValueError):
+            locations(4324,4324)
+        configuration=locations(4324,4325)
+        self.assertEqual(configuration.count('proxy_set_header Upgrade $http_upgrade;'),2)
+        for name,port in [('nexus',4324),('quantum',4325)]:
+            block=configuration.split('location ^~ /'+name+'-api/ {')[1].split('}')[0]
+            self.assertIn('proxy_pass http://127.0.0.1:'+str(port)+';',block)
+        class Service(http.server.BaseHTTPRequestHandler):
+            missing=False
+            def log_message(self,*args):
+                pass
+            def do_GET(self):
+                board=self.path.endswith('/board')
+                self.send_response(200 if board else 404 if self.missing else 401)
+                self.send_header('Content-Type','application/json')
+                self.send_header('Access-Control-Allow-Origin',self.headers['Origin'])
+                self.send_header('Access-Control-Allow-Credentials','true')
+                self.end_headers()
+                self.wfile.write(b'[]' if board else b'{}')
+        with http.server.HTTPServer(('127.0.0.1',0),Service) as server:
+            origin='http://127.0.0.1:'+str(server.server_port)
+            thread=threading.Thread(target=server.serve_forever,daemon=True)
+            thread.start()
+            try:
+                for game in ['nexus','quantum']:
+                    Service.missing=False
+                    release.check_room_board(game,origin)
+                    Service.missing=True
+                    with self.assertRaisesRegex(ValueError,'account route'):
+                        release.check_room_board(game,origin)
+            finally:
+                server.shutdown()
+                thread.join()
+
 class PortalVideos(unittest.TestCase):
     def test_both_reviewed_assets_selected_with_one_checkout(self):
         with tempfile.TemporaryDirectory() as dest:

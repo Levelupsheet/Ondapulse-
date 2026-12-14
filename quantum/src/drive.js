@@ -13,11 +13,51 @@ window.onkeydown=e=>{
  e.preventDefault();keys[e.code]=1
 }
 window.onkeyup=e=>delete keys[e.code]
-window.onblur=()=>{keys={};touch={};axis=0;if(game&&!online&&!paused&&!game.finished)pause()}
-for(let b of document.querySelectorAll('#touch button,#joy')){
- function drag(e){if(b.id==='joy'&&b.hasPointerCapture(e.pointerId)){axis=clamp((e.clientX-b.getBoundingClientRect().left-58)/41,-1,1);b.firstChild.style.transform='translateX('+axis*34+'px)'}}
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);touch[b.id]=1;drag(e)}
- b.onpointermove=drag;b.onlostpointercapture=()=>{delete touch[b.id];if(b.id==='joy'){axis=0;b.firstChild.style.transform=''}}
+let tiltActive=false,tiltAxis=0,neutral=null,tiltTimer
+function clearTilt(){neutral=null;tiltAxis=0}
+function bank(e){
+ if(!tiltActive||!Number.isFinite(e.gamma)||!Number.isFinite(e.beta))return
+ const angle=(window.screen?.orientation?.angle??window.orientation??0)*Math.PI/180
+ const roll=e.gamma*Math.cos(angle)+e.beta*Math.sin(angle)
+ neutral??=roll
+ const delta=roll-neutral
+ tiltAxis=.76*tiltAxis+.24*Math.sign(delta)*clamp((Math.abs(delta)-3)/42,0,.38)
+ clearTimeout(tiltTimer);tiltTimer=setTimeout(clearTilt,1000)
+}
+async function toggleTilt(){
+ const sensor=window.DeviceOrientationEvent
+ try{
+  if(!tiltActive&&(!sensor||sensor.requestPermission&&await sensor.requestPermission()!=='granted'))throw Error()
+  tiltActive=!tiltActive;clearTilt()
+  if(tiltActive)window.addEventListener('deviceorientation',bank)
+  else window.removeEventListener('deviceorientation',bank)
+  settings()
+ }catch{if($('tiltInfo'))$('tiltInfo').textContent='Motion access unavailable. Use the touch stick or allow motion in your browser.'}
+}
+window.addEventListener('orientationchange',clearTilt)
+const pointers=new Map()
+function updatePedals(){
+ touch={}
+ for(const id of pointers.values())touch[id]=1
+ if(!touch.joy){axis=0;$('joy').firstChild.style.transform=''}
+ for(const pedal of document.querySelectorAll('#touch button'))pedal.classList?.toggle('held',!!touch[pedal.id])
+}
+window.onblur=()=>{keys={};pointers.clear();updatePedals();clearTilt();if(game&&!online&&!paused&&!game.finished)pause()}
+for(const b of document.querySelectorAll('#touch button,#joy')){
+ function drag(e){
+  if(!pointers.has(e.pointerId))return
+  if(b.id==='joy'){
+   const rect=b.getBoundingClientRect(),r=(rect.width||116)/2
+   axis=clamp((e.clientX-rect.left-r)/(r*.70),-1,1)
+   b.firstChild.style.transform='translateX('+axis*34+'px)'
+  }else if(['gas','brake','boost'].includes(b.id)&&Number.isFinite(e.clientY)){
+   const next=document.elementFromPoint(e.clientX,e.clientY)?.id
+   if(['gas','brake','boost'].includes(next)&&next!==pointers.get(e.pointerId)){pointers.set(e.pointerId,next);updatePedals()}
+  }
+ }
+ b.onpointerdown=e=>{e.preventDefault?.();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,b.id);updatePedals();drag(e)}
+ b.onpointermove=drag
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{pointers.delete(e.pointerId);updatePedals()}
 }
 function input(){
  let pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean),b=pad?.buttons.map(v=>v.value)||[],edge=i=>b[i]&&!buttons[i],x=pad?.axes[0]||0
@@ -37,7 +77,7 @@ function input(){
  }
  buttons=b
  const k=(...a)=>+a.some(v=>keys[v])
- return [clamp(axis+(abs(x)>cfg.dead?x:0)+k('KeyD','ArrowRight')-k('KeyA','ArrowLeft'),-1,1),touch.gas||k('KeyW','ArrowUp')||b[7]||+cfg.auto,touch.brake||k('KeyS','ArrowDown')||b[6]||0,+(!!(touch.boost||keys.Space||b[0])),(touch.right||k('KeyE')||b[5]||0)-(touch.left||k('KeyQ')||b[4]||0),+(!!(touch.reset||keys.KeyR||b[3]))]
+ return [clamp((touch.joy||abs(x)>cfg.dead||k('KeyD','KeyA','ArrowLeft','ArrowRight')?axis:tiltAxis)+(abs(x)>cfg.dead?x:0)+k('KeyD','ArrowRight')-k('KeyA','ArrowLeft'),-1,1),touch.brake?0:touch.gas||touch.boost||k('KeyW','ArrowUp')||b[7]||+cfg.auto,touch.brake||k('KeyS','ArrowDown')||b[6]||0,+(!!(!touch.brake&&touch.boost||keys.Space||b[0])),(touch.right||k('KeyE')||b[5]||0)-(touch.left||k('KeyQ')||b[4]||0),+(!!(touch.reset||keys.KeyR||b[3]))]
 }
 function instruments(){
  let p=game.cars[watch],c=game.c,rank=order(game).indexOf(p)+1,z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length

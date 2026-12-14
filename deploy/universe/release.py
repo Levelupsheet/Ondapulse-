@@ -173,7 +173,11 @@ def build(app, out, work, config, local):
         step('npm','run','build')
         if app in ('onda','abyss'): integrate(app,source,origin)
         if app == 'onda':
-            step('node','--test')
+            # Root dependency installation covers the Onda suite. Multiplayer
+            # packages have their own locked dependencies and separate CI jobs.
+            tests=sorted(str(p.relative_to(source)) for p in (source/'test').rglob('*.test.js'))
+            if not tests: raise ValueError('Missing Onda server tests')
+            step('node','--test',*tests)
             step('npm','prune','--omit=dev','--no-audit','--no-fund')
             files=['server','dist','deploy/ec2/job.js','package.json','package-lock.json','node_modules']
         elif app == 'abyss':
@@ -277,6 +281,20 @@ def check_room_board(app,origin):
         if not isinstance(json.load(response),list):
             raise ValueError(app+' invalid board payload')
 
+    # A public board alone cannot prove that credentialed account requests
+    # reach the room service. Never use operator cookies during a release.
+    url=urljoin(origin,'/'+app+'-api/me')
+    request=urllib.request.Request(url,headers={'Origin':'https://www.sheethole.net'})
+    try:
+        with urllib.request.urlopen(request,timeout=5):
+            raise ValueError(app+' unexpectedly accepted an anonymous session')
+    except urllib.error.HTTPError as error:
+        if (error.code!=401 or error.geturl()!=url or
+            error.headers.get('Access-Control-Allow-Origin')!='https://www.sheethole.net' or
+            error.headers.get('Access-Control-Allow-Credentials')!='true' or
+            error.headers.get_content_type()!='application/json' or json.load(error)!={}):
+            raise ValueError(app+' invalid account route or CORS configuration') from error
+
 def check_public(app,conf):
     if app in ROOMS:
         check_room_board(app,conf['portal_build']['ONDA_LAUNCH_ORIGIN'])
@@ -320,11 +338,11 @@ def check_nexus(origin, expected_sha256, mobile=False):
 def check_flight_pair(onda,abyss):
     with urllib.request.urlopen(urljoin(onda,'/api/health'),timeout=5) as r:
         state=json.load(r)
-    if state.get('abyssRules')!='abyss-fixed-step-v11' or state.get('abyssLive') is not True:
-        raise ValueError('Abyss v11 requires the live Onda flight service and rewards ledger')
+    if state.get('abyssRules')!='abyss-fixed-step-v12' or state.get('abyssLive') is not True:
+        raise ValueError('Abyss v12 requires the live Onda flight service and rewards ledger')
     with urllib.request.urlopen(urljoin(abyss,'/'),timeout=5) as r:
-        if r.headers.get('X-Abyss-Live')!='1' or b'LIVE \xc2\xb7 V11' not in r.read(131072):
-            raise ValueError('Abyss v11 hangar or ABYSS_SP_EARNING unavailable')
+        if r.headers.get('X-Abyss-Live')!='1' or b'LIVE \xc2\xb7 V12' not in r.read(131072):
+            raise ValueError('Abyss v12 hangar or ABYSS_SP_EARNING unavailable')
 
 def activate(env, root, target, selected, conf):
     current=root/'current'

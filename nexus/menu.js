@@ -99,7 +99,7 @@ function home() {
   let h = heroes[pick]
   menu.innerHTML =
     '<header><div class=brand><i></i> SHEETY <span>NEXUS</span></div><nav>' +
-    button(account ? escapeText(account.name) : 'Profile', profile) +
+    button(escapeText(identityLabel() || 'Profile'), profile) +
     hdControl() +
     button('Settings', settings) +
     homeLink +
@@ -233,7 +233,8 @@ function profile() {
         (1 + Math.floor(account.xp / 500)) +
         (account.sp != null ? ' · ' + account.sp + ' SP' : '') +
         '</p>'
-      : '<p>Guest · Local match history</p><a href="https://onda.sheethole.net/api/auth/google?return=universe">SheeTy ID sign in ↗</a>') +
+      : portalIdentity ? '<p>Signed in as '+escapeText(portalIdentity.displayName||'Pilot')+'. Multiplayer is unavailable. Solo matches stay on this device.</p>'+button('Retry connection',async()=>{await refresh();profile()})
+      : '<p>Guest · Local match history</p><a href="https://onda.sheethole.net/api/auth/google?return=nexus">SheeTy ID sign in ↗</a>') +
       '<div class=summary><b>' +
       results.length +
       '<small>Recent games</small></b><b>' +

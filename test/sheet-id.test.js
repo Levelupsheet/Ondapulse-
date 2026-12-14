@@ -63,7 +63,7 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  const profile='/api/auth/sheet/abyss-profile';
  const emptyProfile={signedIn:true,displayName:'One',rulesVersion:RULES_VERSION,shards:0,warps:0,warpPrice:30,
   ship:null,ownedShips:[],pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false};
- const initialProgress={gear:0,xp:0,stage:1,disabled:false,level:1,saved:false,next:250,cost:25};
+ const initialProgress={gear:0,xp:0,stage:1,disabled:false,level:1,saved:false,next:250,damage:0,cost:0,repairs:0};
  assert.deepEqual((await invoke(profile,'GET',null,headers)).body,emptyProfile);
  assert.equal((await invoke(profile,'POST',{shipNum:1,color:'green',subject:'google:two'},headers)).status,400);
  assert.equal((await invoke(profile,'POST',{shipNum:3,color:'purple'},headers)).status,400);
@@ -71,6 +71,7 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  const rolled=await invoke(profile,'POST',{action:'roll'},headers);
  assert.equal(rolled.status,200);assert.ok(validShip(rolled.body.pendingShip));
  const ship=rolled.body.pendingShip;
+ initialProgress.armor={red:12,green:16,blue:20,orange:26,purple:32}[ship.color];
  assert.deepEqual((await invoke(profile,'POST',{action:'roll'},headers)).body,{pendingShip:ship});
  assert.deepEqual((await invoke(profile,'GET',null,headers)).body,{...emptyProfile,pendingShip:ship});
  assert.deepEqual((await invoke(profile,'POST',{action:'confirm'},headers)).body,{ship});

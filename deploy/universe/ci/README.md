@@ -78,32 +78,33 @@ limit_req_zone $binary_remote_addr zone=sheety_nexus_rooms:1m rate=4r/s;
 limit_req_zone $binary_remote_addr zone=sheety_quantum_rooms:1m rate=4r/s;
 ```
 
-Add these locations inside the existing Onda TLS server. If a game route already exists, update that location in place.
+The two games use [www.sheethole.net/nexus](https://www.sheethole.net/nexus) and [www.sheethole.net/quantum](https://www.sheethole.net/quantum). Both authenticate through the existing Google callback on Onda. No new DNS entries or Google callback URLs are required for these paths.
+
+Generate the two location blocks for your selected ports. Review the file before installing it.
+
+```bash
+python3 deploy/universe/room_routes.py 4324 4325 > /tmp/sheety-rooms.conf
+cat /tmp/sheety-rooms.conf
+sudo install -D -m 0644 /tmp/sheety-rooms.conf /etc/nginx/snippets/sheety-rooms.conf
+```
+
+In the existing **onda.sheethole.net** TLS server block, add the following line once. Replace any old Nexus and Quantum locations to avoid duplicates. Keep the existing Onda catch-all. On new installations `render-host.py production OUTPUT --game-ports 4324 4325` embeds both locations directly using the Onda zone. That configuration needs no separate include or game zones.
 
 ```nginx
-location ^~ /nexus-api/ {
-    limit_req zone=sheety_nexus_rooms burst=10 nodelay;
-    proxy_pass http://127.0.0.1:4324;
-    proxy_http_version 1.1;
-    proxy_set_header Host $host;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_read_timeout 135s;
-    proxy_buffering off;
-}
-location ^~ /quantum-api/ {
-    limit_req zone=sheety_quantum_rooms burst=12 nodelay;
-    proxy_pass http://127.0.0.1:4325;
-    proxy_http_version 1.1;
-    proxy_set_header Host $host;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_read_timeout 90s;
-    proxy_buffering off;
-}
+include /etc/nginx/snippets/sheety-rooms.conf;
 ```
 
 Run `sudo nginx -t && sudo systemctl reload nginx`. The web clients and HD assets already route through the Portal. No extra inbound EC2 ports are required. On the first release the two proxy locations come online when the new services start.
+
+After both services start, check the public routes without sending a cookie.
+
+```bash
+for game in nexus quantum; do
+  curl -si -H 'Origin: https://www.sheethole.net' "https://onda.sheethole.net/$game-api/me"
+done
+```
+
+Both responses should be HTTP 401 with JSON, allow origin `https://www.sheethole.net` and allow credentials. HTTP 404 indicates a missing or incorrect route. For 502, check the unit status and configured ports. The release also checks each board and anonymous account endpoint. Test an actual sign-in from the game to verify the account and WebSocket join.
 
 ## 4. Enable GitHub and verify the first release
 

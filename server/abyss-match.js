@@ -4,7 +4,6 @@ import {RULES_VERSION,SHARD_GATE,EXTRACT_UNLOCK,TERMINAL} from './abyss-simulati
 import {launch,saveProgress,settle} from './abyss-progress.js';
 import {withLock,cachedPair,pairKey,adopt,drop,idlePairs,livePairs,PERSIST_MS} from './abyss-live.js';
 import {reserveStart,trimHistory} from './abyss-lifecycle.js';
-import {queueReward} from './abyss-rewards.js';
 import {startWing,advanceWing,wingView} from './abyss-wing.js';
 
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
@@ -66,7 +65,7 @@ async function saveWing(db,row){
  if(written.rowCount===0)return 'abandoned';
  if(terminal){
   const p=(await db.query('SELECT progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[row.subject])).rows[0].progression??{shards:0,hulls:{}};
-  settle(p,run);await saveProgress(db,row.subject,p);await queueReward(db,row.subject,run);
+  settle(p,run);await saveProgress(db,row.subject,p);
  }
  return status;
 }

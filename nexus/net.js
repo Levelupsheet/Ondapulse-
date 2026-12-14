@@ -22,13 +22,30 @@ async function api(path) {
   if (!r.ok) throw Error()
   return r.json()
 }
-async function refresh() {
-  try {
-    account = await api('me')
-  } catch {
-    account = null
-  }
+// Keep the portal identity distinct from room eligibility and service availability.
+let portalIdentity=null
+async function refresh(){
+ if(location.origin!=='https://www.sheethole.net')return
+ try{
+  account=await api('me')
+  portalIdentity=null
+ }catch{
+  account=null
+  try{
+   const r=await fetch('https://onda.sheethole.net/api/auth/sheet/status',{credentials:'include',cache:'no-store',signal:AbortSignal.timeout(5000)})
+   const id=r.ok?await r.json():null
+   portalIdentity=id?.signedIn?id:null
+  }catch{portalIdentity=null}
+ }
+ const label=menu.querySelector('header nav button')
+ if(label)label.textContent=identityLabel()||'Profile'
 }
+function identityLabel(){
+ return account?.name||(portalIdentity?(portalIdentity.displayName||'Pilot')+' · Online unavailable':null)
+}
+for(const type of ['dblclick','contextmenu','selectstart'])window.addEventListener(type,e=>{
+ if(!e.target.closest?.('input,textarea,[contenteditable]'))e.preventDefault()
+},{capture:true})
 async function leaders() {
   let list = []
   try {
@@ -58,7 +75,7 @@ function leave() {
 function queueMatch() {
   leave()
   if (!account) {
-    banner('Online play requires a hosted Nexus session with SheeTy ID. ', [['Close', leave]])
+    profile()
     return
   }
   if ((mode === 4 || party) && party.length < 6) {

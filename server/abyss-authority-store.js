@@ -1,6 +1,5 @@
 import {matchOperation} from './abyss-match.js';
 import {launch,settle,saveProgress,loadWarps} from './abyss-progress.js';
-import {queueReward} from './abyss-rewards.js';
 import {reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
 import {startAuthority,advanceAuthority,inspectAuthority,parseAuthorityAction,MAX_INPUT_GAP_MS} from './abyss-authority.js';
 import {RULES_VERSION,TERMINAL} from './abyss-simulation.js';
@@ -70,7 +69,7 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
    const progression=(await db.query('SELECT progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0].progression??{shards:0,hulls:{}};
    settle(progression,run);
    await saveProgress(db,subject,progression);
-   await queueReward(db,subject,run);
+
   }
   return await finish(200,advanced.state);
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}

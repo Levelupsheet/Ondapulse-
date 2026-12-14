@@ -7,7 +7,7 @@
     "pg": "^8.16.3"
   },
   "scripts": {
-    "test": "node test.mjs",
+    "test": "node build.mjs && node input-test.cjs && node test.mjs",
     "start": "node service.mjs"
   }
 }

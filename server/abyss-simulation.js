@@ -4,7 +4,7 @@ import {shipLoadout} from './abyss-loadout.js';
 // byte-identical in SheeT/src and Ondapulse-/server.
 // On the server the client must never receive RNG state or supply score, health,
 // collisions, loot or tick count; it only sends steering, fire and extract commands.
-export const RULES_VERSION='abyss-fixed-step-v11';
+export const RULES_VERSION='abyss-fixed-step-v12';
 export const TICK_HZ=60;
 export const WIDTH=720,HEIGHT=1280,FLOOR=28;
 export const MAX_TICKS=45*60*TICK_HZ;
@@ -62,7 +62,7 @@ function damage(s,target,base,boss=false){
 export const PERKS={
  blue:'Tractor · extended shard range',
  orange:'Tractor + 3 ammo per second',
- purple:'Tractor + ammo regen + 60% armor patches'
+ purple:'Tractor + ammo regen + stronger armor patches'
 };
 const regions=['Celadon Wake','Iris Rift','Ember Sea','Polar Crown','Ghost Veil','Saffron Belt'];
 function buildStage(n){
@@ -178,7 +178,7 @@ function dropPowerup(s,kind,cx,cy){
 function chooseDrop(s,weaponsOnly=false){
  const p=s.player,ammoNeed=1-s.ammo/s.maxAmmo,hpNeed=1-p.hp/p.maxHP;
  const table=[['spread',3],['laser',s.stage>=2?2.6:1.2],['plasma',s.stage>=3?2.4:.8],['missiles',s.stage>=2?2.2:1]];
- if(!weaponsOnly)table.push(['overdrive',1.5],['shield',1.6+hpNeed*2],['magnet',1.3],['nova',s.stage>=3?1.1:.5],['ammo',.8+ammoNeed*12],['repair',.3+hpNeed*4]);
+ if(!weaponsOnly)table.push(['overdrive',1.5],['shield',.85+hpNeed*.6],['magnet',1.3],['nova',s.stage>=3?1.1:.5],['ammo',.8+ammoNeed*12],['repair',hpNeed>0&&s.tick>=(s.nextPatch||0)?.16+hpNeed*.68:0]);
  return pick(s,table)[0];
 }
 function kill(s,e){
@@ -203,12 +203,31 @@ function hurt(s){
  if(p.hp===0){s.status='death';s.lootLost=s.loot;}
  return true;
 }
+// Position is a function of the shared stage clock. Hazard physics and both
+// renderers consume this same center, including entry, exit and quiet periods.
+export function gravityCore(s){
+ const stage=stageAt(s.stage);
+ if(stage.hazard!=='core')return null;
+ const radius=stage.radius;
+ if(s.stage===3)return {x:WIDTH/2,y:HEIGHT/2,radius};
+ const duration=Math.min(13,5+(s.stage-8)*.45);
+ const t=((s.tick-(s.stageTick||0))/S)%(duration+9);
+ if(t>=duration)return null;
+ const u=t/duration;
+ const travel=u<.16?u/.16-1:u>.84?(u-.84)/.16:0;
+ const sign=s.stage%4===0?1:-1;
+ return {x:WIDTH*(.5+sign*(travel*.9+.26*Math.sin(2*Math.PI*u))),
+  y:HEIGHT*(.44+.18*Math.sin(3*Math.PI*u)),radius};
+}
 function gravity(s){
- const p=s.player,stage=stageAt(s.stage),dx=WIDTH/2-(p.x+p.width/2),dy=HEIGHT/2-(p.y+p.height/2),dist=Math.hypot(dx,dy);
+ const p=s.player,stage=stageAt(s.stage),core=gravityCore(s);
  let burning=false,rate=S;
- if(stage.hazard==='core'){
-  if(dist>0){const pull=Math.min(stage.pull*(dist+Math.min(150,dist)) * 1.15,.5);p.vx=clamp((p.vx+dx/dist*pull)*.9,-3,3);p.vy=clamp((p.vy+dy/dist*pull)*.9,-3,3);}
-  p.x+=p.vx;p.y+=p.vy;burning=dist<stage.radius;rate=52;
+ if(core){
+  const dx=core.x-(p.x+p.width/2),dy=core.y-(p.y+p.height/2),dist=Math.hypot(dx,dy);
+  const strength=Math.min(4.6,1.65+stage.pull*2000+2.2*Math.exp(-dist/310));
+  const k=strength/Math.max(24,dist);
+  p.vx=.86*p.vx+.14*dx*k;p.vy=.86*p.vy+.14*dy*k;
+  p.x+=p.vx;p.y+=p.vy;burning=dist<core.radius;rate=48;
  }else if(stage.hazard==='burn'){
   p.vx=Math.min((p.vx+Math.min(.035*Math.abs(WIDTH-(p.x+p.width/2)),1)*.012)*.96,1.2);
   p.x+=p.vx;if(p.x>WIDTH-p.width)p.vx=0;
@@ -275,7 +294,7 @@ function bossHit(s,amount){
  advance(s);
 }
 function advance(s){
- s.stage++;s.player.hp=Math.min(s.player.maxHP,s.player.hp+Math.ceil(s.player.maxHP*.18));s.remaining=Math.max(s.remaining,150*S);s.stageStart=s.score;s.timeSpawns=0;s.nextTime=Math.min(s.nextTime,time(s,8,14));
+ s.stage++;s.stageTick=s.tick;s.player.burnSince=null;s.remaining=Math.max(s.remaining,150*S);s.stageStart=s.score;s.timeSpawns=0;s.nextTime=Math.min(s.nextTime,time(s,8,14));
  s.nextSpawn=s.tick+(stageAt(s.stage).boss?2*S:S);
 }
 function enemyShot(s,from,vx,vy,size=10){
@@ -288,10 +307,17 @@ function aimAt(s,from,speed,spread=0){
 }
 function moveEnemy(s,e){
  const p=s.player,age=s.tick-e.born;
- if(e.role==='scout')e.x+=Math.sin((s.tick+e.phase)*.05)*2.4;
+ if(e.role==='scout'){
+  // Approach a flank, take a single crossing shot, then peel away.
+  if(age<105)e.vx=clamp((p.x+(e.id%2?175:-175)-e.x)*.025,-3,3);
+  else e.vx=Math.sin((age+e.phase)*.038)*3.6;
+ }
  else if(e.role==='shooter'){
   // Strafe to a firing lane, then slow down to telegraph a shot.
-  const flank=(e.id%2?1:-1)*135;
+  const side=(e.id%2?1:-1)*(Math.floor(age/145)%2?1:-1);
+  const flank=side*155;
+  const perch=clamp(p.y-390,160,440);
+  e.vy=age<410?clamp((perch-e.y)*.035,-2.4,3):4.5;
   const lane=clamp(p.x+flank,0,WIDTH-e.width);
   e.vx=clamp((lane-e.x)*.028,-2.7,2.7)*(s.tick-e.lastShot>90?.22:1);
  }
@@ -302,7 +328,12 @@ function moveEnemy(s,e){
   e.lastX=p.x;
   e.vx=danger?(danger.x<e.x+e.width/2?4:-4):clamp((target-e.x)*.04,-3,3);
  }
- else if(e.role==='diver'&&e.y>160){const tx=p.x+p.width/2-(e.x+e.width/2);e.vx=clamp(e.vx+Math.sign(tx)*.22,-5,5);e.vy=Math.min(e.vy+.12,7.5);}
+ else if(e.role==='diver'&&e.y>160){
+  if(!e.dive){
+   e.lock=(e.lock||0)+1;e.vy=.5;e.vx=clamp((p.x-e.x)*.035,-3,3);
+   if(e.lock>=42){e.dive=true;e.vy=7.5;e.vx=clamp((p.x-e.x)*7.5/Math.max(100,p.y-e.y),-5,5);}
+  }
+ }
  else if(e.role==='drone'){const tx=p.x+p.width/2-(e.x+e.width/2);e.vx=clamp(e.vx+Math.sign(tx)*.08,-3,3);if(age>30)e.vy=Math.min(e.vy+.04,4.2);}
  else if(e.role==='gunship'){
   if(e.y>=e.holdY&&e.hold<6*S){e.vy=0;e.hold++;e.x+=Math.sin((s.tick+e.phase)*.03)*1.8;}
@@ -314,7 +345,8 @@ function moveEnemy(s,e){
 function enemyFire(s,e){
  if(e.y<0)return;
  const pressure=1+.5*(s.stage-1)/(s.stage+12);
- if(e.role==='shooter'&&s.tick-e.lastShot>=120/pressure){aimAt(s,e,4.4);e.lastShot=s.tick;}
+ if(e.role==='scout'&&s.stage>=3&&s.tick-e.born===110)aimAt(s,e,4);
+ if(e.role==='shooter'&&s.tick-e.lastShot>=108/pressure){aimAt(s,e,4.4);e.lastShot=s.tick;}
  else if(e.role==='interceptor'&&s.tick-e.lastShot>=90/pressure){aimAt(s,e,5,-.06);aimAt(s,e,5,.06);e.lastShot=s.tick;}
  else if(e.role==='gunship'&&e.hold>0&&s.tick-e.lastShot>=100/pressure){for(const a of [-.22,0,.22])aimAt(s,e,4.2,a);e.lastShot=s.tick;}
 }
@@ -460,17 +492,21 @@ function grant(s,kind){
  }else if(kind==='missiles'){
   s.missileLevel=live(s,s.buffs.missiles)?Math.min(3,s.missileLevel+1):1;s.buffs.missiles=s.tick+DURATIONS.missiles;level=s.missileLevel;
  }else if(kind==='overdrive'||kind==='magnet'){s.buffs[kind]=s.tick+DURATIONS[kind];}
- else if(kind==='shield'){s.buffs.shield=s.tick+DURATIONS.shield;s.shieldHits=3;}
+ else if(kind==='shield'){s.buffs.shield=s.tick+DURATIONS.shield;s.shieldHits=2;}
  else if(kind==='nova')nova(s);
- else if(kind==='time'){s.remaining=Math.min(999*S,s.remaining+25*S);p.hp=Math.min(p.maxHP,p.hp+4);}
+ else if(kind==='time'){s.remaining=Math.min(999*S,s.remaining+25*S);}
  else if(kind==='ammo')s.ammo=Math.min(s.maxAmmo,s.ammo+Math.max(200,Math.ceil(s.maxAmmo*.55)));
- else if(kind==='repair')p.hp=Math.min(p.maxHP,p.hp+Math.max(4,Math.round(p.maxHP*(s.color==='purple'?.6:.3))));
+ else if(kind==='repair'){
+  if(s.tick<(s.nextPatch||0))return;
+  p.hp=Math.min(p.maxHP,p.hp+Math.max(2,Math.round(p.maxHP*(s.color==='purple'?.15:.1))));
+  s.nextPatch=s.tick+20*S;
+ }
  s.pickup={kind,level,seq:++s.pickupSeq};
 }
 function supplyStep(s){
  if((s.color==='orange'||s.color==='purple')&&s.tick%S===0)s.ammo=Math.min(s.maxAmmo,s.ammo+3);
- if(s.ammo<=s.maxAmmo*.35&&s.tick>=s.nextSupply){
-  dropPowerup(s,'ammo',s.player.x+s.player.width/2,Math.max(0,s.player.y-230));
+ if(s.ammo<=s.maxAmmo*.4&&s.tick>=s.nextSupply){
+  dropPowerup(s,'ammo',s.player.x+s.player.width/2,Math.max(0,s.player.y-175));
   s.nextSupply=s.tick+5*S;
  }
  if(!s.ammo&&s.tick%S===0)s.ammo=12;
@@ -479,7 +515,7 @@ function supplyStep(s){
  const p=s.player,magnet=live(s,s.buffs.magnet),pcx=p.x+p.width/2,pcy=p.y+p.height/2;
  for(let i=s.powerups.length-1;i>=0;i--){
   const u=s.powerups[i];
-  if(magnet||u.kind==='ammo'){const dx=pcx-(u.x+u.width/2),dy=pcy-(u.y+u.height/2),d=Math.hypot(dx,dy);if(d<260&&d>0){u.x+=dx/d*6;u.y+=dy/d*6;}else u.y+=u.vy;}else u.y+=u.vy;
+  if(magnet||u.kind==='ammo'){const dx=pcx-(u.x+u.width/2),dy=pcy-(u.y+u.height/2),d=Math.hypot(dx,dy);if(d<(u.kind==='ammo'?340:260)&&d>0){u.x+=dx/d*6;u.y+=dy/d*6;}else u.y+=u.vy;}else u.y+=u.vy;
   if(intersects(p,u)){s.powerups.splice(i,1);grant(s,u.kind);if(s.status!=='active')return;}
   else if(u.y>HEIGHT)s.powerups.splice(i,1);
  }
@@ -509,14 +545,20 @@ export function stepSimulation(s,rawInput,follow=false){
  if(input.use==='immune'&&s.immune>0&&s.tick>=s.invincible){
   s.immune--;s.invincible=s.tick+8*S;
  }
+ // A paid or salvaged charge bypasses both the regular gate and the hold.
+ if(input.use==='warp'&&s.warp>0){s.warp--;s.status='extracted';return s;}
  if(s.loot>=SHARD_GATE&&s.tick>=EXTRACT_UNLOCK&&s.extract===null){
-  if(input.use==='warp'&&s.warp){s.warp--;s.status='extracted';return s;}
   if(input.extract)s.extract=s.tick;
  }
  const p=s.player;
  // A target is a steering command, never a claimed position. Each axis is still speed-limited.
- const dx=input.target?clamp(input.target.x-p.width/2-p.x,-10,10):input.dx*10;
- const dy=input.target?clamp(input.target.y-p.height/2-p.y,-10,10):input.dy*10;
+ // A held fingertip must not silently cancel gravity every tick. Dragging
+ // overrides drift, then a stationary ship is pulled off its aim point again.
+ const t=input.target;
+ if(!t||!s.aim||Math.hypot(t.x-s.aim.x,t.y-s.aim.y)>3)s.aim=t?{...t,at:s.tick}:null;
+ const drifting=t&&stageAt(s.stage).hazard==='core'&&s.tick-s.aim.at>12&&gravityCore(s);
+ const dx=t?(drifting?0:clamp(t.x-p.width/2-p.x,-10,10)):input.dx*10;
+ const dy=t?(drifting?0:clamp(t.y-p.height/2-p.y,-10,10)):input.dy*10;
  p.x=clamp(p.x+dx,0,WIDTH-p.width);p.y=clamp(p.y+dy,0,HEIGHT-p.height-FLOOR);
  expire(s);
  shoot(s,input);launchMissiles(s,input);
@@ -554,10 +596,10 @@ export function publicState(s){
  const moving=(e,vx=0,vy=0)=>({...rect(e),...(Number.isSafeInteger(e.id)?{id:e.id}:{}),vx,vy});
  const left=until=>until>s.tick?Math.ceil((until-s.tick)/S):0;
  const stage=stageAt(s.stage);
- return {power:s.stats.power,gear:s.gear,color:s.color,level:s.level,immune:s.immune,warp:s.warp,immuneSeconds:left(s.invincible),bonus:s.bonus,version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,hazard:stage.hazard||null,quota:stage.quota?{done:Math.min(stage.quota,s.teamProgress??(s.score-s.stageStart)),of:stage.quota}:null,
+ return {power:s.stats.power,gear:s.gear,color:s.color,level:s.level,immune:s.immune,warp:s.warp,immuneSeconds:left(s.invincible),bonus:s.bonus,version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,core:gravityCore(s),hazard:stage.hazard||null,quota:stage.quota?{done:Math.min(stage.quota,s.teamProgress??(s.score-s.stageStart)),of:stage.quota}:null,
   score:s.score,ammo:s.ammo,maxAmmo:s.maxAmmo,rarity:s.rarity,seconds:Math.ceil(s.remaining/S),status:s.status,
   loot:s.loot,lootLost:s.lootLost,kills:s.kills,shots:s.shots,hits:s.hits,bossesDown:s.bossesDown,
-  player:{...rect(s.player),hp:s.player.hp,maxHP:s.player.maxHP,hurt:s.tick<s.player.hurtUntil},
+  player:{...rect(s.player),hp:s.player.hp,maxHP:s.player.maxHP,vx:s.player.vx,vy:s.player.vy,hurt:s.tick<s.player.hurtUntil},
   weapon:{kind:s.weapon.kind,level:s.weapon.level,seconds:s.weapon.kind==='blaster'?0:left(s.weapon.until)},
   buffs:{shield:left(s.buffs.shield),magnet:left(s.buffs.magnet),overdrive:left(s.buffs.overdrive),missiles:left(s.buffs.missiles)},shieldHits:s.shieldHits,missileLevel:s.missileLevel,
   bullets:s.bullets.map(e=>({...moving(e,e.vx,e.vy),kind:e.kind,level:e.level})),missiles:s.missiles.map(e=>moving(e,e.vx,e.vy)),

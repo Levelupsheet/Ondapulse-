@@ -4,7 +4,7 @@
  #joy{display:block;left:var(--left);bottom:6vh;border-radius:50%;width:116px;height:116px;background:#274d7466;border:2px solid #acf9;box-shadow:inset 0 0 20px #36d6ff33}#joy i{display:block;margin:32px;width:48px;height:48px;border-radius:50%;background:#9df7ff90}#touch{display:grid;grid-template-columns:repeat(2,64px);gap:6px;right:var(--left);bottom:5vh}#touch button{font-size:11px;height:47px;padding:4px;text-align:center;border-radius:20px}#touch #gas{background:#06bcc698}#touch #boost{background:#7335eead}#speed{bottom:4vh;left:50%;right:auto;transform:translateX(-50%)}#power{bottom:auto;top:calc(var(--top) + 49px);width:125px}#map{top:17vh;width:94px}#hud small{font-size:9px}#clock b{font-size:17px}#buttons button{padding:7px}meter{height:9px}
 }
 @media(max-width:720px) and (orientation:portrait){
- #menu{padding:4vh 5vw;background:linear-gradient(#05081afa,transparent 38%,#040617e0 56%,#050819)}#nav{width:100%;margin-top:34vh;gap:6px}#info{position:absolute;top:36vh;bottom:auto;left:5vw;display:flex;align-items:center;justify-content:space-between}#info small,#id{display:none}#info h2{font-size:18px}#info button{padding:8px}h1{font-size:40px;margin:12px 0}#speed{bottom:24vh}#buttons{top:15vh}#map{top:22vh}#clock{left:auto;right:3vw;transform:none}#nav>*{padding:9px}
+ #menu{padding:4vh 5vw;background:linear-gradient(#05081afa,transparent 38%,#040617e0 56%,#050819)}#nav{width:100%;margin-top:34vh;gap:6px}#info{position:absolute;top:36vh;bottom:auto;left:5vw;display:flex;align-items:center;justify-content:space-between}#info small{display:none}#menu #id{position:static;display:block;width:fit-content;max-width:90vw;overflow-wrap:anywhere;padding:5px 10px;font-size:12px;line-height:1.3}#menu #id a{padding:4px 6px;font-size:13px}#nav{margin-top:29vh}#info h2{font-size:18px}#info button{padding:8px}h1{font-size:40px;margin:12px 0}#speed{bottom:24vh}#buttons{top:15vh}#map{top:22vh}#clock{left:auto;right:3vw;transform:none}#nav>*{padding:9px}
 }
 @media(max-height:580px) and (orientation:landscape){#nav{gap:4px;width:310px}#nav>*{padding:6px 11px;font-size:13px}h1{font-size:34px;margin:8px 0 14px}#menu{padding:3vh 4vw}#info h2{font-size:20px}#info button{padding:7px}#map{width:94px}}
 body{--a:#6ff9f1;--b:#ad99ff}
@@ -54,8 +54,25 @@ body.calm #hud{box-shadow:none}body.calm #queue{animation:none}
  #menu{padding:2vh max(3vw,env(safe-area-inset-left))}h1{font-size:33px}#info{padding:7px}#nav{gap:4px}#hud strong{font-size:30px}
  #menu article{padding:12px 21px;margin:0 auto}#menu article h2{margin:5px 0}#menu label,#menu p,#menu section{margin:5px 0}#menu select{padding:6px}.route svg{max-height:63px}
 }
+body,button,a,canvas,#hud *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input,textarea{-webkit-user-select:text;user-select:text}
+button,a,select{touch-action:manipulation}#hud,#hud *,canvas{touch-action:none}
+
+@media(pointer:coarse),(max-width:720px){
+ #touch{grid-template-columns:minmax(61px, .85fr) minmax(78px,1.15fr);width:clamp(148px,49vw,222px);gap:6px;bottom:max(3vh,env(safe-area-inset-bottom));right:max(3vw,env(safe-area-inset-right))}
+ #touch button{font-size:clamp(11px,3vw,14px);height:clamp(42px,7vh,54px);border-radius:16px;background:#07182eda}
+ #touch #gas,#touch #boost,#touch #brake,#touch #reset{height:clamp(54px,9vh,82px)}
+ #touch #gas,#touch #boost{font-size:clamp(15px,4.3vw,20px);letter-spacing:.06em}
+ #touch #gas{background:linear-gradient(150deg,#75fff1,#15c2db);color:#042335}
+ #touch #boost{background:linear-gradient(150deg,#9355ff,#512bc3);border-color:#d5c5ff}
+ #touch #brake{background:#531d35db;border-color:#fa8fa4}
+ #touch button.held{box-shadow:inset 0 0 0 3px white,0 0 16px #62eaff;filter:brightness(1.25)}
+ #joy{bottom:max(6vh,env(safe-area-inset-bottom));left:max(3vw,env(safe-area-inset-left))}
+}
+@media(max-width:560px) and (orientation:portrait){#speed{bottom:calc(max(6vh,env(safe-area-inset-bottom)) + 128px);left:max(3vw,env(safe-area-inset-left));transform:none;min-width:116px}}
+@media(max-height:480px) and (orientation:landscape){#touch{width:min(26vw,212px);gap:4px}#touch button{height:38px}#touch #gas,#touch #boost,#touch #brake,#touch #reset{height:48px}#map{display:none}}
 </style>
-<div id=view></div><div id=hud hidden><div id=place></div><div id=clock></div><div id=buttons><button id=cam>◉</button> <button id=pause>Ⅱ</button></div><canvas id=map width=280 height=220></canvas><div id=power><small id=shieldText>Shield</small><meter id=shield></meter><small id=boostStatus>Overdrive</small><meter id=energy></meter></div><div id=speed></div><progress id=raceLine max=1 value=0></progress><div id=nextTurn></div><div id=notice></div><div id=joy><i></i></div><div id=touch><button id=left>◀ AIR</button><button id=right>AIR ▶</button><button id=brake>BRAKE</button><button id=gas>GAS</button><button id=reset>RESET</button><button id=boost>BOOST</button></div></div>
+<div id=view></div><div id=hud hidden><div id=place></div><div id=clock></div><div id=buttons><button id=cam>◉</button> <button id=pause>Ⅱ</button></div><canvas id=map width=280 height=220></canvas><div id=power><small id=shieldText>Shield</small><meter id=shield></meter><small id=boostStatus>Overdrive</small><meter id=energy></meter></div><div id=speed></div><progress id=raceLine max=1 value=0></progress><div id=nextTurn></div><div id=notice></div><div id=joy><i></i></div><div id=touch><button id=left>◀︎ AIR</button><button id=right>AIR ▶︎</button><button id=brake>BRAKE</button><button id=gas>GAS</button><button id=reset>RESET</button><button id=boost>BOOST</button></div></div>
 <div id=menu><article><h2>Quantum SheeT</h2>Preparing hangar… <progress></progress></article></div><button id=queue hidden></button><div id=perf></div>
 <script>if(!document.createElement('canvas').getContext('webgl2'))document.querySelector('article').textContent='WebGL 2 unavailable. Enable hardware acceleration and reopen this file in a supported browser.'</script>
 <script>/*The MIT License
@@ -1078,7 +1095,7 @@ function home(){
  draw('<small class=tag>SheeTy Universe &nbsp; / &nbsp; 2186</small><h1>Quantum<br><span>SheeT</span> <i></i></h1><div id=id>'+profile()+'</div><div id=nav>'+modes.map((m,i)=>btn(m,()=>setup(m),i===0?'main full':i===1?'full':'')).join('')+btn('Hangar',garage)+btn('Records',records)+btn('Settings',settings)+btn('Controls',guide)+exit.replace('<a ','<a class=full ')+'</div><div id=info><small>'+rarity[selected[1]]+' &nbsp; / &nbsp; '+selected[1]+' &nbsp; / &nbsp; '+(owned(selected)?'Owned':'Loaner')+'</small><h2>ABYSS &nbsp; 0'+selected[0]+'</h2><div>'+btn('‹',()=>cycle(-1))+btn('Select ship',garage)+btn('›',()=>cycle(1))+'</div></div>',true)
 }
 function owned(s){return account?.ships.some(a=>a.join()===s.join())}
-function profile(){return account?esc(account.name)+' · Lv '+(1+floor(account.xp/500))+(account.sp!=null?' · '+account.sp+' SP':''):'Guest &nbsp; / &nbsp; Local racing'}
+function profile(){return account?esc(account.name)+' · Lv '+(1+floor(account.xp/500))+(account.sp!=null?' · '+account.sp+' SP':''):portalIdentity?esc(identityLabel()):'<a href="https://onda.sheethole.net/api/auth/google?return=quantum">Sign in with SheeTy ID ↗</a>'}
 function choose(s){selected=s;save('ship',s);hangar()}
 function cycle(d){choose([(selected[0]+2+d)%3+1,selected[1]]);home()}
 function garage(){
@@ -1090,20 +1107,20 @@ function setup(m){
  screen='setup';mode=m;actions=[]
  const on=m===modes[1],gp=m===modes[2]
  draw('<h2>'+m+'</h2>'+select(gp?'Opening track':'Circuit',tracks,track,i=>{track=i;setup(m)})+circuitCard(track)+'<small class=tag>'+rating[track]+' · '+(course(track).length/1000).toFixed(2)+' KM</small><p>'+['Follow amber pads for speed and green pads for repairs.','Watch for tight bends under the skyline.','Bank around the event horizon. Avoid red barriers.','Brake early on the canyon descent.','Red reactor gates pulse on and off.','White strips reduce steering grip.','Violet hoops trigger overdrive through the rolls.','Keep your line through the vertical loop.'][track]+'</p>'+
- (on?'<p>Ranked grid · 3 laps · Pilot AI fills vacant seats. Continue practicing while you wait.</p>'+(account?select('Owned hull',account.ships.map(a=>'#'+a.join(' · ')),max(0,account.ships.findIndex(a=>owned(selected)&&a.join()===selected.join())),i=>{choose(account.ships[i]);setup(m)}):'<a href="https://onda.sheethole.net/api/auth/google?return=universe">Sign in with SheeTy ID ↗</a>')+'<p id=status></p>':
+ (on?'<p>Ranked grid · 3 laps · Pilot AI fills vacant seats. Continue practicing while you wait.</p>'+(account?select('Owned hull',account.ships.map(a=>'#'+a.join(' · ')),max(0,account.ships.findIndex(a=>owned(selected)&&a.join()===selected.join())),i=>{choose(account.ships[i]);setup(m)}):portalIdentity?'<p>Signed in as '+esc(portalIdentity.displayName||'Pilot')+'. Multiplayer is unavailable. Local races stay on this device.</p>'+btn('Retry connection',refresh):'<a href="https://onda.sheethole.net/api/auth/google?return=quantum">Sign in with SheeTy ID ↗</a>')+'<p id=status></p>':
  select('Laps',[1,2,3,4,5],laps-1,i=>laps=i+1)+(m==='Practice'?'':m==='Time Trial'?'<p>Beat your fastest local run. A saved ghost appears on your next attempt.</p>':select('AI pilots',levels,difficulty,i=>difficulty=i))+
  (gp?'<p>Four races · 10 / 7 / 5 / 3 / 2 / 1 points by finishing order.</p>':m==='Survival'?'<p>Zero shields eliminates you. Finish first or outlast every rival.</p>':m==='Practice'?'<p>Unlimited laps. No records or rewards.</p>':''))+
- '<section>'+back()+btn(on?'Join grid':'Start race',()=>{if(on)return join();cup=gp?{round:1,scores:Array(6).fill(0)}:null;start()},'main')+'</section>')
+ '<section>'+back()+(on&&!account?'':btn(on?'Join grid':'Start race',()=>{if(on)return join();cup=gp?{round:1,scores:Array(6).fill(0)}:null;start()},'main'))+'</section>')
 }
 function settings(){
  screen='settings';actions=[]
  function set(k,v){cfg[k]=v;save('options',cfg);if(master)master.gain.value=cfg.volume;if(document.body)document.body.className=cfg.calm?"calm":""}
- draw('<h2>Settings</h2>'+select('Graphics',['Low','Medium','High','Ultra','Automatic'],cfg.quality,i=>{quality=i===4?autoQuality():i;set('quality',i);scale=1;resize();if(show)hangar()})+
+ draw('<h2>Settings</h2>'+btn(tiltActive?'Turn tilt off':'Enable tilt steering',toggleTilt)+'<p id=tiltInfo>'+(tiltActive?'Hold your phone level with your usual driving position. Turn tilt off and on to recenter.':'Optional slight banking. Hold your phone steady when enabling.')+'</p>'+select('Graphics',['Low','Medium','High','Ultra','Automatic'],cfg.quality,i=>{quality=i===4?autoQuality():i;set('quality',i);scale=1;resize();if(show)hangar()})+
  ['volume','music','fx','dead','ui'].map((k,i)=>'<label>'+['Master','Music','Effects','Stick dead zone','Interface'][i]+'<input type=range min=0 max="'+(i===3?.45:1)+'" step=.01 value="'+cfg[k]+'" data-i="'+(actions.push(e=>set(k,+e.target.value))-1)+'"></label>').join('')+
  ['auto','calm','perf'].map((k,i)=>select(['Auto accelerate','Reduced motion','Performance'][i],['Off','On'],+cfg[k],v=>set(k,!!v))).join('')+'<section>'+back()+btn('Controls',guide)+'</section>')
 }
 function guide(){
- actions=[];draw('<h2>Controls</h2><p>Steer with A / D or arrows. Hold W or ↑ to accelerate and S or ↓ to brake. Use Q / E for airbrakes, Space for boost and R to recover. C cycles views. Esc opens the race menu.</p><p>Controller · Left stick steers, RT / LT drive and brake, bumpers drift, A boosts, B changes camera, Y recovers and Start pauses. Use the D-pad and A in menus.</p><p>Touch · Rotate to landscape. Drag the left stick, hold GAS and tap BOOST. Auto acceleration is in Settings.</p><p>Boost spends stored energy. Release to recharge. Amber pads grant free overdrive. Green restores shields and boost. Dodge red gates. Tap ◉ to change camera.</p>'+back())
+ actions=[];draw('<h2>Controls</h2><p>Steer with A / D or arrows. Hold W or ↑ to accelerate and S or ↓ to brake. Use Q / E for airbrakes, Space for boost and R to recover. C cycles views. Esc opens the race menu.</p><p>Controller · Left stick steers, RT / LT drive and brake, bumpers drift, A boosts, B changes camera, Y recovers and Start pauses. Use the D-pad and A in menus.</p><p>Touch · Drag the left stick. Slide from GAS to BOOST and back with one thumb. BOOST also accelerates. Enable optional tilt in Settings. Auto acceleration is in Settings.</p><p>Boost spends stored energy. Release to recharge. Amber pads grant free overdrive. Green restores shields and boost. Dodge red gates. Tap ◉ to change camera.</p>'+back())
 }
 function records(){
  actions=[];screen='records'
@@ -1143,9 +1160,30 @@ async function request(path){
  if(!res.ok)throw Error()
  return res.json()
 }
+// Keep the portal identity distinct from room eligibility and service availability.
+let portalIdentity=null
 async function refresh(){
- try{account=await request('me');if($('id'))$('id').innerHTML=profile()}catch{account=null}
+ if(location.origin!=='https://www.sheethole.net')return
+ try{
+  account=await request('me')
+  portalIdentity=null
+ }catch{
+  account=null
+  try{
+   const r=await fetch('https://onda.sheethole.net/api/auth/sheet/status',{credentials:'include',cache:'no-store',signal:AbortSignal.timeout(5000)})
+   const id=r.ok?await r.json():null
+   portalIdentity=id?.signedIn?id:null
+  }catch{portalIdentity=null}
+ }
+ if($('id'))$('id').innerHTML=profile()
+ if(screen==='setup'&&mode===modes[1])setup(mode)
 }
+function identityLabel(){
+ return account?.name||(portalIdentity?(portalIdentity.displayName||'Pilot')+' · Online unavailable':null)
+}
+for(const type of ['dblclick','contextmenu','selectstart'])window.addEventListener(type,e=>{
+ if(!e.target.closest?.('input,textarea,[contenteditable]'))e.preventDefault()
+},{capture:true})
 async function board(id){
  let el=$('leaders')
  try{let rows=await request('board?track='+id);el.innerHTML=id===-1?'Season · Wins / XP<br>'+rows.map((r,i)=>(i+1)+' '+esc(r.name)+'　'+r.wins+' / '+r.xp).join('<br>'):'Online · Total / Lap<br>'+rows.map((r,i)=>(i+1)+' '+esc(r.name)+'　'+fmt(r.total)+' / '+fmt(r.lap)).join('<br>')}catch{}
@@ -1219,11 +1257,51 @@ window.onkeydown=e=>{
  e.preventDefault();keys[e.code]=1
 }
 window.onkeyup=e=>delete keys[e.code]
-window.onblur=()=>{keys={};touch={};axis=0;if(game&&!online&&!paused&&!game.finished)pause()}
-for(let b of document.querySelectorAll('#touch button,#joy')){
- function drag(e){if(b.id==='joy'&&b.hasPointerCapture(e.pointerId)){axis=clamp((e.clientX-b.getBoundingClientRect().left-58)/41,-1,1);b.firstChild.style.transform='translateX('+axis*34+'px)'}}
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);touch[b.id]=1;drag(e)}
- b.onpointermove=drag;b.onlostpointercapture=()=>{delete touch[b.id];if(b.id==='joy'){axis=0;b.firstChild.style.transform=''}}
+let tiltActive=false,tiltAxis=0,neutral=null,tiltTimer
+function clearTilt(){neutral=null;tiltAxis=0}
+function bank(e){
+ if(!tiltActive||!Number.isFinite(e.gamma)||!Number.isFinite(e.beta))return
+ const angle=(window.screen?.orientation?.angle??window.orientation??0)*Math.PI/180
+ const roll=e.gamma*Math.cos(angle)+e.beta*Math.sin(angle)
+ neutral??=roll
+ const delta=roll-neutral
+ tiltAxis=.76*tiltAxis+.24*Math.sign(delta)*clamp((Math.abs(delta)-3)/42,0,.38)
+ clearTimeout(tiltTimer);tiltTimer=setTimeout(clearTilt,1000)
+}
+async function toggleTilt(){
+ const sensor=window.DeviceOrientationEvent
+ try{
+  if(!tiltActive&&(!sensor||sensor.requestPermission&&await sensor.requestPermission()!=='granted'))throw Error()
+  tiltActive=!tiltActive;clearTilt()
+  if(tiltActive)window.addEventListener('deviceorientation',bank)
+  else window.removeEventListener('deviceorientation',bank)
+  settings()
+ }catch{if($('tiltInfo'))$('tiltInfo').textContent='Motion access unavailable. Use the touch stick or allow motion in your browser.'}
+}
+window.addEventListener('orientationchange',clearTilt)
+const pointers=new Map()
+function updatePedals(){
+ touch={}
+ for(const id of pointers.values())touch[id]=1
+ if(!touch.joy){axis=0;$('joy').firstChild.style.transform=''}
+ for(const pedal of document.querySelectorAll('#touch button'))pedal.classList?.toggle('held',!!touch[pedal.id])
+}
+window.onblur=()=>{keys={};pointers.clear();updatePedals();clearTilt();if(game&&!online&&!paused&&!game.finished)pause()}
+for(const b of document.querySelectorAll('#touch button,#joy')){
+ function drag(e){
+  if(!pointers.has(e.pointerId))return
+  if(b.id==='joy'){
+   const rect=b.getBoundingClientRect(),r=(rect.width||116)/2
+   axis=clamp((e.clientX-rect.left-r)/(r*.70),-1,1)
+   b.firstChild.style.transform='translateX('+axis*34+'px)'
+  }else if(['gas','brake','boost'].includes(b.id)&&Number.isFinite(e.clientY)){
+   const next=document.elementFromPoint(e.clientX,e.clientY)?.id
+   if(['gas','brake','boost'].includes(next)&&next!==pointers.get(e.pointerId)){pointers.set(e.pointerId,next);updatePedals()}
+  }
+ }
+ b.onpointerdown=e=>{e.preventDefault?.();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,b.id);updatePedals();drag(e)}
+ b.onpointermove=drag
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{pointers.delete(e.pointerId);updatePedals()}
 }
 function input(){
  let pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean),b=pad?.buttons.map(v=>v.value)||[],edge=i=>b[i]&&!buttons[i],x=pad?.axes[0]||0
@@ -1243,7 +1321,7 @@ function input(){
  }
  buttons=b
  const k=(...a)=>+a.some(v=>keys[v])
- return [clamp(axis+(abs(x)>cfg.dead?x:0)+k('KeyD','ArrowRight')-k('KeyA','ArrowLeft'),-1,1),touch.gas||k('KeyW','ArrowUp')||b[7]||+cfg.auto,touch.brake||k('KeyS','ArrowDown')||b[6]||0,+(!!(touch.boost||keys.Space||b[0])),(touch.right||k('KeyE')||b[5]||0)-(touch.left||k('KeyQ')||b[4]||0),+(!!(touch.reset||keys.KeyR||b[3]))]
+ return [clamp((touch.joy||abs(x)>cfg.dead||k('KeyD','KeyA','ArrowLeft','ArrowRight')?axis:tiltAxis)+(abs(x)>cfg.dead?x:0)+k('KeyD','ArrowRight')-k('KeyA','ArrowLeft'),-1,1),touch.brake?0:touch.gas||touch.boost||k('KeyW','ArrowUp')||b[7]||+cfg.auto,touch.brake||k('KeyS','ArrowDown')||b[6]||0,+(!!(!touch.brake&&touch.boost||keys.Space||b[0])),(touch.right||k('KeyE')||b[5]||0)-(touch.left||k('KeyQ')||b[4]||0),+(!!(touch.reset||keys.KeyR||b[3]))]
 }
 function instruments(){
  let p=game.cars[watch],c=game.c,rank=order(game).indexOf(p)+1,z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length

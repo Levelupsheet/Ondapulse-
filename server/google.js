@@ -58,17 +58,19 @@ export function googleAuth(env, pool) {
         const returnGiveaway=url.searchParams.get('return')==='giveaway'&&origin==='https://onda.sheethole.net';
         const returnPay=url.searchParams.get('return')==='pay'&&origin==='https://onda-staging.sheethole.net'&&env.SHEET_PAY_STAGING==='1';
         const returnPreview=url.searchParams.get('return')==='preview';
-        const returnUniverse=url.searchParams.get('return')==='universe'&&Boolean(sheetPortalOrigin(origin));
+        const destination=url.searchParams.get('return');
+        const game=['nexus','quantum'].includes(destination)&&origin==='https://onda.sheethole.net'?destination:null;
+        const returnUniverse=Boolean(game)||(destination==='universe'&&Boolean(sheetPortalOrigin(origin)));
         if(returnUniverse||returnPay||returnGiveaway){
           const active=await this.session(req);
-          if(active?.subject&&(await pool.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1',[active.subject])).rows[0])return redirect(res,sheetPortalOrigin(origin)+(returnPay?'/pay.html':returnGiveaway?'/sweepstakes.html':'/#universe'),[]);
+          if(active?.subject&&(await pool.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1',[active.subject])).rows[0])return redirect(res,sheetPortalOrigin(origin)+(returnPay?'/pay.html':returnGiveaway?'/sweepstakes.html':game?'/'+game:'/#universe'),[]);
         }
         const state = random();
         const nonce = random();
         const verifier = random();
         const location = client.generateAuthUrl({ scope: ['openid', 'email', 'profile'], state, nonce, code_challenge: hash(verifier), code_challenge_method: 'S256', prompt: 'select_account' });
         const handoff = sheetFlow(url.searchParams);
-        redirect(res, location, [seal(flowCookie, { state, nonce, verifier, handoff, returnUniverse, returnPreview, returnPay, returnGiveaway }, 600)]);
+        redirect(res, location, [seal(flowCookie, { state, nonce, verifier, handoff, game, returnUniverse, returnPreview, returnPay, returnGiveaway }, 600)]);
       } else if (req.method === 'GET' && url.pathname === callback) {
         const flow = read(req, flowCookie);
         const expired = cookie(flowCookie, '', 0);
@@ -93,7 +95,7 @@ export function googleAuth(env, pool) {
           await pool.query('INSERT INTO account_sessions (token_hash, subject, expires_at, verified_admin_email, universe_account_id) VALUES ($1, $2, $3, $4, $5)',
             [hash(token), 'google:' + claims.sub, new Date(Date.now() + age * 1000), adminEmail, accountId]);
           if (oldToken) await pool.query('DELETE FROM account_sessions WHERE token_hash = $1', [hash(oldToken)]);
-          redirect(res, flow.handoff ? sheetAuthorizePath(flow.handoff) : flow.returnGiveaway ? sheetPortalOrigin(origin)+'/sweepstakes.html' : flow.returnPay ? sheetPortalOrigin(origin)+'/pay.html' : flow.returnUniverse ? sheetPortalOrigin(origin)+'/#universe' : flow.returnPreview ? '/?account=1' : '/dashboard', [expired, cookie(sessionCookie, token, age)]);
+          redirect(res, flow.handoff ? sheetAuthorizePath(flow.handoff) : flow.returnGiveaway ? sheetPortalOrigin(origin)+'/sweepstakes.html' : flow.returnPay ? sheetPortalOrigin(origin)+'/pay.html' : flow.returnUniverse ? sheetPortalOrigin(origin)+(['nexus','quantum'].includes(flow.game)?'/'+flow.game:'/#universe') : flow.returnPreview ? '/?account=1' : '/dashboard', [expired, cookie(sessionCookie, token, age)]);
         } catch { redirect(res, flow?.returnPreview ? '/?account=1&signin=failed' : '/account.html?signin=failed', [expired]); }
       } else if (req.method === 'POST' && url.pathname === '/api/auth/logout' && (req.headers.origin === origin || (url.searchParams.get('return')==='universe' && isPortalLogoutOrigin(req.headers.origin,origin)))) {
         const token = readCookie(req, sessionCookie);
