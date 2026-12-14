@@ -7,11 +7,16 @@ from urllib.request import urlopen, Request
 
 portal = 'https://www.sheethole.net'
 api = 'https://onda.sheethole.net'
-expected = hashlib.sha256(Path(__file__).with_name('sheety-nexus.html').read_bytes()).hexdigest()
 
-def verify_client():
+
+def verify_client(mobile=False):
+    name='sheety-nexus-mobile.html' if mobile else 'sheety-nexus.html'
+    expected=hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+    headers={'Cache-Control':'no-cache'}
+    if mobile:
+        headers['User-Agent']='iPhone Mobile'
     url = portal + '/nexus'
-    with urlopen(Request(url, headers={'Cache-Control':'no-cache'}),timeout=30) as response:
+    with urlopen(Request(url, headers=headers),timeout=30) as response:
         if response.status != 200 or response.geturl()!=url or response.headers.get_content_type()!='text/html':
             raise ValueError('Unexpected Nexus route, status or content type')
         digest=hashlib.sha256()
@@ -37,7 +42,7 @@ def verify_board():
 
 if __name__=='__main__':
     failed=False
-    for name,check in [('Nexus client',verify_client),('Leaderboard',verify_board)]:
+    for name,check in [('Nexus desktop',verify_client),('Nexus mobile',lambda:verify_client(True)),('Leaderboard',verify_board)]:
         try:
             check()
             print(name,'passed')

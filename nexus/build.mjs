@@ -27,16 +27,27 @@ let code = [
   .map((p) => read(p).replace(/^export /gm, ''))
   .join('\n')
 new Function(code)
-writeFileSync(
-  'sheety-nexus.html',
-  read('shell.html').replace(/@asset-(\w+)/g, (_, name) =>
-    readFileSync(name + '.png').toString('base64'),
-  ) +
-    '<script>/*' +
-    read('LICENSE-three') +
-    '*/\n' +
-    read('three.min.js') +
-    '</script><script>(()=>{try{\n' +
-    code.replace('@audio', score()).replace('@deck', readFileSync('deck.png').toString('base64')) +
-    '\n}catch(error){document.getElementById("boot").textContent="WebGL 2 initialization failed. "+error.message;throw error}})()</script></html>',
-)
+const music = score()
+for (const compact of [false, true]) {
+  const asset = (name, ext = 'webp') =>
+    readFileSync(compact ? 'mobile/' + name + '.webp' : name + '.' + ext).toString('base64')
+  writeFileSync(
+    compact ? 'sheety-nexus-mobile.html' : 'sheety-nexus.html',
+    read('shell.html')
+      .replaceAll(
+        'image/png;base64,@asset-',
+        compact ? 'image/webp;base64,@asset-' : 'image/png;base64,@asset-',
+      )
+      .replace(/@asset-(\w+)/g, (_, name) => asset(name, 'png')) +
+      '<script>/*' +
+      read('LICENSE-three') +
+      '*/\n' +
+      read('three.min.js') +
+      '</script><script>(()=>{try{\n' +
+      code
+        .replace('@audio', music)
+        .replace('@deck', asset('hull'))
+        .replace('@reactor', asset('nexus-ring')) +
+      '\n}catch(error){document.getElementById("boot").textContent="WebGL 2 initialization failed. "+error.message;throw error}})()</script></html>',
+  )
+}

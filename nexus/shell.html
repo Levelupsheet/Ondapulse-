@@ -17,7 +17,7 @@ h1{font-style:italic;text-transform:uppercase;font-size:clamp(29px,3.5vw,58px);m
 .intro select,nav button,nav a,.intro section button,.kit button:last-child{background:#071324bd}
 .roster{gap:7px;margin:13px 0 18px}
 .roster button{padding:0 0 4px;overflow:hidden;background:#08152d;letter-spacing:.04em;color:white}
-.roster i{display:block;background:url(data:image/png;base64,@asset-pilots) no-repeat;background-size:400% 200%;aspect-ratio:1;margin-bottom:4px}
+.roster i,#hp:before{display:block;background:url(data:image/png;base64,@asset-pilots) no-repeat;background-size:400% 200%;aspect-ratio:1;margin-bottom:4px}
 .roster button.selected{outline:2px solid #afffff;box-shadow:0 0 20px #13c4ff88;color:var(--a)}
 .primary{letter-spacing:.09em;clip-path:polygon(0 0,100% 0,100% 74%,96% 100%,0 100%)}
 .kit{top:19vh;gap:8px}
@@ -56,6 +56,49 @@ main:has(.modal){background:#010612bb;display:grid;align-items:safe center;justi
 #score{width:min(94vw,590px);min-width:0;max-height:64vh;overflow:auto}
 #offer{max-width:94vw;overflow-wrap:anywhere}
 @media(max-width:550px){.summary small,.record small{font-size:8px}.record td,.record th{padding:7px 3px}.modal button,.modal a{padding:10px;font-size:13px}.modal h2{font-size:23px}#score{padding:6px}}
+
+#bars{box-shadow:inset 0 0 15vmin 3vmin #01061787}
+#hud #notice,#hud #strip,#hud #hp{pointer-events:none}
+#strip{border-radius:3px 3px 16px 16px;background:linear-gradient(100deg,#052038ef,#060f20fa 45%,#20132cf0);box-shadow:0 5px 20px #0009}
+#strip strong,#strip b{font-variant-numeric:tabular-nums}
+#strip div{letter-spacing:.09em;color:#bacce7;font-size:11px;text-transform:uppercase}
+#skills{padding:9px 12px;background:linear-gradient(135deg,#05182ceb,#0b1027f7);border:1px solid #77cce664;border-radius:12px;box-shadow:0 7px 22px #000a}
+#skills button{border-width:1px}#skills span{border-radius:50%;font-size:12px}
+#hp{background:linear-gradient(105deg,#122e46f5,#020818eb);box-shadow:0 6px 22px #0008}
+@media(pointer:fine) and (min-width:960px){
+#hp{width:275px;padding-left:88px;min-height:78px}
+#hp:before{content:"";position:absolute;left:5px;top:4px;width:66px;background-position:var(--portrait);border:1px solid #80f0ff88;border-radius:5px}
+#talents{bottom:calc(3vh + 96px)}}
+@media(pointer:coarse),(max-width:820px){
+#hud{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+#skills{padding:5px;gap:6px}#skills button{width:48px;min-width:44px}#skills small{font-size:8px}
+#sys button{min-height:36px;min-width:36px}#sys{gap:3px}
+#hp{bottom:max(6px,env(safe-area-inset-bottom))}
+#joy,#attack{bottom:max(5vh,env(safe-area-inset-bottom))}
+#skills{bottom:calc(max(5vh,env(safe-area-inset-bottom)) + 72px)}
+#strip{min-width:182px}#strip div{font-size:9px}
+#hud #talents{bottom:16vh}
+#hud #talents button{padding:7px 6px;font-size:11px}
+#hud #notice{font-size:12px}
+#world,#hud{touch-action:none;-webkit-touch-callout:none}}
+@media(orientation:portrait){
+#mini,#sys{margin-top:60px}
+#hud #skills{bottom:calc(max(5vh,env(safe-area-inset-bottom)) + 135px);left:50%;right:auto;transform:translateX(-50%)}
+#hud #talents{bottom:calc(max(5vh,env(safe-area-inset-bottom)) + 202px)}
+#hp{width:142px;bottom:max(4px,env(safe-area-inset-bottom))}
+#joy{left:max(6px,env(safe-area-inset-left));bottom:calc(max(4px,env(safe-area-inset-bottom)) + 28px)}
+#attack{bottom:calc(max(4px,env(safe-area-inset-bottom)) + 47px)}
+#hud #notice{top:25%;width:88%}}
+@media(max-width:740px) and (orientation:landscape){
+#hud #mini{width:90px}#hud #strip{left:44%;min-width:142px}#sys button{font-size:10px;padding:4px 5px}
+#hud #skills button{min-width:42px;width:42px;height:45px}#skills small{display:none}#hud #skills{gap:4px}#hud #talents{bottom:21vh}}
+@media(orientation:portrait) and (max-width:410px){
+#hud #hp{width:120px;padding:5px;left:54%;font-size:10px}
+#hud #joy{bottom:calc(max(4px,env(safe-area-inset-bottom)) + 46px)}
+#hud #skills{bottom:calc(max(4px,env(safe-area-inset-bottom)) + 173px)}
+#hud #talents{bottom:calc(max(4px,env(safe-area-inset-bottom)) + 242px)}}
+@media(max-height:680px) and (orientation:portrait){#hud #skills{bottom:134px}#hud #talents{bottom:202px}#hud #joy{bottom:8px;transform:scale(.82);transform-origin:left bottom}#hud #attack{bottom:24px}#hud #notice{top:28%}#hud #hp{left:54%;bottom:8px}}
+@media(orientation:landscape) and (max-height:530px){#hud #talents{bottom:19vh;left:45%}#hud #talents button{padding:7px 5px}}
 </style>
 <div id=space></div><canvas id=world></canvas><canvas id=bars></canvas>
 <div id=hud hidden><div id=strip></div><canvas id=mini width=480 height=256></canvas><div id=sys><button id=recall>Recall</button><button id=pingBtn>Ping</button><button id=board>Stats</button><button id=pause aria-label="Pause">II</button></div><div id=hp></div><div id=skills></div><div id=joy><i></i></div><button id=attack>Fire</button><div id=talents></div><div id=notice></div><div id=ping hidden></div><div id=score hidden></div></div>

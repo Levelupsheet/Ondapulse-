@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         p=b.new_page(viewport={'width':1280,'height':720})
         errors=[]
         p.on('pageerror', lambda e: errors.append(str(e)))
-        p.add_init_script("localStorage.setItem('nexus1cfg',JSON.stringify({quality:1}))")
+        p.add_init_script("localStorage.setItem('nexus1cfg',JSON.stringify({quality:"+os.getenv('TIER','1')+"}))")
         p.goto(page.as_uri())
         p.locator('.primary').click()
         for scene in (0,1):

@@ -1,5 +1,8 @@
+const handheld =
+  matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
 const defaults = {
-  quality: matchMedia('(pointer:coarse)').matches ? 1 : 2,
+  adaptive: true,
+  quality: handheld ? 1 : 2,
   calm: false,
   access: false,
   perf: false,
@@ -23,7 +26,44 @@ function save(k, v) {
     localStorage.setItem('nexus1' + k, JSON.stringify(v))
   } catch {}
 }
-const config = { ...defaults, ...load('cfg', {}) }
+const stored = load('cfg', {})
+const config = { ...defaults, ...stored }
+// Preserve explicit presets on existing devices. Auto starts with a conservative tier.
+if (stored.quality != null && stored.adaptive == null) config.adaptive = false
+if (config.adaptive || ![0, 1, 2, 3].includes(config.quality)) config.quality = defaults.quality
+let stable = 0,
+  slow = 0,
+  ceiling = handheld ? 2 : 3
+function tune(fps) {
+  if (!game || game.finished || paused || document.hidden) return
+  const target = handheld ? 40 : 50
+  slow = fps < target ? slow + 1 : 0
+  stable = fps >= 56 ? stable + 1 : 0
+  if (slow >= 2 && resolution > 0.6) {
+    slow = 0
+    if (resolution > 0.85) resolution = Math.max(0.85, resolution - 0.15)
+    else if (config.adaptive && config.quality > 0) {
+      ceiling = config.quality - 1
+      selectTier(ceiling)
+    } else resolution = Math.max(0.6, resolution - 0.1)
+    resize()
+  } else if (stable >= 5 && (resolution < 1 || (config.adaptive && config.quality < ceiling))) {
+    stable = 0
+    if (resolution < 1) resolution = Math.min(1, resolution + 0.08)
+    else if (config.adaptive && config.quality < ceiling) selectTier(config.quality + 1)
+    resize()
+  }
+}
+function selectTier(tier) {
+  const before = config.quality
+  config.quality = tier
+  resolution = 1
+  if (before >= 2 !== tier >= 2) {
+    steel = tier >= 2 ? polished : brushed
+    if (game && !game.finished) battlefield()
+    else if (!game) showcase()
+  }
+}
 let pick = 0,
   mode = 0,
   difficulty = 1,
@@ -100,11 +140,17 @@ function unlock() {
   }, 160)
 }
 function sound(k, t = 0, pilot) {
-  if(pilot!=null && ['strike','impact','combo','bolt','volley'].includes(k)){
-    const tone=[112,970,190,659,530,82,392,246][pilot]
-    const volume=config.fx*(k==='impact'?.046:.12)
-    beep(tone,tone*(pilot===3?1.5:.29),.14,volume,pilot===4?'sawtooth':'triangle')
-    beep(tone*1.5,tone*.6,.22,volume*.4)
+  if (pilot != null && ['strike', 'impact', 'combo', 'bolt', 'volley'].includes(k)) {
+    const tone = [112, 970, 190, 659, 530, 82, 392, 246][pilot]
+    const volume = config.fx * (k === 'impact' ? 0.046 : 0.12)
+    beep(
+      tone,
+      tone * (pilot === 3 ? 1.5 : 0.29),
+      0.14,
+      volume,
+      pilot === 4 ? 'sawtooth' : 'triangle',
+    )
+    beep(tone * 1.5, tone * 0.6, 0.22, volume * 0.4)
     return
   }
   let f = 180 + ((k.charCodeAt(0) * 31 + k.length * 51 + (player()?.pick || 0) * 23) % 470)

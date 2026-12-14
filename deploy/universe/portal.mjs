@@ -63,10 +63,10 @@ const quantumPolicy=[
   "base-uri 'none'",
   "form-action 'none'"
 ].join('; ');
-const nexusBytes=cache.get('/nexus').body;
+function nexusEdition(nexusBytes){
 const nexusTag='W/"'+createHash('sha256').update(nexusBytes).digest('hex')+'"';
-let nexusGzip;
-const nexusHtml=cache.get('/nexus').body.toString('utf8');
+
+const nexusHtml=nexusBytes.toString('utf8');
 const nexusScripts=Array.from(nexusHtml.matchAll(/<script>([\s\S]*?)<\/script>/g),match=>cspHash(match[1]));
 const nexusStyles=Array.from(nexusHtml.matchAll(/<style>([\s\S]*?)<\/style>/g),match=>cspHash(match[1]));
 const nexusPolicy=[
@@ -79,6 +79,15 @@ const nexusPolicy=[
   "base-uri 'none'",
   "form-action 'none'"
 ].join('; ');
+return {body:nexusBytes,policy:nexusPolicy,etag:nexusTag};
+}
+const fullNexus=nexusEdition(cache.get('/nexus').body)
+const mobileFile=new URL('sheety-nexus-mobile.html',root)
+const mobileNexus=(await stat(mobileFile).catch(()=>null))?.size ? nexusEdition(await readFile(mobileFile)) : fullNexus
+function nexusFor(req){
+  const h=req.headers
+  return h['save-data']==='on' || h['sec-ch-ua-mobile']==='?1' || /Android|iPhone|iPad|iPod|Mobile/i.test(h['user-agent']||'') ? mobileNexus : fullNexus
+}
 const movies=new Map();
 for(const name of ['horizon.mp4','universe-background.mp4']){
   const file=new URL(name,root);
@@ -90,7 +99,7 @@ http.createServer(async(req,res)=>{
   const path=req.url.split('?')[0];
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
-  res.setHeader('Content-Security-Policy',path==='/nexus'?nexusPolicy:path==='/quantum'?quantumPolicy:portalPolicy);
+  res.setHeader('Content-Security-Policy',path==='/nexus'?nexusFor(req).policy:path==='/quantum'?quantumPolicy:portalPolicy);
   if(path==='/api/sheet-market'){const data=await market();res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'public, max-age=60'});return res.end(req.method==='HEAD'?undefined:JSON.stringify(data));}
   if(movies.has(path)){
     const {file:movie,size:movieSize}=movies.get(path);
@@ -110,18 +119,19 @@ http.createServer(async(req,res)=>{
     return;
   }
   if(path==='/nexus'){
-    res.setHeader('Vary','Accept-Encoding');
-    res.setHeader('ETag',nexusTag);
+    const edition=nexusFor(req);
+    res.setHeader('Vary','Accept-Encoding, User-Agent, Sec-CH-UA-Mobile, Save-Data');
+    res.setHeader('ETag',edition.etag);
     res.setHeader('Cache-Control','public, max-age=0, must-revalidate');
-    if(req.headers['if-none-match']===nexusTag)return res.writeHead(304).end();
+    if(req.headers['if-none-match']===edition.etag)return res.writeHead(304).end();
     const zip=(req.headers['accept-encoding']||'').split(',').some(t=>/^gzip$/i.test(t.trim()));
-    let body=nexusBytes;
+    let body=edition.body;
     if(zip){
       try{
-        nexusGzip ||= promisify(gzip)(nexusBytes,{level:3});
-        body=await nexusGzip;
+        edition.gzip ||= promisify(gzip)(edition.body,{level:3});
+        body=await edition.gzip;
         res.setHeader('Content-Encoding','gzip');
-      }catch{nexusGzip=null;}
+      }catch{edition.gzip=null;}
     }
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':body.length});
     return res.end(req.method==='HEAD'?undefined:body);

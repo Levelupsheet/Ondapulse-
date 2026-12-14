@@ -27,7 +27,7 @@ const cube = new T.BoxGeometry(),
   gem = new T.OctahedronGeometry(),
   tube = new T.CylinderGeometry(1, 1, 1, 12),
   plate = new T.CylinderGeometry(0.76, 1, 1, 8),
-  loopGeo = new T.TorusGeometry(1, 0.028, 4, config.quality < 2 ? 24 : 48)
+  loopGeo = new T.TorusGeometry(1, 0.015, 4, config.quality < 2 ? 24 : 48)
 const materials = new Map()
 function material(c, glow) {
   let key = c + ':' + glow
@@ -346,6 +346,13 @@ function machine(parent, u) {
       part(panel, pauldron, iron, 0, 0, 0, 0.45, 1.84, 0.42).rotation.x = -0.34
       part(panel, pauldron, ivory, 0, 0.66, -0.1, 0.38, 0.62, 0.39)
       lamp(panel, c, 0, 0.09, 0.41, 0.092, 1, 0.065).rotation.x = -0.34
+      part(panel, plate, '#c29356', 0, 0.57, -0.1, 0.399, 0.11, 0.411)
+      part(panel, cube, black, 0, 0.99, -0.12, 0.41, 0.09, 0.4)
+      lamp(panel, c, 0, 1.05, -0.12, 0.24, 0.038, 0.28)
+      if (core) {
+        part(panel, gem, '#72859a', 0, 1.31, -0.12, 0.26, 0.74, 0.32).rotation.x = -0.22
+        lamp(panel, c, 0, 1.29, 0.12, 0.05, 0.6, 0.05).rotation.x = -0.22
+      }
       // These panels rotate as a unit. Flatten before baking the chassis.
       panel.updateMatrix()
       for (const part of [...panel.children]) {
@@ -355,7 +362,22 @@ function machine(parent, u) {
       m.remove(panel)
     }
     if (core) {
-      part(m, gem, c, 0, 3, 0, 1.04, 1.93, 1.04, true)
+      part(m, gem, '#f1fbff', 0, 3, 0, 0.62, 1.66, 0.62, true)
+      for (let j = 0; j < 6; j++) {
+        const a = (j * Math.PI) / 3
+        part(
+          m,
+          gem,
+          c,
+          Math.sin(a) * 0.79,
+          3,
+          Math.cos(a) * 0.79,
+          0.28,
+          1.28,
+          0.28,
+          true,
+        ).rotation.y = a
+      }
       for (let i = 0; i < 3; i++) {
         let a = ring(m, c, 0, 3, 0, 1.61)
         a.rotation.set(0.6, i * 2, 0)
@@ -363,7 +385,14 @@ function machine(parent, u) {
     } else {
       part(m, tube, black, 0, 1.78, 0, 0.57, 1.6, 0.57)
       part(m, plate, ivory, 0, 2.53, 0, 0.96, 0.8, 0.91)
-      for (let s of [-1, 1]) lamp(m, c, s * 0.38, 2.58, 0.76, 0.25, 0.26, 1.22)
+      part(m, plate, iron, 0, 3, 0, 0.82, 0.19, 0.8)
+      part(m, plate, black, 0, 3.12, 0, 0.59, 0.12, 0.57)
+      ring(m, c, 0, 3.2, 0, 0.38)
+      for (let s of [-1, 1]) {
+        part(m, plate, iron, s * 0.53, 2.56, 0.81, 0.24, 1.5, 0.23).rotation.x = 1.57
+        lamp(m, c, s * 0.53, 2.6, 1.57, 0.22, 0.15, 0.05)
+        lamp(m, c, s * 0.86, 2.54, 0.04, 0.07, 0.14, 0.59)
+      }
     }
   } else {
     part(m, plate, iron, 0, 0.72, 0, 0.59, 0.49, 0.62)
@@ -446,7 +475,7 @@ let stage,
   effects = [],
   seen = new Set(),
   focusPoint = vec(),
-  zoom = 22,
+  zoom = 17,
   overview = false,
   freeCam = false
 function clearStage() {
@@ -469,6 +498,9 @@ function showcase() {
     resolution = 1
     resize()
   }
+  light.castShadow = renderer.shadowMap.enabled = false
+  light.position.set(5, 10, 6)
+  light.target.position.set(0, 0, 0)
   display = body(stage, pick, 0)
   const shade = new T.Mesh(circle, shadowMat)
   shade.rotation.x = -Math.PI / 2
@@ -542,7 +574,8 @@ function battlefield() {
     for (let j of [-1, 1]) {
       for (let i = 0; i < 8; i++)
         part(floor, cube, iron, s * 9.6, i * 0.07, 15 * j + i * 0.25, 1.28, 0.18, 0.13)
-      lamp(floor, c, s * map.sanctuary, 0.06, j * 10, 0.16, 0.1, 20)
+      for (let k = 0; k < 15; k++)
+        lamp(floor, c, s * map.sanctuary, 0.065, j * (0.65 + 1.35 * k), 0.078, 0.05, 0.84)
       part(floor, plate, iron, s * map.spawn, 0.1, j * 9, 2, 0.3, 2)
       ring(floor, c, s * map.spawn, 0.3, j * 9, 1.8)
     }
@@ -573,11 +606,6 @@ function battlefield() {
       ).rotation.y = a
     }
   }
-  for (let i = 0; i < 3; i++) ring(floor, i === 1 ? '#a386ff' : iron, 0, 0.06, 0, 4.6 + i * 0.3)
-  for (let i = 0; i < 12; i++) {
-    let a = (i * Math.PI) / 6
-    lamp(floor, '#c2acff', Math.cos(a) * 4.28, 0.08, Math.sin(a) * 4.28, 0.3, 0.05, 0.3)
-  }
   for (let sign of [-1, 1]) {
     let c = teamColor(sign < 0 ? 0 : 1)
     for (let z of [-1, 1]) {
@@ -607,7 +635,7 @@ function battlefield() {
   // Frustum cull small, immutable sections independently. Keep the textured deck separate.
   const cells = new Map()
   for (const m of [...floor.children]) {
-    if (!m.isMesh || m === deckMesh) continue
+    if (!m.isMesh || m === deckMesh || pads.includes(m)) continue
     const key = Math.round(m.position.x / 15) + ',' + Math.round(m.position.z / 12)
     if (!cells.has(key)) cells.set(key, group(floor))
     cells.get(key).add(m)
@@ -615,7 +643,10 @@ function battlefield() {
   for (const [key, cell] of cells) {
     bakeJoint(cell, 'deck/' + teamColor(1) + '/' + key)
     cell.matrixAutoUpdate = false
-    for (const piece of cell.children) piece.matrixAutoUpdate = false
+    for (const piece of cell.children) {
+      piece.matrixAutoUpdate = false
+      piece.castShadow = !piece.material.isMeshBasicMaterial
+    }
   }
 }
 const bars = $('bars').getContext('2d')
@@ -631,14 +662,24 @@ function unproject(x, y) {
     clamp(v.z, 2 - map.height / 2, map.height / 2 - 2),
   )
 }
+const namePlates = []
 function label(u) {
   let [x, y] = project(
     u.x,
     u.z,
-    u.kind === 'hero' ? 3.63 : u.kind === 'core' ? 5.5 : moving(u) ? 1.74 : 3.8,
+    u.kind === 'hero' ? 4.15 : u.kind === 'core' ? 5.5 : moving(u) ? 1.74 : 3.8,
   )
   let w = u.kind === 'hero' ? 68 : moving(u) ? 26 : 75,
     c = teamColor(u.team)
+  if (u.kind === 'hero') {
+    for (
+      let i = 0;
+      i < 4 && namePlates.some(([a, b]) => Math.abs(a - x) < 88 && Math.abs(b - y) < 24);
+      i++
+    )
+      y -= 25
+    namePlates.push([x, y])
+  }
   bars.fillStyle = '#04091e'
   bars.fillRect(x - w / 2 - 2, y - 2, w + 4, 9)
   bars.fillStyle = c
@@ -661,7 +702,17 @@ function label(u) {
 }
 function resize() {
   forceFrame = true
-  renderer.setPixelRatio(Math.min(devicePixelRatio, [0.7, 1, 1.4, 2][config.quality]) * resolution)
+  const cap = [0.9, 1.45, 2, 2.5][config.quality]
+  const pixels = [850000, 1600000, 4200000, 9000000][config.quality]
+  const native = Math.max(devicePixelRatio, config.quality === 3 ? 1.5 : 1)
+  const density =
+    Math.min(
+      native,
+      cap,
+      Math.sqrt(pixels / (innerWidth * innerHeight)),
+      renderer.capabilities.maxTextureSize / Math.max(innerWidth, innerHeight),
+    ) * resolution
+  if (Math.abs(renderer.getPixelRatio() - density) > 0.001) renderer.setPixelRatio(density)
   renderer.setSize(innerWidth, innerHeight, false)
   $('bars').width = innerWidth
   $('bars').height = innerHeight
@@ -674,7 +725,7 @@ function render(t, delta = 1 / 60) {
       : 4.45
     : overview
       ? Math.max(map.height + 9, (map.width + 5) / aspect)
-      : Math.max(zoom, 21 / aspect)
+      : Math.max(zoom, (aspect < 0.84 ? 14 : 19) / aspect)
   camera.left = (-h * aspect) / 2
   camera.right = -camera.left
   camera.top = h / 2
@@ -704,12 +755,14 @@ function render(t, delta = 1 / 60) {
         config.calm ? 1 : 1 - Math.exp(-12.64 * delta),
       )
     let f = overview ? vec() : focusPoint
-    camera.position.copy(f).add(vec(0, 42, 31))
+    lightArena(f)
+    camera.position.copy(f).add(vec(0, 39, 34))
     camera.lookAt(f)
     camera.updateMatrixWorld()
     const onScreen = (x, z, margin) =>
-      Math.abs(x - f.x) < h * aspect * 0.5 + margin && Math.abs(z - f.z) < h * 0.63 + margin
-    let live = new Set()
+      Math.abs(x - f.x) < h * aspect * 0.5 + margin && Math.abs(z - f.z) < h * 0.67 + margin
+    const live = new Set()
+    namePlates.length = 0
     for (let u of game.units) {
       if (!active(u)) {
         let corpse = actors.get(u.id)
@@ -733,10 +786,14 @@ function render(t, delta = 1 / 60) {
       if (!obj) {
         obj = u.kind === 'hero' ? body(stage, u.pick, u.team) : machine(stage, u)
         obj.position.set(u.x, 0, u.z)
+        if (u.kind === 'hero') obj.scale.setScalar(1.17)
+        obj.traverse((node) => {
+          if (node.isMesh && !node.material.isMeshBasicMaterial) node.castShadow = true
+        })
         let shade = new T.Mesh(circle, shadowMat)
         shade.rotation.x = -Math.PI / 2
         shade.scale.setScalar(u.kind === 'hero' ? 1.05 : 0.73)
-        shade.position.set(0.14, 0.045, 0.12)
+        shade.position.set(0.07, 0.052, 0.09)
         obj.add(shade)
         if (u.kind === 'hero') {
           obj.bubble = new T.Mesh(ball, shieldMat)
@@ -750,7 +807,7 @@ function render(t, delta = 1 / 60) {
           0,
           0.11,
           0,
-          u.kind === 'hero' ? 1.15 : 0.64,
+          u.kind === 'hero' ? 1.01 : 0.64,
         )
         actors.set(u.id, obj)
       }
@@ -798,11 +855,19 @@ function render(t, delta = 1 / 60) {
     effects = []
     used = 0
     let r = game.reactor
-    effects.push(
-      pulse(game.time >= r.at ? '#ffcf54' : '#896cfc', 0, 0.17, 0, 4.8 + 0.13 * Math.sin(t * 3)),
-    )
+    if (onScreen(0, 0, 6)) {
+      const ready = game.time >= r.at
+      if (ready) effects.push(pulse(r.contested ? '#ff7656' : '#ffcf54', 0, 0.15, 0, map.reactor))
+      if (config.quality > 0) {
+        for (let i = 0; i < 2; i++) {
+          const arc = useEffect(fieldArc, ready ? '#ffe594' : '#c09aff', 0, 0.069, 0, 2.94, 2.94, 1)
+          arc.rotation.set(-Math.PI / 2, 0, i * Math.PI + (config.calm ? 0 : t * 0.43))
+          effects.push(arc)
+        }
+      }
+    }
     if (p.dest) effects.push(pulse(blue, p.dest.x, 0.1, p.dest.z, 0.62))
-    if (aimPoint) effects.push(pulse('#fff', aimPoint.x, 0.16, aimPoint.z, 1))
+    if (aimPoint && aimSlot >= 0) effects.push(pulse('#fff', aimPoint.x, 0.16, aimPoint.z, 1))
     if (aimSlot >= 0 && active(p)) {
       let skill = heroes[p.pick].abilities[aimSlot === 3 ? 3 + (p.choices[2] || 0) : aimSlot]
       let range = skill.range * (p.choices[1] === 0 ? 1.2 : 1)
@@ -818,7 +883,7 @@ function render(t, delta = 1 / 60) {
     for (let o of game.shots) if (onScreen(o.x, o.z, 4)) tracer(o, t)
     for (let o of game.fields) if (onScreen(o.x, o.z, o.r + 2)) fieldArt(o, t)
     if (config.quality) {
-      shine(game.time >= r.at ? '#ffb33d' : '#7538ff', 0, 0.12, 0, 13, 0.4, true)
+      if (game.time >= r.at) shine('#ffb33d', 0, 0.12, 0, 11, 0.4, true)
       for (let u of game.units)
         if (active(u) && onScreen(u.x, u.z, 8) && ['core', 'tower'].includes(u.kind)) {
           shine(teamColor(u.team), u.x, 0.25, u.z, u.kind === 'core' ? 13 : 7, 0.65, true)
@@ -836,7 +901,7 @@ function render(t, delta = 1 / 60) {
         key = [e.time, e.type, e.x, e.z].join('/')
       if (e.type === 'damage') {
         if (!overview && !config.calm && (e.source === me || e.target === me)) {
-          const [x, y] = project(e.X, e.Z, 3.96 + age * 2.4)
+          const [x, y] = project(e.X, e.Z, 5.2 + age * 2.7)
           bars.save()
           bars.font = '900 ' + (e.amount >= 180 ? 19 : 14) + 'px system-ui'
           bars.textAlign = 'center'
@@ -859,5 +924,6 @@ function render(t, delta = 1 / 60) {
       if (onScreen(e.X, e.Z, 8 + (e.r || 0)) || onScreen(e.x, e.z, 8)) detonate(e, age, c)
     }
   }
+  if (game && !display) particles(t)
   renderer.render(scene, camera)
 }

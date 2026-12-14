@@ -277,7 +277,7 @@ function guide() {
   actions = []
   modal(
     'Command guide',
-    '<p>Destroy both enemy towers to open the core barrier. Escort your drones and occupy the center alone for seven seconds to call a siege drone. Clear the gold camps for reinforcements. Return behind your core to heal. Online matches end in a draw after 18 minutes if both cores survive. Draws award no XP.</p><p>Click terrain to travel, or click an opponent to pursue. Basic attacks fire automatically. Aim with the cursor and press Q W E R. Choose talents with 1 or 2. B recalls, T opens orders, Tab shows stats and Space recenters. Scroll to zoom. WASD mode uses J K L U.</p><p>Touch the stick to move and drag skills to aim. Use landscape for combat. With a controller, move and aim using both sticks, use LB, RB, A and Y for skills by default, RT to acquire and LT to cycle. D-pad up opens orders. Left and right select talents.</p>' +
+    '<p>Destroy both enemy towers to open the core barrier. Escort your drones and occupy the center alone for seven seconds to call a siege drone. Clear the gold camps for reinforcements. Return behind your core to heal. Online matches end in a draw after 18 minutes if both cores survive. Draws award no XP.</p><p>Click terrain to travel, or click an opponent to pursue. Basic attacks fire automatically. Aim with the cursor and press Q W E R. Choose talents with 1 or 2. B recalls, T opens orders, Tab shows stats and Space recenters. Scroll to zoom. WASD mode uses J K L U.</p><p>Touch the stick to move and drag skills to aim. Rotate for a wider view. Auto graphics adapts to frame rate. With a controller, move and aim using both sticks, use LB, RB, A and Y for skills by default, RT to acquire and LT to cycle. D-pad up opens orders. Left and right select talents.</p>' +
       button('Back', game ? pauseMenu : home),
   )
 }
@@ -292,7 +292,17 @@ function settings() {
   modal(
     'Settings',
     '<label>Graphics' +
-      select(['Low', 'Medium', 'High', 'Ultra'], config.quality, (i) => set('quality', i)) +
+      select(
+        ['Auto', 'Low', 'Medium', 'High', 'Ultra'],
+        config.adaptive ? 0 : config.quality + 1,
+        (i) => {
+          stable = slow = 0
+          ceiling = handheld ? 2 : 3
+          config.adaptive = i === 0
+          selectTier(i === 0 ? defaults.quality : i - 1)
+          set('quality', config.quality)
+        },
+      ) +
       '</label>' +
       '<label>Controller skills' +
       select(['LB · RB · A · Y', 'A · Y · LB · RB'], config.layout, (i) => set('layout', i)) +
@@ -337,6 +347,7 @@ function start() {
   launch()
 }
 function launch() {
+  stable = slow = 0
   objectiveStatus = ''
   lastPlayerHit = -1
   announcement = 0
@@ -359,6 +370,10 @@ function launch() {
   focusPoint.set(game.units[me].x, 0, 0)
   battlefield()
   skills()
+  $('hp').style.setProperty(
+    '--portrait',
+    ((player().pick % 4) * 100) / 3 + '% ' + Math.floor(player().pick / 4) * 100 + '%',
+  )
   last = performance.now()
   say('Break both towers, then destroy the core', 3)
 }

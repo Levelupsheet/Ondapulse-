@@ -105,7 +105,7 @@ $('world').addEventListener('webglcontextrestored', () => {
   else showcase()
   resize()
 })
-$('world').onwheel = (e) => (zoom = clamp(zoom + Math.sign(e.deltaY) * 3, 17, 53))
+$('world').onwheel = (e) => (zoom = clamp(zoom + Math.sign(e.deltaY) * 2, 13, 53))
 $('mini').onclick = (e) => {
   let b = $('mini').getBoundingClientRect()
   focusPoint.set(
@@ -444,17 +444,14 @@ function animate(now) {
   elapsed += actual
   if (elapsed >= 1) {
     let fps = frameCount / elapsed
-    if (game && fps < 30 && resolution > 0.59) {
-      resolution = Math.max(0.55, resolution - 0.1)
-      resize()
-    }
-    if (fps > 56 && resolution < 0.98) {
-      resolution = Math.min(1, resolution + 0.05)
-      resize()
-    }
+    tune(fps)
     let r = renderer.info.render
     $('perf').textContent = config.perf
-      ? Math.round(fps) +
+      ? ['Low', 'Medium', 'High', 'Ultra'][config.quality] +
+        ' ' +
+        Math.round(resolution * 100) +
+        '% · ' +
+        Math.round(fps) +
         ' fps · ' +
         (1000 / fps).toFixed(1) +
         ' ms · ' +
@@ -472,6 +469,7 @@ function animate(now) {
     elapsed = frameCount = 0
   }
 }
+window.visualViewport?.addEventListener('resize', resize)
 window.onresize = resize
 resize()
 home()

@@ -49,18 +49,19 @@ const mantle = shellGeometry([
   [0.5, 0.47, 0.74, 0],
 ])
 const cache = new Map()
-const steel =
-  config.quality < 2
-    ? new T.MeshLambertMaterial({ vertexColors: true })
-    : new T.MeshStandardMaterial({
-        vertexColors: true,
-        metalness: 0.48,
-        roughness: 0.39,
-        flatShading: false,
-      })
+const brushed = new T.MeshLambertMaterial({ vertexColors: true })
+const polished = new T.MeshStandardMaterial({
+  vertexColors: true,
+  metalness: 0.48,
+  roughness: 0.39,
+  flatShading: false,
+})
+let steel = config.quality >= 2 ? polished : brushed
 const emissive = new T.MeshBasicMaterial({ vertexColors: true })
 // Merge solid and emissive surfaces separately per moving joint. Cache only rig variants.
 function bakeJoint(o, key) {
+  const shell =
+    key.startsWith('deck/') || key.startsWith('station/tower/') || key.startsWith('station/core/')
   let pieces = o.children.filter((m) => m.isMesh)
   for (const glow of [false, true]) {
     let list = pieces.filter((m) => !!m.material.isMeshBasicMaterial === glow)
@@ -69,6 +70,7 @@ function bakeJoint(o, key) {
       g = cache.get(id)
     if (!g) {
       let xyz = [],
+        uv = [],
         indices = [],
         rgb = [],
         normals = [],
@@ -86,7 +88,9 @@ function bakeJoint(o, key) {
         for (let j = 0; j < a.count; j++) {
           v.fromBufferAttribute(a, j).applyMatrix4(m.matrix)
           xyz.push(v.x, v.y, v.z)
-          rgb.push(c.r, c.g, c.b)
+          if (shell && !glow) uv.push((v.x + v.y * 0.42) / 3.7, (v.z + v.y * 0.65) / 3.7)
+          const gain = shell && !glow ? 6 : 1
+          rgb.push(c.r * gain, c.g * gain, c.b * gain)
           v.fromBufferAttribute(m.geometry.attributes.normal, j).applyNormalMatrix(normalMatrix)
           normals.push(v.x, v.y, v.z)
         }
@@ -95,12 +99,15 @@ function bakeJoint(o, key) {
       g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
       g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
       g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+      if (uv.length) g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
       g.setIndex(indices)
       g.computeBoundingSphere()
       cache.set(id, g)
     }
     o.remove(...list)
-    o.add(new T.Mesh(g, glow ? emissive : steel))
+    o.add(
+      new T.Mesh(g, glow ? emissive : shell ? (config.quality >= 2 ? skinPlate : skinLite) : steel),
+    )
   }
 }
 function suit(index, paint, accent, w, chest, head, arms, legs, orbit, root) {
@@ -226,7 +233,7 @@ function suit(index, paint, accent, w, chest, head, arms, legs, orbit, root) {
   }
   if (index === 7) part(head, helm, dark, 0, 0.064, -0.108, 0.46, 1.03, 0.45)
   if (index === 2) part(head, ball, '#ffd792', 0, 0, 0.43, 0.107, 0.107, 0.047, true)
-  const closeup = !game
+  const closeup = !game || config.quality >= 2
   if (closeup) detailSuit(index, paint, accent, w, chest, head, arms, legs, trim)
   root.elbows = arms.map((a) => articulate(a, -0.42, 0.05))
   root.knees = legs.map((l) => articulate(l, -0.46, 0))

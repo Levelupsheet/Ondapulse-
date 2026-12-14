@@ -151,7 +151,7 @@ function detonate(e, age, c) {
 
 // Use distinct shapes so teams and field types remain identifiable without color.
 const hexLoop = new T.TorusGeometry(1, 0.026, 4, 6)
-const fieldArc = new T.RingGeometry(0.91, 1, 18, 1, 0, Math.PI * 0.71)
+const fieldArc = new T.RingGeometry(0.972, 1, 18, 1, 0, Math.PI * 0.71)
 function fieldArt(o, t) {
   const c = teamColor(o.team),
     { x, z, r, k } = o
@@ -216,4 +216,64 @@ function castArt(e, x, z, q, c, r) {
       )
     }
   }
+}
+
+// A single dynamic buffer for impact sparks and glowing fragments. No per-spark meshes.
+const sparkGeo = new T.BufferGeometry(),
+  sparkCapacity = 440
+const coordinates = new T.BufferAttribute(new Float32Array(sparkCapacity * 3), 3).setUsage(
+  T.DynamicDrawUsage,
+)
+const spectrum = new T.BufferAttribute(new Float32Array(sparkCapacity * 3), 3).setUsage(
+  T.DynamicDrawUsage,
+)
+sparkGeo.setAttribute('position', coordinates)
+sparkGeo.setAttribute('color', spectrum)
+const dust = new T.Points(
+  sparkGeo,
+  new T.PointsMaterial({
+    map: flareTexture,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    sizeAttenuation: false,
+  }),
+)
+dust.frustumCulled = false
+const tint = new T.Color()
+function particles(t) {
+  dust.visible = false
+  if (!config.quality || config.calm || overview) return
+  let count = 0
+  dust.material.size = Math.min(27, Math.max(6, (innerHeight / zoom) * 0.38))
+  for (const e of game.events) {
+    if (['warn', 'damage', 'mark'].includes(e.type)) continue
+    const q = (game.time - e.time) / 0.55
+    if (q < 0 || q >= 1) continue
+    const healing = ['heal', 'repair', 'cleanse'].includes(e.type)
+    const big = ['slam', 'stun', 'burst', 'forge', 'capture'].includes(e.type)
+    const n = (big ? 35 : 10) * config.quality
+    tint.set(healing ? '#55ffab' : heroes[e.pick]?.color || teamColor(e.t))
+    for (let j = 0; j < n && count < sparkCapacity; j++) {
+      const a = j * 2.39996 + e.time
+      const r = (0.35 + ((j * 13) % 37) / 37) * Math.min(4, e.r || 1.2) * q * (2 - q)
+      const height = healing ? 3 * q : Math.max(0.08, 0.28 + q * (3 + (j % 9) * 0.62) - q * q * 7)
+      const hot = j % 5 === 0 ? 1 : 0.08
+      const intensity = (1 - q) * 1.7
+      coordinates.setXYZ(count, e.X + r * Math.cos(a), height, e.Z + r * Math.sin(a))
+      spectrum.setXYZ(
+        count,
+        (tint.r + hot) * intensity,
+        (tint.g + hot) * intensity,
+        (tint.b + hot) * intensity,
+      )
+      count++
+    }
+  }
+  if (!count) return
+  if (dust.parent !== stage) stage.add(dust)
+  dust.visible = true
+  sparkGeo.setDrawRange(0, count)
+  coordinates.needsUpdate = spectrum.needsUpdate = true
 }

@@ -1,0 +1,89 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test
+> node build.mjs && node test.mjs && node network-test.mjs && node db-test.mjs && node soak.mjs
+
+40 ability casts, cooldown locks, talent limits, obstruction, contested and captured reactor passed.
+{
+  durations: [
+    518, 495, 618,  531,
+    484, 934, 441,  821,
+    431, 594, 803, 1004
+  ],
+  mean: 639.5,
+  wallMs: 6886.650219,
+  cpu: { user: 7030419, system: 252521 },
+  rss: 87310336
+}
+All 8 basic attacks fired, hit and emitted a matching visual event.
+18-minute limit returned a draw to both clients and skipped settlement.
+Passed solo + autofill, coop, private four, origin, duplicate, reconnect, takeover, forced final combat, private exclusion.
+{
+  updates: 226,
+  bytes: 410067,
+  ms: 4883.85324,
+  cpu: { user: 272503, system: 24152 },
+  rss: 57384960
+}
+Passed embedded Postgres schema reapplication, session expiry, idempotent settlement and blocked SP writes.
+{
+  seconds: 536.45,
+  winner: 0,
+  bytes: 77707570,
+  count: 21472,
+  cpu: { user: 3908250, system: 392894 },
+  wall: 7722.607491,
+  rss: 88576000
+}
+Mobile variant, CSP separation, cache isolation, data saver and gzip passed 2123822
+Local /nexus exact response and gzip round trip, conditional 304 passed 15781938 11435896 2e659ac4bf6093eb67e144d35ceb8400cec3de72cbf31c2be3a42996eb8abba5
+.
+----------------------------------------------------------------------
+Ran 1 test in 1.081s
+
+OK
+mobile False Medium 75% · 18 fps · 55.6 ms · 18 units · 44 calls · 24290 tris · 0 ms net · 0.00 ms sim 4
+VOID
+W
+QUANTUM
+E
+DIMENSI
+Lv 6
+RUPTURE
+errors []
+Simulated D-pad focus changed
+Simulated LB cast, talent and pause passed
+mobile True Medium 75% · 40 fps · 25.2 ms · 18 units · 56 calls · 27860 tris · 0 ms net · 0.40 ms sim 3
+VOID
+W
+QUANTUM
+E
+DIMENSI
+Lv 6
+RUPTURE
+errors []
+Portrait combat cast passed
+1024x768 emulated tablet match and touch cast passed
+Rendered all five abilities for hero 0
+Rendered all five abilities for hero 1
+Rendered all five abilities for hero 2
+Rendered all five abilities for hero 3
+Rendered all five abilities for hero 4
+Rendered all five abilities for hero 5
+Rendered all five abilities for hero 6
+Rendered all five abilities for hero 7
+All 40 casts, finite bone transforms, valid WebGL, aim bounds and draw UI passed.
+Browser slots, last game times and errors {0, 1, 2, 3} {0: 4.5, 2: 4.5, 1: 4.5, 3: 4.5} []
+sheety-nexus.html Auto tier increase, pixel scaling, shadow fallback and Low floor passed.
+sheety-nexus-mobile.html Auto tier increase, pixel scaling, shadow fallback and Low floor passed.
+WebKit portrait cast passed
+WebKit landscape rotation, pause and exit passed
+12fd028 spawn {'calls': 43, 'triangles': 21588}
+12fd028 reactor {'calls': 44, 'triangles': 28420}
+sheety-nexus-mobile.html spawn {'calls': 42, 'triangles': 23828}
+sheety-nexus-mobile.html reactor {'calls': 48, 'triangles': 26956}
+sheety-nexus.html spawn {'calls': 42, 'triangles': 36296}
+sheety-nexus.html reactor {'calls': 56, 'triangles': 45220}
+Nexus desktop failed. Found 753,932 bytes with SHA-256 4a950c4510c5797d47ad9b38e15bc4e20aa460b168b8c60de68b180b5917fa3d, expected 2e659ac4bf6093eb67e144d35ceb8400cec3de72cbf31c2be3a42996eb8abba5
+Nexus mobile failed. Found 753,932 bytes with SHA-256 4a950c4510c5797d47ad9b38e15bc4e20aa460b168b8c60de68b180b5917fa3d, expected 2cb0d9b9d720b67773990d5a60674679f3ea5e5d2e2f14c1515a840bcad40c98
+Leaderboard failed. HTTP Error 404: Not Found
