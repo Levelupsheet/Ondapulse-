@@ -117,3 +117,5 @@ header small{color:#eed09b}
  #slots [data-grade=Uncommon]{color:#7fffb9}
  #slots i:not([data-grade=""])::before{content:"";position:absolute;inset:6px;border:1px solid currentColor;background:conic-gradient(from 45deg,currentColor,#ffffff55,currentColor,#0009,currentColor);transform:rotate(45deg);box-shadow:0 0 7px currentColor}
 }
+
+#panel .frame-result{margin:4px 0 10px;color:#9adcec;font:600 12px/1.35 system-ui;font-variant-numeric:tabular-nums}

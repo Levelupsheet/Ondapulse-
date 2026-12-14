@@ -1,5 +1,6 @@
 import {survey} from './survey'
 import {Budget,makeRenderer} from './renderer'
+import {frameMeter} from './frame-meter.js'
 import {buildOutpost,type Frame} from './outpost'
 import {inputs} from './input'
 import {OUTPOST as map,expedition,stepExpedition} from '../../server/expedition-sim.js'
@@ -10,6 +11,7 @@ const box=(key:string)=>id<HTMLInputElement>(key).checked
 const panel=id<HTMLDialogElement>('panel'),start=id<HTMLButtonElement>('main'),canvas=document.querySelector('canvas')!
 const prefs=['auto','left','size','opacity','tier','calm']
 const params=new URLSearchParams(location.search),runId=params.get('run'),stage=Number(params.get('stage')),hosted=window.parent!==window
+const timing=frameMeter()
 const practice=!runId,quality=new Budget(),stick=inputs()
 const shipNumber=Number(params.get('hull')||1),paint=params.get('paint')||'blue'
 const tell=(type:string,data:object={})=>{if(hosted)parent.postMessage({type,...data},location.origin)}
@@ -35,9 +37,10 @@ function resize(){
  if(!graphics)return
  graphics.renderer.setPixelRatio(relief ? Math.min(.67,devicePixelRatio) : quality.pixelRatio());graphics.renderer.setSize(innerWidth,innerHeight,false)
 }
-function configure(){
+function configure(graphicsChanged=true){
  document.body.classList.toggle('left',box('left'));document.body.style.setProperty('--alpha',String(+val('opacity')/100))
  document.body.style.setProperty('--key',val('size')+'px')
+ if(!graphicsChanged)return
  if(id('hint').dataset.warn){
   slow=0;delete id('hint').dataset.warn
   id('hint').classList.remove('warning')
@@ -58,12 +61,15 @@ for(const name of prefs){
  const el=id<HTMLInputElement>(name),v=saved(name)
  if(el.type==='checkbox')el.checked=v===null?name==='calm'&&matchMedia('(prefers-reduced-motion:reduce)').matches:v==='1'
  else if(v!==null)el.value=v
- el.onchange=()=>{save(name,el.type==='checkbox'?String(+el.checked):el.value);configure()}
+ el.onchange=()=>{save(name,el.type==='checkbox'?String(+el.checked):el.value);configure(name==='tier')}
 }
 configure();window.addEventListener('resize',resize)
 function syncBack(){id('back').hidden=hosted&&mode==='result'}
 function dialog(title:string,desc:string,button:string,status:string){
  id('title').textContent=title;id('desc').textContent=desc;start.textContent=button;id('status').textContent=status
+ const rate=id('surface-rate')
+ rate.textContent=mode==='paused'&&graphics?timing.read(graphics.backend):''
+ rate.hidden=!rate.textContent
  id('gear').hidden=mode!=='briefing';id('options').hidden=mode==='result'||mode==='error'
  syncBack()
  if(!panel.open)panel.showModal()
@@ -175,6 +181,7 @@ function frame(now:number){
   put('act',outbound?'03　 /　 ATMOSPHERIC EXIT':cinema<.48?'01　 /　 ATMOSPHERIC ENTRY':'02　 /　 LANDING VECTOR')
   if(cinema>=1){void handoff();return}
  }else{
+  timing.sample(now)
   if(practice){
    acc+=Math.min(raw,200)
    while(acc>=1000/30){stepExpedition(state as any,stick.read());acc-=1000/30}
@@ -224,7 +231,7 @@ async function handoff(){
  play()
 }
 function play(){
- stop();displayed.clear();lastPacket=0;panel.close();mode='play';hud();id('ui').hidden=false;id('letter').hidden=true
+ timing.reset();stop();displayed.clear();lastPacket=0;panel.close();mode='play';hud();id('ui').hidden=false;id('letter').hidden=true
  if(!practice)void poll()
  raf=requestAnimationFrame(frame)
 }
