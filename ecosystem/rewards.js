@@ -16,7 +16,7 @@ function render(){
  $('wallet-balance').textContent=fmt(balance);
  $('earned-balance').textContent=Number.isSafeInteger(catalog?.earned)?'Earned: '+fmt(catalog.earned):'';
  $('ship-status').textContent=catalog?catalog.ownedShipCount+' / 3 ships in hangar':'';
- $('buy-respin').disabled=busy||!catalog?.respinEnabled||balance<500;
+ $('buy-respin').disabled=busy||!catalog?.respinEnabled||catalog.respinPrice!==50||balance<50;
  const bank=$('bank'),selected=bank.value;bank.replaceChildren(new Option('Select published bank',''));
  for(const item of catalog?.banks||[]){const unlocked=catalog.unlockedBanks?.includes(item.key);bank.append(new Option(item.label+' · '+item.questionCount+' questions'+(unlocked?' · Unlocked':''),item.key));}
  if([...bank.options].some(o=>o.value===selected))bank.value=selected;
@@ -41,13 +41,13 @@ function ask(action,selection,title,cost){
  $('confirm-purchase').hidden=false;$('confirm-reward').querySelector('form button').textContent='Cancel';
  if(pending&&(pending.action!==action||pending.selection!==selection)){$('reward-status').textContent='A previous redemption may still be pending. Retry that same reward before beginning another.';return;}
  lastAction={action,selection,title,cost};$('confirm-title').textContent=title;$('confirm-description').textContent=cost===0?'Submit a free entry?':'Spend '+fmt(cost)+' from your shared balance?';
- const needs=action==='respin'&&catalog?.ownedShipCount===3&&!pending; const select=$('replacement-ship');select.replaceChildren(new Option('Select ship',''));(catalog?.ownedShips||[]).forEach((s,i)=>select.append(new Option('#'+s.shipNum+' · '+s.color,String(i))));$('replacement-label').hidden=!needs;$('confirm-purchase').disabled=needs;$('roll-preview').hidden=true;if(needs)$('confirm-description').textContent='Hangar full. Select a ship to permanently replace. Spend 500 SP only on a successful roll.';
+ const needs=action==='respin'&&catalog?.ownedShipCount===3&&!pending; const select=$('replacement-ship');select.replaceChildren(new Option('Select ship',''));(catalog?.ownedShips||[]).forEach((s,i)=>select.append(new Option('#'+s.shipNum+' · '+s.color,String(i))));$('replacement-label').hidden=!needs;$('confirm-purchase').disabled=needs;$('roll-preview').hidden=true;if(needs)$('confirm-description').textContent='Hangar full. Select a ship to permanently replace. Spend 50 SP only on a successful roll.';
  $('confirm-reward').showModal();
 }
 $('replacement-ship').addEventListener('change',()=>{$('confirm-purchase').disabled=$('replacement-ship').value==='';});
 $('confirm-reward').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 $('bank').addEventListener('change',render);
-$('buy-respin').addEventListener('click',()=>ask('respin','','Unlock another ship',500));
+$('buy-respin').addEventListener('click',()=>ask('respin','','Boosted ship roll',50));
 $('buy-bank').addEventListener('click',()=>ask('cheat',$('bank').value,'Unlock '+($('bank').selectedOptions[0]?.textContent||'test bank'),catalog.bankCost));
 $('buy-alpha').addEventListener('click',()=>ask('alpha','','24-hour research pass',catalog.alphaCost));
 $('confirm-purchase').addEventListener('click',async()=>{

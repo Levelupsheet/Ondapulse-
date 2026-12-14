@@ -200,7 +200,7 @@ function hurt(s){
  const deficit=recommendedPower(s.stage)-s.stats.power;
  const incoming=deficit>=10?3:deficit>=5?2:1;
  p.hp=Math.max(0,p.hp-incoming);p.hurtUntil=s.tick+45;
- if(p.hp===0){s.status='death';s.lootLost=s.loot;}
+ if(p.hp===0){delete s.chrono;s.status='death';s.lootLost=s.loot;}
  return true;
 }
 // Position is a function of the shared stage clock. Hazard physics and both
@@ -281,7 +281,7 @@ export const SENTINELS=Object.freeze({
  foundry:{name:'Drone Foundry',hp:44,width:159,height:152,speed:1.9,bonus:7,art:['enemyBlack4.png'],attack:'swarm',cool:119},
  mantle:{name:'Cinder Guardian',hp:52,width:152,height:145,speed:1.5,bonus:8,art:['meteorGrey_big1.png'],attack:'ring',cool:110},
  veil:{name:'Veil Hunter',hp:45,width:158,height:118,speed:3.4,bonus:9,art:['enemyGreen4.png'],attack:'lance',cool:95},
- graviton:{name:'Graviton Warden',hp:152,width:204,height:204,speed:2,bonus:38,art:['ufoGreen.png','ufoYellow.png','ufoRed.png'],attack:'well',cool:118},
+ graviton:{name:'Graviton Warden · Black Hole',hp:152,width:204,height:204,speed:1.8,bonus:38,art:['ufoGreen.png','ufoYellow.png','ufoRed.png'],attack:'well',cool:118},
  rift:{name:'Rift Leviathan',hp:243,width:232,height:156,speed:2.3,bonus:52,art:['enemyBlue5.png'],attack:'rift',cool:145},
  solar:{name:'Solar Architect',hp:358,width:216,height:173,speed:2.1,bonus:65,art:['enemyRed5.png'],attack:'solar',cool:112},
  void:{name:'Null Sovereign',hp:440,width:224,height:222,speed:2.55,bonus:78,art:['ufoRed.png'],attack:'void',cool:99}
@@ -307,6 +307,7 @@ function clearArena(s){
  s.boss=null;s.beam=null;s.player.burnSince=null;s.player.vx=s.player.vy=0;
 }
 function spawnSentinel(s,major){
+ clearArena(s);
  const spec=encounterAt(s.stage,major),hp=Math.round(spec.hp*(s.paired?1.46:1));
  const {kind,width,height,speed}=spec;
  s.encounter.phase=major?'major':'mini';
@@ -339,6 +340,31 @@ function volley(s,b,mode,phase){
   for(let i=-phase;i<=phase;i++)shot(x,y,aim+i*.23,4.5);
  }
 }
+// Accrue fractional clock ticks deterministically. Flight tick, input and
+// extraction leases always run at 60 Hz, independent of either player's buff.
+export function singularityField(s){
+ const b=s.boss;
+ if(b?.kind!=='graviton'||!b.entered||b.hp<=0)return null;
+ const x=b.x+b.width/2,y=b.y+b.height/2,p=s.player;
+ const dx=x-p.x-p.width/2,dy=y-p.y-p.height/2;
+ const distance=Math.hypot(dx,dy);
+ const proximity=clamp(1-distance/650,0,1);
+ return {x,y,dx,dy,distance,extra:Math.round(325*proximity**2)};
+}
+function horizonStep(s){
+ const field=singularityField(s);
+ if(!field)return;
+ const {dx,dy,distance,extra}=field;
+ const p=s.player,pull=Math.min(3.4,extra*.017)/Math.max(1,distance);
+ p.x=clamp(p.x+dx*pull,0,WIDTH-p.width);
+ p.y=clamp(p.y+dy*pull,0,HEIGHT-p.height-FLOOR);
+ if(distance<126)hurt(s);
+ if(s.status!=='active')return;
+ s.dilation=(s.dilation||0)+extra;
+ s.remaining=Math.max(0,s.remaining-Math.floor(s.dilation/100));
+ s.dilation%=100;
+ if(!s.remaining)s.status='timeout';
+}
 function sentinelStep(s,follow){
  const b=s.boss;if(!b||b.hp<=0)return;
  const spec=encounterAt(s.stage,b.major),p=s.player,phase=bossPhase(b);
@@ -365,7 +391,8 @@ function sentinelStep(s,follow){
    b.y=250+Math.sin(s.tick*.031)*26;
   }
   if(!b.warning&&s.tick>=b.nextAttack){
-   const mode=b.attackIndex%3===2&&spec.aux?spec.aux:spec.attack;
+   const mode=b.kind==='graviton'?(b.attackIndex%2?'ring':'well')
+    :b.attackIndex%3===2&&spec.aux?spec.aux:spec.attack;
    if(mode==='rift'){b.x=WIDTH-b.width-b.x;b.echoAt=s.tick+spec.warning+36;}
    const x=clamp(p.x+p.width/2,66,WIDTH-66),y=p.y+p.height/2;
    const axis=Math.sin(b.attackIndex*1.41)*116;
@@ -377,6 +404,10 @@ function sentinelStep(s,follow){
   }
  }
  if(!b.entered)return;
+ if(b.kind==='graviton'){
+  horizonStep(s);
+  if(s.status!=='active')return;
+ }
  if(b.kind==='solar'){
   for(const node of b.nodes){
    if(node.hp<=0)continue;
@@ -420,6 +451,10 @@ function resolveEncounter(team,progress){
   const spec=SENTINELS[b.kind],another=!b.major&&lead.stage%4===0;
   const prize=b.major?pick(lead,[['immune',4],['warp',3],['bonus',3]])[0]:null;
   for(const s of live){
+   if(b.kind==='graviton'){
+    s.chrono=true;
+    s.dilation=0;
+   }
    clearArena(s);s.loot+=spec.bonus;
    s.clear={kind:b.major?'boss':'mini',name:spec.name,seq:++s.clearSeq,prize};
    if(b.major){s.bossesDown++;if(prize==='bonus')s.bonus+=75;else s[prize]++;}
@@ -474,7 +509,7 @@ function aimAt(s,from,speed,spread=0){
  if(!dist)return;
  const a=Math.atan2(dy,dx)+spread;enemyShot(s,from,Math.cos(a)*speed,Math.sin(a)*speed);
 }
-function moveEnemy(s,e){
+function moveEnemy(s,e,pace){
  const p=s.player,age=s.tick-e.born;
  if(e.role==='scout'){
   // Approach a flank, take a single crossing shot, then peel away.
@@ -508,7 +543,7 @@ function moveEnemy(s,e){
   if(e.y>=e.holdY&&e.hold<6*S){e.vy=0;e.hold++;e.x+=Math.sin((s.tick+e.phase)*.03)*1.8;}
   else if(e.hold>=6*S)e.vy=Math.min(e.vy+.04,2.6);
  }
- e.x+=e.vx;e.y+=e.vy;
+ e.x+=e.vx*pace;e.y+=e.vy*pace;
  if(e.role!=='rock')e.x=clamp(e.x,-e.width*.3,WIDTH-e.width*.7);
 }
 function enemyFire(s,e){
@@ -524,10 +559,10 @@ function strike(s,e,b){
  damage(s,e,b.damage||1);s.hits++;
  return b.pierce>0?(b.pierce--,'pass'):'spent';
 }
-function enemyStep(s,follow){
+function enemyStep(s,follow,pace){
  for(let i=s.enemies.length-1;i>=0;i--){
   const e=s.enemies[i];
-  if(!follow)moveEnemy(s,e);
+  if(!follow)moveEnemy(s,e,pace);
   if(e.x+e.width<-60||e.x>WIDTH+60||e.y+e.height<-120||e.y>HEIGHT){s.enemies.splice(i,1);continue;}
   if(intersects(s.player,e)){s.enemies.splice(i,1);hurt(s);if(s.status!=='active')return;continue;}
   if(!follow)enemyFire(s,e);
@@ -706,11 +741,13 @@ function expire(s){
  if(!live(s,s.buffs.missiles))s.missileLevel=0;
  if(!live(s,s.buffs.shield))s.shieldHits=0;
 }
-export function stepSimulation(s,rawInput,follow=false){
+export function stepSimulation(s,rawInput,follow=false,pace=s.chrono ? .72 : 1){
  const input=parseInput(rawInput);if(!input)throw Error('Invalid input');
  if(s.version!==RULES_VERSION)throw Error('Rules version mismatch');
  if(s.status!=='active')return s;
- s.tick++;s.remaining--;
+ s.tick++;
+ const hold=s.encounter&&['intro','recovery','choice'].includes(s.encounter.phase);
+ if(hold||!s.chrono||s.tick%5!==0)s.remaining--;
  if(s.remaining<=0||s.tick>=MAX_TICKS){s.remaining=Math.max(0,s.remaining);s.status='timeout';return s;}
  if(input.use==='immune'&&s.immune>0&&s.tick>=s.invincible){
   s.immune--;s.invincible=s.tick+8*S;
@@ -741,7 +778,7 @@ export function stepSimulation(s,rawInput,follow=false){
  shoot(s,input);launchMissiles(s,input);
  for(let i=s.bullets.length-1;i>=0;i--){const b=s.bullets[i];b.x+=b.vx;b.y+=b.vy;if(b.y+b.height<0||b.x+b.width<0||b.x>WIDTH)s.bullets.splice(i,1);}
  if(!follow&&(!s.encounter||s.encounter.phase==='wave')&&s.tick>=s.nextSpawn){spawnEnemy(s);s.nextSpawn=s.tick+stageAt(s.stage).spawn;}
- enemyStep(s,follow);if(s.status!=='active')return s;
+ enemyStep(s,follow,pace);if(s.status!=='active')return s;
  laserStep(s);if(s.status!=='active')return s;
  missileStep(s);if(s.status!=='active')return s;
  const stage=stageAt(s.stage);
@@ -752,7 +789,7 @@ export function stepSimulation(s,rawInput,follow=false){
  bossStep(s,follow);if(s.status!=='active')return s;
  if(!s.encounter||s.encounter.phase==='wave')gravity(s);if(s.status!=='active')return s;
  for(let i=s.enemyBullets.length-1;i>=0;i--){
-  const b=s.enemyBullets[i];if(!follow){b.x+=b.vx;b.y+=b.vy;}
+  const b=s.enemyBullets[i];if(!follow){b.x+=b.vx*pace;b.y+=b.vy*pace;}
   if(intersects(p,b)){s.enemyBullets.splice(i,1);hurt(s);if(s.status!=='active')return s;}
   else if(b.x+b.width<0||b.x>WIDTH||b.y+b.height<0||b.y>HEIGHT)s.enemyBullets.splice(i,1);
  }
@@ -774,8 +811,11 @@ export function publicState(s){
  const moving=(e,vx=0,vy=0)=>({...rect(e),...(Number.isSafeInteger(e.id)?{id:e.id}:{}),vx,vy});
  const left=until=>until>s.tick?Math.ceil((until-s.tick)/S):0;
  const stage=stageAt(s.stage),quota=s.encounter?quotaFor(s):stage.quota;
+ const field=singularityField(s);
  const battle=s.encounter&&s.encounter.phase!=='wave';
  return {...(s.encounter?{encounter:{...s.encounter,quota}}:{}),power:s.stats.power,gear:s.gear,color:s.color,level:s.level,immune:s.immune,warp:s.warp,immuneSeconds:left(s.invincible),bonus:s.bonus,version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,core:battle?null:gravityCore(s),hazard:battle?null:stage.hazard||null,quota:quota&&!battle?{done:Math.min(quota,s.teamProgress??(s.score-s.stageStart)),of:quota}:null,
+  ...(s.chrono&&s.status!=='death'?{chrono:true}:{}),
+  ...(field?{drain:(s.chrono ? .8 : 1)+field.extra/100}:{}),
   score:s.score,ammo:s.ammo,maxAmmo:s.maxAmmo,rarity:s.rarity,seconds:Math.ceil(s.remaining/S),status:s.status,
   loot:s.loot,lootLost:s.lootLost,kills:s.kills,shots:s.shots,hits:s.hits,bossesDown:s.bossesDown,
   player:{...rect(s.player),hp:s.player.hp,maxHP:s.player.maxHP,vx:s.player.vx,vy:s.player.vy,hurt:s.tick<s.player.hurtUntil},
@@ -810,9 +850,12 @@ export function stepWing(a,b,first,second){
  if(a.tick%2){[a,b]=[b,a];[first,second]=[second,first];}
  const stage=a.stage,previous=a.teamProgress||0,total=a.score+b.score;
  a.paired=b.paired=true;
- stepSimulation(a,first);
+ // Shared projectiles must move the same distance regardless of which pilot
+ // delivered the first packet. Only the equipped hull receives the clock bonus.
+ const pace=(a.chrono||b.chrono) ? .72 : 1;
+ stepSimulation(a,first,false,pace);
  copyWorld(a,b);
- stepSimulation(b,second,true);
+ stepSimulation(b,second,true,pace);
  copyWorld(b,a);
  let progress=previous+a.score+b.score-total;
  if(a.encounter){

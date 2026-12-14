@@ -1,5 +1,5 @@
 // Only verified Google subjects reach this service; no user IDs, prices or balances are accepted from clients.
-import {respinOperation,validReplacement,SHIP_LIMIT} from './abyss-respin.js';
+import {RESPIN_PRICE,respinOperation,validReplacement,SHIP_LIMIT} from './abyss-respin.js';
 import {rewardBalance} from './abyss-rewards.js';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function rewardRequest(input){
@@ -25,7 +25,7 @@ export async function rewardCatalog(pool,ledger,subject,env,respin,request=fetch
  const status=await ledgerAction(ledger,subject);
  const banks=await publishedBanks(env,request).catch(()=>[]);
  const {rows}=await pool.query('SELECT ship_number,color FROM sheet_abyss_owned_ships WHERE subject=$1 UNION SELECT ship_number,color FROM sheet_abyss_profiles WHERE subject=$1',[subject]);
- return {...status,banks,respinEnabled:respin&&rows.length>0&&rows.length<=SHIP_LIMIT,ownedShipCount:rows.length,ownedShips:rows.map(s=>({shipNum:s.ship_number,color:s.color})),shipLimit:SHIP_LIMIT,alphaEnabled:status.alphaEnabled&&await alphaReady(pool,env),campaign:null};
+ return {...status,banks,respinPrice:RESPIN_PRICE,respinEnabled:respin&&rows.length>0&&rows.length<=SHIP_LIMIT,ownedShipCount:rows.length,ownedShips:rows.map(s=>({shipNum:s.ship_number,color:s.color})),shipLimit:SHIP_LIMIT,alphaEnabled:status.alphaEnabled&&await alphaReady(pool,env),campaign:null};
 }
 export async function redeemReward(pool,ledger,subject,env,respin,raw,request=fetch){
  const input=rewardRequest(raw);if(!input)return {status:400,data:{error:'Invalid reward request'}};

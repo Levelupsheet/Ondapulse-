@@ -50,9 +50,9 @@ const server=http.createServer(async(req,res)=>{
    return reply(result.status,result.data)
   }
   if(path==='/inventory')return reply(200,{dropped,...(await db.query('SELECT progression FROM sheet_abyss_profiles')).rows[0]})
-  if(!/^\/orbit\/(planet\.html|assets\/[\w.-]+\.(?:js|css|glb))$/.test(path))return reply(404,{})
+  if(!/^\/orbit\/(planet\.html|assets\/[\w.-]+\.(?:js|css|glb|webp))$/.test(path))return reply(404,{})
   const file=await readFile(new URL('../dist-test/'+path.slice('/orbit/'.length),import.meta.url))
-  const type={html:'text/html',js:'text/javascript',css:'text/css',glb:'model/gltf-binary'}[path.split('.').at(-1)]
+  const type={html:'text/html',js:'text/javascript',css:'text/css',webp:'image/webp',glb:'model/gltf-binary'}[path.split('.').at(-1)]
   res.writeHead(200,{'Content-Type':type,'Cache-Control':type==='text/html'?'no-store':'public,max-age=300'}).end(file)
  }catch(error){console.error(error.message);reply(500,{})}
 })

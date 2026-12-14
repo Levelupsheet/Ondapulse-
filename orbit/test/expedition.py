@@ -12,12 +12,18 @@ args.add_argument('--cycles',type=int,default=10)
 args.add_argument('--out',type=Path,default=Path('/tmp/kestrel'))
 args.add_argument('--desktop',action='store_true')
 args.add_argument('--software',action='store_true')
+args.add_argument('--webgpu',action='store_true',help='Require WebGPU. With --software use the Vulkan SwiftShader adapter on a loopback test host.')
+args.add_argument('--high',action='store_true')
 args=args.parse_args()
+if args.webgpu:
+    args.url=args.url.replace('backend=webgl','backend=webgpu')
 args.out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
     flags=['--enable-precise-memory-info']
     if args.software:
         flags+=['--enable-unsafe-swiftshader','--use-angle=swiftshader','--use-gl=angle']
+        if args.webgpu:
+            flags+=['--enable-unsafe-webgpu','--enable-features=Vulkan','--disable-vulkan-surface','--use-vulkan=swiftshader']
     b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_BIN'),args=flags)
     p=b.new_page(viewport={'width':980,'height':600} if args.desktop else {'width':740,'height':360},
         is_mobile=not args.desktop,has_touch=not args.desktop)
@@ -48,6 +54,9 @@ with sync_playwright() as pw:
      return {active:total/1000,frames:a.length,ms:[q(.5),q(.95),q(.99)],fps:a.length*1000/total,peakDraw:peak,
       enemies:units,longTasks:slow,heap:performance.memory?.usedJSHeapSize,renderer:document.querySelector('canvas').dataset.backend}
     }""")
+    p.on('console',lambda e:errors.append(e.text[:200]) if e.type=='error' or 'used in submit' in e.text else None)
+    if args.high:
+        p.add_init_script("localStorage.setItem('k9.tier','2')")
     p.goto(args.url)
     p.wait_for_function('window.__k9!==undefined')
     i=0
@@ -75,6 +84,8 @@ with sync_playwright() as pw:
         metrics=p.evaluate('measure()')
         print(json.dumps(dict(cycle=i,phase=phase,mode=mode,metrics=metrics,errors=errors)),flush=True)
         total=metrics['active']
+        if args.webgpu:
+            assert metrics['renderer']=='WebGPU'
         assert mode=='result' and phase=='extracted' and not errors
         if i==1:
             p.screenshot(path=args.out/'receipt.jpg',quality=88)

@@ -1,13 +1,23 @@
 import {randomInt} from 'node:crypto';
-const weighted=['red','red','red','red','red','red','red','red','red','red','green','green','green','green','green','green','blue','blue','blue','orange','purple'];
-export const RESPIN_PRICE=500;
+// Weights apply to rarity first. Owning two of the three frames in a tier
+// should not silently reduce its odds. Redistribute only exhausted tiers.
+export const FREE_WEIGHTS=Object.freeze({red:10,green:6,blue:3,orange:1,purple:1});
+export const BOOST_WEIGHTS=Object.freeze({red:4,green:4,blue:6,orange:4,purple:3});
+export const RESPIN_PRICE=50;
 export const SHIP_LIMIT=3;
-export const validReplacement=s=>s&&Object.keys(s).length===2&&Number.isInteger(s.shipNum)&&s.shipNum>=1&&s.shipNum<=3&&weighted.includes(s.color);
-export function chooseUnowned(owned,draw=randomInt){
+export const validReplacement=s=>s&&Object.keys(s).length===2&&Number.isInteger(s.shipNum)&&s.shipNum>=1&&s.shipNum<=3&&Object.hasOwn(FREE_WEIGHTS,s.color);
+export function chooseUnowned(owned,draw=randomInt,weights=BOOST_WEIGHTS){
+ const frames=new Map();
  const choices=[];
- for(let shipNum=1;shipNum<=3;shipNum++)for(const color of weighted)
-  if(!owned.some(s=>s.ship_number===shipNum&&s.color===color))choices.push({shipNum,color});
- return choices.length?choices[draw(choices.length)]:null;
+ for(const [color,weight] of Object.entries(weights)){
+  const open=[1,2,3].filter(id=>!owned.some(ship=>ship.ship_number===id&&ship.color===color));
+  if(!open.length)continue;
+  frames.set(color,open);
+  for(let i=0;i<weight;i++)choices.push(color);
+ }
+ if(!choices.length)return null;
+ const color=choices[draw(choices.length)],available=frames.get(color);
+ return {shipNum:available[draw(available.length)],color};
 }
 export function respinsEnabled(env,earn){return earn&&env.ABYSS_RESPINS_ENABLED==='1';}
 const reply=(status,data)=>({status,data});
@@ -34,17 +44,16 @@ export async function settleRespin(pool,ledger,subject,order){
   const ship={shipNum:row.ship_number,color:row.color};
   if(row.status==='insufficient')return reply(402,{error:'Not enough SP'});
   if(row.status==='complete')return reply(200,{ship,ownedShips:(await owned(db,subject)).map(s=>({shipNum:s.ship_number,color:s.color}))});
+  if(await inFlight(db,subject))return reply(409,{error:'Return to the hangar to complete your pending roll.'});
   let data;
   try{
    if(!subject.startsWith('google:'))throw Error('Invalid identity');
-   const result=await ledger.query('SELECT universe.abyss_respin($1,$2,$3,$4) AS data',[subject.slice(7),row.request_id,row.ship_number,row.color]);
+   const result=await ledger.query('SELECT universe.abyss_respin_v2($1,$2,$3,$4) AS data',[subject.slice(7),row.request_id,row.ship_number,row.color]);
    data=result.rows[0].data;
    if(!data||typeof data.charged!=='boolean'||!Number.isSafeInteger(data.balance)||data.balance<0)throw Error('Invalid receipt');
   }catch{return reply(503,{error:'Respin pending. Retry to recover your ship without another charge.'});}
   if(!data.charged){await db.query("UPDATE sheet_abyss_respin_orders SET status='insufficient' WHERE request_id=$1",[row.request_id]);return reply(402,{error:'Not enough SP',pointsBalance:data.balance});}
-  if(row.remove_ship_number!=null)await db.query('DELETE FROM sheet_abyss_owned_ships WHERE subject=$1 AND ship_number=$2 AND color=$3',[subject,row.remove_ship_number,row.remove_color]);
-  await db.query('INSERT INTO sheet_abyss_owned_ships(subject,ship_number,color) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[subject,row.ship_number,row.color]);
-  await db.query('UPDATE sheet_abyss_profiles SET ship_number=$2,color=$3,updated_at=now() WHERE subject=$1',[subject,row.ship_number,row.color]);
+  await installShip(db,subject,ship,row.remove_ship_number==null?null:{shipNum:row.remove_ship_number,color:row.remove_color});
   await db.query("UPDATE sheet_abyss_respin_orders SET status='complete' WHERE request_id=$1",[row.request_id]);
   return reply(200,{ship,ownedShips:(await owned(db,subject)).map(s=>({shipNum:s.ship_number,color:s.color})),pointsBalance:data.balance});
  });
@@ -60,6 +69,7 @@ export async function respinOperation(pool,ledger,subject,requestId,removeShip=n
   if(prior)return {order:prior};
   const unfinished=await pending(db,subject);
   if(unfinished)return {order:unfinished};
+  if(await inFlight(db,subject))return {error:reply(409,{error:'Return to the hangar before rolling.'})};
   const ships=await owned(db,subject);
   if(!ships.length)return {error:reply(409,{error:'Claim your first free ship first'})};
   if(ships.length>SHIP_LIMIT)return {error:reply(409,{error:"Legacy collection exceeds the three-ship limit; contact support before replacing."})};
@@ -73,3 +83,51 @@ export async function respinOperation(pool,ledger,subject,requestId,removeShip=n
  return prepared.error||settleRespin(pool,ledger,subject,prepared.order);
 }
 
+
+async function inFlight(db,subject) {
+ const result=await db.query("SELECT id FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND status='active' LIMIT 1",[subject]);
+ return result.rows.length!==0;
+}
+
+// Every new hull starts fresh. Archive the last record under each of the 15
+// catalog keys without carrying a retired hull's reward onto a fresh roll.
+async function installShip(db,subject,ship,removed) {
+ const row=(await db.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0];
+ const progress=row.progression;
+ if(removed){
+  await db.query('DELETE FROM sheet_abyss_owned_ships WHERE subject=$1 AND ship_number=$2 AND color=$3',[subject,removed.shipNum,removed.color]);
+ }
+ if(!removed||removed.shipNum!==row.ship_number||removed.color!==row.color){
+  await db.query('INSERT INTO sheet_abyss_owned_ships(subject,ship_number,color) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[subject,row.ship_number,row.color]);
+ }
+ if(progress?.hulls){
+  for(const item of [removed,ship]){
+   if(!item)continue;
+   const key=item.shipNum+'-'+item.color;
+   if(!progress.hulls[key])continue;
+   progress.retired??={};
+   progress.retired[key]={...progress.hulls[key],chrono:false};
+   delete progress.hulls[key];
+  }
+ }
+ await db.query('INSERT INTO sheet_abyss_owned_ships(subject,ship_number,color) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[subject,ship.shipNum,ship.color]);
+ await db.query('UPDATE sheet_abyss_profiles SET ship_number=$2,color=$3,progression=$4::jsonb,updated_at=now() WHERE subject=$1',[subject,ship.shipNum,ship.color,progress?JSON.stringify(progress):null]);
+}
+
+export async function replaceDestroyed(pool,subject,oldShip){
+ if(!validReplacement(oldShip))return reply(400,{error:'Select a destroyed ship.'});
+ return transaction(pool,async db=>{
+  if(!await lock(db,subject))return reply(401,{error:'Account unavailable'});
+  if(await pending(db,subject)||await inFlight(db,subject))return reply(409,{error:'Resolve the current flight or roll first.'});
+  const row=(await db.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0];
+  const ships=await owned(db,subject);
+  if(!row?.progression?.hulls?.[oldShip.shipNum+'-'+oldShip.color]?.destroyed||
+     !ships.some(s=>s.ship_number===oldShip.shipNum&&s.color===oldShip.color)){
+   return reply(409,{error:'This wreck has already been replaced. Refresh the hangar.'});
+  }
+  const ship=chooseUnowned(ships,randomInt,FREE_WEIGHTS);
+  if(!ship)return reply(409,{error:'No eligible hulls.'});
+  await installShip(db,subject,ship,oldShip);
+  return reply(200,{ship});
+ });
+}

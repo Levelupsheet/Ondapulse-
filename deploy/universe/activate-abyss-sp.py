@@ -130,10 +130,10 @@ BEGIN
  IF universe.credit_abyss_flight('{subject}','{other}',3) <> 45 THEN RAISE EXCEPTION 'Second credit failed'; END IF;
  IF universe.abyss_balance('{subject}') <> 45 THEN RAISE EXCEPTION 'Balance failed'; END IF;
  IF universe.credit_abyss_flight('{subject}','{bonus}',600) <> 645 THEN RAISE EXCEPTION 'Respin fixture credit failed'; END IF;
- IF universe.abyss_respin('{subject}','{respin}',2,'green') <> jsonb_build_object('charged',true,'balance',145) THEN RAISE EXCEPTION 'Respin debit failed'; END IF;
- IF universe.abyss_respin('{subject}','{respin}',2,'green') <> jsonb_build_object('charged',true,'balance',145) THEN RAISE EXCEPTION 'Duplicate respin'; END IF;
- IF universe.abyss_balance('{subject}') <> 145 THEN RAISE EXCEPTION 'Respin balance failed'; END IF;
- IF (universe.portal_rewards('{subject}','status','',NULL)->>'balance')::bigint <> 145 THEN RAISE EXCEPTION 'Portal reward catalog balance failed'; END IF;
+ IF universe.abyss_respin_v2('{subject}','{respin}',2,'green') <> jsonb_build_object('charged',true,'balance',595) THEN RAISE EXCEPTION 'Respin debit failed'; END IF;
+ IF universe.abyss_respin_v2('{subject}','{respin}',2,'green') <> jsonb_build_object('charged',true,'balance',595) THEN RAISE EXCEPTION 'Duplicate respin'; END IF;
+ IF universe.abyss_balance('{subject}') <> 595 THEN RAISE EXCEPTION 'Respin balance failed'; END IF;
+ IF (universe.portal_rewards('{subject}','status','',NULL)->>'balance')::bigint <> 595 THEN RAISE EXCEPTION 'Portal reward catalog balance failed'; END IF;
 
  BEGIN
   PERFORM universe.credit_abyss_flight('{subject}','{event}',99);
@@ -215,7 +215,7 @@ GRANT USAGE ON SCHEMA universe TO {ROLE};
 REVOKE ALL ON ALL TABLES IN SCHEMA universe FROM {ROLE};
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA universe FROM {ROLE};
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA universe FROM {ROLE};
-GRANT EXECUTE ON FUNCTION universe.credit_abyss_flight(text,uuid,integer),universe.abyss_balance(text),universe.abyss_respin(text,uuid,integer,text),universe.portal_rewards(text,text,text,uuid),universe.community_experience(text),universe.community_enter_v11(text,uuid,uuid,jsonb),universe.community_directory(uuid,integer),universe.community_preferences(text,jsonb),universe.community_read_notice(text,uuid),universe.community_claim_v11(text,uuid,text),universe.community_admin_v11(text,text,jsonb),universe.community_tick_v11(),universe.community_wait(text,text) TO {ROLE};
+GRANT EXECUTE ON FUNCTION universe.credit_abyss_flight(text,uuid,integer),universe.abyss_balance(text),universe.abyss_respin_v2(text,uuid,integer,text),universe.portal_rewards(text,text,text,uuid),universe.community_experience(text),universe.community_enter_v11(text,uuid,uuid,jsonb),universe.community_directory(uuid,integer),universe.community_preferences(text,jsonb),universe.community_read_notice(text,uuid),universe.community_claim_v11(text,uuid,text),universe.community_admin_v11(text,text,jsonb),universe.community_tick_v11(),universe.community_wait(text,text) TO {ROLE};
 """)
         configure_hba(db)
         smoke(db,password)

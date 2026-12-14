@@ -17,7 +17,7 @@ with sync_playwright() as pw:
       let x=t.x-p.x,z=t.z-p.z,d=Math.hypot(x,z),m=d>(r?1:3)?1/d:0
       return [{axes:[x*m,z*m],buttons:[1,0,1,1].map(pressed=>({pressed}))}]
     }""")
-    for i in range(11):
+    for i in range(1+int(os.environ.get('VISIT_COUNT','10'))):
         # First visit exercises a broken asset, then ten independent authorized round trips.
         if not i:
             p.route('**/*.glb',lambda r:r.abort())
@@ -52,6 +52,7 @@ with sync_playwright() as pw:
             if i==1 or phase!='extracted':
                 p.screenshot(path=output/('result'+str(i)+'.jpg'),quality=90)
             assert mode=='result' and phase=='extracted' and not errors
+            assert a.locator('#back').is_hidden()
             a.locator('#main').click()
         p.wait_for_selector('iframe',state='detached')
         data=p.evaluate('window.restored')

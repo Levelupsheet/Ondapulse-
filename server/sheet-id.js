@@ -3,7 +3,7 @@ import {stagingPayBridge} from './pay/staging-bridge.js';
 import {rewardCatalog,redeemReward,unlockedResearch} from './portal-rewards.js';
 import {repairSelected,hull,buyWarpSelected,ownedWarps,WARP_PRICE} from './abyss-progress.js';
 import {RULES_VERSION} from './abyss-simulation.js';
-import {respinsEnabled,respinOperation,recoverRespin} from './abyss-respin.js';
+import {RESPIN_PRICE,replaceDestroyed,respinsEnabled,respinOperation,recoverRespin} from './abyss-respin.js';
 import {closeAbyssSession} from './abyss-lifecycle.js';
 import {authorityEnabled,authorityOperation} from './abyss-authority-store.js';
 import {sellShards,rewardsEnabled,rewardReceipt,rewardBalance,retryRewards} from './abyss-rewards.js';
@@ -51,7 +51,7 @@ export function sheetPortalOrigin(origin) {
   if(origin==='https://onda-staging.sheethole.net')return 'https://www-staging.sheethole.net';
   return null;
 }
-export const ABYSS_REROLL_PRICE=500;
+export const ABYSS_REROLL_PRICE=RESPIN_PRICE;
 export function rollAbyssShip(draw=randomInt){
  const weighted=['red','red','red','red','red','red','red','red','red','red','green','green','green','green','green','green','blue','blue','blue','orange','purple'];
  return {shipNum:draw(1,4),color:weighted[draw(0,weighted.length)]};
@@ -77,7 +77,7 @@ export async function abyssShipOperation(pool,subject,action,choice=null){
    await db.query('UPDATE sheet_abyss_profiles SET ship_number=$2,color=$3,updated_at=now() WHERE subject=$1',[subject,choice.shipNum,choice.color]);
    await db.query('COMMIT');return {status:200,data:{ship:choice}};
   }
-  if(confirmed){await db.query('COMMIT');return {status:409,data:{error:'Ship already confirmed. Additional spins cost 500 SP and are currently unavailable.',ship:confirmed}};}
+  if(confirmed){await db.query('COMMIT');return {status:409,data:{error:'Ship already confirmed. Select a saved hull or use the hangar roll options.',ship:confirmed}};}
   if(action==='roll'){
    if(!pending){pending=rollAbyssShip();await db.query('INSERT INTO sheet_abyss_pending_rolls(subject,ship_number,color) VALUES($1,$2,$3)',[subject,pending.shipNum,pending.color]);}
    await db.query('COMMIT');return {status:200,data:{pendingShip:pending}};
@@ -221,6 +221,11 @@ export function sheetIdentity(pool,google,env,ledger=null) {
           const bought=await buyWarpSelected(pool,subject);
           return bought?reply(res,200,bought):reply(res,409,{error:'Need '+WARP_PRICE+' shards and a free warp slot (max 3).'});
         }
+        if(input?.action==='salvageHull'&&Object.keys(input).length===2&&validShip(input.ship)){
+          if(!earn)return reply(res,503,{error:'Hangar unavailable'});
+          const result=await replaceDestroyed(pool,subject,input.ship);
+          return reply(res,result.status,result.data);
+        }
         if(input?.action==='respin'){
           if(!respin)return reply(res,503,{error:'Respins are not available yet'});
           if((![2,3].includes(Object.keys(input).length)||(Object.keys(input).length===3&&!validShip(input.removeShip)))||typeof input.requestId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.requestId))return reply(res,400,{error:'Invalid request'});
@@ -235,7 +240,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const ship=(await pool.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
       const pending=(await pool.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0];
       const profile=(await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[subject])).rows[0];
-      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,warps:ownedWarps(ship?.progression),warpPrice:WARP_PRICE,ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
+      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,warps:ownedWarps(ship?.progression),warpPrice:WARP_PRICE,ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),...(process.env.ABYSS_ENCOUNTERS_V2==='1'?{encounters:true}:{}),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
     }
     return reply(res,404,{error:'Unavailable'});
   };

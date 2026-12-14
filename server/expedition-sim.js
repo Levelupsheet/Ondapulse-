@@ -110,6 +110,16 @@ export function stepExpedition(s,input){
   for(let i=0;i<8;i++)move(p,(p.move?dx:Math.sin(p.yaw))*.43,(p.move?dz:Math.cos(p.yaw))*.43)
  }
  move(p,dx*speed,dz*speed)
+ // Do not let the suit disappear inside the Keeper's carapace. Resolve
+ // against the terrain too, including after a dodge or a wave transition.
+ for(const e of s.enemies){
+  const r=e.type==='keeper'?3.47:e.type==='elite'?1.52:1.09
+  const d=dist(p,e)
+  if(d<r){
+   const a=d?Math.atan2(p.x-e.x,p.z-e.z):p.yaw+Math.PI
+   move(p,Math.sin(a)*(r-d),Math.cos(a)*(r-d))
+  }
+ }
  if(!s.cache&&Math.hypot(p.x-OUTPOST.cache[0],p.z-OUTPOST.cache[1])<1.8){s.cache=true;pickup(s,3)}
  for(const [x,z] of OUTPOST.hazards)if(t%135>=111&&Math.hypot(p.x-x,p.z-z)<1.6)hurt(s,7)
  if(!p.hp)return

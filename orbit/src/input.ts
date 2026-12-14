@@ -16,6 +16,7 @@ export function inputs(){
  joy.onpointerup=joy.onpointercancel=joy.onlostpointercapture=e=>{if(stick===e.pointerId){dx=dz=0;stick=null;knob.style.transform=''}}
  for(const b of actions){
   const bit=Number(b.dataset.button)
+  b.onclick=e=>{if(e.detail===0)taps|=bit}
   b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.set(e.pointerId,bit);taps|=bit;b.classList.add('held')}
   b.onpointerup=b.onlostpointercapture=b.onpointercancel=e=>{held.delete(e.pointerId);if(![...held.values()].includes(bit))b.classList.remove('held')}
  }
@@ -25,11 +26,11 @@ export function inputs(){
  window.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]'))return;keys.add(e.code);if(!e.repeat)taps|=keyMap[e.code]||0})
  window.addEventListener('keyup',e=>keys.delete(e.code))
  window.addEventListener('blur',reset)
- function read(){
+ function read(consume=true){
   const gamepad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)
   const axis=(n:number)=>{const x=gamepad?.axes[n]||0;return Math.abs(x)>.17?x:0}
   let buttons=taps|(mouse||document.querySelector<HTMLInputElement>('#auto')!.checked?1:0)
-  taps=0
+  if(consume)taps=0
   for(const value of held.values())buttons|=value
   for(const key of keys)buttons|=keyMap[key]||0
   ;[0,1,2,3].forEach(i=>{if(gamepad?.buttons[i]?.pressed)buttons|=1<<i})
@@ -39,8 +40,11 @@ export function inputs(){
  function update(s:Frame){
   for(const b of actions){
    const i=Math.log2(Number(b.dataset.button)),cool=s.player.ready[i]-s.tick
-   const label=cool>0?(cool/30).toFixed(1):['Strike','Dodge','Pulse','Surge'][i]
-   if(label!==b.textContent)b.textContent=label
+   const label=cool>0&&i!==0?(Math.ceil(cool/3)/10).toFixed(1):b.getAttribute('aria-label')!
+   const text=b.lastElementChild!
+   if(label!==text.textContent)text.textContent=label
+   const turns=Math.round(100*Math.max(cool,0)/[9,51,102,180][i])+'%'
+   if(b.style.getPropertyValue('--wait')!==turns)b.style.setProperty('--wait',turns)
    b.classList.toggle('cool',cool>0)
   }
  }

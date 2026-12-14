@@ -1,4 +1,7 @@
 import * as T from 'three/webgpu'
+import {fluxPool} from './flux'
+import {createSuit,createKeeper,Forge} from './forge'
+import deckTexture from '../assets/planet-refinery.webp'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {hull,disposeTree,ion} from './renderer'
 import {OUTPOST as map} from '../../server/expedition-sim.js'
@@ -13,15 +16,23 @@ const pi=Math.PI,cyan=0x48eaff,amber=0xff9249,pink=0xff3d74
 const colors:Record<string,number>={blue:0x258aff,orange:0xfe692d,purple:0xa559ff,red:0xef3550,green:0x12d898}
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const smooth=(a:number)=>{a=Math.max(0,Math.min(1,a));return a*a*(3-2*a)}
-export function buildOutpost(){
+export function buildOutpost(shadows=false){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,140)
  const terrain=new T.Group(),sky=new T.Group(),pilot=new T.Group(),ship=new T.Group()
  scene.add(terrain,sky,pilot,ship)
- const fog=new T.FogExp2(0x304363,.026)
+ const fog=new T.FogExp2(0x102324,.013)
  scene.background=new T.Color(0x122443);scene.fog=fog
- scene.add(new T.HemisphereLight(0xcadfff,0x765876,1.38))
- const sun=new T.DirectionalLight(0xffdfbc,3.4),rim=new T.DirectionalLight(0x619cff,2.8)
- sun.position.set(-7,10,-4);rim.position.set(4,3,8);scene.add(sun,rim)
+ scene.add(new T.HemisphereLight(0x98b9cc,0x49332a,.87))
+ const sun=new T.DirectionalLight(0xffe3c5,3.25),rim=new T.DirectionalLight(0x73d8eb,1.65)
+ sun.position.set(-9,10,-8);rim.position.set(4,3,8);scene.add(sun,rim)
+ if(shadows){
+  sun.castShadow=true
+  sun.shadow.mapSize.set(1024,1024)
+  Object.assign(sun.shadow.camera,{near:.5,far:65,left:-15,right:15,bottom:-14,top:14})
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.normalBias=.035;sun.shadow.bias=-.00025
+  scene.add(sun.target)
+ }
  let seed=map.seed
  const rnd=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
  const box=new T.BoxGeometry(),rounded=new RoundedBoxGeometry(1,1,1,1,.18),ball=new T.SphereGeometry(1,16,12)
@@ -50,24 +61,24 @@ export function buildOutpost(){
  function shade(parent:T.Object3D,x:number,z:number,w:number,h:number){
   const o=part(parent,new T.PlaneGeometry(),shadow,x,.063,z,w,h,1);o.rotation.x=-pi/2;return o
  }
- // Hand-laid refinery decking. A repeatable relief atlas covers the modular sectors.
- const sheet=document.createElement('canvas');sheet.width=sheet.height=1024
- const d=sheet.getContext('2d')!
- d.fillStyle='#101727';d.fillRect(0,0,1024,1024)
- for(let j=0;j<4;j++)for(let i=0;i<4;i++){
-  const x=i*256,z=j*256,l=rnd()*7+28
-  d.fillStyle='hsl(214,18%,'+l+'%)';d.fillRect(x+2,z+2,252,252)
-  d.strokeStyle='#8490a1';d.lineWidth=2;d.strokeRect(x+5,z+5,246,246)
-  d.fillStyle='#243147'
-  for(const a of [14,231])for(const b of [14,231])d.fillRect(x+a,z+b,9,9)
-  for(let k=0;k<8;k++)d.fillRect(x+60+16*k,z+19,9,5)
-  if((i+j)%3===0){for(let k=0;k<12;k++)d.fillRect(x+47,z+77+k*10,162,6)}
-  d.save();d.translate(x+206,z+201);d.rotate(-.7);d.fillStyle='#d5965b';d.fillRect(0,0,5,35);d.fillRect(-10,0,4,29);d.restore()
+ // The north end of one continuous UV layout lines up with the buried relay.
+ const floor=new T.MeshStandardMaterial({metalness:.17,roughness:.68})
+ const bed=new T.PlaneGeometry(30,50,60,100)
+ const ground=bed.getAttribute('position')
+ for(let i=0;i<ground.count;i++){
+  const x=ground.getX(i),z=ground.getY(i)
+  const ridge=Math.max(0,Math.abs(x)-11.5)
+  ground.setZ(i,-.043+.035*Math.sin(x*2.9+z)*Math.cos(z*2.5)+ridge*ridge*(.031+rnd()*.06))
  }
- for(let i=0;i<35000;i++){d.fillStyle=rnd()<.5?'#eaeaf313':'#080c1a28';d.fillRect(rnd()*1024,rnd()*1024,rnd()*6+1,rnd()*3+1)}
- const atlas=new T.CanvasTexture(sheet);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4
- atlas.wrapS=atlas.wrapT=T.RepeatWrapping;atlas.repeat.set(3,1)
- const floor=new T.MeshStandardMaterial({map:atlas,metalness:.22,roughness:.79,bumpMap:atlas,bumpScale:.14})
+ bed.computeVertexNormals()
+ const surface=new T.Mesh(bed,floor)
+ surface.rotation.x=-pi/2;surface.receiveShadow=shadows
+ // A second, deeply recessed shelf keeps the horizon continuous in the
+ // banking shot, including ultrawide layouts and the north end of the arena.
+ const shelf=part(terrain,new T.PlaneGeometry(176,164),new T.MeshStandardMaterial({color:0x4f555d,roughness:1}),0,-3,-19)
+ shelf.rotation.x=-pi/2
+ terrain.add(surface)
+ const basalt=new T.MeshStandardMaterial({vertexColors:true,roughness:.79,metalness:.16})
  const sectors=new Map<number,T.Group>()
  const pool=new Map<string,{geo:T.BufferGeometry,m:T.Material,matrices:T.Matrix4[]}>()
  function instance(geo:T.BufferGeometry,m:T.Material|number,x:number,y:number,z:number,a:number,b:number,c:number,ry=0,rz=0){
@@ -76,7 +87,7 @@ export function buildOutpost(){
   if(!pool.has(k))pool.set(k,{geo,m,matrices:[]})
   pool.get(k)!.matrices.push(new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(0,ry,rz)),V(a,b,c)))
  }
- const dark=0x19243a,steel=0x586989,oxide=0xbb592d
+ const dark=0x26252a,steel=0x494849,oxide=0x73422d
  function batch(container:T.Group){
   for(const {geo,m,matrices} of pool.values()){
    const o=new T.InstancedMesh(geo,m,matrices.length);matrices.forEach((matrix,i)=>o.setMatrixAt(i,matrix));o.computeBoundingSphere();container.add(o)
@@ -85,63 +96,99 @@ export function buildOutpost(){
  }
  for(const z of map.chunks){
   const chunk=new T.Group();sectors.set(z,chunk);terrain.add(chunk)
-  part(chunk,box,floor,0,-.28,z,30,.55,10.02)
+  const rockfall=new Forge()
   for(const side of [-1,1]){
-   for(const x of [3.6,12.85]){
-    instance(box,dark,x*side,.005,z,.41,.04,10)
-    for(let j=-4;j<=4;j++)instance(box,j%4===0?neon(cyan):steel,x*side,.032,z+j,.12,.016,.71)
+   for(let j=0;j<28;j++){
+    const x=side*(13.5+rnd()*4),r=.22+rnd()*1.12
+    rockfall.shard(j%2?0x343335:0x20252a,[x,.06,z+rnd()*10-5],[r,r*(.36+rnd()*.65),r*.78],rnd()*2)
    }
-   for(let j=0;j<36;j++){
-    const x=side*(13.9+rnd()*5),r=.15+rnd()*1.65
-    instance(rock,j%2?0x364664:dark,x,r*.41,z+rnd()*10-5,r,r*.8,r,rnd()*pi,rnd())
-   }
-   for(let i=0;i<5;i++){
-    const x=side*(18+rnd()*10),y=5+rnd()*11
-    instance(drum,dark,x,1,z+i*2,3,y,3)
-    for(let k=0;k<4;k++)instance(drum,k===2?neon(amber):steel,x,y/2-k*.35,z+i*2,3.24,.15,3.24)
+   for(let j=0;j<20;j++){
+    const x=side*(10.7+rnd()*3),v=z+rnd()*10-5
+    for(let k=0;k<6;k++){
+     rockfall.link(k%2?0x9a7443:0x665232,[x,.02,v],[x+rnd()*.48-.24,.06+rnd()*.54,v+rnd()*.36-.18],.023,0)
+    }
    }
   }
-  for(let j=0;j<90;j++){
-   const x=(rnd()-.5)*26,r=.026+rnd()**4*.17
-   instance(rock,j%2?steel:dark,x,.02,z+rnd()*10-5,r,r*.49,r*.84,rnd()*pi,rnd())
+  for(let j=0;j<34;j++){
+   const x=(rnd()-.5)*26,r=.03+rnd()**4*.113
+   rockfall.oval(j%2?0x48403a:0x222529,[x,.008,z+rnd()*10-5],[r,r*.61,r*.93],rnd()*pi,rnd())
   }
-  batch(chunk)
+  rockfall.build(chunk,basalt)
  }
- // Pipework and ribbed cooling stacks mark the playable edges. Central
- // obstacles stay short so the overhead camera retains the player's silhouette.
- for(const side of [-1,1])for(let i=-3;i<=3;i++){
-  const x=side*14.8,z=i*7
-  instance(box,dark,x,1.5,z,2,3,6.8)
-  for(const offset of [-2,0,2]){
-   instance(box,steel,x-side,1.6,z+offset,.45,3.7,.38,0,side*.23)
-   instance(box,neon(amber),x-side*1.23,2.68,z+offset,.24,.58,.19)
+ // Broken basalt shelf around the refinery. Keep the central lane open.
+ const ridge=new Forge()
+ for(let j=0;j<84;j++){
+  const side=j%2?1:-1,wall=j<52
+  const x=wall?side*(14.85+rnd()):rnd()*32-16
+  const z=wall?rnd()*48-24:-23-rnd()
+  const h=.95+rnd()**2*3.8
+  ridge.shard(j%3?0xb59887:0x9a9fac,[x,.14,z],[1.4+rnd(),h,1.45+rnd()],rnd()*pi)
+  if(j%4===0){
+   ridge.link(0x553728,[x,.3,z],[x-.56,h+1.12,z-.39],.44,.83)
+   ridge.hoop(0xd9622e,[x-.56,h+1.12,z-.39],.32,.032,pi/2,true)
+   glow(terrain,x-.56,h+1.12,z-.39,3.3,0xff6220)
   }
-  for(let j=0;j<3;j++)instance(box,j===1?oxide:steel,x+.48*j,3.25,z,.42,.38,7)
  }
- // The far end of the relay sits inside an industrial retaining wall.
- // Seal the floor against the horizon, including when the camera widens in portrait.
- for(let col=-6;col<=6;col++){
-  const x=col*3,high=5+2.1*Math.cos(col*1.8)
-  instance(box,dark,x,1.6,-23.7,3.03,3.3,2)
-  instance(box,steel,x,2.1,-22.55,.3,4.5,.4)
-  instance(box,oxide,x,1.75,-22.43,2.86,.4,.15)
-  instance(box,neon(amber),x,3.1,-22.39,1.64,.13,.16)
-  instance(drum,steel,x,high/2,-27,2.65,high,2.65)
-  for(let k=0;k<4;k++)instance(drum,k===2?neon(cyan):dark,x,high+k*.19,-27,2.83,.15,2.83)
-  instance(box,dark,x,high*.5,-31,3.1,high+5,3)
-  for(let k=0;k<5;k++)instance(box,k===2?neon(amber):steel,x,high-1+k*.77,-29.2,2,.24,.35)
+ const stone=new T.MeshStandardMaterial({vertexColors:true,roughness:.92})
+ const crags=ridge.build(terrain,stone)
+ crags.castShadow=shadows
+ // Distant basalt escarpments in a single draw. Use a separate seed so
+ // environment edits cannot change any interactive objects.
+ const horizon=new Forge()
+ let salt=679
+ const cragRnd=()=>((salt=(Math.imul(salt,1664525)+1013904223)>>>0)/4294967296)
+ for(let i=0;i<130;i++){
+  const side=i%2?1:-1,x=(i<86?20+cragRnd()*29:cragRnd()*42)*side
+  const z=i<86?cragRnd()*66-40:-29-cragRnd()*31
+  if(Math.abs(x)<18&&z>-27)continue
+  const r=2.1+cragRnd()*4
+  horizon.shard(i%3?0x343d45:0x343238,[x,-2.65,z],[r,2+cragRnd()*7,r*.89],cragRnd()*pi)
  }
- for(const [x,z,r] of map.obstacles){
-  shade(terrain,x+.45,z+.26,5*r,4*r)
-  instance(drum,dark,x,.64,z,r*1.95,1.32,r*1.95)
-  for(let i=0;i<12;i++){
-   const a=i*pi/6
-   instance(box,i%3?steel:oxide,x+Math.sin(a)*r,.77,z+Math.cos(a)*r,.39,1.59,.32,a)
+ const skyline=horizon.build(terrain,basalt)
+ const cliffs=crags.geometry.getAttribute('position')
+ const uv=[]
+ for(let i=0;i<cliffs.count;i++){
+  const x=cliffs.getX(i),y=cliffs.getY(i),z=cliffs.getZ(i)
+  uv.push((x+z*.61+y*.1)*.121,(y+.46*z-.18*x)*.079)
+ }
+ crags.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ // Vents and broken steam lines share the authoritative collision footprints.
+ const refinery=new Forge()
+ for(const [index,[x,z,r]] of map.obstacles.entries()){
+  shade(terrain,x+.49,z+.56,5*r,4.8*r)
+  shade(terrain,x,z,3.3*r,3.5*r)
+  const height=.9+.19*(index%4)
+  const stack=index%3!==1
+  const tilt=(index%2?1:-1)*.21
+  const outer=stack?r*.75:r*.42
+  for(let j=0;j<9;j++){
+   const angle=rnd()*pi*2
+   const size=r*(.21+.3*rnd())
+   refinery.shard(j%3?0x353439:0x574938,[x+Math.cos(angle)*r*.72,.15,z+Math.sin(angle)*r*.72],[size,.83*size,.89*size],angle)
   }
-  for(let i=0;i<4;i++)instance(drum,[dark,steel,dark,neon(amber)][i],x,1.36+i*.092,z,r*(1.8-i*.27),.09,r*(1.8-i*.27))
-  instance(drum,dark,x,1.72,z,r*.82,.12,r*.82)
-  glow(terrain,x,1.82,z,3,amber)
+  for(let i=0;i<(stack?1:3);i++){
+   const u=x+(stack?0:(i-1)*r*.55),v=z+(stack?0:Math.sin(i*3)*.3)
+   const h=height+(stack?0:rnd()*.89)
+   const end=u+tilt*h
+   refinery.link(0x332e30,[u,0,v],[end,h,v],outer,1)
+   for(let j=0;j<6;j++){
+    const y=h*(.16+j*.154),radius=outer*(j===5?1.09:1.02)
+    refinery.hoop(j%3?0x383b3e:0x926037,[u+tilt*y,y,v],radius,.059,pi/2)
+   }
+   refinery.link(0x100f10,[end,h,v],[end,h+.024,v],outer*.92,1)
+   refinery.hoop(0xfc7c2c,[end,h+.056,v],outer*.68,.036,pi/2,true)
+   for(let j=-3;j<=3;j++){
+    const b=outer*j*.224,c=Math.sqrt(outer**2*.71-b**2)
+    refinery.link(0x4e453d,[end+b,h+.102,v-c],[end+b,h+.102,v+c],.044,1)
+   }
+   for(let j=0;j<9;j++){
+    const a=j*2*pi/9,dx=Math.cos(a)*outer,dz=Math.sin(a)*outer
+    refinery.link(j%3?0x4f4a43:0x78634b,[u+dx,.1,v+dz],[end+dx,h,v+dz],.075,1)
+   }
+  }
+  glow(terrain,x,height+.21,z,r*2.5,0xff6121).material.opacity=.54
  }
+ const towers=refinery.build(terrain,basalt);towers.castShadow=shadows;towers.receiveShadow=shadows
  batch(terrain)
  const pad=map.extraction
  part(terrain,drum,dark,0,.004,17,7,.09,7)
@@ -158,83 +205,69 @@ export function buildOutpost(){
  batch(terrain)
  const strip=ion(0x62eaff)
  for(let i=0;i<3;i++)part(terrain,box,strip,0,.057,12.35+i*.35,2-i*.48,.021,.09)
- ring(terrain,0,.074,-14,6,.085,0xd5536d)
- ring(terrain,0,.074,-14,5.75,.055,0xd5874e)
- const hazards=map.hazards.map(([x,z])=>{const m=ring(terrain,x,.082,z,1.6,.16,amber);glow(terrain,x,.23,z,3.4,0xff6531);return m})
- const cache=part(terrain,rounded,neon(0xe19cff),map.cache[0],.72,map.cache[1],.68,.68,.68);cache.rotation.z=.78
- const beacon=glow(terrain,map.cache[0],.75,map.cache[1],3,0x964bff)
- // Ground units. Swappable armor shells share a spine, boot and arm rig.
- function rig(group:T.Group,foe=false){
-  const white=foe?0xb53a43:0xc4dae9,glint=neon(foe?0xffaa5b:cyan)
-  const spine=new T.Group();group.add(spine)
-  const limbs:T.Group[]=[]
-  part(spine,rounded,dark,0,1.03,0,.63,.88,.43)
-  part(spine,rounded,white,0,1.28,.03,.74,.47,.56)
-  part(spine,rounded,0x394e72,0,1.18,-.38,.55,.69,.28)
-  part(spine,box,glint,0,1.35,-.531,.4,.11,.04)
-  part(spine,ball,white,0,1.78,0,.344,.372,.34)
-  part(spine,rounded,0x091628,0,1.8,.188,.66,.28,.38)
-  part(spine,rounded,glint,0,1.82,.378,.49,.066,.035)
-  for(const side of [-1,1]){
-   const leg=new T.Group();leg.position.set(side*.22,.9,0);spine.add(leg);limbs.push(leg)
-   part(leg,rounded,dark,0,-.4,0,.31,.8,.325);part(leg,rounded,white,0,-.54,.08,.32,.36,.29)
-   part(leg,rounded,dark,0,-.8,.08,.34,.23,.48)
-   const arm=new T.Group();spine.add(arm);arm.position.set(side*.44,1.4,0)
-   part(arm,rounded,white,0,0,0,.37,.39,.5)
-   part(arm,box,glint,side*.16,.05,0,.1,.13,.34)
-   part(arm,rounded,dark,0,-.26,.115,.25,.46,.32)
-   part(arm,rounded,steel,0,-.38,.4,.26,.29,.52)
-   if(side===1){part(arm,rounded,dark,0,-.26,.75,.34,.33,.72);part(arm,box,glint,0,-.24,1.12,.22,.15,.04)}
+ const hazards=map.hazards.map(([x,z])=>{
+  const m=ring(terrain,x,.082,z,1.6,.064,amber)
+  glow(terrain,x,.45,z,3.4,0xff6531)
+  return m
+ })
+ const cache=new T.Group()
+ cache.position.set(map.cache[0],.54,map.cache[1]);terrain.add(cache)
+ const prism=new Forge()
+ for(const side of [1,-1]){
+  prism.link(0x8452bc,[0,0,0],[0,side*.57,0],.36,0)
+  prism.hoop(0xba85ff,[0,side*.08,0],.35,.031,pi/2,true)
+  for(let j=0;j<6;j++){
+   const a=j*pi/3
+   prism.link(0xe6d2ad,[Math.sin(a)*.39,0,Math.cos(a)*.39],[0,.62*side,0],.038)
   }
-  shade(group,0,0,2.45,1.62)
-  let blend=0
-  return (t:number,walk:number)=>{blend+=(walk-blend)*.21;spine.position.y=.06*Math.abs(Math.sin(t*10))*blend;limbs.forEach((m,i)=>m.rotation.x=Math.sin(t*10+pi*i)*.58*blend)}
  }
- const stride=rig(pilot),aura=ring(pilot,0,.12,0,.94,.067,cyan)
+ prism.build(cache,basalt)
+ const beacon=glow(terrain,map.cache[0],.75,map.cache[1],3,0x964bff)
+ const flux=fluxPool(terrain,glowTex)
+ const stride=createSuit(pilot,'pilot')
+ const cast=(root:T.Object3D)=>{
+  if(shadows)root.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true})
+ }
+ cast(pilot)
+ const aura=ring(pilot,0,.12,0,.83,.041,cyan)
+ const lamp=glow(pilot,0,1.5,-.37,1.07,cyan)
+ lamp.material.opacity=.61
  const marker=ring(terrain,0,.08,0,1,.035,amber)
+ // Soft contact plus a projected silhouette under the same directional key.
+ function grounding(parent:T.Group,radius:number) {
+  shade(parent,0,0,2.5*radius,1.85*radius)
+  const cast=shade(parent,.67*radius,.6*radius,3.65*radius,1.55*radius)
+  cast.rotation.order='YXZ'
+  cast.rotation.y=-.73
+ }
+ const underfoot=new T.Group()
+ terrain.add(underfoot)
+ grounding(underfoot,1)
  const units=new Map<string,ReturnType<typeof enemy>>()
  function enemy(kind:string){
   const group=new T.Group();terrain.add(group)
   const body=new T.Group();group.add(body)
   const boss=kind==='keeper',elite=kind==='elite'
-  const walk=kind==='guard'||elite?rig(body,true):null
-  if(walk)body.scale.setScalar(elite?1.32:.88)
-  else{
-   shade(group,0,0,3,2)
-   body.scale.setScalar(boss?1.65:.76)
-   part(body,rock,dark,0,1.45,0,.89,1.02,.9)
-   part(body,ball,neon(pink),0,1.51,.69,.49,.49,.49);glow(body,0,1.55,.9,2,pink)
-   for(const side of [-1,1]){
-    part(body,rounded,0x95384d,side*.86,1.67,0,.62,.94,1.05).rotation.z=-side*.5
-    for(let j=0;j<3;j++){
-     part(body,rounded,steel,side*(1.24+j*.15),1.12,-j*.54,.34,1.7,.38).rotation.z=side*.63
-     part(body,box,neon(pink),side*(1.5+j*.15),.48,-j*.54,.19,.35,.24)
-    }
-   }
-   if(boss){
-    const crown=part(body,new T.TorusGeometry(1.25,.055,6,48),neon(amber),0,2.12,-.74)
-    crown.rotation.x=-.47
-    for(const side of [-1,1]){
-     for(let i=0;i<4;i++){
-      const x=side*(1.09+i*.195),z=-.19-i*.2
-      part(body,rounded,i%2?steel:oxide,x,2.1,z,.23,.51,1.24).rotation.x=.74+i*.08
-      part(body,box,neon(amber),x,2.33,z-.37,.11,.17,.42).rotation.x=.86
-     }
-     part(body,box,neon(pink),side*.66,2.18,.38,.11,.22,.51).rotation.z=-side*.54
-    }
-    part(body,drum,dark,0,2.29,0,1.36,.36,1.36)
-    part(body,drum,neon(pink),0,2.49,0,1.06,.08,1.06)
-    part(body,drum,steel,0,2.56,0,.8,.13,.8)
-   }
-  }
-  const bar=part(group,box,neon(pink),0,boss?5.5:elite?3.3:2.35,0,1.4,.096,.1)
-  const marks=Array.from({length:3},()=>ring(group,0,.09,0,1,.083,0xff654b))
-  return {group,body,bar,marks,walk}
+  const walk=kind==='guard'||elite?createSuit(body,elite?'elite':'guard'):null
+  const creature=walk?null:createKeeper(body,boss)
+  body.scale.setScalar(boss?1.01:elite?1.34:walk?.94:.5)
+  cast(body)
+  grounding(group,boss?2.75:elite?1.33:1)
+  const lens=glow(body,0,walk?1.94:1.8,walk?.28:1.45,walk?.86:2.34,0xff5925)
+  const bar=part(group,box,neon(pink),0,elite?3.42:2.57,0,1.4,.073,.088)
+  bar.visible=!boss
+  const marks=Array.from({length:3},()=>flux.warning(group))
+  return {group,body,bar,marks,walk,creature,lens}
  }
- const fx=Array.from({length:28},()=>({ring:ring(terrain,0,.15,0,1,.09,cyan),beam:part(terrain,box,neon(cyan),0,0,0)}))
  const dust=new T.BufferGeometry(),xyz=[]
  for(let i=0;i<300;i++)xyz.push(rnd()*38-19,rnd()*6,rnd()*48-24)
  dust.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+ const jets=new T.BufferGeometry()
+ const plumePoints=new T.BufferAttribute(new Float32Array(96*3),3)
+ plumePoints.setUsage(T.DynamicDrawUsage)
+ jets.setAttribute('position',plumePoints)
+ const grit=new T.Points(jets,new T.PointsMaterial({size:.64,map:glowTex,transparent:true,depthWrite:false,opacity:.55,color:0xf6bf88}))
+ grit.frustumCulled=false;grit.position.set(0,.13,17);terrain.add(grit)
  const haze=new T.Points(dust,new T.PointsMaterial({size:.06,color:0xbff5ff,transparent:true,opacity:.46}));terrain.add(haze)
  const plume=glow(ship,0,.12,3.8,6,cyan)
  const shadowShip=shade(terrain,0,17,10,9)
@@ -248,7 +281,7 @@ export function buildOutpost(){
   streak.push(x,y,z,x,y,z-1-rnd()*4)
  }
  warp.setAttribute('position',new T.Float32BufferAttribute(streak,3));sky.add(new T.LineSegments(warp,new T.LineBasicMaterial({color:0x7fcfff,transparent:true,opacity:.72})))
- let model:T.Group|undefined,obscured=false
+ let model:T.Group|undefined,obscured=false,keeperBlend=0,previousTime=0
  const fadeHull=(value:boolean)=>{
   if(obscured===value||!model)return
   obscured=value
@@ -257,21 +290,45 @@ export function buildOutpost(){
   }})
  }
  async function preload(n:number,tint:string,low:boolean){
-  model=await hull(n,colors[tint]??colors.blue,low);ship.add(model)
+  const texture=await new T.TextureLoader().loadAsync(deckTexture)
+  texture.colorSpace=T.SRGBColorSpace
+  texture.anisotropy=4
+  const grain=texture.clone()
+  grain.wrapS=grain.wrapT=T.RepeatWrapping
+  grain.anisotropy=1
+  grain.needsUpdate=true
+  const bedrock=texture.clone()
+  bedrock.wrapS=bedrock.wrapT=T.RepeatWrapping
+  bedrock.repeat.set(6,4);bedrock.needsUpdate=true
+  ;(shelf.material as T.MeshStandardMaterial).map=bedrock
+  stone.map=grain
+  stone.bumpMap=low?null:grain
+  stone.bumpScale=.15
+  stone.needsUpdate=true
+  floor.map=texture
+  floor.bumpMap=low?null:texture
+  floor.bumpScale=.105
+  floor.needsUpdate=true
+  model=await hull(n,colors[tint]??colors.blue,low);ship.add(model);cast(model)
  }
  function draw(g:Frame,aspect:number,t:number,motion:boolean,cinema:number|null,outbound:boolean,tier:number){
   const p=g.player,film=cinema!==null
   const k=film?(outbound?1-cinema!:cinema!):1
   const entry=smooth((k-.13)/.56),descent=smooth((k-.52)/.48)
   camera.aspect=aspect
-  camera.fov=aspect<.9?49:43
+  camera.fov=aspect<.9?46:39
   camera.updateProjectionMatrix()
-  pilot.position.set(p.x,0,p.z);pilot.rotation.y=p.yaw;stride(t,p.move)
+  pilot.position.set(p.x,0,p.z);pilot.rotation.y=p.yaw
+  stride(t,p.move,Math.max(0,(p.ready[0]-g.tick-4)/5),p.heavy)
+  underfoot.position.copy(pilot.position);underfoot.visible=!film
   aura.visible=g.tick<p.inv||!motion
-  pilot.visible=k>.91&&(!film||!outbound);pilot.scale.setScalar(g.tick<p.hurt?.9:1)
+  pilot.visible=k>.91&&(!film||!outbound);pilot.scale.setScalar(1.09)
   const dist=aspect<.9?Math.min(1.52,.86/aspect):1
-  const aim=V(p.x*.92,0,p.z-1.85)
-  const pos=aim.clone().add(V(0,14.2*dist,11.7*dist))
+  const keeper=g.enemies.find(o=>o.type==='keeper')
+  const dt=Math.min(.15,Math.max(0,t-previousTime));previousTime=t
+  keeperBlend+=((keeper?1:0)-keeperBlend)*(motion?1-Math.exp(-dt*3.4):1)
+  const aim=V(p.x*.92,0,p.z-1.85-keeperBlend*.72)
+  const pos=aim.clone().add(V(2.4*dist,13.68*dist,10.6*dist).multiplyScalar(1+keeperBlend*.116))
   const altitude=1.2+Math.pow(1-descent,2)*12
   ship.position.set(-3*(1-entry),altitude,17+(1-descent)*8)
   ship.rotation.set(-.29*(1-descent),-.37*(1-entry),motion?Math.sin(k*pi*1.4)*(1-entry)*.7:0)
@@ -282,17 +339,34 @@ export function buildOutpost(){
   const skyMix=1-smooth((k-.31)/.24)
   sky.visible=skyMix>.01;sky.position.set(0,0,17);air.visible=limb.visible=sky.visible
   terrain.visible=k>.32;shadowShip.visible=terrain.visible
-  fog.density=film?.014+.012*descent:.026
+  fog.density=film?.014+.019*Math.sin(pi*descent):.015
+  skyline.visible=shelf.visible=film||Math.abs(p.x)>5||p.z< -9||aspect>2.25
+  if(shadows){
+   // Move the sun and its target together. The lighting direction stays fixed.
+   sun.target.position.set(0,0,Math.round(p.z*4)/4)
+   sun.position.copy(sun.target.position).add(V(-18,20,-16))
+  }
   if(film){
    const close=ship.position.clone().add(V(6.3*(1-entry),3.8+entry*8,11.9).multiplyScalar(aspect<.9?Math.min(1.95,.91/aspect):1))
    pos.lerp(close,1-smooth((k-.66)/.34))
    aim.lerp(ship.position.clone().add(V(0,0,-2)),1-smooth((k-.68)/.32))
   }
   camera.position.copy(pos);camera.lookAt(aim)
-  for(const [z,group] of sectors)group.visible=Math.abs(z-p.z)<(film?65:24)
+  for(const [z,group] of sectors)group.visible=Math.abs(z-p.z)<(film?65:17)
+  grit.visible=film&&motion&&descent>.44
+  if(grit.visible){
+   const strength=smooth((descent-.44)/.53)
+   grit.material.opacity=.9*strength
+   for(let j=0;j<96;j++){
+    const a=j*2.39996+.16*t,u=(t*1.3+j*.6731)%1
+    const r=1.16+u*(2.48+strength*1.8)
+    plumePoints.setXYZ(j,Math.sin(a)*r,Math.sin(pi*u)*.31+u*.07,Math.cos(a)*r)
+   }
+   plumePoints.needsUpdate=true
+  }
   haze.visible=tier>0&&motion;haze.position.x=Math.sin(t*.31)*1.7
   lift.forEach((m,i)=>{m.visible=film&&k>.58&&k<.995;const a=(t*.92+i/6)%1;m.scale.setScalar(.8+a*5);m.position.y=.13+a*.28})
-  cache.visible=beacon.visible=!g.cache;cache.rotation.y=t
+  cache.visible=beacon.visible=!g.cache;cache.rotation.y=t;cache.position.y=.86+.074*Math.sin(t*2)
   hazards.forEach(m=>{m.material=neon(g.tick%135>96?pink:amber);m.scale.setScalar(1.55+Math.sin(t*4)*.06)})
   let target:Point=g.phase==='return'?pad:g.enemies[0]||p
   marker.visible=!film&&Math.hypot(target.x-p.x,target.z-p.z)>5
@@ -305,21 +379,12 @@ export function buildOutpost(){
    u.body.rotation.y=Math.atan2(p.x-e.x,p.z-e.z)
    u.body.position.y=e.hit>g.tick?.21:u.walk?0:.16*Math.sin(t*3+e.id)
    u.body.rotation.z=e.hit>g.tick?.11:0;u.walk?.(t,e.warn?0:1)
+   u.creature?.(t,e.phase,!!e.warn)
+   u.lens.material.opacity=e.warn?1:.67
    u.bar.scale.x=1.55*e.hp/e.max;u.bar.material=neon(e.phase===2?amber:pink)
-   u.marks.forEach((m,i)=>{const a=e.warn?.areas[i];m.visible=!!a;if(a){m.position.set(a.x-e.x,.13,a.z-e.z);m.scale.setScalar(a.r);m.material=neon(e.warn!.at-g.tick<9?0xff223a:amber)}})
+   u.marks.forEach((m,i)=>{const a=e.warn?.areas[i];m.visible=!!a;if(a){m.position.set(a.x-e.x,.13,a.z-e.z);m.scale.setScalar(a.r*2);m.material.color.setHex(e.warn!.at-g.tick<9?0xff223a:amber)}})
   }
-  for(let i=0;i<fx.length;i++){
-   const e=g.events[i],o=fx[i]
-   o.ring.visible=!!e&&!e.from;o.beam.visible=!!e?.from
-   if(!e)continue
-   if(e.from){
-    const [x,z]=e.from,dx=e.x-x,dz=e.z-z
-    o.beam.position.set((e.x+x)/2,1.26,(e.z+z)/2);o.beam.rotation.y=Math.atan2(dx,dz);o.beam.scale.set(.084,.084,Math.hypot(dx,dz))
-   }else{
-    o.ring.position.set(e.x,.22,e.z);o.ring.scale.setScalar(e.radius*(.16+.84*(g.tick-e.start)/(e.end-e.start)))
-    o.ring.material=neon(e.kind==='impact'?pink:e.kind==='surge'?0xe89bff:cyan)
-   }
-  }
+  flux.update(g.events,g.tick,motion)
  }
- return {scene,camera,draw,preload,dispose:()=>{disposeTree(scene);paints.forEach(m=>m.dispose())}}
+ return {scene,camera,draw,preload,dispose:()=>{disposeTree(scene);sun.shadow.dispose();flux.dispose();paints.forEach(m=>m.dispose())}}
 }

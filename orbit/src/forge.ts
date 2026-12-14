@@ -1,0 +1,256 @@
+// Sculpt each articulating part in local coordinates. A single vertex-painted
+// buffer per joint keeps material changes out of the render loop.
+import * as T from 'three/webgpu'
+
+type Coord = [number, number, number]
+const v = (xyz: Coord) => new T.Vector3(...xyz)
+const graphite = 0x11151b
+const iron = 0x526271
+const gold = 0x986d48
+const ivory = 0xd6d9d3
+const hot = 0xff491b
+const frost = 0x51ffff
+const tau = Math.PI * 2
+const sphere = new T.SphereGeometry(1, 12, 8)
+// Patina follows object coordinates, so it stays attached to each moving joint.
+function weathering(p: T.Vector3, normal: T.Vector3) {
+  const grooves = Math.sin(p.y*71+p.x*20+p.z*16)
+  const wear = Math.sin(p.x*319+p.y*219+p.z*143)*.22
+  return .77 + .27*normal.y + wear + (grooves<-.65 ? -.23 : .03)
+}
+const shapes = new Map<string, T.CylinderGeometry>()
+
+function tube(sides: number, taper: number) {
+  const key = sides + '/' + taper
+  if (!shapes.has(key)) shapes.set(key, new T.CylinderGeometry(taper, 1, 1, sides))
+  return shapes.get(key)!
+}
+
+export class Forge {
+  private xyz: number[] = []
+  private colors: number[] = []
+  private normals: number[] = []
+  private indices: number[] = []
+
+  private stamp(geometry: T.BufferGeometry, color: number, center: T.Vector3,
+                size: T.Vector3, rotation = new T.Quaternion(), lit = false) {
+    const paint = new T.Color(color)
+    const pos = geometry.getAttribute('position')
+    const normal = geometry.getAttribute('normal')
+    const start = this.xyz.length / 3
+    const matrix = new T.Matrix4().compose(center, rotation, size)
+    const norm = new T.Matrix3().getNormalMatrix(matrix)
+    const p = new T.Vector3()
+    const point = new T.Vector3()
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(matrix)
+      point.copy(p)
+      this.xyz.push(p.x, p.y, p.z)
+      p.fromBufferAttribute(normal, i).applyNormalMatrix(norm)
+      this.normals.push(p.x, p.y, p.z)
+      const light = lit ? 6 : weathering(point,p)
+      this.colors.push(paint.r * light, paint.g * light, paint.b * light)
+    }
+    for (const index of geometry.index!.array) this.indices.push(start + index)
+  }
+
+  oval(c: number, center: Coord, radius: Coord, roll = 0, pitch = 0, lit = false) {
+    this.stamp(sphere, c, v(center), v(radius),
+      new T.Quaternion().setFromEuler(new T.Euler(pitch, 0, roll)), lit)
+  }
+
+  link(c: number, a: Coord, b: Coord, width: number, end = .75, depth = 1, lit = false) {
+    const direction = v(b).sub(v(a))
+    const length = direction.length()
+    if (length < .0001) return
+    this.stamp(tube(8, end), c, v(a).lerp(v(b), .5),
+      new T.Vector3(width, length, width * depth),
+      new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), direction.normalize()), lit)
+  }
+
+  shard(c: number, center: Coord, size: Coord, angle: number) {
+    const g=new T.DodecahedronGeometry(1,size[0]>1.35?1:0)
+    const positions=g.getAttribute('position')
+    for(let j=0;j<positions.count;j++){
+      const x=positions.getX(j), y=positions.getY(j), z=positions.getZ(j)
+      const f=.95+.23*Math.cos(x*3+y*5-z*9)
+      positions.setXYZ(j,x*f+.29*y,y*f,z*f)
+    }
+    g.computeVertexNormals()
+    g.setIndex(Array.from({length:positions.count},(_,index)=>index))
+    this.stamp(g,c,v(center),v(size),new T.Quaternion().setFromEuler(new T.Euler(.23,angle,.46)))
+    g.dispose()
+  }
+  hoop(c: number, center: Coord, radius: number, thickness: number, pitch = 0, lit = false) {
+    const shape = new T.TorusGeometry(radius, thickness, 5, 36)
+    this.stamp(shape, c, v(center), new T.Vector3(1,1,1),
+      new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0), pitch), lit)
+    shape.dispose()
+  }
+
+  build(parent: T.Object3D, material: T.Material) {
+    const geometry = new T.BufferGeometry()
+    geometry.setAttribute('position', new T.Float32BufferAttribute(this.xyz, 3))
+    geometry.setAttribute('normal', new T.Float32BufferAttribute(this.normals, 3))
+    geometry.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
+    geometry.setIndex(this.indices)
+    const mesh = new T.Mesh(geometry, material)
+    parent.add(mesh)
+    return mesh
+  }
+}
+
+export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite') {
+  const hero = role === 'pilot'
+  const trim = hero ? gold : 0xc46227
+  const enamel = hero ? ivory : role === 'guard' ? 0x982819 : 0xce4623
+  const energy = hero ? frost : hot
+  const material = new T.MeshStandardMaterial({vertexColors:true, metalness:.36, roughness:.37})
+  const body = new Forge()
+  // Flexible seals under a segmented breastplate, cowl and split spinal reactor.
+  body.oval(graphite,[0,1.29,0],[.31,.5,.22])
+  body.link(iron,[0,1.22,0],[0,1.62,.025],.27,1.42,.68)
+  for (let i=0; i<4; i++) {
+    body.oval(i===0?trim:iron,[0,1.02+.095*i,0],[.28,.067,.197])
+  }
+  body.oval(graphite,[0,1.72,0],[.36,.12,.27])
+  body.oval(enamel,[0,1.91,.054],[.225,.266,.236])
+  body.oval(0x071722,[0,1.93,.167],[.22,.153,.178])
+  body.oval(energy,[0,1.956,.32],[.159,.026,.032],0,0,true)
+  body.link(graphite,[0,1.15,-.198],[0,1.73,-.22],.176,1.16,.75)
+  body.link(energy,[0,1.23,-.339],[0,1.67,-.368],.034,1.25,1,true)
+  for (const s of [-1,1]) {
+    body.oval(enamel,[s*.181,1.54,.15],[.197,.231,.11],-s*.42)
+    body.oval(trim,[s*.217,1.91,.045],[.048,.125,.135])
+    body.link(iron,[s*.066,2.136,.01],[s*.142,1.806,-.16],.043)
+    body.link(trim,[s*.2,1.26,-.254],[s*.21,1.77,-.31],.06)
+    body.link(enamel,[s*.184,1.11,-.07],[s*.327,.84,-.173],.137,.74,.63)
+    const shoulder: Coord = [s*.41,1.58,.038]
+    const elbow: Coord = [s*.485,1.2,.183]
+    const fist: Coord = [s*.216,1.43,.566]
+    body.link(graphite,shoulder,elbow,.145)
+    body.oval(enamel,shoulder,[.212,.237,.26],s*.42)
+    body.oval(trim,[s*.422,1.698,.028],[.19,.119,.253],s*.36)
+    body.link(iron,elbow,fist,.139)
+    body.oval(graphite,fist,[.125,.122,.14])
+    body.link(enamel,elbow,[s*.33,1.35,.394],.159)
+    if (!hero) {
+      body.link(iron,[s*.4,1.69,-.1],[s*.77,2.21,-.45],.134,0)
+      body.link(hot,[s*.21,1.88,0],[s*.32,2.33,-.25],.065,0,1,true)
+    }
+  }
+  body.link(iron,[.19,1.5,.26],[.145,1.53,1.21],.148,.66)
+  body.link(trim,[.152,1.53,.93],[.145,1.53,1.18],.125,1)
+  body.link(energy,[.145,1.53,1.18],[.145,1.53,1.28],.079,1,1,true)
+  const torso=body.build(root,material)
+  const limbs = [-1,1].map(side => {
+    const upper = new Forge(), lower = new Forge()
+    upper.link(graphite,[0,.04,0],[side*.05,-.436,.075],.166)
+    upper.link(iron,[0,-.12,.02],[side*.05,-.391,.068],.168,.81)
+    lower.oval(trim,[0,0,.059],[.131,.135,.125])
+    lower.link(enamel,[0,-.07,0],[0,-.39,-.085],.151,.64)
+    lower.oval(graphite,[0,-.424,.006],[.135,.115,.233])
+    const hip = upper.build(root,material)
+    hip.position.set(side*.157,.976,0)
+    const knee = lower.build(hip,material)
+    knee.position.set(side*.05,-.437,.075)
+    return {hip,knee,side}
+  })
+  // A double tail trails behind the pilot, clear of the reticle.
+  const mantle = new Forge()
+  for (const side of [-1,1]) {
+    mantle.link(hero?0x177576:0x570e18,[side*.18,1.51,-.15],[side*.31,.45,-.7],.136,1.19,.28)
+    mantle.link(trim,[side*.235,1.33,-.25],[side*.443,.45,-.7],.018,.83)
+  }
+  const cloak = mantle.build(root,material)
+  let blend = 0
+  return (seconds: number, movement: number, recoil = 0, heavy = false) => {
+    blend += (movement-blend)*.42
+    const phase=seconds*11.5
+    for (const {hip,knee,side} of limbs) {
+      const swing=side*Math.sin(phase)
+      hip.rotation.x=-.14+swing*.58*blend
+      knee.rotation.x=.14+Math.max(0,side*Math.cos(phase))*.62*blend
+    }
+    cloak.rotation.x=.07*Math.sin(seconds*6)-.22*blend
+    torso.position.y=.021*Math.sin(seconds*3)+.05*blend*Math.abs(Math.sin(phase))
+    torso.rotation.x=.087*blend-.06*recoil
+    torso.rotation.y=.048*blend*Math.sin(phase)
+    torso.scale.x=heavy?1.24:1
+  }
+}
+
+export function createKeeper(root: T.Group, major: boolean) {
+  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.37,metalness:.49})
+  const head=new Forge()
+  head.oval(graphite,[0,1.53,-.15],[1.12,1.06,1.26])
+  for(let i=0;i<6;i++){
+    const radius=1.05-i*.089
+    head.oval(i%2?0x45281e:0x592b1d,[0,1.8,-.21-i*.214],[radius,.91-i*.072,.69],0,.36)
+    head.link(gold,[0,2.45-i*.04,-.11-i*.25],[0,2.86-i*.06,-.5-i*.29],.16,0)
+  }
+  for(const s of [-1,1]) {
+    head.oval(iron,[s*.63,1.52,.44],[.42,.81,.62],-s*.4)
+    for(let i=0;i<4;i++){
+      head.link(i===1?gold:0xae4324,[s*(.55+i*.062),1.88,.27-i*.31],
+        [s*(1.1+i*.19),2.97+i*.21,-.66-i*.38],.28,0)
+      head.link(iron,[s*(.41+i*.118),1.55,.78-i*.11],
+        [s*(.22+i*.19),.39,1.45-i*.07],.166,0)
+    }
+    head.link(hot,[s*.38,2.01,.99],[s*.9,2.21,.74],.074,.27,1,true)
+  }
+  head.oval(0x360a0a,[0,1.72,.96],[.62,.61,.39])
+  head.hoop(gold,[0,1.72,1.09],.614,.09,-.41)
+  head.oval(hot,[0,1.77,1.27],[.399,.435,.23],0,-.42,true)
+  head.oval(0xffeec5,[0,1.84,1.454],[.108,.327,.08],0,-.42,true)
+  for(const side of [-1,1]){
+    for(let i=0;i<7;i++){
+      const z=.69-i*.29
+      head.shard(i%2?0x604130:0x4c3d39,[side*(.84+.09*Math.sin(i)),2.1-i*.033,z],[.32,.49,.35],side*.42)
+      head.link(0x927051,[side*.57,2.34,z],[side*1.19,2.68+(i%3)*.21,z-.57],.125,.03)
+    }
+    head.link(iron,[side*.41,1.68,1.03],[side*.71,.91,1.96],.177,.23)
+    head.link(gold,[side*.71,.91,1.96],[side*.42,.58,1.76],.065,.02)
+  }
+  const shell=head.build(root,metal)
+  const legs: {limb:T.Mesh,phase:number}[]=[]
+  for(const s of [-1,1])for(let j=0;j<3;j++){
+    const arm=new Forge(), f=j-1
+    const joint:Coord=[s*(1.98-Math.abs(f)*.37),1.98+.2*j,1.47*f]
+    const end:Coord=[s*(2.56-Math.abs(f)*.39),.04,2.24*f]
+    arm.link(graphite,[s*.68,1.43,f*.62],joint,.28)
+    arm.link(0xa4381a,[s*.9,1.54,f*.83],joint,.268,.81,.73)
+    arm.shard(0x65554b,joint,[.39,.401,.32],s*.62)
+    arm.link(0x6c5848,joint,[s*2.49,2.65,1.95*f],.176,.01)
+    for(const dy of [.22,.42,.62,.82]){
+      const at:Coord=[joint[0]*(1-dy)+end[0]*dy, joint[1]*(1-dy)+end[1]*dy,joint[2]*(1-dy)+end[2]*dy]
+      arm.shard(0x635041,at,[.19,.28,.156],dy)
+    }
+    arm.link(iron,joint,end,.226,.065)
+    arm.link(0x803919,joint,[s*2.47,1.27,1.9*f],.224,.72,.66)
+    arm.link(hot,[joint[0],joint[1]+.14,joint[2]],[s*2.36,1.56,1.73*f],.05,.38,1,true)
+    legs.push({limb:arm.build(root,metal),phase:j*2.17+s*1.47})
+  }
+  const gate=new Forge()
+  if(major){
+    gate.hoop(gold,[0,0,0],1.62,.067)
+    gate.hoop(hot,[0,0,0],1.49,.026,0,true)
+    for(let i=0;i<24;i++){
+      const a=i*tau/24
+      gate.link(i%3?gold:hot,[1.56*Math.cos(a),1.56*Math.sin(a),0],
+        [1.86*Math.cos(a),1.86*Math.sin(a),0],.05,.45,1,i%3===0)
+    }
+  }
+  const crown=major?gate.build(root,metal):null
+  if(crown)crown.position.set(0,2.24,-1.04)
+  return (seconds:number, phase:number, charge:boolean)=>{
+    const pulse=charge?1+.08*Math.sin(seconds*14):1
+    shell.scale.setScalar(pulse)
+    shell.position.y=.075*Math.sin(seconds*4)
+    if(crown){crown.rotation.set(-.61,0,seconds*(phase===1?.27:.84));crown.scale.setScalar(phase===2?1.23:1)}
+    for(const {limb,phase:offset} of legs){
+      limb.rotation.y=.078*Math.sin(seconds*5+offset)
+      limb.position.y=.15*Math.max(0,Math.cos(seconds*5+offset))
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {parseAuthorityAction} from './abyss-authority.js';
 import {extractionOpen,RULES_VERSION,SHARD_GATE,EXTRACT_UNLOCK,TERMINAL} from './abyss-simulation.js';
-import {launch,saveProgress,settle} from './abyss-progress.js';
+import {storeChrono,launch,saveProgress,settle} from './abyss-progress.js';
 import {withLock,cachedPair,pairKey,adopt,drop,idlePairs,livePairs,PERSIST_MS} from './abyss-live.js';
 import {reserveStart,trimHistory} from './abyss-lifecycle.js';
 import {startWing,advanceWing,wingView} from './abyss-wing.js';
@@ -59,6 +59,7 @@ async function saveWing(db,row){
  if(row.status!=='active')return row.status;
  const run=row.private_state,s=run.simulation,terminal=TERMINAL.includes(s.status);
  const status=s.status==='extracted'?'completed':s.status;
+ if(!terminal)await storeChrono(db,row.subject,run);
  const written=await db.query(`UPDATE ${runs} SET private_state=$2::jsonb,status=$3,updated_at=clock_timestamp(),
    finished_at=CASE WHEN $3='active' THEN NULL ELSE clock_timestamp() END,server_score=$4,server_stage=$5 WHERE id=$1 AND status='active'`,
    [row.id,JSON.stringify(run),status,terminal?s.score:null,terminal?Math.min(6,s.stage):null]);
@@ -76,9 +77,9 @@ async function formWing(db,rows,now){
   const profile=(await db.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[r.subject])).rows[0];
   if(!profile||!(await db.query('SELECT subject FROM sheet_abyss_sessions WHERE token_hash=$1 AND subject=$2 AND expires_at>now()',[r.session_hash,r.subject])).rows.length)return ended();
   const f=launch(profile.progression,{shipNum:profile.ship_number,color:profile.color});
-  if(f.ship.shipNum!==old.ship.shipNum||f.ship.color!==old.ship.color||f.loaner!==old.loaner)return ended();
+  if(!f||f.ship.shipNum!==old.ship.shipNum||f.ship.color!==old.ship.color||f.loaner!==old.loaner)return ended();
   if((await db.query(`SELECT id FROM ${runs} WHERE subject=$1 ORDER BY started_at DESC LIMIT 1`,[r.subject])).rows[0]?.id!==r.id)return ended();
-  flights.push({...f,stage:old.simulation.stage});
+  flights.push({...f,chrono:old.simulation.chrono||f.chrono,stage:old.simulation.stage});
   if(f.warp)carried.push([r.subject,profile.progression]);
  }
  await db.query('SAVEPOINT wing_limits');
@@ -194,7 +195,9 @@ async function stepCached(pair,subject,hash,raw,action){
   if(code!==200)return fail(code);
   pair.dirty=true;
   const ending=pair.rows.some(r=>r.status==='active'&&r.private_state.simulation.status!=='active');
-  if(ending||Date.now()-pair.savedAt>=PERSIST_MS)await persist(pair);
+  const victory=pair.rows.some(({private_state:r,status})=>
+    status==='active'&&!r.loaner&&r.simulation.chrono&&!r.chronoSaved);
+  if(ending||victory||Date.now()-pair.savedAt>=PERSIST_MS)await persist(pair);
  }
  return ok(wingView(run,partner));
 }

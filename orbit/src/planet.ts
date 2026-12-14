@@ -36,9 +36,11 @@ for(const name of prefs){
  el.onchange=()=>{save(name,el.type==='checkbox'?String(+el.checked):el.value);configure()}
 }
 configure();window.addEventListener('resize',resize)
+function syncBack(){id('back').hidden=hosted&&mode==='result'}
 function dialog(title:string,desc:string,button:string,status:string){
  id('title').textContent=title;id('desc').textContent=desc;start.textContent=button;id('status').textContent=status
  id('gear').hidden=mode!=='briefing';id('options').hidden=mode==='result'||mode==='error'
+ syncBack()
  if(!panel.open)panel.showModal()
 }
 function cargo(){
@@ -82,24 +84,55 @@ async function poll(){
   const data=await request('input',{seq:seq+1,input:stick.read()})
   if(mode!=='play'||disposed)return
   if(data.paused){void pause();return}
+  lastPacket=performance.now()
   if(state.phase==='extracted'||state.phase==='failed'){finish();return}
   netTimer=window.setTimeout(poll,Math.max(12,85-(performance.now()-t)))
  }catch{fail('Reconnect within 90 seconds to continue.')}
 }
+function put(name:string,value:string){
+ const slot=id(name)
+ if(slot.textContent!==value)slot.textContent=value
+}
 function hud(){
  const p=state.player,enemy=state.enemies.find(o=>o.type==='keeper')
- id('vital').textContent=p.hp+' / '+p.max+' HP';id<HTMLMeterElement>('life').value=p.hp/p.max
- id('bag').textContent=state.loot.length+' / '+map.capacity
+ put('vital',p.hp+' / '+p.max+' HP');const life=id<HTMLMeterElement>('life');if(life.value!==p.hp/p.max)life.value=p.hp/p.max
+ put('bag',state.loot.length+' / '+map.capacity)
  document.body.classList.toggle('hurt',p.hurt>state.tick&&!box('calm'))
  const goal=state.phase==='return'?state.progress?'Hold · '+((90-state.progress)/30).toFixed(1)+' s':'Return south to the ship':
   enemy?'Relay Keeper · Phase '+enemy.phase:state.wave===0?'Clear the landing zone':state.wave===1?'Clear the refinery':'Reach the north relay'
- id('goal').textContent=goal
- const bar=id<HTMLMeterElement>('boss');bar.hidden=!enemy;if(enemy)bar.value=enemy.hp/enemy.max
+ put('goal',goal)
+ const bar=id<HTMLMeterElement>('boss');if(bar.hidden!==!enemy)bar.hidden=!enemy;if(enemy&&bar.value!==enemy.hp/enemy.max)bar.value=enemy.hp/enemy.max
  stick.update(state)
 }
-function draw(){
+// Authoritative samples arrive at about 12 Hz. Blend corrections on the
+// presentation layer only. Late data, dodges and transitions snap to server
+// coordinates, and only real inputs are ever sent back.
+let lastPacket=0
+const displayed=new Map<number,{x:number,z:number}>()
+function presentFrame(ms:number){
+ if(practice||mode!=='play'||performance.now()-lastPacket>240){
+  displayed.clear()
+  return state
+ }
+ const f=1-Math.exp(-ms/46),dt=Math.min(50,ms)*.001
+ const {x,z}=stick.read(false),n=Math.max(1,Math.hypot(x,z))
+ const p=state.player,velocity=(p.heavy?5.35:6.4)*dt/n
+ function follow<T extends Point2>(slot:number,target:T,dx=0,dz=0){
+  let prev=displayed.get(slot)
+  if(!prev||Math.hypot(target.x-prev.x,target.z-prev.z)>1.4){
+   prev={x:target.x,z:target.z};displayed.set(slot,prev)
+  }else{
+   prev.x+=(target.x-prev.x)*f+dx
+   prev.z+=(target.z-prev.z)*f+dz
+  }
+  return {...target,x:prev.x,z:prev.z}
+ }
+ return {...state,player:follow(-1,p,x*velocity,z*velocity),enemies:state.enemies.map(e=>follow(e.id,e))}
+}
+type Point2={x:number,z:number}
+function draw(ms=16){
  if(!world||!graphics)return
- world.draw(state,innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier)
+ world.draw(presentFrame(ms),innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier)
  graphics.renderer.render(world.scene,world.camera)
 }
 function frame(now:number){
@@ -123,7 +156,7 @@ function frame(now:number){
   }
   hud()
  }
- try{draw()}catch{fail('The graphics device stopped responding.');return}
+ try{draw(raw)}catch{fail('The graphics device stopped responding.');return}
  raf=requestAnimationFrame(frame)
 }
 function film(exit:boolean){
@@ -156,11 +189,11 @@ async function handoff(){
   draw()
   await request('activate')
  }catch{fail('Could not activate the expedition.');return}
- if(disposed)return
+ if(disposed||mode!=='loading')return
  play()
 }
 function play(){
- stop();panel.close();mode='play';hud();id('ui').hidden=false;id('letter').hidden=true
+ stop();displayed.clear();lastPacket=0;panel.close();mode='play';hud();id('ui').hidden=false;id('letter').hidden=true
  if(!practice)void poll()
  raf=requestAnimationFrame(frame)
 }
@@ -207,7 +240,9 @@ async function enter(){
   }
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
   if(!world){
-   const temp=buildOutpost()
+   const shadows=quality.tier===2
+   graphics.renderer.shadowMap.enabled=shadows
+   const temp=buildOutpost(shadows)
    try{await temp.preload(shipNumber,paint,quality.tier===0)}
    catch(e){temp.dispose();throw e}
    if(disposed||mode!=='loading'||generation!==loadGeneration){temp.dispose();return}
@@ -219,9 +254,12 @@ async function enter(){
   panel.close()
   if(state.phase==='landing')film(false)
   else if(['failed','extracted'].includes(state.phase))result()
-  else{if(!practice){draw();await request('activate')}play()}
+  else{
+   if(!practice){draw();await request('activate')}
+   if(!disposed&&generation===loadGeneration&&mode==='loading')play()
+  }
  }catch(e){if(generation!==loadGeneration||disposed)return;console.error(e);fail('The scene or checkpoint did not load. Check connectivity, then retry.')}
- finally{clearTimeout(timeout);if(generation===loadGeneration){busy=false;start.disabled=false;id('back').hidden=false}}
+ finally{clearTimeout(timeout);if(generation===loadGeneration){busy=false;start.disabled=false;syncBack()}}
 }
 async function leave(){
  if(disposed||mode==='leaving')return

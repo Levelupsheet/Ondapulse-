@@ -62,7 +62,7 @@ test('single-use PKCE handoff, app binding, profile persistence and user separat
  const headers={authorization:'Bearer '+auth.body.session};
  const profile='/api/auth/sheet/abyss-profile';
  const emptyProfile={signedIn:true,displayName:'One',rulesVersion:RULES_VERSION,shards:0,warps:0,warpPrice:30,
-  ship:null,ownedShips:[],pendingShip:null,rerollPrice:500,rerollsEnabled:false,rewardsEnabled:false};
+  ship:null,ownedShips:[],pendingShip:null,rerollPrice:50,rerollsEnabled:false,rewardsEnabled:false};
  const initialProgress={gear:0,xp:0,stage:1,disabled:false,level:1,saved:false,next:250,damage:0,cost:0,repairs:0};
  assert.deepEqual((await invoke(profile,'GET',null,headers)).body,emptyProfile);
  assert.equal((await invoke(profile,'POST',{shipNum:1,color:'green',subject:'google:two'},headers)).status,400);

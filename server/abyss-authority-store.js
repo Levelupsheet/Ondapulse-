@@ -1,6 +1,6 @@
 import {parseExpedition,planetOperation} from './expedition.js';
 import {matchOperation} from './abyss-match.js';
-import {launch,settle,saveProgress,loadWarps} from './abyss-progress.js';
+import {storeChrono,launch,hull,settle,saveProgress,loadWarps} from './abyss-progress.js';
 import {expeditionInProgress,reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
 import {startAuthority,advanceAuthority,inspectAuthority,parseAuthorityAction,MAX_INPUT_GAP_MS} from './abyss-authority.js';
 import {RULES_VERSION,TERMINAL} from './abyss-simulation.js';
@@ -40,6 +40,8 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
     if(duplicate.private_state.visit||duplicate.session_hash!==sessionHash||duplicate.status!=='active'||duplicate.rules_version!==RULES_VERSION)return await finish(409,{error:'Run no longer active'});
     return await finish(200,{...inspectAuthority(duplicate.private_state),ship:duplicate.private_state.ship,loaner:duplicate.private_state.loaner});
    }
+   if(hull(ship.progression,{shipNum:ship.ship_number,color:ship.color}).destroyed)
+    return await finish(409,{error:'Ship destroyed. Select another hull or roll a replacement.'});
    if(await expeditionInProgress(db,subject))return await finish(409,{error:'Resume expedition first'});
    if(!await reserveStart(db,subject,'authority'))return await finish(429,{error:'Daily flight limit reached'});
    await abandonActive(db,subject);
@@ -69,6 +71,7 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
   const advanced=advanceAuthority(run,action,now);
   if(advanced.status!==200)return await finish(advanced.status,{error:advanced.error});
   const status=storedStatus(run.simulation.status),terminal=TERMINAL.includes(run.simulation.status);
+  if(earn&&!terminal)await storeChrono(db,subject,run);
   // The only score written here is computed by the server simulation and never supplied by a client.
   await db.query("UPDATE sheet_abyss_authoritative_runs SET private_state=$4::jsonb,status=$5,updated_at=clock_timestamp(),finished_at=CASE WHEN $5='active' THEN NULL ELSE clock_timestamp() END,server_score=$6,server_stage=$7 WHERE id=$1 AND subject=$2 AND session_hash=$3 AND status='active'",
    [action.runId,subject,sessionHash,JSON.stringify(run),status,terminal?run.simulation.score:null,terminal?Math.min(6,run.simulation.stage):null]);

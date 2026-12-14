@@ -1,0 +1,134 @@
+import * as T from 'three/webgpu'
+
+type Burst = {
+  kind: string
+  radius: number
+  start: number
+  end: number
+  from: number[] | null
+  x: number
+  z: number
+}
+
+// The edge of an impact stays on its gameplay radius. Only the inner wave moves.
+export function fluxPool(scene: T.Group, glow: T.Texture) {
+  function atlas(warning: boolean) {
+    const image = document.createElement('canvas')
+    image.width = image.height = 384
+    const ctx = image.getContext('2d')!
+    const gradient = ctx.createRadialGradient(192,192,0,192,192,192)
+    for(const [t,alpha] of (warning
+      ? [[0,.03],[.6,.09],[.88,.21],[.972,.68],[.987,1],[1,0]]
+      : [[0,0],[.23,.025],[.78,.15],[.88,.5],[.92,1],[.95,.27],[1,0]])) {
+      gradient.addColorStop(t,'rgba(255,255,255,'+alpha+')')
+    }
+    ctx.fillStyle=gradient
+    ctx.fillRect(0,0,384,384)
+    ctx.translate(192,192)
+    let seed = 7889
+    function jitter(){seed=(seed*16807)%2147483647;return seed/2147483647}
+    if(warning) {
+      ctx.fillStyle='#ffffffcd'
+      for(let j=0;j<48;j++) {
+        ctx.rotate(Math.PI/24)
+        ctx.fillRect(-1.5,-180,3,j%4===0?22:8)
+      }
+    } else {
+      ctx.globalCompositeOperation='lighter'
+      for(let j=0;j<95;j++){
+        ctx.rotate(jitter()*Math.PI)
+        ctx.lineWidth=.8+jitter()*2
+        ctx.strokeStyle='rgba(255,255,255,'+(.25+jitter()*.65)+')'
+        ctx.beginPath()
+        let y=jitter()*88
+        ctx.moveTo(0,y)
+        for(let i=0;i<8;i++) {
+          y+=9+jitter()*9
+          ctx.lineTo(jitter()*24-12,y)
+        }
+        ctx.stroke()
+      }
+    }
+    return new T.CanvasTexture(image)
+  }
+  const charge=atlas(true)
+  const blast=atlas(false)
+  const plane=new T.PlaneGeometry()
+  const channel=(map:T.Texture)=>new T.MeshBasicMaterial({color:0xffffff,transparent:true,
+    map,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending})
+  function floor(parent:T.Object3D,texture:T.Texture) {
+    const field = new T.Mesh(plane,channel(texture))
+    field.rotation.x=-Math.PI/2
+    field.visible=false
+    parent.add(field)
+    return field
+  }
+  function warning(parent:T.Group) {return floor(parent,charge)}
+  function makeSlot(){
+    const group = new T.Group()
+    const ring = floor(group,blast)
+    const ray = new T.BufferGeometry()
+    const coords = new T.BufferAttribute(new Float32Array(3*16),3)
+    coords.setUsage(T.DynamicDrawUsage)
+    ray.setAttribute('position',coords)
+    const trace = new T.Line(ray,new T.LineBasicMaterial({color:0xfaffff,transparent:true,
+      blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}))
+    trace.frustumCulled=false
+    const flash=new T.Sprite(new T.SpriteMaterial({map:glow,blending:T.AdditiveBlending,
+      transparent:true,depthWrite:false,toneMapped:false}))
+    const sparks = new T.BufferGeometry()
+    const ends=new T.BufferAttribute(new Float32Array(3*36),3)
+    ends.setUsage(T.DynamicDrawUsage)
+    sparks.setAttribute('position',ends)
+    const shower = new T.LineSegments(sparks,new T.LineBasicMaterial({transparent:true,
+      blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}))
+    shower.frustumCulled=false
+    group.add(trace,flash,shower)
+    scene.add(group)
+    return {group,ring,trace,coords,shower,ends,flash}
+  }
+  const pool: ReturnType<typeof makeSlot>[]=[]
+  function update(events:Burst[],tick:number,motion:boolean){
+    for(let i=events.length;i<pool.length;i++)pool[i].group.visible=false
+    for(let i=0;i<events.length;i++){
+      const {group,ring,trace,coords,shower,ends,flash}=pool[i]??(pool[i]=makeSlot())
+      const e=events[i], u=(tick-e.start)/(e.end-e.start)
+      group.visible=true
+      group.position.set(e.x,0,e.z)
+      const tint=e.kind==='impact'?0xff5023:e.kind==='surge'||e.kind==='shift'?0xbb6aff:e.kind==='salvage'?0xffb553:0x29e9ff
+      const travel=e.radius*(.16+.84*(1-(1-u)**2))
+      flash.position.y=e.from?1.43:.48
+      flash.scale.setScalar((e.from?2.36:4.1)*(1-u*.8))
+      flash.material.color.setHex(tint)
+      flash.material.opacity=(motion?.81:.35)*(1-u)
+      ring.visible=!e.from
+      trace.visible=!!e.from
+      if(e.from){
+        const dx=e.from[0]-e.x,dz=e.from[1]-e.z
+        for(let k=0;k<16;k++){
+          const a=k/15, noise=motion?Math.sin(k*113+tick*9)*Math.sin(a*Math.PI)*.124:0
+          coords.setXYZ(k,dx*a+noise,1.4+noise,dz*a-noise)
+        }
+        coords.needsUpdate=true
+        trace.material.opacity=1-u*.65
+      } else {
+        ring.position.y=.18
+        ring.scale.setScalar(travel*2.13)
+        ring.material.color.setHex(tint)
+        ring.material.opacity=(motion?.98:.5)*(1-u*u)
+      }
+      shower.visible=motion
+      if(!motion)continue
+      shower.material.color.setHex(tint)
+      shower.material.opacity=1-u*u
+      for(let j=0;j<18;j++){
+        const a=j*2.4+e.start, reach=(e.from?1.4:travel)*(.41+.61*Math.abs(Math.sin(17*j)))*(e.from?u:1)
+        const x=Math.cos(a)*reach,z=Math.sin(a)*reach,y=(e.from?1.36:.16)+(j%5)*u*(1-u)
+        ends.setXYZ(j*2,x,y,z)
+        ends.setXYZ(j*2+1,x*.86,y+.12,z*.86)
+      }
+      ends.needsUpdate=true
+    }
+  }
+  return {warning,update,dispose(){charge.dispose();blast.dispose();plane.dispose()}}
+}

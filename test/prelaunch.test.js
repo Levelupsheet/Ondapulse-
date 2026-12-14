@@ -62,7 +62,7 @@ test('market and research presentation uses dated references and critical alert 
 });
 test('server ship roll uses weighted randomness and rejects arbitrary ship claims',async()=>{
  const {rollAbyssShip,ABYSS_REROLL_PRICE}=await import('../server/sheet-id.js');
- assert.equal(ABYSS_REROLL_PRICE,500);
+ assert.equal(ABYSS_REROLL_PRICE,50);
  assert.deepEqual(rollAbyssShip((min,max)=>min),{shipNum:1,color:'red'});
  assert.deepEqual(rollAbyssShip((min,max)=>max-1),{shipNum:3,color:'purple'});
  const source=await read('server/sheet-id.js');

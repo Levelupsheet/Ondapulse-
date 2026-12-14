@@ -18,12 +18,13 @@ export const WARP_PRICE=30,WARP_CAP=3;
 export const ownedWarps=progress=>Math.max(0,Math.min(WARP_CAP,Math.floor(progress?.warps||0)));
 export function hull(progress,ship){
  progress??={hulls:{}};
- const {xp=0,stage=1,disabled=false,gear=0}=progress.hulls[key(ship)]||{};
+ const {xp=0,stage=1,disabled=false,gear=0,destroyed=false,chrono=false}=progress.hulls[key(ship)]||{};
  const level=1+Math.floor((Math.sqrt(1+8*xp/250)-1)/2);
- return {xp,stage,disabled,gear,level,saved:progress.hulls[key(ship)]?.saved??(stage>1),next:125*level*(level+1),...condition(ship,level,gear,progress.hulls[key(ship)]||{})};
+ return {xp,stage,disabled,gear,level,...(destroyed?{destroyed:true}:{}),...(chrono&&!destroyed?{chrono:true}:{}),saved:progress.hulls[key(ship)]?.saved??(stage>1),next:125*level*(level+1),...condition(ship,level,gear,progress.hulls[key(ship)]||{})};
 }
 export function launch(progress,ship,fresh=false){
  const h=hull(progress,ship),warp=ownedWarps(progress);
+ if(h.destroyed)return null;
  if(warp)progress.warps=0;
  if(fresh&&!h.disabled&&h.saved){
   const record=progress.hulls[key(ship)];
@@ -31,7 +32,7 @@ export function launch(progress,ship,fresh=false){
   record.saved=false;
  }
  return h.disabled?{ship:{shipNum:1,color:'red'},loaner:true,stage:1,level:1,gear:0,warp}
-                  :{ship,damage:h.damage,loaner:false,gear:h.gear,stage:fresh?1:h.stage,level:h.level,warp};
+                  :{ship,...(h.chrono?{chrono:true}:{}),damage:h.damage,loaner:false,gear:h.gear,stage:fresh?1:h.stage,level:h.level,warp};
 }
 export function settle(progress,{ship,loaner,boughtWarps=0,simulation:s}){
  if(s.status!=='death')progress.shards+=s.loot;
@@ -39,6 +40,8 @@ export function settle(progress,{ship,loaner,boughtWarps=0,simulation:s}){
  if(loaner)return;
  const h=hull(progress,ship);
  progress.hulls[key(ship)]={
+  ...(s.encounter&&s.status==='death'?{destroyed:true}:{}),
+  ...(s.chrono&&s.status!=='death'?{chrono:true}:{}),
   xp:h.xp+rewardPoints(s),
   repairs:h.repairs,
   damage:s.player?Math.max(0,s.player.maxHP-s.player.hp):h.damage,
@@ -50,7 +53,7 @@ export function settle(progress,{ship,loaner,boughtWarps=0,simulation:s}){
 }
 export function repair(progress,ship){
  const h=progress?.hulls[key(ship)];
- if(!h)return false;
+ if(!h||h.destroyed)return false;
  const {cost:price,repairs}=hull(progress,ship);
  if(!price||!(progress.shards>=price))return false;
  h.repairs=repairs+1;h.damage=0;
@@ -67,10 +70,23 @@ export function buyWarp(progress){
 // Load the warps launch() took from the hangar into a fresh flight.
 export function loadWarps(run,flight){
  const p=run.simulation.player;
+ if(flight.chrono)run.chronoSaved=run.simulation.chrono=true;
  if(flight.damage)p.hp=Math.max(1,p.maxHP-flight.damage);
  if(!flight.warp)return;
  run.simulation.warp=(run.simulation.warp||0)+flight.warp;
  run.boughtWarps=flight.warp;
+}
+// A victory survives an abandoned connection before extraction. Only the
+// server's boss transition can award it. This runs under the flight transaction.
+export async function storeChrono(db,subject,run){
+ if(!run.simulation.chrono||run.chronoSaved||run.loaner||!run.ship)return;
+ const row=(await db.query('SELECT progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0];
+ const progress=row.progression??{shards:0,hulls:{}};
+ const h=progress.hulls[key(run.ship)]??={};
+ if(h.destroyed)return;
+ h.chrono=true;
+ await saveProgress(db,subject,progress);
+ run.chronoSaved=true;
 }
 export async function saveProgress(db,subject,progress){
  await db.query('UPDATE sheet_abyss_profiles SET progression=$2::jsonb WHERE subject=$1',[subject,JSON.stringify(progress)]);
