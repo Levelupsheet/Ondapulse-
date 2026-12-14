@@ -28,6 +28,9 @@ from media_policy import ABYSS_MEDIA_POLICY, ABYSS_MEDIA_SUFFIXES, allowed_abyss
 REPO = Path(__file__).resolve().parents[2]
 PINS = json.loads((REPO / 'deploy/deployment-manifest.json').read_text())
 APPS = ['portal', 'onda', 'cheat', 'abyss']
+ROOMS = ['nexus', 'quantum']
+PRODUCTS = APPS + ROOMS
+ROOM_SOURCES = ['package.json', 'package-lock.json', 'service.mjs', 'rooms.mjs', 'schema.sql']
 def run(*args, cwd=None, env=None):
     sp.run(args, cwd=cwd, env=env, check=True)
 
@@ -98,6 +101,15 @@ def build(app, out, work, config, local):
         if sp.check_output(['git','status','--porcelain','--','ecosystem','quantum','nexus/sheety-nexus.html','nexus/sheety-nexus-mobile.html','nexus/hd','deploy/universe/portal.mjs'],cwd=REPO):
             raise ValueError('Commit portal changes before packaging')
         shutil.copytree(REPO/'ecosystem',source)
+    elif app in ROOMS:
+        revision=sp.check_output(['git','rev-parse','HEAD'],cwd=REPO,text=True).strip()
+        if sp.check_output(['git','status','--porcelain','--',app],cwd=REPO):
+            raise ValueError('Commit '+app+' changes before packaging')
+        room_sources=ROOM_SOURCES+['rules.mjs' if app=='nexus' else 'src/sim.mjs']
+        for name in room_sources:
+            dest=source/name
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copy2(REPO/app/name,dest)
     else:
         revision=PINS[app]['revision']
         checkout_product(app,source,config,local)
@@ -148,6 +160,9 @@ def build(app, out, work, config, local):
             files.append('universe-background.mp4')
             if (source/'universe-poster.jpg').is_file():
                 files.append('universe-poster.jpg')
+    elif app in ROOMS:
+        step('npm','ci','--ignore-scripts','--omit=dev','--no-audit','--no-fund')
+        files=room_sources+['node_modules']
     else:
         step('npm','ci','--no-audit','--no-fund')
         origin=config.get('portal_build',{}).get('PORTAL_ORIGIN','https://www-staging.sheethole.net')
@@ -178,7 +193,7 @@ def build(app, out, work, config, local):
             shutil.copytree(src,dest,symlinks=True,ignore=shutil.ignore_patterns('cache') if item=='.next' else None)
         else:
             shutil.copy2(src,dest)
-    expected = {'portal':'index.html','onda':'dist/index.html','abyss':'dist-guest/SheeTyGame.html','cheat':'.next/BUILD_ID'}[app]
+    expected = {'portal':'index.html','onda':'dist/index.html','abyss':'dist-guest/SheeTyGame.html','cheat':'.next/BUILD_ID',**dict.fromkeys(ROOMS,'service.mjs')}[app]
     if not (out/expected).stat().st_size:
         raise ValueError('Missing production entry point')
     manifest = {'app':app,'commit':revision,'built_utc':dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -187,7 +202,7 @@ def build(app, out, work, config, local):
     migration_files = ([out/'server/schema.sql'] if app=='onda' else sorted((out/'prisma/migrations').glob('*/migration.sql')) if app=='cheat' else [])
     manifest['migrations']={str(path.relative_to(out)):digest(path) for path in migration_files}
     manifest['schema_digest']=hashlib.sha256(json.dumps(manifest['migrations'],sort_keys=True).encode()).hexdigest() if migration_files else None
-    manifest['environment']= {'onda':['DATABASE_URL','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','ONDAPULSE_PUBLIC_ORIGIN','ONDAPULSE_SESSION_SECRET'], 'cheat':['DATABASE_URL','AUTH_SECRET','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI'], 'portal':['PORT'], 'abyss':['PORT']}[app]
+    manifest['environment']= {'onda':['DATABASE_URL','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','ONDAPULSE_PUBLIC_ORIGIN','ONDAPULSE_SESSION_SECRET'], 'cheat':['DATABASE_URL','AUTH_SECRET','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI'], 'portal':['PORT'], 'abyss':['PORT'],**{room:['PORT',room.upper()+'_DATABASE_URL'] for room in ROOMS}}[app]
     if app=='portal':
         manifest['nexus_hd']=entries
         manifest['nexus_mobile_sha256']=digest(out/'sheety-nexus-mobile.html')
@@ -234,6 +249,10 @@ def check(app,conf):
         if app=='cheat' and b'<html' not in data.lower():
             raise ValueError('Unexpected education response')
 
+    if app in ROOMS:
+        if not isinstance(json.loads(data).get('rooms'), int):
+            raise ValueError(app+' invalid room health response')
+        check_room_board(app,url)
     boundary={'cheat':('/api/auth/me',401), 'abyss':('/api/claim-ship',410)}
     if app in boundary:
         path, expected_status=boundary[app]
@@ -246,7 +265,22 @@ def check(app,conf):
             if app=='cheat' and json.load(error).get('authenticated') is not False:
                 raise ValueError('Unexpected education session state')
 
+def check_room_board(app,origin):
+    url=urljoin(origin,'/'+app+'-api/board')
+    request=urllib.request.Request(url,headers={'Origin':'https://www.sheethole.net'})
+    with urllib.request.urlopen(request,timeout=5) as response:
+        if (response.geturl()!=url or response.status!=200 or
+            response.headers.get('Access-Control-Allow-Origin')!='https://www.sheethole.net' or
+            response.headers.get('Access-Control-Allow-Credentials')!='true' or
+            response.headers.get_content_type()!='application/json'):
+            raise ValueError(app+' invalid board response')
+        if not isinstance(json.load(response),list):
+            raise ValueError(app+' invalid board payload')
+
 def check_public(app,conf):
+    if app in ROOMS:
+        check_room_board(app,conf['portal_build']['ONDA_LAUNCH_ORIGIN'])
+        return
     origins={'portal':'PORTAL_ORIGIN','onda':'ONDA_LAUNCH_ORIGIN','cheat':'EDUCATION_ORIGIN','abyss':'ABYSS_LAUNCH_ORIGIN'}
     origin=conf['portal_build'][origins[app]]
     path={'portal':'/','onda':'/api/health','cheat':'/','abyss':'/healthz'}[app]
@@ -429,7 +463,7 @@ def main():
     envs=p.add_mutually_exclusive_group()
     for name in ['staging','production']: envs.add_argument('--'+name,action='store_true')
     scope=p.add_mutually_exclusive_group()
-    for name in APPS+['all','shared']: scope.add_argument('--'+name,action='store_true')
+    for name in PRODUCTS+['all','shared']: scope.add_argument('--'+name,action='store_true')
     scope.add_argument('--abyss-live',action='store_true',help='Release the flight server and game together')
     mode=p.add_mutually_exclusive_group()
     for name in ['build-only','status','rollback','dry-run']: mode.add_argument('--'+name,action='store_true')
@@ -440,7 +474,13 @@ def main():
     cfg=root/'config/deployment.json'
     conf=json.loads(cfg.read_text()) if cfg.exists() else {}
     if args.shared: p.error('Shared identity, rewards and membership services have no deployable release.')
-    apps=next(([a] for a in APPS if getattr(args,a)),APPS.copy())
+    rooms=conf.get('multiplayer_services',[])
+    if not isinstance(rooms,list) or any(room not in ROOMS for room in rooms) or len(set(rooms))!=len(rooms):
+        p.error('multiplayer_services must list Nexus and/or Quantum by their lowercase names')
+    selected=next((a for a in PRODUCTS if getattr(args,a)),None)
+    if args.production and selected in ROOMS and selected not in rooms and not (args.build_only or args.dry_run):
+        p.error('Provision '+selected+' and enable it in multiplayer_services first')
+    apps=[selected] if selected else APPS+rooms
     if args.abyss_live:
         if args.rollback: p.error('Rollback applies to the entire previous generation')
         apps=['onda','abyss']
@@ -465,7 +505,7 @@ def main():
                     check(app,conf)
                     if conf.get('public_routing_verified'): check_public(app,conf)
                     print(app,'healthy',conf['health'][app] if not conf.get('public_routing_verified') else
-                      conf['portal_build'][{'portal':'PORTAL_ORIGIN','onda':'ONDA_LAUNCH_ORIGIN','cheat':'EDUCATION_ORIGIN','abyss':'ABYSS_LAUNCH_ORIGIN'}[app]])
+                      conf['portal_build'][{'portal':'PORTAL_ORIGIN','onda':'ONDA_LAUNCH_ORIGIN','cheat':'EDUCATION_ORIGIN','abyss':'ABYSS_LAUNCH_ORIGIN',**dict.fromkeys(ROOMS,'ONDA_LAUNCH_ORIGIN')}[app]])
                 except (OSError,ValueError):
                     print(app,'unhealthy');missing.append(app)
             else:
@@ -487,10 +527,10 @@ def main():
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         record('started',mode='rollback' if args.rollback else 'build' if args.build_only else 'deploy')
         if args.rollback:
-            if not args.all and any(getattr(args,a) for a in APPS): p.error('Rollback applies to the entire previous generation')
+            if not args.all and any(getattr(args,a) for a in PRODUCTS): p.error('Rollback applies to the entire previous generation')
             target=(root/'previous').resolve(strict=True)
             old=(root/'current').resolve(strict=True)
-            changed=[a for a in APPS if (target/a).resolve()!=(old/a).resolve()]
+            changed=[a for a in APPS+rooms if (target/a).resolve()!=(old/a).resolve()]
             if any(not (target/a).is_dir() for a in changed):
                 p.error('Previous generation lacks a selected service; operator must retire it explicitly')
             if conf.get('managed_install') == 1:
@@ -538,7 +578,7 @@ def main():
         record('built',generation=release.name)
         run('python3',str(REPO/'deploy/universe/check-package.py'),str(release))
         if args.build_only:return
-        for app in APPS:
+        for app in PRODUCTS:
             prior=root/'current'/app
             if app not in apps and prior.is_dir(): (release/app).symlink_to(prior.resolve())
         with quiet_writers(env,root,apps,conf):
@@ -586,7 +626,7 @@ def main():
                 data=root/'data'/'cheat'
                 if not data.is_dir(): raise ValueError('Initialize education data from a verified backup')
                 (release/'cheat'/'data').symlink_to(data)
-            for app in APPS:
+            for app in PRODUCTS:
                 if not (release/app).is_dir(): continue
                 account='sheety-'+env+'-'+app
                 for parent in [root.parent,root,root/'releases',release]:
@@ -599,7 +639,7 @@ def main():
                         cache.mkdir(exist_ok=True)
                         run('setfacl','-m','u:'+account+':rwx',str(cache))
             try:
-                activate(env,root,release,apps,{**conf,'verify_flight_pair':args.abyss_live and args.production})
+                activate(env,root,release,apps,{**conf,'verify_flight_pair':args.production and (args.abyss_live or conf.get('verify_flight_pair',False)) and (args.abyss_live or bool({'onda','abyss'} & set(apps)))})
             except Exception:
                 record('activation-failed',generation=release.name)
                 raise

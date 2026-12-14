@@ -1,0 +1,62 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Restricted GitHub main deployment to one SheeTy Universe EC2 instance.
+Parameters:
+  InstanceId:
+    Type: AWS::EC2::Instance::Id
+Resources:
+  DeployDocument:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: SheeTyUniverseDeploy
+      DocumentType: Command
+      DocumentFormat: YAML
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: '2.2'
+        description: Deploy the tested SheeTy Universe main commit.
+        parameters:
+          Commit:
+            type: String
+            allowedPattern: '^[0-9a-f]{40}$'
+            interpolationType: ENV_VAR
+        mainSteps:
+          - name: deployUniverse
+            action: aws:runShellScript
+            inputs:
+              timeoutSeconds: '2700'
+              runCommand:
+                - 'exec /usr/local/sbin/sheety-ci-release "${SSM_Commit:?missing commit}"'
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                'token.actions.githubusercontent.com:aud': sts.amazonaws.com
+                'token.actions.githubusercontent.com:sub': repo:Levelupsheet/Ondapulse-:ref:refs/heads/main
+      Policies:
+        - PolicyName: DeploySheeTyUniverse
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/SheeTyUniverseDeploy'
+                  - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${InstanceId}'
+              - Effect: Allow
+                Action: ssm:GetCommandInvocation
+                Resource: '*'
+Outputs:
+  DeployRoleArn:
+    Value: !GetAtt DeployRole.Arn
+  InstanceId:
+    Value: !Ref InstanceId
+  Region:
+    Value: !Ref AWS::Region

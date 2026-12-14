@@ -12,7 +12,7 @@ release=Path(sys.argv[1])
 records=json.loads((release/'manifest.json').read_text())
 for record in records:
     app=record['app']
-    if app not in ['portal','onda','cheat','abyss'] or not re.fullmatch('[a-f0-9]{40}',record['commit']):
+    if app not in ['portal','onda','cheat','abyss','nexus','quantum'] or not re.fullmatch('[a-f0-9]{40}',record['commit']):
         sys.exit('Malformed release record')
     archive=release/(app+'.tar.gz')
     h=hashlib.sha256()
