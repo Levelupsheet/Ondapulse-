@@ -33,9 +33,30 @@ function pace(ms:number){
  }
  return false
 }
+// Cinematic passes are unlike combat. Let the film shed resolution quickly,
+// but do not carry shader warmup or a slow capture into the player's budget.
+let misses=0,cinemaStep=0
+function filmPace(ms:number){
+ if(quality.preset!=='auto'||cinemaStep===2)return
+ misses=ms>43?misses+1:Math.max(0,misses-1)
+ if(misses>=4){misses=0;cinemaStep++;resize()}
+}
+function inOrbit(){
+ return mode==='film'&&(outbound?1-cinema:cinema)<.475&&quality.preset!=='0'
+}
 function resize(){
  if(!graphics)return
- graphics.renderer.setPixelRatio(relief ? Math.min(.67,devicePixelRatio) : quality.pixelRatio());graphics.renderer.setSize(innerWidth,innerHeight,false)
+ const ratio=relief ? Math.min(.67,devicePixelRatio) : quality.pixelRatio()
+ // Bound fill cost on large screens and keep a separate budget for combat.
+ const limit=inOrbit()?1400000:780000
+ const filmRatio=Math.min(devicePixelRatio,inOrbit()?1.85:1.42,Math.sqrt(limit/(innerWidth*innerHeight)))
+ let target=ratio
+ if(mode==='film'&&quality.preset!=='0'&&!relief){
+  target=Math.max(filmRatio,ratio)
+  if(quality.preset==='auto'&&cinemaStep>0)target=Math.min(target,cinemaStep===1?1:.72)
+ }
+ graphics.renderer.setPixelRatio(target)
+ graphics.renderer.setSize(innerWidth,innerHeight,false)
 }
 function configure(graphicsChanged=true){
  document.body.classList.toggle('left',box('left'));document.body.style.setProperty('--alpha',String(+val('opacity')/100))
@@ -175,13 +196,18 @@ function draw(ms=16){
 function frame(now:number){
  if(disposed||!['film','play'].includes(mode))return
  const raw=prev?Math.max(0,now-prev):16;prev=now;elapsed+=Math.min(raw,200)/1000
- const resized=quality.update(raw)
- if(pace(raw)||resized)resize()
  if(mode==='film'){
-  cinema=Math.min(1,cinema+Math.min(350,raw)/(duration*1000))
+  filmPace(raw)
+  const before=inOrbit()
+  // Exclude long startup stalls. Once moving, keep the descent on time
+  // even on the fallback renderer. A visibility pause resets prev.
+  cinema=Math.min(1,cinema+Math.min(cinema<.01?150:1000,raw)/(duration*1000))
+  if(before!==inOrbit())resize()
   put('act',outbound?'03　 /　 ATMOSPHERIC EXIT':cinema<.48?'01　 /　 ATMOSPHERIC ENTRY':'02　 /　 LANDING VECTOR')
   if(cinema>=1){void handoff();return}
  }else{
+  const resized=quality.update(raw)
+  if(pace(raw)||resized)resize()
   timing.sample(now)
   if(practice){
    acc+=Math.min(raw,200)
@@ -199,7 +225,9 @@ function frame(now:number){
  raf=requestAnimationFrame(frame)
 }
 function film(exit:boolean){
- stop();mode='film';outbound=exit;cinema=box('calm')?1:0
+ stop();mode='film';outbound=exit;cinema=box('calm')||!world?.hasFilm?1:0
+ misses=cinemaStep=0
+ resize()
  id('ui').hidden=true;id('letter').hidden=false
  id('caption').textContent=exit?'Leaving Kestrel IX':'Kestrel IX'
  id('skip').textContent=saved('seen')||exit?'Skip':'Reduce motion'
@@ -218,7 +246,7 @@ function result(){
 }
 async function handoff(){
  if(mode==='loading')return
- mode='loading';stop();id('letter').hidden=true
+ mode='loading';stop();resize();id('letter').hidden=true
  if(outbound){result();return}
  save('seen','1')
  if(practice)state.phase='active'
@@ -258,7 +286,7 @@ async function enter(){
   }
   if(mode==='paused'||mode==='film-pause'){
    if(!practice&&mode==='paused')await request('activate')
-   if(mode==='film-pause'){panel.close();id('letter').hidden=false;mode='film';raf=requestAnimationFrame(frame)}
+   if(mode==='film-pause'){panel.close();id('letter').hidden=false;mode='film';if(box('calm'))cinema=1;resize();raf=requestAnimationFrame(frame)}
    else play()
    return
   }
@@ -278,11 +306,12 @@ async function enter(){
    },quality.preset==='2'||quality.preset==='1');resize()
   }
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
+  if(world&&!world.hasFilm&&!box('calm')){world.dispose();world=null}
   if(!world){
    const shadows=quality.tier===2
    graphics.renderer.shadowMap.enabled=shadows
    const temp=buildOutpost(shadows,quality.tier===0)
-   try{await temp.preload(shipNumber,paint,quality.tier===0)}
+   try{await temp.preload(shipNumber,paint,quality.tier===0,!box('calm'))}
    catch(e){temp.dispose();throw e}
    if(disposed||mode!=='loading'||generation!==loadGeneration){temp.dispose();return}
    world=temp

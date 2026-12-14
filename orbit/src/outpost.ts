@@ -1,4 +1,6 @@
 import * as T from 'three/webgpu'
+import {descent as createDescent} from './descent'
+import {padMarkings,polish} from './airframe'
 import {fluxPool} from './flux'
 import {createSuit,createKeeper,Forge} from './forge'
 import deckTexture from '../assets/planet-refinery.webp'
@@ -19,7 +21,8 @@ const smooth=(a:number)=>{a=Math.max(0,Math.min(1,a));return a*a*(3-2*a)}
 export function buildOutpost(shadows=false,compact=false){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,140)
  const terrain=new T.Group(),sky=new T.Group(),pilot=new T.Group(),ship=new T.Group()
- scene.add(terrain,sky,pilot,ship)
+ scene.add(terrain,sky,pilot,ship,camera)
+ const mist=new T.Color(0x768497)
  const fog=new T.FogExp2(0x102324,.013)
  scene.background=new T.Color(0x122443);scene.fog=fog
  scene.add(new T.HemisphereLight(0x98b9cc,0x49332a,.87))
@@ -63,12 +66,20 @@ export function buildOutpost(shadows=false,compact=false){
  }
  // The north end of one continuous UV layout lines up with the buried relay.
  const floor=compact?new T.MeshBasicMaterial({color:0xd5d4cb}):new T.MeshStandardMaterial({metalness:.17,roughness:.68})
- const bed=new T.PlaneGeometry(30,50,compact?30:60,compact?50:100)
+ // Extend the apron toward the tracking camera without changing the seeded
+ // arena, its UV scale or the sequence used to place the surrounding rocks.
+ const bed=new T.PlaneGeometry(30,74,compact?30:60,compact?74:148).translate(0,-12,0)
  const ground=bed.getAttribute('position')
  for(let i=0;i<ground.count;i++){
   const x=ground.getX(i),z=ground.getY(i)
+  bed.attributes.uv.setY(i,(z+25)/50)
+  if(z< -25){
+   const spread=x*(1+(-25-z)*.052)
+   ground.setX(i,spread)
+   bed.attributes.uv.setX(i,.5+spread/30)
+  }
   const ridge=Math.max(0,Math.abs(x)-11.5)
-  ground.setZ(i,-.043+.035*Math.sin(x*2.9+z)*Math.cos(z*2.5)+ridge*ridge*(.031+rnd()*.06))
+  ground.setZ(i,-.043+.035*Math.sin(x*2.9+z)*Math.cos(z*2.5)+ridge*ridge*(.031+(z< -25?.5:rnd())*.06))
  }
  bed.computeVertexNormals()
  const surface=new T.Mesh(bed,floor)
@@ -191,7 +202,8 @@ export function buildOutpost(shadows=false,compact=false){
  const towers=refinery.build(terrain,basalt);towers.castShadow=shadows;towers.receiveShadow=shadows
  batch(terrain)
  const pad=map.extraction
- part(terrain,drum,dark,0,.004,17,7,.09,7)
+ part(terrain,new T.CylinderGeometry(3.5,3.5,.09,96),dark,0,.004,17)
+ terrain.add(padMarkings())
  for(const r of [3.4,3.05,2.9,1.8])ring(terrain,0,.064,17,r,.046,r===3.05?cyan:0x6e8da1)
  for(let i=0;i<20;i++){
   const a=i*pi/10
@@ -269,26 +281,14 @@ export function buildOutpost(shadows=false,compact=false){
  const dust=new T.BufferGeometry(),xyz=[]
  for(let i=0;i<300;i++)xyz.push(rnd()*38-19,rnd()*6,rnd()*48-24)
  dust.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
- const jets=new T.BufferGeometry()
- const plumePoints=new T.BufferAttribute(new Float32Array(96*3),3)
- plumePoints.setUsage(T.DynamicDrawUsage)
- jets.setAttribute('position',plumePoints)
- const grit=new T.Points(jets,new T.PointsMaterial({size:.64,map:glowTex,transparent:true,depthWrite:false,opacity:.55,color:0xf6bf88}))
- grit.frustumCulled=false;grit.position.set(0,.13,17);terrain.add(grit)
  const haze=new T.Points(dust,new T.PointsMaterial({size:.06,color:0xbff5ff,transparent:true,opacity:.46}));terrain.add(haze)
  const plume=glow(ship,0,.12,3.8,6,cyan)
  const shadowShip=shade(terrain,0,17,10,9)
- const lift=Array.from({length:6},(_,i)=>ring(terrain,0,.16,17,1,.047,i%2?cyan:amber))
- const air=part(sky,new T.SphereGeometry(59,64,32),mat(0x185790),0,-49,-48)
- const limb=part(sky,new T.TorusGeometry(59,.37,6,96),neon(0x87faff),0,-49,-48)
- for(let i=0;i<44;i++)glow(sky,rnd()*50-25,rnd()*24-7,rnd()*-30-6,6+rnd()*14,i%3?0x4c79be:0x6660ae)
- const warp=new T.BufferGeometry(),streak=[]
- for(let i=0;i<210;i++){
-  const a=rnd()*pi*2,r=4+rnd()*32,x=Math.cos(a)*r,y=Math.sin(a)*r,z=rnd()*55-40
-  streak.push(x,y,z,x,y,z-1-rnd()*4)
- }
- warp.setAttribute('position',new T.Float32BufferAttribute(streak,3));sky.add(new T.LineSegments(warp,new T.LineBasicMaterial({color:0x7fcfff,transparent:true,opacity:.72})))
- let model:T.Group|undefined,obscured=false,keeperBlend=0,previousTime=0
+ const detail=new T.Group()
+ detail.visible=sky.visible=false
+ ship.add(detail)
+ let shot:Awaited<ReturnType<typeof createDescent>>|undefined
+ let model:T.Group|undefined,showing=false,obscured=false,keeperBlend=0,previousTime=0
  const fadeHull=(value:boolean)=>{
   if(obscured===value||!model)return
   obscured=value
@@ -296,7 +296,7 @@ export function buildOutpost(shadows=false,compact=false){
    o.material.transparent=value;o.material.opacity=value?.21:1;o.material.depthWrite=!value;o.material.needsUpdate=true
   }})
  }
- async function preload(n:number,tint:string,low:boolean){
+ async function preload(n:number,tint:string,low:boolean,cinematic=true){
   const texture=await new T.TextureLoader().loadAsync(deckTexture)
   texture.colorSpace=T.SRGBColorSpace
   texture.anisotropy=low?1:4
@@ -311,16 +311,29 @@ export function buildOutpost(shadows=false,compact=false){
   stone.map=grain
   if(stone instanceof T.MeshStandardMaterial){stone.bumpMap=low?null:grain;stone.bumpScale=.15}
   stone.needsUpdate=true
+  texture.wrapS=texture.wrapT=T.MirroredRepeatWrapping
   floor.map=texture
   if(floor instanceof T.MeshStandardMaterial){floor.bumpMap=low?null:texture;floor.bumpScale=.105}
   floor.needsUpdate=true
-  model=await hull(n,colors[tint]??colors.blue,low);ship.add(model);cast(model)
+  const paint=colors[tint]??colors.blue
+  model=await hull(n,paint,low);ship.add(model);cast(model)
+  if(cinematic){
+   // A missing optional art asset must not strand an active expedition.
+   const hero=low?await hull(n,paint).catch(()=>null):model
+   if(!hero)return
+   if(low)detail.add(hero)
+   const rig=await createDescent(sky,detail,camera,n,glowTex).catch(()=>null)
+   if(!rig)return
+   polish(hero,n)
+   shot=rig
+  }
  }
  function draw(g:Frame,aspect:number,t:number,motion:boolean,cinema:number|null,outbound:boolean,tier:number){
-  const p=g.player,film=cinema!==null
+  const p=g.player,film=cinema!==null&&!!shot
   const k=film?(outbound?1-cinema!:cinema!):1
-  const entry=smooth((k-.13)/.56),descent=smooth((k-.52)/.48)
-  if(camera.aspect!==aspect||camera.fov===42){
+  const entry=smooth((k-.46)/.36),descent=smooth((k-.46)/.43)
+  if(camera.aspect!==aspect||camera.fov===42||camera.far!==(film?900:140)){
+   camera.far=film?900:140
    camera.aspect=aspect;camera.fov=aspect<.9?46:39
    camera.updateProjectionMatrix()
   }
@@ -338,19 +351,24 @@ export function buildOutpost(shadows=false,compact=false){
   const ahead=keeper?Math.min(1,Math.max(0,(p.z-keeper.z-3.5)/4)):0
   const aim=V(p.x*.92,0,p.z-1.85-keeperBlend*(1.04+.98*ahead))
   const pos=aim.clone().add(V(2.4*dist,13.68*dist,10.6*dist).multiplyScalar(1+keeperBlend*(.116+.09*ahead)))
-  const altitude=1.2+Math.pow(1-descent,2)*12
-  ship.position.set(-3*(1-entry),altitude,17+(1-descent)*8)
-  ship.rotation.set(-.29*(1-descent),-.37*(1-entry),motion?Math.sin(k*pi*1.4)*(1-entry)*.7:0)
-  ship.scale.setScalar(.72+.28*(1-entry))
-  // No ship draw or shadow pass at the far end of the refinery.
-  ship.visible=shadowShip.visible=film||p.z>1||aspect<.9
+  const compression=film?.11*Math.exp(-(((k-.89)*45)**2)):0
+  const altitude=1.2+(1-descent)*8.6+.18*Math.sin(pi*descent*2)-compression
+  ship.position.set(-1.65*(1-entry),altitude,17+(1-descent)*8)
+  ship.rotation.set(.16*(1-descent)+.12*Math.sin(pi*descent),-.31*(1-entry),-.34*(1-entry),'YXZ')
+  ship.scale.setScalar(.72)
+  ship.visible=film||p.z>1||aspect<.9
+  shadowShip.visible=ship.visible&&k>.6
+  shadowShip.position.set(ship.position.x,.084,ship.position.z)
   fadeHull(!film&&Math.abs(p.x)<3.45&&p.z>13.25&&p.z<19.75)
-  plume.scale.setScalar(film?3+7*(1-descent):2)
-  plume.visible=!obscured
-  const skyMix=1-smooth((k-.31)/.24)
-  sky.visible=skyMix>.01;sky.position.set(0,0,17);air.visible=limb.visible=sky.visible
-  terrain.visible=k>.32
-  fog.density=film?.014+.019*Math.sin(pi*descent):.015
+  detail.visible=film&&!!shot
+  if(model)model.visible=!compact||!detail.visible
+  plume.scale.setScalar(2);plume.visible=!film&&!obscured
+  sky.visible=false;terrain.visible=k>=.475
+  fog.density=k<.475?0:.015+.041*(1-entry)
+  fog.color.setHex(0x102324).lerp(mist,k<.475?0:1-entry)
+  sun.color.setHex(k<.475?0xffcea0:0xffe3c5)
+  sun.intensity=k<.475?5.4:3.25
+  rim.intensity=k<.475?2.55:1.65
   skyline.visible=shelf.visible=film||Math.abs(p.x)>5||p.z< -9||aspect>2.25
   if(shadows){
    // Move the sun and its target together. The lighting direction stays fixed.
@@ -358,25 +376,18 @@ export function buildOutpost(shadows=false,compact=false){
    sun.position.copy(sun.target.position).add(V(-18,20,-16))
   }
   if(film){
-   const close=ship.position.clone().add(V(6.3*(1-entry),3.8+entry*8,11.9).multiplyScalar(aspect<.9?Math.min(1.95,.91/aspect):1))
-   pos.lerp(close,1-smooth((k-.66)/.34))
-   aim.lerp(ship.position.clone().add(V(0,0,-2)),1-smooth((k-.68)/.32))
+   const track=smooth((k-.48)/.45),settle=smooth((k-.78)/.22)
+   const view=Math.max(1.12,Math.min(2.65,(.88+.11*(1-track))/aspect))
+   const angle=.56-track*.48
+   const close=ship.position.clone().add(V(Math.sin(angle)*11,6.4+track*2.6,Math.cos(angle)*11).multiplyScalar(view))
+   pos.lerp(close,1-settle)
+   aim.lerp(ship.position.clone().add(V(0,-1.2*(1-track),-.65)),1-settle)
   }
   camera.position.copy(pos);camera.lookAt(aim)
+  if(shot&&(film||showing))shot(k,t,aspect)
+  showing=film
   for(const [z,group] of sectors)group.visible=Math.abs(z-p.z)<(film?65:tier===0&&aspect>=.9?13:17)
-  grit.visible=film&&motion&&descent>.44
-  if(grit.visible){
-   const strength=smooth((descent-.44)/.53)
-   grit.material.opacity=.9*strength
-   for(let j=0;j<96;j++){
-    const a=j*2.39996+.16*t,u=(t*1.3+j*.6731)%1
-    const r=1.16+u*(2.48+strength*1.8)
-    plumePoints.setXYZ(j,Math.sin(a)*r,Math.sin(pi*u)*.31+u*.07,Math.cos(a)*r)
-   }
-   plumePoints.needsUpdate=true
-  }
   haze.visible=tier>0&&motion;haze.position.x=Math.sin(t*.31)*1.7
-  lift.forEach((m,i)=>{m.visible=film&&k>.58&&k<.995;const a=(t*.92+i/6)%1;m.scale.setScalar(.8+a*5);m.position.y=.13+a*.28})
   cache.visible=beacon.visible=!g.cache;cache.rotation.y=t;cache.position.y=.86+.074*Math.sin(t*2)
   if(embers){
    embers.visible=tier>0&&motion&&!film
@@ -411,5 +422,5 @@ export function buildOutpost(shadows=false,compact=false){
   }
   flux.update(g.events,g.tick,motion)
  }
- return {scene,camera,draw,preload,dispose:()=>{disposeTree(scene);sun.shadow.dispose();flux.dispose();paints.forEach(m=>m.dispose())}}
+ return {scene,camera,draw,preload,get hasFilm(){return !!shot},dispose:()=>{disposeTree(scene);sun.shadow.dispose();flux.dispose();paints.forEach(m=>m.dispose())}}
 }
