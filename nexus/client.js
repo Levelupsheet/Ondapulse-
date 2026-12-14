@@ -14,6 +14,13 @@ function say(text, d = 1.7) {
   $('notice').textContent = text
   announcement = performance.now() + d * 1000
 }
+// The same legal endpoint drives the targeting preview, offline casts and network messages.
+function boundedAim(p, dx, dz) {
+  const limit = (pos, delta, half) =>
+    delta === 0 ? Infinity : (Math.sign(delta) * (half - 2) - pos) / delta
+  const k = clamp(Math.min(limit(p.x, dx, map.width / 2), limit(p.z, dz, map.height / 2)), 0, 1)
+  return point(p.x + dx * k, p.z + dz * k)
+}
 function castKey(i, aim = aimPoint) {
   pending.cast = i
   pending.aim = aim
@@ -36,7 +43,7 @@ function skills() {
         dz = e.clientY - start[1],
         p = player(),
         d = Math.hypot(dx, dz)
-      if (d > 9) aimPoint = point(p.x + dx / 5, p.z + dz / 5)
+      aimPoint = d > 9 ? boundedAim(p, dx / 5, dz / 5) : null
     }
     b.onpointerup = (e) => {
       if (!start) return
@@ -182,7 +189,7 @@ function controls() {
     prev = padKeys
   padKeys = b
   const edge = (i) => b[i] && !prev[i]
-  if (!offer.hidden && pad && offer.querySelectorAll('button').length > 1) {
+  if (!offer.hidden && pad) {
     if (edge(0)) offer.querySelector('button')?.click()
     if (edge(1)) leave()
     if (edge(0) || edge(1)) return
@@ -210,7 +217,7 @@ function controls() {
   }
   let p = player(),
     axis = (i) => (Math.abs(pad?.axes[i]) > config.dead ? pad.axes[i] : 0)
-  if (axis(2) || axis(3)) aimPoint = point(p.x + axis(2) * 12, p.z + axis(3) * 12)
+  if (axis(2) || axis(3)) aimPoint = boundedAim(p, axis(2) * 12, axis(3) * 12)
   ;(config.layout ? [0, 3, 4, 5] : [4, 5, 0, 3]).forEach((k, i) => {
     if (edge(k) && $('ping').hidden) castKey(i)
   })
@@ -286,6 +293,7 @@ function instruments() {
       '</b>　Core ' +
       Math.ceil((core.hp * 100) / core.max) +
       '%<div>' +
+      (online && game.time >= 1020 ? 'Draw in ' + clock(Math.ceil(1080 - game.time)) + ' · ' : '') +
       status +
       '</div>',
   )
@@ -404,6 +412,7 @@ function feedback() {
       $('bars').animate([{ boxShadow: 'inset 0 0 48px #ff355978' }, { boxShadow: 'none' }], 240)
   }
 }
+let forceFrame = true
 function animate(now) {
   requestAnimationFrame(animate)
   let actual = (now - last) / 1000,
@@ -427,7 +436,10 @@ function animate(now) {
       uiTime = now + 90
     }
   }
-  render(now * 0.001)
+  // Continue to poll controls while a static offline pause or result overlay is open.
+  if (game && ((paused && !online) || game.finished) && !forceFrame) return
+  forceFrame = false
+  render(now * 0.001, delta)
   frameCount++
   elapsed += actual
   if (elapsed >= 1) {

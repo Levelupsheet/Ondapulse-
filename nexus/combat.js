@@ -82,10 +82,19 @@ function detonate(e, age, c) {
   if (heal) c = '#57ffba'
   else if (!warn && heroes[e.pick]) c = heroes[e.pick].color
   let size = warn ? r : Math.max(0.14, r * (1 - (1 - q) ** 3))
-  if (!impact || config.quality) effects.push(pulse(warn ? c : teamColor(e.t), x, 0.16, z, size))
+  if (warn) {
+    if (age >= (e.delay || 0.55)) return
+    effects.push(pulse(c, x, 0.16, z, r))
+    const left = 1 - age / (e.delay || 0.55)
+    if (!config.calm) effects.push(pulse('#fff2bc', x, 0.22, z, r * left))
+    if (config.quality) shine(c, x, 0.15, z, r * 2.1, 0.4, true)
+    return
+  }
+  if (!impact || config.quality) effects.push(pulse(teamColor(e.t), x, 0.16, z, size))
   if (!config.quality || effects.length > 165) return
   shine(c, x, 0.23, z, Math.max(0.01, (1 - q) * Math.max(3, r * 3)), 0.65, true)
-  if (warn || config.calm) return
+  if (config.calm) return
+  castArt(e, x, z, q, c, r)
   if (melee || e.type === 'combo' || e.type === 'execute') {
     let a = Math.atan2(e.X - e.x, e.Z - e.z)
     for (let i = 0; i < (e.pick === 4 ? 2 : 1); i++) {
@@ -137,5 +146,74 @@ function detonate(e, age, c) {
     )
     m.rotation.set(q * 2, a, 0, 'YXZ')
     effects.push(m)
+  }
+}
+
+// Use distinct shapes so teams and field types remain identifiable without color.
+const hexLoop = new T.TorusGeometry(1, 0.026, 4, 6)
+const fieldArc = new T.RingGeometry(0.91, 1, 18, 1, 0, Math.PI * 0.71)
+function fieldArt(o, t) {
+  const c = teamColor(o.team),
+    { x, z, r, k } = o
+  effects.push(pulse(c, x, 0.14, z, r))
+  if (!config.quality) return
+  shine(c, x, 0.13, z, r * 2.6, 0.4, true)
+  const phase = config.calm ? 0 : t
+  if (k === 'mine') {
+    const m = useEffect(gem, c, x, 0.42, z, 0.38, 0.44, 0.38)
+    m.rotation.y = phase * 2
+    effects.push(m, pulse('#ffde88', x, 0.12, z, 0.66 + Math.sin(phase * 6) * 0.11))
+  } else if (k === 'prison') {
+    for (let i = 0; i < 2; i++) {
+      const wall = useEffect(hexLoop, c, x, 0.25 + i * 1.18, z, r, r, r)
+      wall.rotation.set(-Math.PI / 2, 0, phase * 0.42)
+      effects.push(wall)
+    }
+  } else if (k === 'rift') {
+    for (let sign of [-1, 1]) {
+      const shard = useEffect(
+        gem,
+        sign < 0 ? '#ba8aff' : c,
+        x + sign * 0.25,
+        1.13,
+        z,
+        0.24,
+        1.37,
+        0.35,
+      )
+      shard.rotation.z = sign * (0.24 + 0.11 * Math.sin(phase * 4))
+      effects.push(shard)
+    }
+    shine('#b475ff', x, 1.2, z, 3.8)
+  } else {
+    for (let i = 0; i < 2; i++) {
+      const size = k === 'well' ? r * (0.9 - ((phase * 0.7 + i * 0.5) % 1) * 0.72) : r * 0.77
+      const arc = useEffect(fieldArc, i ? c : '#ede8ff', x, 0.2, z, size, size, 1)
+      arc.rotation.set(-Math.PI / 2, 0, i * Math.PI + phase * (k === 'well' ? 3 : -0.85))
+      effects.push(arc)
+    }
+    if (k === 'well') effects.push(useEffect(ball, black, x, 0.48, z, 0.59, 0.59, 0.59))
+  }
+}
+function castArt(e, x, z, q, c, r) {
+  if (['shield', 'armor', 'guard'].includes(e.type)) {
+    const size = Math.min(2.3, r) * (0.7 + 0.3 * q)
+    const shell = useEffect(hexLoop, c, x, 0.23 + q * 2, z, size, size, size)
+    shell.rotation.set(-1.57, 0, q * 1.3)
+    effects.push(shell)
+  } else if (['pull', 'push', 'root', 'mark'].includes(e.type)) {
+    const size = Math.max(0.04, r * (e.type === 'push' ? q : 1 - q))
+    for (let i = 0; i < 2; i++) {
+      const arc = useEffect(fieldArc, c, x, 0.26 + q * 0.47, z, size, size, 1)
+      arc.rotation.set(-1.57, 0, q * 4 + i * Math.PI)
+      effects.push(arc)
+    }
+  } else if (['forge', 'turret', 'siege', 'colossus'].includes(e.type)) {
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3 + q * 1.5
+      effects.push(
+        useEffect(cube, '#ffe18a', x + Math.sin(a), 1, z + Math.cos(a), 0.08, 4 * (1 - q), 0.08),
+      )
+    }
   }
 }

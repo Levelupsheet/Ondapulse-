@@ -326,8 +326,19 @@ export function choose(g, u, n) {
   }
   return true
 }
-function effect(g, type, a, b, r = 1) {
-  g.events.push({ pick: a.pick, type, x: a.x, z: a.z, X: b.x, Z: b.z, r, t: a.team, time: g.time })
+function effect(g, type, a, b, r = 1, delay) {
+  g.events.push({
+    pick: a.pick,
+    delay,
+    type,
+    x: a.x,
+    z: a.z,
+    X: b.x,
+    Z: b.z,
+    r,
+    t: a.team,
+    time: g.time,
+  })
 }
 function heal(a, u, n) {
   let value = Math.min(n, u.max - u.hp)
@@ -584,11 +595,12 @@ export function cast(g, u, i, aim) {
   if (!clear(u, b, 0.52) || inside(b.x, b.z, 0.52)) return false
   u.cd[i] = g.time + s.cooldown * (u.choices[1] === 1 ? 0.85 : 1)
   u.recall = 0
+  u.castSlot = i
   u.cast = g.time
   if (u.pick === 2) u.shield = Math.min(u.armor, u.shield + 55)
   if (range) u.face = Math.atan2(b.x - u.x, b.z - u.z)
   let delay = i === 3 ? 0.55 : s.effect === 'bolt' ? 0.2 : 0
-  effect(g, delay ? 'warn' : s.effect, u, b, s.radius)
+  if (s.effect !== 'heal') effect(g, delay ? 'warn' : s.effect, u, b, s.radius, delay || undefined)
   if (delay) u.pending = { s, b, at: g.time + delay }
   else resolve(g, u, s, b)
   return true
@@ -826,7 +838,7 @@ function objective(g) {
 export function tick(g, inputs = []) {
   if (g.winner !== -1) return
   g.time = ++g.tick * dt
-  g.events = g.events.filter((e) => e.time > g.time - 0.55)
+  g.events = g.events.filter((e) => e.time > g.time - (e.delay || 0.55))
   if (g.tick % 310 === 1)
     for (let t of [0, 1]) for (let i = -1; i <= 1; i++) wave(g, t, 'drone', i * 1.4)
   g.camps.forEach((c, i) => {

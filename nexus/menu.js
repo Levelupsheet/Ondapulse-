@@ -192,7 +192,10 @@ function abilityInfo(s) {
       '</p>' +
       button('Back', home),
   )
-  menu.querySelector('.badge').style.backgroundPosition=badge(pick,heroes[pick].abilities.indexOf(s))
+  menu.querySelector('.badge').style.backgroundPosition = badge(
+    pick,
+    heroes[pick].abilities.indexOf(s),
+  )
 }
 function partyMenu() {
   actions = []
@@ -214,8 +217,8 @@ function partyMenu() {
 function profile() {
   actions = []
   let results = account?.history || historyList
-  const wins=results.filter(r=>r.result.toLowerCase()==='victory').length
-  const played=new Set(results.map(r=>r.hero)).size
+  const wins = results.filter((r) => r.result.toLowerCase() === 'victory').length
+  const played = new Set(results.map((r) => r.hero)).size
   let mastery = account?.mastery?.find((m) => m.hero === heroes[pick].id)?.xp || 0
   modal(
     'Pilot profile',
@@ -229,18 +232,34 @@ function profile() {
         (account.sp != null ? ' · ' + account.sp + ' SP' : '') +
         '</p>'
       : '<p>Guest · Local match history</p><a href="https://onda.sheethole.net/api/auth/google?return=universe">SheeTy ID sign in ↗</a>') +
-      '<div class=summary><b>'+results.length+'<small>Recent games</small></b><b>'+wins+'<small>Wins</small></b><b>'+played+'<small>Heroes used</small></b></div>'+
-      '<section class=pilot><div><em>'+heroes[pick].name+'</em><p>'+
-      (account ? mastery+' mastery XP' : 'Sign in for pilot mastery')+
-      '</p></div><strong>'+(mastery>=500?'Prismatic':'Outpost')+'</strong></section>'+
-      (account?'<meter aria-label="Prismatic progress" max="500" value="'+Math.min(500,mastery)+'"></meter>':'')+
-      (results.length?'<h3>Recent matches</h3>':'<p>Your match history will appear here after your first game.</p>')+
+      '<div class=summary><b>' +
+      results.length +
+      '<small>Recent games</small></b><b>' +
+      wins +
+      '<small>Wins</small></b><b>' +
+      played +
+      '<small>Heroes used</small></b></div>' +
+      '<section class=pilot><div><em>' +
+      heroes[pick].name +
+      '</em><p>' +
+      (account ? mastery + ' mastery XP' : 'Sign in for pilot mastery') +
+      '</p></div><strong>' +
+      (mastery >= 500 ? 'Prismatic' : 'Outpost') +
+      '</strong></section>' +
+      (account
+        ? '<meter aria-label="Prismatic progress" max="500" value="' +
+          Math.min(500, mastery) +
+          '"></meter>'
+        : '') +
+      (results.length
+        ? '<h3>Recent matches</h3>'
+        : '<p>Your match history will appear here after your first game.</p>') +
       results
         .slice(0, 6)
         .map(
           (r) =>
             '<section class=recent>' +
-            escapeText(heroes.find(h=>h.id===r.hero)?.name||r.hero) +
+            escapeText(heroes.find((h) => h.id === r.hero)?.name || r.hero) +
             ' <strong>' +
             escapeText(r.result) +
             '</strong> ' +
@@ -258,7 +277,7 @@ function guide() {
   actions = []
   modal(
     'Command guide',
-    '<p>Destroy both enemy towers to open the core barrier. Escort your drones and occupy the center alone for seven seconds to call a siege drone. Clear the gold camps for reinforcements. Return behind your core to heal.</p><p>Click terrain to travel, or click an opponent to pursue. Basic attacks fire automatically. Aim with the cursor and press Q W E R. Choose talents with 1 or 2. B recalls, T opens orders, Tab shows stats and Space recenters. Scroll to zoom. WASD mode uses J K L U.</p><p>Touch the stick to move and drag skills to aim. Use landscape for combat. With a controller, move and aim using both sticks, use LB, RB, A and Y for skills by default, RT to acquire and LT to cycle. D-pad up opens orders. Left and right select talents.</p>' +
+    '<p>Destroy both enemy towers to open the core barrier. Escort your drones and occupy the center alone for seven seconds to call a siege drone. Clear the gold camps for reinforcements. Return behind your core to heal. Online matches end in a draw after 18 minutes if both cores survive. Draws award no XP.</p><p>Click terrain to travel, or click an opponent to pursue. Basic attacks fire automatically. Aim with the cursor and press Q W E R. Choose talents with 1 or 2. B recalls, T opens orders, Tab shows stats and Space recenters. Scroll to zoom. WASD mode uses J K L U.</p><p>Touch the stick to move and drag skills to aim. Use landscape for combat. With a controller, move and aim using both sticks, use LB, RB, A and Y for skills by default, RT to acquire and LT to cycle. D-pad up opens orders. Left and right select talents.</p>' +
       button('Back', game ? pauseMenu : home),
   )
 }
@@ -394,26 +413,48 @@ function resume() {
   last = performance.now()
 }
 function stats() {
-  const displayValue = v => Number.isFinite(v) ? Math.round(v).toLocaleString() : '—'
-  const rows = game.units.slice(0,4).map(u => {
-    const side=u.team===player().team?'ally':'rival'
-    const kda=u.hidden?'—':[u.kills,u.deaths,u.assists].map(displayValue).join('/')
-    return '<tr class="'+side+'"><th scope="row">'+escapeText(roster[u.id])+
-      '<small>'+heroes[u.pick].name+'</small></th><td>'+kda+'</td><td>'+displayValue(u.damage)+
-      '</td><td>'+displayValue(u.healing)+'</td><td>'+displayValue(u.captures)+'</td></tr>'
-  }).join('')
-  return '<div class=record><table><thead><tr><th>Pilot</th><th>K/D/A</th><th>Damage</th><th>Healing</th><th>Caps</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+  const displayValue = (v) => (Number.isFinite(v) ? Math.round(v).toLocaleString() : '—')
+  const rows = game.units
+    .slice(0, 4)
+    .map((u) => {
+      const side = u.team === player().team ? 'ally' : 'rival'
+      const kda = u.hidden ? '—' : [u.kills, u.deaths, u.assists].map(displayValue).join('/')
+      return (
+        '<tr class="' +
+        side +
+        '"><th scope="row">' +
+        escapeText(roster[u.id]) +
+        '<small>' +
+        heroes[u.pick].name +
+        '</small></th><td>' +
+        kda +
+        '</td><td>' +
+        displayValue(u.damage) +
+        '</td><td>' +
+        displayValue(u.healing) +
+        '</td><td>' +
+        displayValue(u.captures) +
+        '</td></tr>'
+      )
+    })
+    .join('')
+  return (
+    '<div class=record><table><thead><tr><th>Pilot</th><th>K/D/A</th><th>Damage</th><th>Healing</th><th>Caps</th></tr></thead><tbody>' +
+    rows +
+    '</tbody></table></div>'
+  )
 }
 function finish() {
   if (game.finished) return
   game.finished = true
+  forceFrame = true
   hud.hidden = true
   paused = false
   actions = []
   let u = game.units[me],
     win = game.winner === u.team,
-    result = win ? 'Victory' : 'Defeat'
-  sound(win ? 'win' : 'loss')
+    result = game.draw ? 'Draw' : win ? 'Victory' : 'Defeat'
+  if (!game.draw) sound(win ? 'win' : 'loss')
   if (!online) {
     historyList.unshift({ hero: heroes[u.pick].name, result, duration: game.time })
     historyList.length = Math.min(12, historyList.length)
@@ -422,13 +463,23 @@ function finish() {
   modal(
     result,
     '<em>' +
-      factions[game.winner] +
+      (game.draw ? 'Time limit reached' : factions[game.winner]) +
       ' · ' +
       clock(game.time) +
-      '</em><div class=summary><b>'+u.kills+' <small>Eliminations</small></b><b>'+u.assists+' <small>Assists</small></b><b>'+u.captures+' <small>Captures</small></b></div>' +
+      '</em><div class=summary><b>' +
+      u.kills +
+      ' <small>Eliminations</small></b><b>' +
+      u.assists +
+      ' <small>Assists</small></b><b>' +
+      u.captures +
+      ' <small>Captures</small></b></div>' +
       stats() +
       '<p>' +
-      (online ? 'Account progress appears after verification.' : 'Local match · 0 XP') +
+      (game.draw
+        ? 'Time limit · 0 XP'
+        : online
+          ? 'Account progress appears after verification.'
+          : 'Local match · 0 XP') +
       ' · 0 SP</p><section>' +
       button('Hero select', home) +
       button(

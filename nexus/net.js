@@ -110,7 +110,7 @@ function connect() {
         lastPing = game.command.end
         say(orders[game.command.n])
       }
-      if (game.winner >= 0) {
+      if (game.draw || game.winner >= 0) {
         finish()
         leave()
         setTimeout(refresh, 800)

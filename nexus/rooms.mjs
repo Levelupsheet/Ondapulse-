@@ -49,6 +49,7 @@ export function view(g, t) {
       if (kind === 'hero') {
         const { kills, deaths, assists, damage, healing, captures } = u
         Object.assign(data, {
+          castSlot: u.castSlot,
           armor: u.armor,
           safe: u.safe,
           kills,
@@ -60,6 +61,7 @@ export function view(g, t) {
         })
         if (team === t)
           Object.assign(data, {
+            focus: u.focus,
             choices: u.choices,
             cd: u.cd,
             back: u.back,
@@ -270,19 +272,21 @@ export function attach(server, { identify, persist, report, wait = 15000, limit 
         return a
       })
       tick(r.g, inputs)
-      let final = r.g.winner >= 0
+      const draw = r.g.winner < 0 && r.g.time >= 1080
+      const final = draw || r.g.winner >= 0
       for (let t of [0, 1]) {
         let members = r.members.slice(t * 2, t * 2 + 2).filter((p) => p?.ws)
         if (!members.length || (!final && r.g.tick % 2)) continue
         let state = view(r.g, t)
         if (final) state.units = r.g.units.slice(0, 4)
+        if (draw) state.draw = true
         for (let p of members) send(p, { state, stamp: p.stamp })
       }
       if (r.members.some((p) => p?.ws)) r.empty = null
       else r.empty ??= now
-      if (final || r.g.time > 1080 || (r.empty && now - r.empty > 30000)) {
+      if (final || (r.empty && now - r.empty > 30000)) {
         rooms.delete(r)
-        if (final && r.mode !== 'private')
+        if (final && !draw && r.mode !== 'private')
           persist(
             r.id,
             r.mode,

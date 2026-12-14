@@ -11,30 +11,38 @@ npm warn Unknown env config "http-proxy". This will stop working in the next maj
     431, 594, 803, 1004
   ],
   mean: 639.5,
-  wallMs: 6781.772491,
-  cpu: { user: 7016550, system: 169243 },
-  rss: 86446080
+  wallMs: 6951.076384,
+  cpu: { user: 7265233, system: 147145 },
+  rss: 87146496
 }
 All 8 basic attacks fired, hit and emitted a matching visual event.
+18-minute limit returned a draw to both clients and skipped settlement.
 Passed solo + autofill, coop, private four, origin, duplicate, reconnect, takeover, forced final combat, private exclusion.
 {
-  updates: 212,
-  bytes: 381094,
-  ms: 3884.011771,
-  cpu: { user: 208802, system: 20692 },
-  rss: 57040896
+  updates: 226,
+  bytes: 410069,
+  ms: 4888.3049790000005,
+  cpu: { user: 293397, system: 48209 },
+  rss: 57282560
 }
 Passed embedded Postgres schema reapplication, session expiry, idempotent settlement and blocked SP writes.
 {
   seconds: 536.45,
   winner: 0,
-  bytes: 76529390,
+  bytes: 77707570,
   count: 21472,
-  cpu: { user: 2738616, system: 269663 },
-  wall: 6655.642961,
-  rss: 71413760
+  cpu: { user: 3833346, system: 385646 },
+  wall: 7641.388143,
+  rss: 72175616
 }
-mobile False 5 fps · 203.3 ms · 18 units · 111 calls · 42872 tris · 0 ms net · 1.60 ms sim 4
+Service final times [
+  351.65000000000003,
+  351.65000000000003,
+  351.65000000000003,
+  351.65000000000003
+] winners [ 0, 0, 0, 0 ]
+Four active clients, synthetic sessions, PostgreSQL settlement, XP, zero SP, board and profiles passed.
+mobile False 22 fps · 46.2 ms · 18 units · 59 calls · 24544 tris · 0 ms net · 0.00 ms sim 4
 VOID
 W
 QUANTUM
@@ -45,7 +53,7 @@ RUPTURE
 errors []
 Simulated D-pad focus changed
 Simulated LB cast, talent and pause passed
-mobile True 15 fps · 66.7 ms · 18 units · 115 calls · 42976 tris · 0 ms net · 1.00 ms sim 3
+mobile True 39 fps · 25.6 ms · 18 units · 62 calls · 28872 tris · 0 ms net · 0.00 ms sim 3
 VOID
 W
 QUANTUM
@@ -55,12 +63,29 @@ Lv 6
 RUPTURE
 errors []
 1024x768 emulated tablet match and touch cast passed
-Browser slots, last game times and errors {0, 1, 2, 3} {1: 2.8000000000000003, 0: 2.8000000000000003, 3: 2.8000000000000003, 2: 2.8000000000000003} []
+Browser slots, last game times and errors {0, 1, 2, 3} {2: 4.2, 0: 4.2, 1: 4.2, 3: 4.2} []
+Rendered all five abilities for hero 0
+Rendered all five abilities for hero 1
+Rendered all five abilities for hero 2
+Rendered all five abilities for hero 3
+Rendered all five abilities for hero 4
+Rendered all five abilities for hero 5
+Rendered all five abilities for hero 6
+Rendered all five abilities for hero 7
+All 40 casts, finite bone transforms, valid WebGL, aim bounds and draw UI passed.
 Simulated duration 566.3000000000001
 Ability details, scoreboard, AI result, replay, exit, guest history and roster passed
-Local /nexus exact response and gzip round trip, conditional 304 passed 16109996 11659256 44f3a854b875fc85da2c57648d7fc96823250d06bdbd48c70b512f58d3fb0c6c
+Local /nexus exact response and gzip round trip, conditional 304 passed 16126066 11663829 9957ffc16483766bb306d17b19c3151ce58aa787ae275420b5e351c3f46f097b
 .
 ----------------------------------------------------------------------
-Ran 1 test in 0.976s
+Ran 1 test in 1.389s
 
 OK
+Fixed scenes in Chromium at 1280 x 720 on medium
+bb0b1a9 spawn {'calls': 87, 'triangles': 39588}
+bb0b1a9 reactor {'calls': 105, 'triangles': 45462}
+sheety-nexus.html spawn {'calls': 43, 'triangles': 21588}
+sheety-nexus.html reactor {'calls': 44, 'triangles': 28420}
+Production checks on December 13, 2026 (Eastern)
+Nexus client failed. Found 753,932 bytes with SHA-256 4a950c4510c5797d47ad9b38e15bc4e20aa460b168b8c60de68b180b5917fa3d, expected 9957ffc16483766bb306d17b19c3151ce58aa787ae275420b5e351c3f46f097b
+Leaderboard failed. HTTP Error 404: Not Found

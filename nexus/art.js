@@ -197,7 +197,7 @@ function body(parent, index, team) {
   root.rig = { index, chest, arms, legs, orbit, head }
   return root
 }
-function pose(root, t, walk, attack, cast, stun) {
+function pose(root, t, walk, attack, cast, stun, slot = -1) {
   let { index, chest, arms, legs, orbit, head } = root.rig
   let melee = index === 0 || index === 4,
     floating = [2, 7].includes(index)
@@ -210,9 +210,15 @@ function pose(root, t, walk, attack, cast, stun) {
   chest.position.y = 1.5 + 0.036 * Math.sin(t * 3) + Math.abs(stride) * 0.11
   chest.rotation.x = stun ? 0.38 : (walk ? 0.12 : 0) + swing * (melee ? 0.32 : -0.14) - lift * 0.21
   head.rotation.y = 0.14 * Math.sin(t * 1.4)
+  head.rotation.x = orbit.rotation.x = orbit.rotation.z = root.elbows[0].rotation.y = 0
   orbit.rotation.y = t * 1.6
   legs.forEach((leg, i) => {
-    leg.rotation.x = i ? stride : -stride
+    const step = i ? stride : -stride
+    const fold = walk && !floating ? Math.max(0, (i ? 1 : -1) * Math.cos(t * 11)) : 0
+    leg.rotation.x = step - fold * 0.39 - lift * (index === 5 ? 0.4 : 0.09)
+    root.knees[i].rotation.x =
+      fold * 0.82 + (floating ? 0.31 : 0.04) + lift * (index === 5 ? 0.81 : 0.18)
+    root.elbows[i].rotation.x = -0.18 - fold * 0.31 - (i ? 0.32 : 0.19) * swing - 0.24 * lift
     let a = arms[i],
       s = i ? 1 : -1
     a.rotation.x =
@@ -223,17 +229,93 @@ function pose(root, t, walk, attack, cast, stun) {
     a.rotation.y = melee ? s * (0.35 - attack) * swing * 2 : 0
     a.rotation.z = s * (0.19 + lift * 0.76 + (floating ? 0.32 : 0) + swing * (melee ? 0.5 : 0.12))
   })
+  if (lift && slot >= 0) {
+    // Slot 0 braces, 1 reaches, 2 sweeps. Ultimate release follows the server windup.
+    const wave = Math.sin(2 * Math.PI * cast) * lift
+    if (slot === 0) {
+      arms[0].rotation.x -= 0.54 * lift
+      root.elbows[0].rotation.x -= 0.43 * lift
+      chest.rotation.y -= 0.48 * lift
+    } else if (slot === 1) {
+      chest.rotation.x += 0.55 * lift
+      arms[0].rotation.x += 1.91 * lift
+      arms[1].rotation.y -= wave * 0.75
+    } else if (slot === 2) {
+      chest.rotation.y += 1.14 * wave
+      arms[1].rotation.z += 0.66 * lift
+      arms[0].rotation.z -= 0.49 * lift
+    } else {
+      chest.position.y -= 0.18 * lift
+      for (let i = 0; i < 2; i++) {
+        root.knees[i].rotation.x += 0.59 * lift
+        legs[i].rotation.x -= 0.31 * lift
+        arms[i].rotation.x -= 0.8 * lift
+      }
+    }
+    switch (index) {
+      case 0:
+        root.elbows[0].rotation.y = -lift * 0.73
+        break
+      case 1:
+        head.rotation.x += lift * 0.24
+        break
+      case 2:
+        root.position.y += lift * 0.39
+        orbit.rotation.x = wave * 0.69
+        break
+      case 3:
+        orbit.rotation.z = lift * 0.48
+        arms[1].rotation.x -= lift * 0.57
+        break
+      case 4:
+        chest.rotation.y += wave * 1.3
+        break
+      case 5:
+        arms[1].rotation.z -= lift * 0.9
+        break
+      case 6:
+        arms[0].rotation.x += wave * 0.83
+        break
+      case 7:
+        root.position.y += 0.37 * lift
+        chest.rotation.z += 0.39 * wave
+    }
+  }
   // Give each silhouette a distinct attack and recovery within the same hit timing.
   const follow = attack ? Math.sin(attack * Math.PI * 2) * swing : 0
-  switch(index){
-    case 0: arms[0].rotation.x-=swing; chest.rotation.y-=follow*.38; break
-    case 1: chest.rotation.x+=swing*.31; arms[0].rotation.y=-swing*.84; break
-    case 2: orbit.rotation.y+=swing*2.2; arms[0].rotation.z-=lift*.42; break
-    case 3: arms[0].rotation.x-=swing*1.1; head.rotation.y+=follow*.33; break
-    case 4: chest.rotation.y+=follow*1.34; arms[0].rotation.y-=swing*.7; break
-    case 5: chest.position.y-=swing*.18; chest.rotation.x-=follow*.35; break
-    case 6: arms[1].rotation.z+=follow*.55; head.rotation.y-=lift*.34; break
-    case 7: orbit.rotation.y-=lift*2.9; root.position.y+=swing*.23; break
+  switch (index) {
+    case 0:
+      arms[0].rotation.x -= swing
+      chest.rotation.y -= follow * 0.38
+      break
+    case 1:
+      chest.rotation.x += swing * 0.31
+      arms[0].rotation.y = -swing * 0.84
+      break
+    case 2:
+      orbit.rotation.y += swing * 2.2
+      arms[0].rotation.z -= lift * 0.42
+      break
+    case 3:
+      arms[0].rotation.x -= swing * 1.1
+      head.rotation.y += follow * 0.33
+      break
+    case 4:
+      chest.rotation.y += follow * 1.34
+      arms[0].rotation.y -= swing * 0.7
+      break
+    case 5:
+      chest.position.y -= swing * 0.18
+      chest.rotation.x -= follow * 0.35
+      break
+    case 6:
+      arms[1].rotation.z += follow * 0.55
+      head.rotation.y -= lift * 0.34
+      break
+    case 7:
+      orbit.rotation.y -= lift * 2.9
+      root.position.y += swing * 0.23
+      break
   }
 }
 function machine(parent, u) {
@@ -264,6 +346,13 @@ function machine(parent, u) {
       part(panel, pauldron, iron, 0, 0, 0, 0.45, 1.84, 0.42).rotation.x = -0.34
       part(panel, pauldron, ivory, 0, 0.66, -0.1, 0.38, 0.62, 0.39)
       lamp(panel, c, 0, 0.09, 0.41, 0.092, 1, 0.065).rotation.x = -0.34
+      // These panels rotate as a unit. Flatten before baking the chassis.
+      panel.updateMatrix()
+      for (const part of [...panel.children]) {
+        part.applyMatrix4(panel.matrix)
+        m.add(part)
+      }
+      m.remove(panel)
     }
     if (core) {
       part(m, gem, c, 0, 3, 0, 1.04, 1.93, 1.04, true)
@@ -326,7 +415,7 @@ function useEffect(geometry, c, x, y, z, w, h, d) {
   m.geometry = geometry
   m.material = material(c, true)
   m.position.set(x, y, z)
-  m.rotation.set(0, 0, 0)
+  m.rotation.set(0, 0, 0, 'XYZ')
   m.scale.set(w, h, d)
   stage.add(m)
   used++
@@ -364,6 +453,7 @@ function clearStage() {
   if (stage) {
     stage.traverse((m) => {
       if (m.isInstancedMesh) m.dispose()
+      m.suitSkeleton?.dispose()
     })
     scene.remove(stage)
   }
@@ -380,6 +470,11 @@ function showcase() {
     resize()
   }
   display = body(stage, pick, 0)
+  const shade = new T.Mesh(circle, shadowMat)
+  shade.rotation.x = -Math.PI / 2
+  shade.position.y = -0.07
+  shade.scale.set(1.19, 0.65, 1)
+  stage.add(shade)
   for (let j = 0; j < 3; j++) {
     part(stage, plate, iron, 0, -0.38 - j * 0.3, 0, 2.76 + j * 0.4, 0.56, 2.76 + j * 0.4)
     ring(stage, j === 1 ? '#6259ff' : blue, 0, -0.01 - j * 0.3, 0, 2.4 + j * 0.46)
@@ -423,7 +518,23 @@ function battlefield() {
     part(floor, cube, black, x, 0.83, z, 12, 1.7, 5)
     for (let j = -2; j <= 2; j++) {
       part(floor, plate, iron, x + j * 2.38, 1.81, z, 1.35, 0.84, 2.55)
-      lamp(floor, '#78a9db', x + j * 2.38, 2.26, z, 1.85, 0.04, 0.15)
+      const px = x + j * 2.38
+      part(floor, plate, black, px, 2.24, z, 1.01, 0.12, 1.83)
+      for (let side of [-1, 1]) {
+        part(floor, cube, iron, px, 2.32, z + side * 1.06, 1.32, 0.15, 0.91)
+        for (let k = -1; k <= 1; k++)
+          lamp(
+            floor,
+            k === 0 ? c : '#597296',
+            px + k * 0.34,
+            2.42,
+            z + side * 1.06,
+            0.15,
+            0.046,
+            0.67,
+          ).rotation.y = 0.36 * side
+      }
+      lamp(floor, '#78a9db', px, 2.34, z, 1.36, 0.04, 0.09)
     }
   }
   for (let s of [-1, 1]) {
@@ -493,7 +604,19 @@ function battlefield() {
       }
     }
   }
-  batch(floor)
+  // Frustum cull small, immutable sections independently. Keep the textured deck separate.
+  const cells = new Map()
+  for (const m of [...floor.children]) {
+    if (!m.isMesh || m === deckMesh) continue
+    const key = Math.round(m.position.x / 15) + ',' + Math.round(m.position.z / 12)
+    if (!cells.has(key)) cells.set(key, group(floor))
+    cells.get(key).add(m)
+  }
+  for (const [key, cell] of cells) {
+    bakeJoint(cell, 'deck/' + teamColor(1) + '/' + key)
+    cell.matrixAutoUpdate = false
+    for (const piece of cell.children) piece.matrixAutoUpdate = false
+  }
 }
 const bars = $('bars').getContext('2d')
 function project(x, z, y = 0) {
@@ -537,12 +660,13 @@ function label(u) {
   }
 }
 function resize() {
+  forceFrame = true
   renderer.setPixelRatio(Math.min(devicePixelRatio, [0.7, 1, 1.4, 2][config.quality]) * resolution)
   renderer.setSize(innerWidth, innerHeight, false)
   $('bars').width = innerWidth
   $('bars').height = innerHeight
 }
-function render(t) {
+function render(t, delta = 1 / 60) {
   const aspect = innerWidth / innerHeight
   let h = display
     ? aspect < 0.84
@@ -562,8 +686,8 @@ function render(t) {
       y = aspect < 0.84 ? -0.18 : 1.31
     camera.position.set(x, 3 + y, 10)
     camera.lookAt(x, y, 0)
-    display.rotation.y = turn - 0.38 + Math.sin(t * 0.55) * 0.24
-    pose(display, t, false, false, false, false)
+    display.rotation.y = turn - 0.38 + (config.calm ? 0 : Math.sin(t * 0.55) * 0.24)
+    pose(display, config.calm ? 0 : t, false, false, false, false)
   } else if (game) {
     let p = game.units.find((v) => v.id === me)
     if (!freeCam)
@@ -577,12 +701,14 @@ function render(t) {
           0,
           p.z,
         ),
-        config.calm ? 1 : 0.19,
+        config.calm ? 1 : 1 - Math.exp(-12.64 * delta),
       )
     let f = overview ? vec() : focusPoint
     camera.position.copy(f).add(vec(0, 42, 31))
     camera.lookAt(f)
     camera.updateMatrixWorld()
+    const onScreen = (x, z, margin) =>
+      Math.abs(x - f.x) < h * aspect * 0.5 + margin && Math.abs(z - f.z) < h * 0.63 + margin
     let live = new Set()
     for (let u of game.units) {
       if (!active(u)) {
@@ -596,6 +722,14 @@ function render(t) {
       if (!online && !visible(game, p.team, u)) continue
       live.add(u.id)
       let obj = actors.get(u.id)
+      if (!onScreen(u.x, u.z, 7)) {
+        if (obj) obj.visible = false
+        continue
+      }
+      if (obj && !obj.visible) {
+        obj.visible = true
+        obj.position.set(u.x, 0, u.z)
+      }
       if (!obj) {
         obj = u.kind === 'hero' ? body(stage, u.pick, u.team) : machine(stage, u)
         obj.position.set(u.x, 0, u.z)
@@ -620,7 +754,12 @@ function render(t) {
         )
         actors.set(u.id, obj)
       }
-      obj.position.lerp(vec(u.x, 0, u.z), online ? 0.43 : 1)
+      obj.position.lerp(
+        vec(u.x, 0, u.z),
+        online && Math.hypot(obj.position.x - u.x, obj.position.z - u.z) < 4
+          ? 1 - Math.exp(-33.73 * delta)
+          : 1,
+      )
       obj.rotation.x = 0
       obj.rotation.y = u.kind === 'core' ? t * 0.45 : u.face
       obj.mark.visible = u.kind === 'hero' || u.id === p.focus
@@ -633,6 +772,7 @@ function render(t) {
           clamp((game.time - u.attack) / 0.39, 0, 1) || 0,
           game.winner === u.team ? 0.5 : clamp((game.time - u.cast) / 0.55, 0, 1) || 0,
           u.stun > game.time,
+          u.castSlot,
         )
         if (!config.calm && game.time - u.hit < 0.15) obj.rig.chest.rotation.x = -0.19
       }
@@ -650,6 +790,7 @@ function render(t) {
     }
     for (let [id, obj] of actors)
       if (!live.has(id)) {
+        obj.suitSkeleton?.dispose()
         stage.remove(obj)
         actors.delete(id)
       }
@@ -674,18 +815,12 @@ function render(t) {
         pulse(clear(p, { x, z }, 0.52) ? '#5cffe8' : '#ff7040', x, 0.14, z, skill.radius),
       )
     }
-    for (let o of game.shots) tracer(o, t)
-    for (let o of game.fields) {
-      let c = teamColor(o.team)
-      effects.push(pulse(c, o.x, 0.14, o.z, o.r))
-      shine(c, o.x, 0.13, o.z, o.r * 2.6, 0.4, true)
-      if (!config.calm && config.quality)
-        effects.push(pulse(c, o.x, 0.16, o.z, o.r * (o.k === 'well' ? 1 - (t % 1) : t % 1)))
-    }
+    for (let o of game.shots) if (onScreen(o.x, o.z, 4)) tracer(o, t)
+    for (let o of game.fields) if (onScreen(o.x, o.z, o.r + 2)) fieldArt(o, t)
     if (config.quality) {
       shine(game.time >= r.at ? '#ffb33d' : '#7538ff', 0, 0.12, 0, 13, 0.4, true)
       for (let u of game.units)
-        if (active(u) && ['core', 'tower'].includes(u.kind)) {
+        if (active(u) && onScreen(u.x, u.z, 8) && ['core', 'tower'].includes(u.kind)) {
           shine(teamColor(u.team), u.x, 0.25, u.z, u.kind === 'core' ? 13 : 7, 0.65, true)
           shine(
             teamColor(u.team),
@@ -717,11 +852,11 @@ function render(t) {
       }
       if (!seen.has(key)) {
         seen.add(key)
-        sound(e.type, e.t,e.pick)
+        sound(e.type, e.t, e.pick)
         if (seen.size > 220) seen.delete(seen.values().next().value)
       }
       let c = e.type === 'heal' ? '#55ff9a' : e.type === 'warn' ? '#ffce41' : teamColor(e.t)
-      detonate(e, age, c)
+      if (onScreen(e.X, e.Z, 8 + (e.r || 0)) || onScreen(e.x, e.z, 8)) detonate(e, age, c)
     }
   }
   renderer.render(scene, camera)

@@ -96,6 +96,15 @@ try {
   assert.equal(wins.length, 2)
   assert.equal(four[0].state.winner, 1)
   assert.equal(resumed.state.winner, b.state.winner)
+  const timed = [client('timed-one', 'coop'), client('timed-two', 'coop')]
+  await pause(650)
+  const match = [...host.rooms][0]
+  assert(match)
+  match.g.tick = 21599
+  await pause(350)
+  assert(timed.every((ws) => ws.state?.draw && ws.state.winner === -1 && ws.readyState === 3))
+  assert.equal(wins.length, 2)
+  console.log('18-minute limit returned a draw to both clients and skipped settlement.')
   console.log(
     'Passed solo + autofill, coop, private four, origin, duplicate, reconnect, takeover, forced final combat, private exclusion.',
   )
