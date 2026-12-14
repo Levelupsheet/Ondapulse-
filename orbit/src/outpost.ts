@@ -16,7 +16,7 @@ const pi=Math.PI,cyan=0x48eaff,amber=0xff9249,pink=0xff3d74
 const colors:Record<string,number>={blue:0x258aff,orange:0xfe692d,purple:0xa559ff,red:0xef3550,green:0x12d898}
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const smooth=(a:number)=>{a=Math.max(0,Math.min(1,a));return a*a*(3-2*a)}
-export function buildOutpost(shadows=false){
+export function buildOutpost(shadows=false,compact=false){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,140)
  const terrain=new T.Group(),sky=new T.Group(),pilot=new T.Group(),ship=new T.Group()
  scene.add(terrain,sky,pilot,ship)
@@ -62,7 +62,7 @@ export function buildOutpost(shadows=false){
   const o=part(parent,new T.PlaneGeometry(),shadow,x,.063,z,w,h,1);o.rotation.x=-pi/2;return o
  }
  // The north end of one continuous UV layout lines up with the buried relay.
- const floor=new T.MeshStandardMaterial({metalness:.17,roughness:.68})
+ const floor=compact?new T.MeshBasicMaterial({color:0xd5d4cb}):new T.MeshStandardMaterial({metalness:.17,roughness:.68})
  const bed=new T.PlaneGeometry(30,50,60,100)
  const ground=bed.getAttribute('position')
  for(let i=0;i<ground.count;i++){
@@ -78,7 +78,7 @@ export function buildOutpost(shadows=false){
  const shelf=part(terrain,new T.PlaneGeometry(176,164),new T.MeshStandardMaterial({color:0x4f555d,roughness:1}),0,-3,-19)
  shelf.rotation.x=-pi/2
  terrain.add(surface)
- const basalt=new T.MeshStandardMaterial({vertexColors:true,roughness:.79,metalness:.16})
+ const basalt=compact?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,roughness:.79,metalness:.16})
  const sectors=new Map<number,T.Group>()
  const pool=new Map<string,{geo:T.BufferGeometry,m:T.Material,matrices:T.Matrix4[]}>()
  function instance(geo:T.BufferGeometry,m:T.Material|number,x:number,y:number,z:number,a:number,b:number,c:number,ry=0,rz=0){
@@ -96,7 +96,7 @@ export function buildOutpost(shadows=false){
  }
  for(const z of map.chunks){
   const chunk=new T.Group();sectors.set(z,chunk);terrain.add(chunk)
-  const rockfall=new Forge()
+  const rockfall=new Forge(compact)
   for(const side of [-1,1]){
    for(let j=0;j<28;j++){
     const x=side*(13.5+rnd()*4),r=.22+rnd()*1.12
@@ -134,7 +134,7 @@ export function buildOutpost(shadows=false){
  crags.castShadow=shadows
  // Distant basalt escarpments in a single draw. Use a separate seed so
  // environment edits cannot change any interactive objects.
- const horizon=new Forge()
+ const horizon=new Forge(true)
  let salt=679
  const cragRnd=()=>((salt=(Math.imul(salt,1664525)+1013904223)>>>0)/4294967296)
  for(let i=0;i<130;i++){
@@ -153,7 +153,7 @@ export function buildOutpost(shadows=false){
  }
  crags.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  // Vents and broken steam lines share the authoritative collision footprints.
- const refinery=new Forge()
+ const refinery=new Forge(compact)
  for(const [index,[x,z,r]] of map.obstacles.entries()){
   shade(terrain,x+.49,z+.56,5*r,4.8*r)
   shade(terrain,x,z,3.3*r,3.5*r)
@@ -221,7 +221,7 @@ export function buildOutpost(shadows=false){
    prism.link(0xe6d2ad,[Math.sin(a)*.39,0,Math.cos(a)*.39],[0,.62*side,0],.038)
   }
  }
- prism.build(cache,basalt)
+ prism.build(cache,new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.56}))
  const beacon=glow(terrain,map.cache[0],.75,map.cache[1],3,0x964bff)
  const flux=fluxPool(terrain,glowTex)
  const stride=createSuit(pilot,'pilot')
@@ -306,8 +306,7 @@ export function buildOutpost(shadows=false){
   stone.bumpScale=.15
   stone.needsUpdate=true
   floor.map=texture
-  floor.bumpMap=low?null:texture
-  floor.bumpScale=.105
+  if(floor instanceof T.MeshStandardMaterial){floor.bumpMap=low?null:texture;floor.bumpScale=.105}
   floor.needsUpdate=true
   model=await hull(n,colors[tint]??colors.blue,low);ship.add(model);cast(model)
  }
@@ -327,8 +326,11 @@ export function buildOutpost(shadows=false){
   const keeper=g.enemies.find(o=>o.type==='keeper')
   const dt=Math.min(.15,Math.max(0,t-previousTime));previousTime=t
   keeperBlend+=((keeper?1:0)-keeperBlend)*(motion?1-Math.exp(-dt*3.4):1)
-  const aim=V(p.x*.92,0,p.z-1.85-keeperBlend*.72)
-  const pos=aim.clone().add(V(2.4*dist,13.68*dist,10.6*dist).multiplyScalar(1+keeperBlend*.116))
+  // Keep the Keeper in the safe band under the title as it approaches.
+  // When it is far north of the pilot, widen the view along the lane.
+  const ahead=keeper?Math.min(1,Math.max(0,(p.z-keeper.z-3.5)/4)):0
+  const aim=V(p.x*.92,0,p.z-1.85-keeperBlend*(1.04+.98*ahead))
+  const pos=aim.clone().add(V(2.4*dist,13.68*dist,10.6*dist).multiplyScalar(1+keeperBlend*(.116+.09*ahead)))
   const altitude=1.2+Math.pow(1-descent,2)*12
   ship.position.set(-3*(1-entry),altitude,17+(1-descent)*8)
   ship.rotation.set(-.29*(1-descent),-.37*(1-entry),motion?Math.sin(k*pi*1.4)*(1-entry)*.7:0)
@@ -352,7 +354,7 @@ export function buildOutpost(shadows=false){
    aim.lerp(ship.position.clone().add(V(0,0,-2)),1-smooth((k-.68)/.32))
   }
   camera.position.copy(pos);camera.lookAt(aim)
-  for(const [z,group] of sectors)group.visible=Math.abs(z-p.z)<(film?65:17)
+  for(const [z,group] of sectors)group.visible=Math.abs(z-p.z)<(film?65:tier===0&&aspect>=.9?13:17)
   grit.visible=film&&motion&&descent>.44
   if(grit.visible){
    const strength=smooth((descent-.44)/.53)

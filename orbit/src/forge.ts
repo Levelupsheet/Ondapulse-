@@ -12,6 +12,7 @@ const hot = 0xff491b
 const frost = 0x51ffff
 const tau = Math.PI * 2
 const sphere = new T.SphereGeometry(1, 12, 8)
+const smallSphere = new T.SphereGeometry(1, 7, 5)
 // Patina follows object coordinates, so it stays attached to each moving joint.
 function weathering(p: T.Vector3, normal: T.Vector3) {
   const grooves = Math.sin(p.y*71+p.x*20+p.z*16)
@@ -27,6 +28,7 @@ function tube(sides: number, taper: number) {
 }
 
 export class Forge {
+  constructor(private compact=false){}
   private xyz: number[] = []
   private colors: number[] = []
   private normals: number[] = []
@@ -55,7 +57,7 @@ export class Forge {
   }
 
   oval(c: number, center: Coord, radius: Coord, roll = 0, pitch = 0, lit = false) {
-    this.stamp(sphere, c, v(center), v(radius),
+    this.stamp(this.compact ? smallSphere : sphere, c, v(center), v(radius),
       new T.Quaternion().setFromEuler(new T.Euler(pitch, 0, roll)), lit)
   }
 
@@ -69,7 +71,7 @@ export class Forge {
   }
 
   shard(c: number, center: Coord, size: Coord, angle: number) {
-    const g=new T.DodecahedronGeometry(1,size[0]>1.35?1:0)
+    const g=new T.DodecahedronGeometry(1,!this.compact&&size[0]>1.35?1:0)
     const positions=g.getAttribute('position')
     for(let j=0;j<positions.count;j++){
       const x=positions.getX(j), y=positions.getY(j), z=positions.getZ(j)
@@ -82,13 +84,26 @@ export class Forge {
     g.dispose()
   }
   hoop(c: number, center: Coord, radius: number, thickness: number, pitch = 0, lit = false) {
-    const shape = new T.TorusGeometry(radius, thickness, 5, 36)
+    const shape = new T.TorusGeometry(radius, thickness, this.compact?4:5, this.compact?18:36)
     this.stamp(shape, c, v(center), new T.Vector3(1,1,1),
       new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0), pitch), lit)
     shape.dispose()
   }
 
   build(parent: T.Object3D, material: T.Material) {
+    // Only stationary world-space geometry can bake this light. Actors always
+    // keep live normals so that highlights move across the joints.
+    if(material instanceof T.MeshBasicMaterial){
+      const sun=new T.Vector3(-9,10,-8).normalize(),rim=new T.Vector3(4,3,8).normalize()
+      const n=new T.Vector3()
+      for(let j=0;j<this.normals.length;j+=3){
+        n.fromArray(this.normals,j)
+        const key=Math.max(0,n.dot(sun)),edge=Math.max(0,n.dot(rim))
+        this.colors[j]*=.085+key+.097*edge
+        this.colors[j+1]*=.11+.78*key+.33*edge
+        this.colors[j+2]*=.135+.61*key+.418*edge
+      }
+    }
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position', new T.Float32BufferAttribute(this.xyz, 3))
     geometry.setAttribute('normal', new T.Float32BufferAttribute(this.normals, 3))

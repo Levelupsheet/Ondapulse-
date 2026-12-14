@@ -99,11 +99,11 @@ export class Budget{
  private slow=0
  private fast=0
  update(ms:number){
-  if(this.preset!=='auto'||ms>350)return false
-  this.slow=ms>36?this.slow+1:Math.max(0,this.slow-1)
+  if(this.preset!=='auto'||!Number.isFinite(ms)||ms<=0)return false
+  this.slow=ms>36?this.slow+Math.min(200,ms):Math.max(0,this.slow-2*ms)
   this.fast=ms<19?this.fast+1:Math.max(0,this.fast-3)
   const prev=this.tier
-  if(this.slow>30&&prev>0)this.tier--
+  if(this.slow>1400&&prev>0)this.tier--
   if(this.fast>360&&prev<2)this.tier++
   if(prev===this.tier)return false
   this.fast=this.slow=0;return true

@@ -25,6 +25,11 @@ function resize(){
 function configure(){
  document.body.classList.toggle('left',box('left'));document.body.style.setProperty('--alpha',String(+val('opacity')/100))
  document.body.style.setProperty('--key',val('size')+'px')
+ if(id('hint').dataset.warn){
+  slow=0;delete id('hint').dataset.warn
+  id('hint').classList.remove('warning')
+  id('hint').textContent='WASD move  •  Space strike  •  Shift dodge  •  Q pulse  •  E surge'
+ }
  quality.preset=val('tier')
  quality.tier=quality.preset==='auto'?(matchMedia('(pointer:coarse)').matches?0:1):+quality.preset
  resize()
@@ -149,9 +154,9 @@ function frame(now:number){
    while(acc>=1000/30){stepExpedition(state as any,stick.read());acc-=1000/30}
    if(['extracted','failed'].includes(state.phase)){finish();return}
   }
-  slow=quality.tier===0&&raw>42?slow+1:Math.max(0,slow-1)
-  if(slow>90&&!id('hint').dataset.warn){
-   id('hint').dataset.warn='1';id('hint').textContent='Slow graphics · Pause to return safely to space'
+  slow=raw>42?slow+Math.min(raw,250):Math.max(0,slow-2*raw)
+  if(slow>5200&&!id('hint').dataset.warn){
+   id('hint').dataset.warn='1';id('hint').textContent=quality.tier>0?'Slow frames · Pause to reduce graphics':hosted?'Slow frames · Pause to return to space':'Slow frames · Pause for options'
    id('hint').classList.add('warning')
   }
   hud()
@@ -242,7 +247,7 @@ async function enter(){
   if(!world){
    const shadows=quality.tier===2
    graphics.renderer.shadowMap.enabled=shadows
-   const temp=buildOutpost(shadows)
+   const temp=buildOutpost(shadows,quality.tier===0)
    try{await temp.preload(shipNumber,paint,quality.tier===0)}
    catch(e){temp.dispose();throw e}
    if(disposed||mode!=='loading'||generation!==loadGeneration){temp.dispose();return}
