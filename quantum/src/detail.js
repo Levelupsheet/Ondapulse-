@@ -74,11 +74,14 @@ function fittings(root,num,loft,paint,steel,body,edge,trim,detail){
    for(let j=-2;j<=2;j++)box(root,steel,cx,.26+j*.065,-.73,.315,.024,.022)
  }
 }
+// Both boost planes and all racer LODs sample a single texture. Three r180
+// retains the first texture in the node binding even as new racers enter view.
+let plumeMap
 function jet(root,x,z,edge,num){
  let exhaust=new T.Group()
  exhaust.position.set(x,.08,z);root.add(exhaust)
  let c=[0x00eaff,0xb884ff,0x43ffce][num-1]
- const flame=texture(64,256,d=>{
+ const flame=plumeMap??=texture(64,256,d=>{
   for(let j=0;j<256;j++){
    let w=29*Math.exp(-j*.004)*(1+.09*cos(j*.17)),grad=d.createLinearGradient(32-w,0,32+w,0)
    for(let [v,color] of [[0,'#00aeff00'],[.2,'#49acff80'],[.5,'#fff'],[.8,'#49acff80'],[1,'#00aeff00']])grad.addColorStop(v,color)

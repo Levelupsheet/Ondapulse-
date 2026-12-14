@@ -25,7 +25,7 @@ with sync_playwright() as pw:
     w,h=(740,380) if args.mobile else (1000,600)
     page=browser.new_page(viewport={'width':w,'height':h},is_mobile=args.mobile,has_touch=args.mobile)
     errors=[]
-    page.on('pageerror',lambda e:errors.append(str(e)[:120]))
+    page.on('pageerror',lambda e:errors.append((e.stack or str(e))[:900]))
     page.on('console',lambda e:errors.append(e.text[:150]) if e.type=='error' or 'used in submit' in e.text else None)
     page.add_init_script("localStorage.setItem('qs1options',JSON.stringify({quality:%d,auto:true,perf:false}))"%(0 if args.mobile else 2))
     page.set_default_timeout(85000)
@@ -79,6 +79,8 @@ with sync_playwright() as pw:
         shot('results')
         page.get_by_role('button',name='Hangar',exact=True).click()
         page.wait_for_selector('#nav .main')
+        page.wait_for_timeout(1000)
+        shot('return')
         assert page.locator('#nav a').first.get_attribute('href')=='https://www.sheethole.net/#universe'
     assert not errors,errors[:4]
     browser.close()

@@ -67,8 +67,7 @@ function racingBody(root,num,tint,detail){
  world.remove(fallback);root.add(fallback)
  platform.hull(num,colors[tint],!detail||quality===0).then(model=>{
   if(root.parent!==world){platform.disposeTree(model);return}
-  root.remove(fallback)
-  fallback.traverse(o=>{if(!o.isSprite)o.geometry?.dispose();if(o.material?.map!==flare)o.material?.map?.dispose();o.material?.dispose()})
+  retire(fallback)
   root.add(model)
  }).catch(()=>{})
  return root

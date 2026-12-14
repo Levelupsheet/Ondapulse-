@@ -32,10 +32,19 @@ let host=attach(server,{origin,identify:req=>({id:req.headers.cookie,name:'Pilot
 await new Promise(done=>server.listen(0,'127.0.0.1',done))
 let url='ws://127.0.0.1:'+server.address().port+'/quantum-api/live'
 let clients=[],bytes=0,updates=0
+// A busy browser can take longer than a fixed sleep even to open loopback.
+async function until(check,label){
+ const deadline=performance.now()+8000
+ while(!check()){
+  assert(performance.now()<deadline,'Timed out waiting for '+label)
+  await sleep(25)
+ }
+}
 const connect=(id,join=true,ship=[1,'blue'])=>{
  let ws=new WebSocket(url,{origin,headers:{cookie:id}})
  clients.push(ws)
  ws.on('error',()=>{})
+ ws.on('close',code=>{ws.closeCode=code})
  ws.on('open',()=>{if(join)ws.send(JSON.stringify({join:0,ship}))})
  ws.on('message',raw=>{
   bytes+=raw.length
@@ -49,17 +58,19 @@ const connect=(id,join=true,ship=[1,'blue'])=>{
  });ws.seq=0;return ws
 }
 try{
- let invalid=connect('bad',true,[3,'red']);await sleep(140);assert.equal(invalid.readyState,3)
- let quit=connect('cancel');await sleep(100);quit.close();await sleep(120);assert.equal(host.queue.size,0)
- let p=connect('one'),q=connect('two');await sleep(1160);assert(p.id&&p.id===q.id);assert(p.state.cars[0][2]>0)
- let dup=connect('one');await sleep(120);assert.equal(dup.readyState,3)
- p.terminate();await sleep(100);let resumed=connect('one',false);await sleep(220);assert.equal(resumed.id,q.id)
+ let invalid=connect('bad',true,[3,'red']);await until(()=>invalid.readyState===3,'ship refusal');assert.equal(invalid.closeCode,1008)
+ let quit=connect('cancel');await until(()=>host.queue.size===1,'queued pilot');quit.close();await until(()=>host.queue.size===0,'queue cancellation')
+ let p=connect('one'),q=connect('two');await until(()=>p.state?.cars[0][2]>0&&q.id,'paired race');assert.equal(p.id,q.id)
+ let dup=connect('one');await until(()=>dup.readyState===3,'duplicate refusal');assert.equal(dup.id,undefined)
+ p.terminate();await until(()=>host.clients.get('one')?.ws===null,'pilot disconnect')
+ let resumed=connect('one',false);await until(()=>resumed.id,'resume');assert.equal(resumed.id,q.id)
  let six=Array.from({length:6},(_,i)=>connect('six'+i))
- await sleep(1600);assert.equal(new Set(six.map(s=>s.me)).size,6);assert.equal(host.rooms.size,2)
+ await until(()=>six.every(x=>x.state?.cars[0][2]>0),'six pilots driving');assert.equal(new Set(six.map(s=>s.me)).size,6);assert.equal(host.rooms.size,2)
+ await until(()=>[...host.rooms].every(r=>r.humans.every(p=>p.turns>=15)),'all eight pilots meet the steering requirement')
  for(let r of host.rooms){
   for(let a of r.g.cars){a.zone=60;a.lap=2;a.s=r.g.c.length*3-8;a.v=200;a.start=0}
  }
- await sleep(400);assert.equal(receipts.length,8);assert.equal(new Set(receipts.map(x=>x.subject)).size,8)
+ await until(()=>receipts.length>=8&&six.every(x=>x.state?.final),'finish receipts');assert.equal(receipts.length,8);assert.equal(new Set(receipts.map(x=>x.subject)).size,8)
  assert(six.every(x=>x.state.final))
  console.log('2 + 6 client rooms, cancel, mixed AI, rejected duplicate, unauthorized ship, resume, forced finish and single callback per human passed.',updates,'snapshots',bytes,'bytes')
 }finally{clients.forEach(s=>s.terminate());host.close();server.close()}

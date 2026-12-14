@@ -60,7 +60,7 @@ function ship([num,color],detail=true,legacy=false){
   for(let j=0;j<(detail?5:2);j++){
    let m=mesh(root,new T.CylinderGeometry(.48-j*.023,.51-j*.02,.16,16),j===3?edge:j%2?body:steel,x,.08,2.72+j*.14);m.rotation.x=Math.PI/2
   }
-  jet(root,x,detail?3.49:3,edge,num)
+  if(!legacy)jet(root,x,detail?3.49:3,edge,num)
   if(detail)for(let i=0;i<6;i++)box(root,i===0?edge:steel,x,.69,1.14+i*.16,.53,.026,.065)
   loft([[nose+.45,.09,.02,.21,.025],[-.6,.54,.054,.48,.065],[1.36,.52,.044,.54,.05]],num===1?gold:edge,s)
  }
@@ -108,14 +108,28 @@ function cosmos(id){
   ring.rotation.set(1.34,.24,-.13);glow(world,0,360,0,radius*4,tone)
  }else orb.position.set(1900,1040,-4220)
 }
+// These two maps are owned by the renderer, including during asynchronous
+// hull swaps. Dispose scene-local resources once, after detaching the group.
+function retire(group){
+ group.removeFromParent()
+ const owned=new Set()
+ group.traverse(o=>{
+  if(o.isInstancedMesh)owned.add(o)
+  if(o.geometry&&!o.isSprite)owned.add(o.geometry)
+  const m=o.material
+  if(!m)return
+  owned.add(m)
+  if(m.map&&m.map!==flare&&m.map!==plumeMap)owned.add(m.map)
+ })
+ for(const resource of owned)resource.dispose()
+}
 function dispose(){
- if(world){world.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(!o.isSprite)o.geometry?.dispose();if(o.material?.map!==flare)o.material?.map?.dispose();o.material?.dispose()});scene.remove(world);}
+ if(world)retire(world)
  scene.add(world=new T.Group());beams=[];craft=[];ring=ghost=show=null
 }
 function hangar(){
  if(show&&show.detailLevel===quality){
-   world.remove(show)
-   show.traverse(o=>{if(!o.isSprite)o.geometry?.dispose();if(o.material?.map!==flare)o.material?.map?.dispose();o.material?.dispose()})
+   retire(show)
    show=ship(selected);return
  }
  dispose();cosmos(0);show=ship(selected);orb.position.set(-950,320,-3440)
