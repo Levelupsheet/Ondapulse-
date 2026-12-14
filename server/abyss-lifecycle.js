@@ -60,3 +60,11 @@ export async function closeAbyssSession(pool,sessionHash){
   await db.query('COMMIT');
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
 }
+
+// Check after expiry while holding the same identity lock used for flight creation.
+// Starting another tab must not abandon a pilot in an active expedition.
+export async function expeditionInProgress(db,subject){
+ if(process.env.ABYSS_PLANET_V1!=='1')return false;
+ const row=await db.query("SELECT id FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND status='active' AND private_state ? 'visit' LIMIT 1 FOR UPDATE",[subject]);
+ return Boolean(row.rows.length);
+}

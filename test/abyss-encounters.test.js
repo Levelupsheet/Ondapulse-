@@ -53,3 +53,40 @@ test('death loses cargo, attack warnings precede bounded fire, no duplicated res
  s.player.hp=1;s.player.hurtUntil=0;s.enemyBullets.push({...s.player,vx:0,vy:0})
  stepSimulation(s,idle);assert.equal(s.status,'death');assert.equal(s.encounter.cleared,0)
 })
+test('major patterns have independent state and complete a full attack cycle',()=>{
+ for(const stage of [4,8,12,16]){
+  const s=make(stage)
+  Object.assign(s.encounter,{phase:'recovery',until:1})
+  const roles=new Set()
+  let echo=false,defense=false,shattered=false,well=false,beam=false
+  for(let i=0;i<650&&s.status==='active';i++){
+   stepSimulation(s,idle)
+   const b=s.boss
+   if(!b)continue
+   if(b.warning)roles.add(b.warning.mode)
+   if(b.echoAt){assert.equal(b.segments.length,4);echo=true}
+   if(b.kind==='graviton'&&b.warning)well=true
+   if(b.kind==='graviton'&&b.openUntil>s.tick&&s.enemyBullets.length>=6)beam=true
+   if(publicState(s).boss?.guarded)defense=true
+   if(b.nodes.length&&b.entered&&!shattered){
+    const n=b.nodes[0]
+    if(n.y>0){
+     s.bullets.push({x:n.x+10,y:n.y+10,vx:0,vy:0,width:12,height:12,damage:20})
+     stepSimulation(s,idle);assert.equal(n.hp,0);assert(b.openUntil>s.tick);shattered=true
+    }
+   }
+  }
+  assert(roles.has(encounterAt(stage,true).attack))
+  assert(stage===4?well&&beam:stage===8?echo:stage===12?shattered:defense)
+ }
+})
+test('solo route choice advances immediately and cannot bypass encounters',()=>{
+ const s=make()
+ const command={...idle,use:'continue'}
+ stepSimulation(s,command)
+ assert.equal(s.encounter.phase,'wave')
+ Object.assign(s.encounter,{phase:'choice',cleared:1,until:900})
+ stepSimulation(s,command)
+ assert.equal(s.encounter.phase,'wave')
+ assert.equal(s.stageTick,s.tick)
+})

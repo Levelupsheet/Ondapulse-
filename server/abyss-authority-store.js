@@ -1,7 +1,7 @@
 import {parseExpedition,planetOperation} from './expedition.js';
 import {matchOperation} from './abyss-match.js';
 import {launch,settle,saveProgress,loadWarps} from './abyss-progress.js';
-import {reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
+import {expeditionInProgress,reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
 import {startAuthority,advanceAuthority,inspectAuthority,parseAuthorityAction,MAX_INPUT_GAP_MS} from './abyss-authority.js';
 import {RULES_VERSION,TERMINAL} from './abyss-simulation.js';
 // The run table predates extraction. An extracted run is stored as 'completed' (a
@@ -37,9 +37,10 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
    if(!ship)return await finish(409,{error:'Confirm a ship first'});
    const duplicate=(await db.query("SELECT * FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND private_state->>'requestId'=$2 LIMIT 1",[subject,action.requestId])).rows[0];
    if(duplicate){
-    if(duplicate.session_hash!==sessionHash||duplicate.status!=='active'||duplicate.rules_version!==RULES_VERSION)return await finish(409,{error:'Run no longer active'});
+    if(duplicate.private_state.visit||duplicate.session_hash!==sessionHash||duplicate.status!=='active'||duplicate.rules_version!==RULES_VERSION)return await finish(409,{error:'Run no longer active'});
     return await finish(200,{...inspectAuthority(duplicate.private_state),ship:duplicate.private_state.ship,loaner:duplicate.private_state.loaner});
    }
+   if(await expeditionInProgress(db,subject))return await finish(409,{error:'Resume expedition first'});
    if(!await reserveStart(db,subject,'authority'))return await finish(429,{error:'Daily flight limit reached'});
    await abandonActive(db,subject);
    const flight=launch(ship.progression,{shipNum:ship.ship_number,color:ship.color},action.fresh);

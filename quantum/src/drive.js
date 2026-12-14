@@ -1,3 +1,4 @@
+let lastCalls=0,lastTris=0
 let nextHUD=0,cameraDt=1/60,brakeCue=0,keys={},touch={},axis=0,buttons=[],last=performance.now(),accum=0,scale=1,elapsed=0,frames=0,notice='',until=0,ms=0,ping=0
 function resize(){
  let w=innerWidth,h=innerHeight
@@ -9,7 +10,9 @@ function changeCam(){cam=(cam+1)%5;say(['Chase','Close','Wide','Cockpit','Side c
 $('cam').onclick=changeCam;$('pause').onclick=pause
 window.onkeydown=e=>{
  if(binding&&screen==='settings'){e.preventDefault();if(e.code!=='Escape'&&!['KeyC','Tab','Enter'].includes(e.code)){
-    cfg.bind??={};for(const k in cfg.bind)if(cfg.bind[k]===e.code)delete cfg.bind[k]
+    cfg.bind??={}
+    const displaced=['KeyA','KeyD','KeyW','KeyS','Space','KeyR'].find(k=>k!==binding&&(cfg.bind[k]||k)===e.code)
+    if(displaced)cfg.bind[displaced]=cfg.bind[binding]||binding
     cfg.bind[binding]=e.code;save('options',cfg)
    }binding='';settings();return}
  if(!e.repeat){sound();if(e.code==='Escape')game?pause():home();if(game&&e.code==='KeyC')changeCam()}
@@ -143,11 +146,11 @@ function loop(now){
  if(elapsed>=1){
   let fps=frames/elapsed
   if((active||show)&&fps<32&&scale>.61){scale-=.1;resize()}else if(fps>56&&scale<.98){scale+=.05;resize()}
-  let r=renderer.info.render
-  $('perf').textContent=cfg.perf?Math.round(fps)+' FPS · '+(1000/fps).toFixed(1)+' ms · '+(r.drawCalls??r.calls)+' calls · '+r.triangles+' tris · sim '+ms.toFixed(2)+' ms · Q'+quality+' ×'+scale.toFixed(2)+' · '+ping+' ms':''
+  $('perf').textContent=cfg.perf?Math.round(fps)+' FPS · '+(1000/fps).toFixed(1)+' ms · '+lastCalls+' calls · '+lastTris+' tris · sim '+ms.toFixed(2)+' ms · Q'+quality+' ×'+scale.toFixed(2)+' · '+ping+' ms':''
   frames=elapsed=0
  }
  render(now*.001)
+ if(cfg.perf){const r=renderer.info.render;lastCalls=r.drawCalls??r.calls;lastTris=r.triangles}
 }
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();window.onblur()})
 renderer.domElement.addEventListener('webglcontextrestored',()=>{if(show){show.detailLevel=-1;hangar()}else circuit(game);resize();render(performance.now()*.001)})

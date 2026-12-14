@@ -1,4 +1,4 @@
-import {reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
+import {expeditionInProgress,reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
 import { randomUUID } from 'node:crypto';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const outcomes=new Set(['death','timeout','completed','ended']);
@@ -39,6 +39,7 @@ export async function practiceOperation(pool,subject,sessionHash,input){
     if(duplicate.session_hash!==sessionHash||duplicate.status!=='active')return await finish(409,{error:'Run no longer active'});
     return await finish(200,{...view(duplicate),practiceBest:await best(db,subject)});
    }
+   if(await expeditionInProgress(db,subject))return await finish(409,{error:'Resume expedition first'});
    if(!await reserveStart(db,subject,'practice'))return await finish(429,{error:'Practice history limit reached; guest play remains available'});
    await abandonActive(db,subject);
    const id=randomUUID();

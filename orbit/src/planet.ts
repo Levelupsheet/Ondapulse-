@@ -16,7 +16,7 @@ const saved=(k:string)=>{try{return localStorage.getItem('k9.'+k)}catch{return n
 const save=(k:string,v:string)=>{try{localStorage.setItem('k9.'+k,v)}catch{}}
 let world:ReturnType<typeof buildOutpost>|null=null,graphics:Awaited<ReturnType<typeof makeRenderer>>|null=null
 let state=expedition() as Frame,raf=0,prev=0,acc=0,elapsed=0,seq=0,busy=false,netTimer=0,queued:Promise<any>=Promise.resolve()
-let mode='briefing',outbound=false,cinema=0,disposed=false,slow=0,receipt:{items:number[]}|null=null
+let loadGeneration=0,mode='briefing',outbound=false,cinema=0,disposed=false,slow=0,receipt:{items:number[]}|null=null
 const duration=6.4
 function resize(){
  if(!graphics)return
@@ -55,7 +55,7 @@ function fail(message:string){
  if(disposed||mode==='error')return
  stop();mode='error';id('ui').hidden=id('letter').hidden=true
  dialog('Link interrupted',message,'Retry','Return to space to restore the ship checkpoint. Unsecured cargo will be lost.')
- start.disabled=false;busy=false
+ start.disabled=false;id('back').hidden=false;busy=false
 }
 function request(op:string,extra:object={}){
  const perform=async()=>{
@@ -150,25 +150,35 @@ async function handoff(){
  if(outbound){result();return}
  save('seen','1')
  if(practice)state.phase='active'
- else try{await request('activate')}catch{fail('Could not activate the expedition.');return}
+ else try{
+  // A reduced-motion arrival skips the cinematic that normally warms ground shaders.
+  // Submit a first frame before starting the server input lease.
+  draw()
+  await request('activate')
+ }catch{fail('Could not activate the expedition.');return}
  if(disposed)return
  play()
 }
 function play(){
- stop();panel.close();mode='play';id('ui').hidden=false;id('letter').hidden=true
+ stop();panel.close();mode='play';hud();id('ui').hidden=false;id('letter').hidden=true
  if(!practice)void poll()
  raf=requestAnimationFrame(frame)
 }
 async function pause(){
  if(!['play','film'].includes(mode))return
  const prior=mode
+ id('ui').hidden=true;id('letter').hidden=true
  stop();mode=prior==='film'?'film-pause':'paused';cargo()
  dialog('Expedition paused','Unsecured cargo · '+state.loot.length+' / '+map.capacity,'Resume',practice?'Practice · No account rewards':'Reconnect within 90 seconds')
  if(!practice)try{await request('pause')}catch{fail('Could not confirm pause.')}
 }
 async function enter(){
  if(busy||disposed)return
+ const generation=++loadGeneration
  busy=true;start.disabled=true
+ const timeout=window.setTimeout(()=>{
+  if(mode==='loading'&&!disposed)fail('Loading timed out. Return to your ship or retry.')
+ },32000)
  try{
   if(mode==='result'){
    if(hosted){await leave();return}
@@ -176,36 +186,50 @@ async function enter(){
   }
   if(mode==='paused'||mode==='film-pause'){
    if(!practice&&mode==='paused')await request('activate')
-   if(mode==='film-pause'){panel.close();mode='film';raf=requestAnimationFrame(frame)}
+   if(mode==='film-pause'){panel.close();id('letter').hidden=false;mode='film';raf=requestAnimationFrame(frame)}
    else play()
    return
   }
-  mode='loading';id('status').textContent='Loading renderer and flight model…'
+  mode='loading';id('back').hidden=true;
+  if(hosted){id('gear').hidden=id('options').hidden=true;id('title').textContent='Kestrel IX';id('desc').textContent='Preparing the landing zone…'}
+  id('status').textContent='Loading renderer and flight model…'
   if(!graphics){
-   graphics=await makeRenderer(canvas,fail);resize()
+   graphics=await makeRenderer(canvas,message=>{
+    // On device loss a fresh canvas/context is required. A verified reload
+    // resumes the checkpoint. Guest practice cannot settle inventory.
+    if(disposed)return
+    if(!practice&&params.get('backend')!=='webgl'){
+     const path=new URL(location.href);path.searchParams.set('backend','webgl')
+     location.replace(path.href);return
+    }
+    fail(message)
+   });resize()
   }
+  if(disposed||mode!=='loading'||generation!==loadGeneration)return
   if(!world){
    const temp=buildOutpost()
    try{await temp.preload(shipNumber,paint,quality.tier===0)}
    catch(e){temp.dispose();throw e}
+   if(disposed||mode!=='loading'||generation!==loadGeneration){temp.dispose();return}
    world=temp
   }
   if(practice)state=expedition(val('kit')) as Frame
   else await request('resume')
-  if(disposed)return
+  if(disposed||mode!=='loading'||generation!==loadGeneration)return
   panel.close()
   if(state.phase==='landing')film(false)
   else if(['failed','extracted'].includes(state.phase))result()
-  else{if(!practice)await request('activate');play()}
- }catch(e){console.error(e);fail('The scene or checkpoint did not load. Check connectivity, then retry.')}
- finally{busy=false;start.disabled=false}
+  else{if(!practice){draw();await request('activate')}play()}
+ }catch(e){if(generation!==loadGeneration||disposed)return;console.error(e);fail('The scene or checkpoint did not load. Check connectivity, then retry.')}
+ finally{clearTimeout(timeout);if(generation===loadGeneration){busy=false;start.disabled=false;id('back').hidden=false}}
 }
 async function leave(){
- if(disposed)return
+ if(disposed||mode==='leaving')return
  if(!hosted){location.assign('https://abyss.sheethole.net/');return}
  stop()
+ const op=mode==='result'?'space':'abort';mode='leaving';loadGeneration++
  try{
-  const data=practice?{}:await request(mode==='result'?'space':'abort')
+  const data=practice?{}:await request(op)
   disposed=true;world?.dispose();graphics?.dispose();tell('k9-space',data)
  }catch{fail('Could not restore the flight. Retry before leaving.')}
 }
@@ -220,5 +244,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)void pause(
 window.addEventListener('pagehide',()=>{stop();if(!disposed){disposed=true;world?.dispose();graphics?.dispose()}})
 if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound})})
 if(params.get('loadout')==='warden')id<HTMLSelectElement>('kit').value='warden'
-if(hosted){tell('k9-ready');void enter()}
+if(hosted){panel.showModal();tell('k9-ready');void enter()}
 else panel.showModal()

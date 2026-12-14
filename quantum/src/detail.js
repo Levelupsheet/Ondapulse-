@@ -201,6 +201,7 @@ function contrails(){
  const attr=new T.BufferAttribute(v,3)
  geo.setAttribute('position',attr)
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.setAttribute('normal',new T.Float32BufferAttribute(Array.from(v,(_,i)=>i%3===1?1:0),3))
  let m=mesh(world,geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.75,depthWrite:false,blending:T.AdditiveBlending}))
  const ix=[];for(let j=2;j<n*2;j+=2)ix.push(j-2,j-1,j,j-1,j+1,j)
  geo.setIndex(ix);m.frustumCulled=false

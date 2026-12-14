@@ -118,6 +118,19 @@ export function buildOutpost(){
   }
   for(let j=0;j<3;j++)instance(box,j===1?oxide:steel,x+.48*j,3.25,z,.42,.38,7)
  }
+ // The far end of the relay sits inside an industrial retaining wall.
+ // Seal the floor against the horizon, including when the camera widens in portrait.
+ for(let col=-6;col<=6;col++){
+  const x=col*3,high=5+2.1*Math.cos(col*1.8)
+  instance(box,dark,x,1.6,-23.7,3.03,3.3,2)
+  instance(box,steel,x,2.1,-22.55,.3,4.5,.4)
+  instance(box,oxide,x,1.75,-22.43,2.86,.4,.15)
+  instance(box,neon(amber),x,3.1,-22.39,1.64,.13,.16)
+  instance(drum,steel,x,high/2,-27,2.65,high,2.65)
+  for(let k=0;k<4;k++)instance(drum,k===2?neon(cyan):dark,x,high+k*.19,-27,2.83,.15,2.83)
+  instance(box,dark,x,high*.5,-31,3.1,high+5,3)
+  for(let k=0;k<5;k++)instance(box,k===2?neon(amber):steel,x,high-1+k*.77,-29.2,2,.24,.35)
+ }
  for(const [x,z,r] of map.obstacles){
   shade(terrain,x+.45,z+.26,5*r,4*r)
   instance(drum,dark,x,.64,z,r*1.95,1.32,r*1.95)
@@ -198,7 +211,21 @@ export function buildOutpost(){
      part(body,box,neon(pink),side*(1.5+j*.15),.48,-j*.54,.19,.35,.24)
     }
    }
-   if(boss)part(body,new T.TorusGeometry(1.15,.035,6,36),neon(amber),0,2.12,-.74)
+   if(boss){
+    const crown=part(body,new T.TorusGeometry(1.25,.055,6,48),neon(amber),0,2.12,-.74)
+    crown.rotation.x=-.47
+    for(const side of [-1,1]){
+     for(let i=0;i<4;i++){
+      const x=side*(1.09+i*.195),z=-.19-i*.2
+      part(body,rounded,i%2?steel:oxide,x,2.1,z,.23,.51,1.24).rotation.x=.74+i*.08
+      part(body,box,neon(amber),x,2.33,z-.37,.11,.17,.42).rotation.x=.86
+     }
+     part(body,box,neon(pink),side*.66,2.18,.38,.11,.22,.51).rotation.z=-side*.54
+    }
+    part(body,drum,dark,0,2.29,0,1.36,.36,1.36)
+    part(body,drum,neon(pink),0,2.49,0,1.06,.08,1.06)
+    part(body,drum,steel,0,2.56,0,.8,.13,.8)
+   }
   }
   const bar=part(group,box,neon(pink),0,boss?5.5:elite?3.3:2.35,0,1.4,.096,.1)
   const marks=Array.from({length:3},()=>ring(group,0,.09,0,1,.083,0xff654b))
@@ -221,7 +248,14 @@ export function buildOutpost(){
   streak.push(x,y,z,x,y,z-1-rnd()*4)
  }
  warp.setAttribute('position',new T.Float32BufferAttribute(streak,3));sky.add(new T.LineSegments(warp,new T.LineBasicMaterial({color:0x7fcfff,transparent:true,opacity:.72})))
- let model:T.Group|undefined
+ let model:T.Group|undefined,obscured=false
+ const fadeHull=(value:boolean)=>{
+  if(obscured===value||!model)return
+  obscured=value
+  model.traverse(o=>{if(o instanceof T.Mesh){
+   o.material.transparent=value;o.material.opacity=value?.21:1;o.material.depthWrite=!value;o.material.needsUpdate=true
+  }})
+ }
  async function preload(n:number,tint:string,low:boolean){
   model=await hull(n,colors[tint]??colors.blue,low);ship.add(model)
  }
@@ -242,7 +276,9 @@ export function buildOutpost(){
   ship.position.set(-3*(1-entry),altitude,17+(1-descent)*8)
   ship.rotation.set(-.29*(1-descent),-.37*(1-entry),motion?Math.sin(k*pi*1.4)*(1-entry)*.7:0)
   ship.scale.setScalar(.72+.28*(1-entry))
+  fadeHull(!film&&Math.abs(p.x)<3.45&&p.z>13.25&&p.z<19.75)
   plume.scale.setScalar(film?3+7*(1-descent):2)
+  plume.visible=!obscured
   const skyMix=1-smooth((k-.31)/.24)
   sky.visible=skyMix>.01;sky.position.set(0,0,17);air.visible=limb.visible=sky.visible
   terrain.visible=k>.32;shadowShip.visible=terrain.visible
@@ -261,9 +297,10 @@ export function buildOutpost(){
   let target:Point=g.phase==='return'?pad:g.enemies[0]||p
   marker.visible=!film&&Math.hypot(target.x-p.x,target.z-p.z)>5
   const dx=target.x-p.x,dz=target.z-p.z,L=Math.max(.1,Math.hypot(dx,dz));marker.position.set(p.x+dx*2.25/L,.15,p.z+dz*2.25/L);marker.scale.setScalar(.32)
-  for(const [id,r] of units)if(!g.enemies.find(e=>e.type+e.id===id)){r.group.visible=false}
+  for(const r of units.values())r.group.visible=false
+  const counts:Record<string,number>={}
   for(const e of g.enemies){
-   const key=e.type+e.id;if(!units.has(key))units.set(key,enemy(e.type))
+   counts[e.type]=(counts[e.type]||0)+1;const key=e.type+counts[e.type];if(!units.has(key))units.set(key,enemy(e.type))
    const u=units.get(key)!;u.group.visible=true;u.group.position.set(e.x,0,e.z)
    u.body.rotation.y=Math.atan2(p.x-e.x,p.z-e.z)
    u.body.position.y=e.hit>g.tick?.21:u.walk?0:.16*Math.sin(t*3+e.id)

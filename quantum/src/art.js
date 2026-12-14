@@ -109,17 +109,17 @@ function cosmos(id){
  }else orb.position.set(1900,1040,-4220)
 }
 function dispose(){
- if(world){world.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();if(o.material?.map!==flare)o.material?.map?.dispose();o.material?.dispose()});scene.remove(world);}
+ if(world){world.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(!o.isSprite)o.geometry?.dispose();if(o.material?.map!==flare)o.material?.map?.dispose();o.material?.dispose()});scene.remove(world);}
  scene.add(world=new T.Group());beams=[];craft=[];ring=ghost=show=null
 }
 function hangar(){
  if(show&&show.detailLevel===quality){
    world.remove(show)
-   show.traverse(o=>{o.geometry?.dispose();if(o.material?.map!==flare)o.material?.map?.dispose();o.material?.dispose()})
+   show.traverse(o=>{if(!o.isSprite)o.geometry?.dispose();if(o.material?.map!==flare)o.material?.map?.dispose();o.material?.dispose()})
    show=ship(selected);return
  }
  dispose();cosmos(0);show=ship(selected);orb.position.set(-950,320,-3440)
- let metal=solid(0x172544),blue=lit(cyan)
+ let metal=solid(0x172544),blue=lit(cyan),hazardLamp=lit(0xffab61)
  mesh(world,new T.CylinderGeometry(6.2,6.5,.38,80),metal,0,-1.54,0)
  for(let i=0;i<6;i++)hoop(world,3.9+i*.48,i===2?.046:.015,i%3?blue:lit(0x7284ff),0,-1.33,0).rotation.x=1.57
  for(let i=0;i<52;i++){
@@ -133,6 +133,10 @@ function hangar(){
  for(let i=-16;i<=16;i++){
   let h=1+abs(sin(i*345))*8
   box(world,metal,i*2,-7+h/2,-23,1.85,h,2)
+  if(platform)for(let j=0;j<h*2.6;j++){
+   if((i*9+j*53)%8===1)continue
+   box(world,j%11?blue:hazardLamp,i*2+.43,-7+j*.36,-21.94,.56,.053,.1)
+  }
   box(world,blue,i*2,-7+h/2,-21.98,.065,h,.1)
  }
  rotor=bay()
@@ -283,13 +287,15 @@ function circuit(g){
  if([0,1,4,7].includes(id))architecture(id,w,c,inst,clear,rng)
  // Keep instance bounds local so distant districts and the rear half of the circuit can be culled.
  const blocks=new Map(),blockGeo=new T.BoxGeometry(),blockPaint=new T.MeshBasicMaterial()
+ const envelope=platform?new T.MeshLambertMaterial({map:servicePanel()}):blockPaint
  for(const item of instances){
-   const e=item[0].elements,key=floor(e[12]/800)+32*floor(e[14]/800)
+   const e=item[0].elements,col=item[1],litPanel=Math.max(col>>16,(col>>8)&255,col&255)>159
+   const key=(floor(e[12]/800)+32*floor(e[14]/800))*2+Number(litPanel)
    if(!blocks.has(key))blocks.set(key,[])
    blocks.get(key).push(item)
  }
- for(const group of blocks.values()){
-   const batch=new T.InstancedMesh(blockGeo,blockPaint,group.length)
+ for(const [id,group] of blocks){
+   const batch=new T.InstancedMesh(blockGeo,id%2?blockPaint:envelope,group.length)
    group.forEach(([m,col],i)=>{batch.setMatrixAt(i,m);batch.setColorAt(i,new T.Color(col))})
    batch.computeBoundingSphere();world.add(batch)
  }

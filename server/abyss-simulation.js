@@ -311,7 +311,9 @@ function spawnSentinel(s,major){
  const {kind,width,height,speed}=spec;
  s.encounter.phase=major?'major':'mini';
  s.boss={kind,major,width,height,hp,maxHP:hp,x:(WIDTH-width)/2,y:-height,dx:speed,entered:false,spin:0,attackIndex:0,
-  nextAttack:s.tick+115,openUntil:0,warning:null};
+  nextAttack:s.tick+115,openUntil:0,warning:null,
+  nodes:kind==='solar'?[-1,1].map(side=>({side,hp:12,width:46,height:46,x:0,y:-80})):[],
+  segments:kind==='rift'?Array.from({length:4},()=>({x:WIDTH/2,y:-90})):[]};
  s.remaining=Math.max(s.remaining,(major?95:65)*S);
 }
 function volley(s,b,mode,phase){
@@ -319,7 +321,10 @@ function volley(s,b,mode,phase){
  const x=b.x+b.width/2,y=b.y+b.height*.83;
  if(mode==='lance'||mode==='well'||mode==='solar'||mode==='void'){
   // Fire only along the marked columns. Both pilots see the same locked aim.
-  for(const cx of b.warning.lanes)for(let i=0;i<6;i++)shot(cx,Math.max(15,y-28*i),Math.PI/2,9);
+  for(const cx of b.warning.lanes)for(let i=0;i<6;i++){
+   const sweep=mode==='well'?(b.attackIndex%2?1:-1)*i*6:0;
+   shot(cx+sweep,Math.max(15,y-28*i),Math.PI/2,9);
+  }
  }
  if(mode==='ring'||mode==='solar'||mode==='rift'||mode==='void'){
   const n=7+phase*2;
@@ -339,6 +344,21 @@ function sentinelStep(s,follow){
  const spec=encounterAt(s.stage,b.major),p=s.player,phase=bossPhase(b);
  if(!follow){
   if(!b.entered){b.y+=4;if(b.y>=245){b.entered=true;b.nextAttack=s.tick+50;}return;}
+  if(b.kind==='rift'){
+   for(let i=b.segments.length-1;i>=0;i--){
+    const seg=b.segments[i],prev=b.segments[i-1];
+    seg.x+=((prev?.x??b.x+b.width/2)-seg.x)*.075;
+    seg.y+=((prev?.y??b.y+b.height/2)+44-seg.y)*.09;
+   }
+   if(b.echoAt&&s.tick>=b.echoAt){
+    const echo=b.segments.at(-1);
+    for(let i=0;i<10&&s.enemyBullets.length<64;i++){
+     const a=i*Math.PI/5+b.spin;
+     enemyShot(s,{...echo,width:0,height:0},Math.cos(a)*3.2,Math.sin(a)*3.2,13);
+    }
+    b.echoAt=0;
+   }
+  }
   if(!b.warning){
    b.x+=Math.sign(b.dx)*spec.speed*(1+.14*(phase-1));
    if(b.x<=22||b.x+b.width>=WIDTH-22){b.x=clamp(b.x,22,WIDTH-b.width-22);b.dx*=-1;}
@@ -346,9 +366,10 @@ function sentinelStep(s,follow){
   }
   if(!b.warning&&s.tick>=b.nextAttack){
    const mode=b.attackIndex%3===2&&spec.aux?spec.aux:spec.attack;
-   if(mode==='rift')b.x=WIDTH-b.width-b.x;
+   if(mode==='rift'){b.x=WIDTH-b.width-b.x;b.echoAt=s.tick+spec.warning+36;}
    const x=clamp(p.x+p.width/2,66,WIDTH-66),y=p.y+p.height/2;
-   const lanes=mode==='solar'?[140+80*(b.attackIndex%3),420+80*(b.attackIndex%3)]:mode==='void'?[x,x<360?590:130]:[x];
+   const axis=Math.sin(b.attackIndex*1.41)*116;
+   const lanes=mode==='solar'?[184+axis,536-axis]:mode==='void'?[x,x<360?WIDTH-60*phase:60*phase]:['well','lance'].includes(mode)?[x]:[];
    b.warning={mode,x,y,lanes,at:s.tick+spec.warning};
   }else if(b.warning&&s.tick>=b.warning.at){
    volley(s,b,b.warning.mode,phase);
@@ -356,6 +377,24 @@ function sentinelStep(s,follow){
   }
  }
  if(!b.entered)return;
+ if(b.kind==='solar'){
+  for(const node of b.nodes){
+   if(node.hp<=0)continue;
+   if(!follow){
+    node.x=clamp(b.x+b.width/2-23+node.side*(130+Math.cos(s.tick*.027)*28),2,WIDTH-48);
+    node.y=b.y+b.height-20+node.side*68*Math.sin(s.tick*.027);
+   }
+   for(let i=s.bullets.length-1;i>=0&&node.hp>0;i--){
+    const q=s.bullets[i];if(!intersects(q,node))continue;
+    node.hp=Math.max(0,node.hp-(q.damage||1));s.bullets.splice(i,1);
+    if(!node.hp)b.openUntil=Math.max(b.openUntil,s.tick+105);
+   }
+  }
+ }
+ if(b.warning?.mode==='void'){
+  const delta=p.x+p.width/2-b.warning.x;
+  if(Math.abs(delta)<170)p.x=clamp(p.x+Math.sign(delta)*(b.attackIndex%2?-1:1)*phase*.67,0,WIDTH-p.width);
+ }
  if(b.warning?.mode==='well'){
   const direction=Math.sign(b.warning.x-p.x-p.width/2);
   p.x=clamp(p.x+direction*1.6,0,WIDTH-p.width);
@@ -403,6 +442,8 @@ function bossHit(s,amount){
  if(s.encounter){
   if(!b.entered||b.hp<=0)return;
   if(s.tick<b.openUntil)amount*=1.6;
+  else if(b.kind==='solar'&&b.nodes.some(n=>n.hp>0))amount*=.54;
+  else if(b.kind==='void'&&b.attackIndex%2)amount*=.57;
   else if(b.warning&&['veil','void','solar'].includes(b.kind))amount*=.36;
  }
  const dealt=damage(s,b,amount,true);s.score+=dealt;s.hits++;
@@ -744,7 +785,8 @@ export function publicState(s){
   enemies:s.enemies.map(e=>({...moving(e,e.vx,e.vy),asset:e.asset,hp:e.hp,role:e.role,rogue:e.rogue})),
   enemyBullets:s.enemyBullets.map(e=>moving(e,e.vx,e.vy)),shards:s.shards.map(e=>({...moving(e,e.vx,e.vy),value:e.value})),
   boss:s.boss?{...rect(s.boss),kind:s.boss.kind,name:(SENTINELS[s.boss.kind]||BOSSES[s.boss.kind]).name,
-   ...(s.encounter?{major:s.boss.major,open:s.tick<s.boss.openUntil,warning:s.boss.warning?{...s.boss.warning,lanes:[...s.boss.warning.lanes]}:null}:{}),art:bossArt(s.boss),hp:s.boss.hp,maxHP:s.boss.maxHP,phase:bossPhase(s.boss)}:null,
+   ...(s.encounter?{major:s.boss.major,nodes:s.boss.nodes.map(n=>({...n})),segments:s.boss.segments.map(v=>({...v})),
+    echo:!!s.boss.echoAt,guarded:s.boss.kind==='void'&&!!(s.boss.attackIndex%2),open:s.tick<s.boss.openUntil,warning:s.boss.warning?{...s.boss.warning,lanes:[...s.boss.warning.lanes]}:null}:{}),art:bossArt(s.boss),hp:s.boss.hp,maxHP:s.boss.maxHP,phase:bossPhase(s.boss)}:null,
   powerups:s.powerups.map(u=>({...moving(u,0,u.vy),kind:u.kind})),beam:s.beam?{...s.beam}:null,
   extract:s.extract===null?null:{progress:Math.min(1,(s.tick-s.extract)/EXTRACT_TICKS),seconds:Math.max(0,(EXTRACT_TICKS-(s.tick-s.extract))/S)},extractReady:extractionOpen(s)&&s.tick>=EXTRACT_UNLOCK&&s.loot>=SHARD_GATE,
   pickup:s.pickup?{...s.pickup}:null,clear:s.clear?{...s.clear}:null,novaSeq:s.novaSeq,shardSeq:s.shardSeq,upgraded:s.weapon.kind!=='blaster'};

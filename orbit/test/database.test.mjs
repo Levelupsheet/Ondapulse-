@@ -4,6 +4,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {authorityOperation} from '../../server/abyss-authority-store.js'
 import {startAuthority} from '../../server/abyss-authority.js'
 import {RULES_VERSION,enableEncounters} from '../../server/abyss-simulation.js'
+import {expeditionInProgress} from '../../server/abyss-lifecycle.js'
 import {OUTPOST} from '../../server/expedition-sim.js'
 import {advanceAuthority} from '../../server/abyss-authority.js'
 
@@ -44,6 +45,7 @@ test('real PostgreSQL transactions · session isolation, checkpoint, rollback, r
  assert.equal((await command('land',land,'missing')).status,401)
  assert.equal((await command('land',land)).status,200)
  assert.equal((await authorityOperation(pool,'pilot','session',{action:'abandon',runId:run.runId},true)).status,409)
+ assert(await expeditionInProgress(db,'pilot'))
  await command('activate')
  now+=1900
  const neutral={x:0,z:0,buttons:0}
@@ -81,5 +83,6 @@ test('real PostgreSQL transactions · session isolation, checkpoint, rollback, r
  assert.equal(restored.space.stage,2)
  const returned=await stored()
  assert(!returned.visit)
+ assert(!await expeditionInProgress(db,'pilot'))
  assert.equal(advanceAuthority(returned,{action:'input',runId:run.runId,sequence:1,input:{dx:0,dy:0,fire:false}},now+100).state.tick,6)
 })

@@ -1,3 +1,4 @@
+import {finish} from './finish'
 import * as T from 'three/webgpu'
 import {color,normalView,pow,positionLocal,sin,vec3,float,uniform,uv,time} from 'three/tsl'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -12,16 +13,17 @@ export async function hull(frame:number,tint:number,low=false){
   if(child instanceof T.Mesh){
    child.geometry=child.geometry.clone()
    child.material=child.material.clone()
-   if(child.material.name==='Livery')child.material.color.setHex(tint)
+
   }
  })
+ finish(g,frame,tint,low)
  return g
 }
 export function disposeTree(root:T.Object3D){
  const resources=new Set<{dispose():void}>()
  root.traverse((o:any)=>{
   if(o.isInstancedMesh)resources.add(o)
-  if(o.geometry)resources.add(o.geometry)
+  if(o.geometry&&!o.isSprite)resources.add(o.geometry)
   for(const m of [o.material].flat())if(m){
    for(const v of Object.values(m))if(v instanceof T.Texture)resources.add(v)
    resources.add(m)
@@ -51,8 +53,35 @@ export function ion(tint:number){
  m.colorNode=uniform(new T.Color(tint)).mul(sin(time.mul(3).add(positionLocal.y)).mul(.15).add(1.25))
  return m
 }
+// Run a tiny presentation/readback before acquiring a GPU context on the game
+// canvas. A device that initializes but drops its first frame must not trap us.
+async function checkGPU(){
+ if(!navigator.gpu)return false
+ const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'})
+ if(!adapter||adapter.info?.isFallbackAdapter)return false
+ const device=await adapter.requestDevice()
+ const surface=document.createElement('canvas');surface.width=surface.height=4
+ const context=surface.getContext('webgpu')
+ try{
+  if(!context)return false
+  context.configure({device,format:navigator.gpu.getPreferredCanvasFormat(),alphaMode:'opaque'})
+  const encoder=device.createCommandEncoder()
+  const pass=encoder.beginRenderPass({colorAttachments:[{view:context.getCurrentTexture().createView(),
+    loadOp:'clear',storeOp:'store',clearValue:{r:0,g:1,b:0,a:1}}]})
+  pass.end();device.queue.submit([encoder.finish()])
+  const scratch=document.createElement('canvas');scratch.width=scratch.height=4
+  const ctx=scratch.getContext('2d')!
+  ctx.drawImage(surface,0,0)
+  const [r,g,b]=ctx.getImageData(1,1,1,1).data
+  return r<20&&g>230&&b<20
+ }finally{context?.unconfigure();device.destroy()}
+}
 export async function makeRenderer(canvas:HTMLCanvasElement,loss:(message:string)=>void){
- const forced=new URLSearchParams(location.search).get('backend')==='webgl'
+ const pref=new URLSearchParams(location.search).get('backend')
+ // Explicit diagnostic selection still uses Three's WebGL fallback on init failure.
+ const forced=pref==='webgl'||(pref!=='webgpu'&&!await Promise.race([
+  checkGPU().catch(()=>false),new Promise<boolean>(done=>setTimeout(()=>done(false),2500))
+ ]))
  const r=new T.WebGPURenderer({canvas,forceWebGL:forced,antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'})
  let disposed=false
  r.onDeviceLost=()=>{if(!disposed)loss('Graphics connection lost')}

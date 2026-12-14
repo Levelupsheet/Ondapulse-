@@ -23,6 +23,11 @@ function gateway(c,w,inst){
     inst(f,k*(w-1),23,0,4,21,8,steel,k*.85)
     inst(f,k*(w-1),22,-4.1,.6,17,.3,k===1?0xb883ff:cyan,k*.85)
     inst(f,k*(w*.43),29,0,31,2.3,7,black)
+    inst(f,k*(w-3),21.2,-4.27,.61,17,.48,black,k*.85)
+    inst(f,k*(w+3),10.7,-4.15,1.1,14,.3,black,k*.14)
+    inst(f,k*(w*.43),30.35,0,31,.33,6.4,steel)
+    inst(f,k*(w+6),17,0,6.7,2.4,9,black)
+    inst(f,k*(w+6),17,-4.6,4.3,.28,.26,k===1?0xdf85ff:cyan)
     inst(f,k*15,27.75,0,14,.28,1.4,lamp)
     inst(f,k*15,28,-3.7,9,.56,.22,0x55bbfa)
     for(let j=0;j<3;j++)inst(f,k*(w+4),5+j*3,-4.2,1.6,1,1,j===0?hot:lamp,k*.12)
@@ -63,8 +68,27 @@ function racingBody(root,num,tint,detail){
  platform.hull(num,colors[tint],!detail||quality===0).then(model=>{
   if(root.parent!==world){platform.disposeTree(model);return}
   root.remove(fallback)
-  fallback.traverse(o=>{o.geometry?.dispose();if(o.material?.map!==flare)o.material?.map?.dispose();o.material?.dispose()})
+  fallback.traverse(o=>{if(!o.isSprite)o.geometry?.dispose();if(o.material?.map!==flare)o.material?.map?.dispose();o.material?.dispose()})
   root.add(model)
  }).catch(()=>{})
  return root
+}
+
+// Ambient edge shading and inset access panels for the non-luminous architecture.
+function servicePanel(){
+ const t=texture(256,256,d=>{
+  const base=d.createLinearGradient(0,0,245,215)
+  base.addColorStop(0,'#b9c4e1');base.addColorStop(.35,'#fcffff');base.addColorStop(1,'#a4b3c5')
+  d.fillStyle=base;d.fillRect(0,0,256,256)
+  for(const edge of [3,14,241,252]){
+   d.fillStyle='#3d495a';d.fillRect(edge,0,3,256);d.fillRect(0,edge,256,3)
+   d.fillStyle='#e2f0fb';d.fillRect(edge+3,0,1,256);d.fillRect(0,edge+3,256,1)
+  }
+  d.fillStyle='#728197';d.fillRect(29,33,193,30)
+  d.fillStyle='#27334e'
+  for(let j=0;j<14;j++)d.fillRect(35+j*13,36,6,23)
+  d.fillStyle='#728197';d.fillRect(199,74,13,116);d.fillRect(30,174,71,5)
+  for(let i=0;i<4;i++)d.fillRect(32+i*24,199,14,18)
+ })
+ return t
 }
