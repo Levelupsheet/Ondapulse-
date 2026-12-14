@@ -177,7 +177,7 @@ function abilityInfo(s) {
   actions = []
   modal(
     s.name,
-    '<p>' +
+    '<p><i class=badge></i>' +
       effectsText[s.effect] +
       '</p><p>Power ' +
       s.value +
@@ -192,6 +192,7 @@ function abilityInfo(s) {
       '</p>' +
       button('Back', home),
   )
+  menu.querySelector('.badge').style.backgroundPosition=badge(pick,heroes[pick].abilities.indexOf(s))
 }
 function partyMenu() {
   actions = []
@@ -213,6 +214,8 @@ function partyMenu() {
 function profile() {
   actions = []
   let results = account?.history || historyList
+  const wins=results.filter(r=>r.result.toLowerCase()==='victory').length
+  const played=new Set(results.map(r=>r.hero)).size
   let mastery = account?.mastery?.find((m) => m.hero === heroes[pick].id)?.xp || 0
   modal(
     'Pilot profile',
@@ -226,19 +229,18 @@ function profile() {
         (account.sp != null ? ' · ' + account.sp + ' SP' : '') +
         '</p>'
       : '<p>Guest · Local match history</p><a href="https://onda.sheethole.net/api/auth/google?return=universe">SheeTy ID sign in ↗</a>') +
-      '<p>' +
-      heroes[pick].name +
-      ' mastery · ' +
-      mastery +
-      ' XP · ' +
-      (mastery >= 500 ? 'Prismatic' : 'Outpost') +
-      '</p><p>Recent matches</p>' +
+      '<div class=summary><b>'+results.length+'<small>Recent games</small></b><b>'+wins+'<small>Wins</small></b><b>'+played+'<small>Heroes used</small></b></div>'+
+      '<section class=pilot><div><em>'+heroes[pick].name+'</em><p>'+
+      (account ? mastery+' mastery XP' : 'Sign in for pilot mastery')+
+      '</p></div><strong>'+(mastery>=500?'Prismatic':'Outpost')+'</strong></section>'+
+      (account?'<meter aria-label="Prismatic progress" max="500" value="'+Math.min(500,mastery)+'"></meter>':'')+
+      (results.length?'<h3>Recent matches</h3>':'<p>Your match history will appear here after your first game.</p>')+
       results
         .slice(0, 6)
         .map(
           (r) =>
-            '<section>' +
-            escapeText(r.hero) +
+            '<section class=recent>' +
+            escapeText(heroes.find(h=>h.id===r.hero)?.name||r.hero) +
             ' <strong>' +
             escapeText(r.result) +
             '</strong> ' +
@@ -392,26 +394,15 @@ function resume() {
   last = performance.now()
 }
 function stats() {
-  return (
-    '<small>Eliminations / deaths / assists　·　Damage　·　Healing　·　Captures</small>' +
-    game.units
-      .filter((u) => u.kind === 'hero')
-      .map(
-        (u) =>
-          '<section><strong>' +
-          escapeText(roster[u.id]) +
-          '</strong> ' +
-          [u.kills, u.deaths, u.assists].join('/') +
-          '　' +
-          Math.round(u.damage) +
-          '　' +
-          Math.round(u.healing) +
-          '　' +
-          u.captures +
-          '</section>',
-      )
-      .join('')
-  )
+  const displayValue = v => Number.isFinite(v) ? Math.round(v).toLocaleString() : '—'
+  const rows = game.units.slice(0,4).map(u => {
+    const side=u.team===player().team?'ally':'rival'
+    const kda=u.hidden?'—':[u.kills,u.deaths,u.assists].map(displayValue).join('/')
+    return '<tr class="'+side+'"><th scope="row">'+escapeText(roster[u.id])+
+      '<small>'+heroes[u.pick].name+'</small></th><td>'+kda+'</td><td>'+displayValue(u.damage)+
+      '</td><td>'+displayValue(u.healing)+'</td><td>'+displayValue(u.captures)+'</td></tr>'
+  }).join('')
+  return '<div class=record><table><thead><tr><th>Pilot</th><th>K/D/A</th><th>Damage</th><th>Healing</th><th>Caps</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
 }
 function finish() {
   if (game.finished) return
@@ -434,9 +425,9 @@ function finish() {
       factions[game.winner] +
       ' · ' +
       clock(game.time) +
-      '</em><p>' +
+      '</em><div class=summary><b>'+u.kills+' <small>Eliminations</small></b><b>'+u.assists+' <small>Assists</small></b><b>'+u.captures+' <small>Captures</small></b></div>' +
       stats() +
-      '</p><p>' +
+      '<p>' +
       (online ? 'Account progress appears after verification.' : 'Local match · 0 XP') +
       ' · 0 SP</p><section>' +
       button('Hero select', home) +

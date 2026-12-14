@@ -223,6 +223,18 @@ function pose(root, t, walk, attack, cast, stun) {
     a.rotation.y = melee ? s * (0.35 - attack) * swing * 2 : 0
     a.rotation.z = s * (0.19 + lift * 0.76 + (floating ? 0.32 : 0) + swing * (melee ? 0.5 : 0.12))
   })
+  // Give each silhouette a distinct attack and recovery within the same hit timing.
+  const follow = attack ? Math.sin(attack * Math.PI * 2) * swing : 0
+  switch(index){
+    case 0: arms[0].rotation.x-=swing; chest.rotation.y-=follow*.38; break
+    case 1: chest.rotation.x+=swing*.31; arms[0].rotation.y=-swing*.84; break
+    case 2: orbit.rotation.y+=swing*2.2; arms[0].rotation.z-=lift*.42; break
+    case 3: arms[0].rotation.x-=swing*1.1; head.rotation.y+=follow*.33; break
+    case 4: chest.rotation.y+=follow*1.34; arms[0].rotation.y-=swing*.7; break
+    case 5: chest.position.y-=swing*.18; chest.rotation.x-=follow*.35; break
+    case 6: arms[1].rotation.z+=follow*.55; head.rotation.y-=lift*.34; break
+    case 7: orbit.rotation.y-=lift*2.9; root.position.y+=swing*.23; break
+  }
 }
 function machine(parent, u) {
   let m = group(parent),
@@ -705,7 +717,7 @@ function render(t) {
       }
       if (!seen.has(key)) {
         seen.add(key)
-        sound(e.type, e.t)
+        sound(e.type, e.t,e.pick)
         if (seen.size > 220) seen.delete(seen.values().next().value)
       }
       let c = e.type === 'heal' ? '#55ff9a' : e.type === 'warn' ? '#ffce41' : teamColor(e.t)

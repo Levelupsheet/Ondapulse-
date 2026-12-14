@@ -99,7 +99,14 @@ function unlock() {
     }
   }, 160)
 }
-function sound(k, t = 0) {
+function sound(k, t = 0, pilot) {
+  if(pilot!=null && ['strike','impact','combo','bolt','volley'].includes(k)){
+    const tone=[112,970,190,659,530,82,392,246][pilot]
+    const volume=config.fx*(k==='impact'?.046:.12)
+    beep(tone,tone*(pilot===3?1.5:.29),.14,volume,pilot===4?'sawtooth':'triangle')
+    beep(tone*1.5,tone*.6,.22,volume*.4)
+    return
+  }
   let f = 180 + ((k.charCodeAt(0) * 31 + k.length * 51 + (player()?.pick || 0) * 23) % 470)
   if (k === 'burst') beep(127, 29, 0.4, config.fx * 0.23, 'sawtooth')
   else if (['capture', 'ready', 'win', 'loss'].includes(k))

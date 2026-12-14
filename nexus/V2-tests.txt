@@ -11,18 +11,18 @@ npm warn Unknown env config "http-proxy". This will stop working in the next maj
     431, 594, 803, 1004
   ],
   mean: 639.5,
-  wallMs: 8540.208564,
-  cpu: { user: 8712332, system: 169455 },
-  rss: 86700032
+  wallMs: 6781.772491,
+  cpu: { user: 7016550, system: 169243 },
+  rss: 86446080
 }
 All 8 basic attacks fired, hit and emitted a matching visual event.
 Passed solo + autofill, coop, private four, origin, duplicate, reconnect, takeover, forced final combat, private exclusion.
 {
   updates: 212,
-  bytes: 380657,
-  ms: 3878.558684,
-  cpu: { user: 181091, system: 18534 },
-  rss: 58314752
+  bytes: 381094,
+  ms: 3884.011771,
+  cpu: { user: 208802, system: 20692 },
+  rss: 57040896
 }
 Passed embedded Postgres schema reapplication, session expiry, idempotent settlement and blocked SP writes.
 {
@@ -30,11 +30,11 @@ Passed embedded Postgres schema reapplication, session expiry, idempotent settle
   winner: 0,
   bytes: 76529390,
   count: 21472,
-  cpu: { user: 2561806, system: 257769 },
-  wall: 6578.277726,
-  rss: 72400896
+  cpu: { user: 2738616, system: 269663 },
+  wall: 6655.642961,
+  rss: 71413760
 }
-mobile False 6 fps · 181.5 ms · 18 units · 109 calls · 42204 tris · 0 ms net · 1.50 ms sim 4
+mobile False 5 fps · 203.3 ms · 18 units · 111 calls · 42872 tris · 0 ms net · 1.60 ms sim 4
 VOID
 W
 QUANTUM
@@ -45,7 +45,7 @@ RUPTURE
 errors []
 Simulated D-pad focus changed
 Simulated LB cast, talent and pause passed
-mobile True 16 fps · 61.1 ms · 18 units · 115 calls · 43436 tris · 0 ms net · 0.30 ms sim 3
+mobile True 15 fps · 66.7 ms · 18 units · 115 calls · 42976 tris · 0 ms net · 1.00 ms sim 3
 VOID
 W
 QUANTUM
@@ -55,8 +55,10 @@ Lv 6
 RUPTURE
 errors []
 1024x768 emulated tablet match and touch cast passed
-Browser slots, last game times and errors {0, 1, 2, 3} {1: 2.6, 0: 2.6, 3: 2.6, 2: 2.6} []
-Local /nexus exact response and gzip round trip, conditional 304 passed 16106055 11657534 9473a6e7db0d32d38a260ea5a86b53086c17aa0bb75616e0ba10b48156d73016
+Browser slots, last game times and errors {0, 1, 2, 3} {1: 2.8000000000000003, 0: 2.8000000000000003, 3: 2.8000000000000003, 2: 2.8000000000000003} []
+Simulated duration 566.3000000000001
+Ability details, scoreboard, AI result, replay, exit, guest history and roster passed
+Local /nexus exact response and gzip round trip, conditional 304 passed 16109996 11659256 44f3a854b875fc85da2c57648d7fc96823250d06bdbd48c70b512f58d3fb0c6c
 .
 ----------------------------------------------------------------------
 Ran 1 test in 0.976s

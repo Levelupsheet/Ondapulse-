@@ -8,3 +8,6 @@ desktop cold load with video blocked, poster OK
 desktop seven destinations, no horizontal overflow
 desktop warp activated
 opened http://127.0.0.1:4668/quantum Quantum SheeT • SheeTy Universe []
+no-preference [4, None, 1.3184, 'has-frame pixel-reveal playing', 1600]
+reduce [0, None, 0, '', 1600]
+Reduced-motion entry and static mode passed
