@@ -132,7 +132,12 @@ def exercise(browser):
         assert page.locator("#hud-stage-name").text_content() == f"Stage {stage} secured"
 
     def continued():
-        page.wait_for_timeout(500)
+        assert page.locator(".kestrel-globe").count()
+        for _ in range(40):
+            if page.evaluate("sim.encounter.phase") == "wave":
+                break
+            page.wait_for_timeout(100)
+        assert not page.locator(".kestrel-globe").count()
         assert page.evaluate("sim.encounter.phase") == "wave"
         assert not page.locator(".planet-route").is_visible()
         assert not page.locator("iframe").count()

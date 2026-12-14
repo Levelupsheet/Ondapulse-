@@ -66,6 +66,7 @@ for(const name of prefs){
 configure();window.addEventListener('resize',resize)
 function syncBack(){id('back').hidden=hosted&&mode==='result'}
 function dialog(title:string,desc:string,button:string,status:string){
+ panel.classList.remove("loading")
  id('title').textContent=title;id('desc').textContent=desc;start.textContent=button;id('status').textContent=status
  const rate=id('surface-rate')
  rate.textContent=mode==='paused'&&graphics?timing.read(graphics.backend):''
@@ -262,7 +263,7 @@ async function enter(){
    return
   }
   mode='loading';id('back').hidden=true;
-  if(hosted){id('gear').hidden=id('options').hidden=true;id('title').textContent='Kestrel IX';id('desc').textContent='Preparing the landing zone…'}
+  if(hosted){panel.classList.add('loading');id('gear').hidden=id('options').hidden=true;id('title').textContent='Kestrel IX';id('desc').textContent='Preparing the landing zone…'}
   id('status').textContent='Loading renderer and flight model…'
   if(!graphics){
    graphics=await makeRenderer(canvas,message=>{
@@ -289,7 +290,7 @@ async function enter(){
   if(practice)state=expedition(val('kit')) as Frame
   else await request('resume')
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
-  panel.close()
+  panel.classList.remove('loading');panel.close()
   if(state.phase==='landing')film(false)
   else if(['failed','extracted'].includes(state.phase))result()
   else{

@@ -119,3 +119,10 @@ header small{color:#eed09b}
 }
 
 #panel .frame-result{margin:4px 0 10px;color:#9adcec;font:600 12px/1.35 system-ui;font-variant-numeric:tabular-nums}
+
+#panel.loading .buttons,#panel.loading #tag{display:none}
+#panel.loading{background:linear-gradient(90deg,#041021fa,#041021aa),url('../assets/planet-refinery.webp') center/cover}
+#panel.loading::before{content:"REFINERY   /   PLANETARY DESCENT";color:#91eafa;letter-spacing:.16em;font:600 11px monospace}
+#panel.loading::after{content:"";display:block;height:2px;margin-top:20px;background:linear-gradient(90deg,#184260,#9effff,#184260);background-size:200%;animation:descent 1.6s infinite linear}
+@keyframes descent{to{background-position:200%}}
+@media(prefers-reduced-motion:reduce){#panel.loading::after{animation:none}}
