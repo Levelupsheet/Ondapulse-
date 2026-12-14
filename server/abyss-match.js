@@ -23,9 +23,13 @@ async function setMatch(db,row,m){
  row.private_state.match=m;
  await db.query("UPDATE sheet_abyss_authoritative_runs SET private_state=jsonb_set(private_state,'{match}',$2::jsonb) WHERE id=$1",[row.id,JSON.stringify(m)]);
 }
+// Reserve pilots while they play. Only offer extraction after BOTH pilots
+// independently clear their stage. Legacy flights have no encounter gate.
+const FORM_MS=120000,OFFER_MS=30000;
+const atGate=row=>extractionOpen(row.private_state.simulation);
 function eligible(row){
  const s=row.private_state.simulation;
- return !row.private_state.visit&&row.status==='active'&&s.status==='active'&&extractionOpen(s)&&s.loot>=SHARD_GATE&&s.tick>=EXTRACT_UNLOCK&&s.extract===null;
+ return !row.private_state.visit&&row.status==='active'&&s.status==='active'&&s.loot>=SHARD_GATE&&s.tick>=EXTRACT_UNLOCK&&s.extract===null;
 }
 // A short, public description of the other pilot for the match card.
 const levelOf=xp=>1+Math.floor((Math.sqrt(1+8*Math.max(0,xp)/250)-1)/2);
@@ -45,10 +49,11 @@ async function enqueue(db,row,now){
    AND updated_at>clock_timestamp()-interval '2 seconds'
    ORDER BY (private_state->'match'->>'since')::bigint LIMIT 1 FOR UPDATE SKIP LOCKED`,[row.subject,RULES_VERSION,now-4500])).rows[0];
   if(peer&&eligible(peer)&&!peer.private_state.partner){
-   const offer={ticket:randomUUID(),until:now+30000,seen:now};
+   const forming=!atGate(row)||!atGate(peer);
+   const offer={ticket:randomUUID(),forming,until:now+(forming?FORM_MS:OFFER_MS),seen:now};
    await setMatch(db,peer,{...offer,other:row.id});
    await setMatch(db,row,{...offer,other:peer.id});
-   return ok({phase:'offer',ticket:offer.ticket,stage:Math.min(row.private_state.simulation.stage,peer.private_state.simulation.stage),peer:await peerCard(db,peer)});
+   return ok({phase:forming?'forming':'offer',ticket:offer.ticket,stage:Math.min(row.private_state.simulation.stage,peer.private_state.simulation.stage),peer:await peerCard(db,peer)});
   }
  }
  await setMatch(db,row,waiting);
@@ -145,7 +150,15 @@ async function operate(db,subject,hash,raw,action){
   await setMatch(db,row,null);return ended();
  }
  if(action.ticket&&action.ticket!==m.ticket)return ended();
- if(action.action==='accept'&&eligible(row))m.accepted=true;
+ if(m.forming){
+  if(![row,peer].every(eligible)){await setMatch(db,row,null);return ended();}
+  if(atGate(row)&&atGate(peer)){
+   // A fresh offer clock starts only now. Never count a premature accept.
+   m.forming=other.forming=false;
+   m.until=other.until=now+OFFER_MS;
+   await setMatch(db,peer,other);
+  }
+ }else if(action.action==='accept'&&eligible(row)&&atGate(row))m.accepted=true;
  if(action.action==='ready'){
   if(!m.accepted||run.simulation.status!=='extracted'||row.status!=='completed')return ended();
   m.ready=true;
@@ -153,7 +166,7 @@ async function operate(db,subject,hash,raw,action){
  }
  m.seen=now;
  await setMatch(db,row,m);
- return ok({phase:m.ready?'waiting':m.accepted?(other.accepted?'extract':'accepted'):'offer',ticket:m.ticket,
+ return ok({phase:m.forming?'forming':m.ready?'waiting':m.accepted?(other.accepted?'extract':'accepted'):'offer',ticket:m.ticket,
   stage:Math.min(run.simulation.stage,peer.private_state.simulation.stage),peer:await peerCard(db,peer)});
 }
 async function transact(pool,subject,hash,raw,action){

@@ -33,6 +33,13 @@ export function advanceAuthority(run,raw,now){
  if(now-run.lastAt>MAX_INPUT_GAP_MS||steps>MAX_STEPS){
   run.simulation.status='abandoned';return {status:200,state:inspectAuthority(run)};
  }
+ // Only a live, bounded two-pilot reservation can extend a cleared route.
+ // Keep movement, input expiry and extraction on the regular server clock.
+ const m=run.match,e=run.simulation.encounter;
+ if(m?.other&&now<=m.until&&now-m.seen<=9000&&e?.phase==='choice'){
+  e.until=Math.max(e.until,target+2*TICK_HZ);
+  if(run.input.use==='continue')delete run.input.use;
+ }
  // Apply only previously received input to elapsed time, never backdate newly received commands.
  for(let i=0;i<steps&&run.simulation.status==='active';i++)stepSimulation(run.simulation,run.input);
  run.input=action.input;run.sequence=action.sequence;run.lastAt=now;

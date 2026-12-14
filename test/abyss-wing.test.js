@@ -146,3 +146,48 @@ test('a joined pair is stepped in memory and written at most once a second',asyn
  assert.equal((await matchOperation(database().pool,'9','s9',{action:'wing',runId:rows[2].id,...command(6)})).status,404);
  }finally{Date.now=realNow;}
 });
+
+test('staggered encounter clears hold the first gate, then require fresh consent from both pilots',async()=>{
+ const {advanceAuthority}=await import('../server/abyss-authority.js');
+ const {enableEncounters}=await import('../server/abyss-simulation.js');
+ const {rows,call}=database();
+ const [a,b]=rows.map(r=>r.private_state);
+ for(const run of [a,b]){
+  run.simulation.tick=0;enableEncounters(run.simulation);
+  run.startedAt=3000;run.lastAt=9900;
+  run.simulation.tick=414;
+ }
+ Object.assign(a.simulation.encounter,{phase:'choice',cleared:5,until:416});
+ await call(0,'queue');
+ const {ticket,phase}=(await call(1,'queue')).data;
+ assert.equal(phase,'forming');
+ assert.equal((await call(0,'accept',{ticket})).data.phase,'forming');
+ assert.equal(a.match.accepted,undefined);
+ const input={action:'input',runId:a.runId,...command(1)};
+ a.input={...NEUTRAL_INPUT,use:'continue'};
+ advanceAuthority(a,input,10000);
+ assert.equal(a.simulation.tick,420);
+ assert.equal(a.simulation.encounter.phase,'choice');
+ assert.equal(a.simulation.extract,null);
+ assert.equal((await call(0,'queue')).data.phase,'forming');
+ Object.assign(b.simulation.encounter,{phase:'choice',cleared:2,until:1000});
+ assert.equal((await call(1,'queue')).data.phase,'offer');
+ assert.equal(a.match.until,40000);
+ assert.equal((await call(1,'accept',{ticket})).data.phase,'accepted');
+ assert.equal((await call(0,'accept',{ticket})).data.phase,'extract');
+});
+test('a stale reservation cannot freeze the next wave or admit a late accept',async()=>{
+ const {advanceAuthority}=await import('../server/abyss-authority.js');
+ const {enableEncounters}=await import('../server/abyss-simulation.js');
+ const {rows,call,tick}=database();
+ const a=rows[0].private_state;
+ a.simulation.tick=0;enableEncounters(a.simulation);a.simulation.tick=400;
+ await call(0,'queue');
+ const {ticket}=(await call(1,'queue')).data;
+ for(let i=0;i<100;i++)tick();
+ Object.assign(a.simulation.encounter,{phase:'choice',cleared:5,until:1198});
+ a.lastAt=19900;a.simulation.tick=1194;
+ advanceAuthority(a,{action:'input',runId:a.runId,...command(1)},20000);
+ assert.equal(a.simulation.encounter.phase,'wave');
+ assert.equal((await call(0,'accept',{ticket})).data.phase,'closed');
+});
