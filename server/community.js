@@ -10,9 +10,22 @@ const validSubject=s=>typeof s==='string'&&/^google:[A-Za-z0-9_-]{1,248}$/.test(
 const validState=s=>usStates.has(s); // waitlist only; active entries retain approved jurisdiction checks
 const exclusionReasons=new Set(['test','seeded','service','deleted','fraud','duplicate']);
 export const activationEnabled=env=>env.ONDAPULSE_PUBLIC_ORIGIN===prod&&env.UNIVERSE_COMMUNITY_SWEEPSTAKES_ENABLED==='1'&&env.UNIVERSE_COMMUNITY_LEGAL_APPROVED==='1'&&env.UNIVERSE_COMMUNITY_OWNER_APPROVED==='1'&&env.UNIVERSE_COMMUNITY_LEGACY_REVIEWED==='1'&&networkReady(env);
+// Activity is unique per subject, app and UTC day. Coalesce flight polls,
+// including concurrent ones, without caching a failure or crossing pools.
+const flightDays = new WeakMap();
 export async function recordCommunityActivity(pool,subject,app){
  if(!validSubject(subject)||!['portal','onda','cheat','abyss'].includes(app))return;
- await pool.query("INSERT INTO sheet_community_activity(subject,app,activity_day) SELECT subject,$2,(now() AT TIME ZONE 'UTC')::date FROM sheet_identity_profiles WHERE subject=$1 ON CONFLICT DO NOTHING",[subject,app]);
+ let seen,day;
+ if(app==='abyss'){
+  seen=flightDays.get(pool);
+  if(!seen)flightDays.set(pool,seen=new Map());
+  day=Math.floor(Date.now()/86400000);
+  if(seen.get(subject)===day)return;
+  if(seen.size>=10000)seen.delete(seen.keys().next().value);
+  seen.set(subject,day);
+ }
+ try{await pool.query("INSERT INTO sheet_community_activity(subject,app,activity_day) SELECT subject,$2,(now() AT TIME ZONE 'UTC')::date FROM sheet_identity_profiles WHERE subject=$1 ON CONFLICT DO NOTHING",[subject,app]);}
+ catch(error){if(seen&&seen.get(subject)===day)seen.delete(subject);throw error;}
 }
 export function communityCounter(pool,env,clock=Date.now){
  let cached=null,expiry=0,pending;
