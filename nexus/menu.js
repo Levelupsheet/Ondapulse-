@@ -3,14 +3,15 @@ const menu = $('menu'),
   modes = ['Solo AI', 'Practice', 'Cooperative AI', 'Casual online', 'Private match']
 const escapeText = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
 const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
-const homeLink = '<a href="https://www.sheethole.net/#universe">Universe ↗</a>'
+const homeLink = '<a href="https://www.sheethole.net/#universe">Universe</a>'
 let actions = [],
-  portraits = [],
   party = '',
   modeText = '',
   details = false
 function button(name, fn, cls = '') {
-  return '<button class="' + cls + '" data-index="' + (actions.push(fn) - 1) + '">' + name + '</button>'
+  return (
+    '<button class="' + cls + '" data-index="' + (actions.push(fn) - 1) + '">' + name + '</button>'
+  )
 }
 function select(options, value, fn) {
   return (
@@ -19,7 +20,8 @@ function select(options, value, fn) {
     '">' +
     options
       .map(
-        (s, i) => '<option value="' + i + '" ' + (value === i ? 'selected' : '') + '>' + s + '</option>',
+        (s, i) =>
+          '<option value="' + i + '" ' + (value === i ? 'selected' : '') + '>' + s + '</option>',
       )
       .join('') +
     '</select>'
@@ -38,23 +40,20 @@ function modal(title, text) {
   menu.scrollTop = 0
   menu.innerHTML = '<div class=modal><em>SheeTy Nexus</em><h2>' + title + '</h2>' + text + '</div>'
 }
-function portraitsForRoster() {
-  renderer.setPixelRatio(1)
-  renderer.setSize(100, 100, false)
-  camera.position.set(1, 2.6, 5)
-  camera.lookAt(0, 1.97, 0)
-  camera.left = -1.22
-  camera.right = 1.22
-  camera.top = 1.22
-  camera.bottom = -1.22
-  camera.updateProjectionMatrix()
-  for (let i = 0; i < 8; i++) {
-    let m = body(scene, i, 0)
-    renderer.render(scene, camera)
-    portraits.push(renderer.domElement.toDataURL())
-    scene.remove(m)
-  }
-  resize()
+
+const badges = [
+  [0, 1, 2, 3, 11],
+  [4, 5, 10, 12, 4],
+  [12, 15, 13, 12, 13],
+  [6, 7, 14, 6, 3],
+  [8, 9, 10, 8, 12],
+  [4, 0, 2, 11, 3],
+  [14, 7, 10, 14, 11],
+  [4, 12, 5, 13, 15],
+]
+function badge(hero, slot) {
+  let n = badges[hero][slot]
+  return ((n % 4) * 100) / 3 + '% ' + (Math.floor(n / 4) * 100) / 3 + '%'
 }
 const effectsText = {
   dash: 'Charge and stun',
@@ -109,6 +108,7 @@ function home() {
     h.hp +
     ' HP　+' +
     h.shield +
+    ' SH' +
     '</em><h1>' +
     h.name +
     '</h1><p>' +
@@ -117,7 +117,7 @@ function home() {
     heroes
       .map((v, i) =>
         button(
-          '<img alt="" src="' + portraits[i] + '">' + v.name.split(' ')[0],
+          '<i></i>' + v.name.split(' ')[0],
           () => {
             pick = i
             home()
@@ -138,16 +138,16 @@ function home() {
     button('Controls', guide) +
     '</section>' +
     button(
-      mode < 2 ? 'Enter outpost　↗' : 'Find match　↗',
+      mode < 2 ? 'Enter outpost' : 'Find match',
       () => (mode < 2 ? start() : queueMatch()),
       'primary',
     ) +
-    '<small>Quantum Outpost　·　2v2</small></div><div class=kit><em>Hero abilities</em>' +
+    '<small>Quantum Outpost　·　2v2</small></div><div class=kit><em>Ability loadout</em>' +
     h.abilities
       .map((s, i) =>
         button(
-          '<strong>' +
-            ['Q', 'W', 'E', 'R¹', 'R²'][i] +
+          '<i class=badge></i><strong>' +
+            ['Q', 'W', 'E', 'R1', 'R2'][i] +
             '</strong>' +
             s.name +
             '<small>' +
@@ -159,11 +159,18 @@ function home() {
         ),
       )
       .join('') +
-    button('Rotate hero　↻', () => (turn += 1.15)) +
-    '</div><div class=info><small>2186　/　Orbital research station</small></div>'
+    button('Rotate hero', () => (turn += 1.15)) +
+    '</div><div class=info><small>NEXUS 2.0　 /　 OUTPOST 2186</small></div>'
   menu
     .querySelectorAll('.roster button')
     .forEach((b, i) => b.style.setProperty('--hero', heroes[i].color))
+  menu
+    .querySelectorAll('.roster i')
+    .forEach(
+      (o, i) =>
+        (o.style.backgroundPosition = ((i % 4) * 100) / 3 + '% ' + Math.floor(i / 4) * 100 + '%'),
+    )
+  menu.querySelectorAll('.badge').forEach((o, i) => (o.style.backgroundPosition = badge(pick, i)))
   menu.scrollTop = 0
 }
 function abilityInfo(s) {
@@ -249,7 +256,7 @@ function guide() {
   actions = []
   modal(
     'Command guide',
-    '<p>Destroy both enemy towers to open the core barrier. Escort your drones and occupy the center alone for seven seconds to call a siege drone. Clear the gold camps for reinforcements. Return behind your core to heal.</p><p>Click terrain to travel, or click an opponent to pursue. Basic attacks fire automatically. Aim with the cursor and press Q W E R. Choose talents with 1 or 2. B recalls, T opens orders, Tab shows stats and Space recenters. Scroll to zoom. WASD mode uses J K L U.</p><p>Touch the stick to move and drag skills to aim. Use landscape for combat. With a controller, move and aim using both sticks, use LB, RB, A and Y for skills, RT to acquire and LT to cycle. D-pad up opens orders. Left and right select talents.</p>' +
+    '<p>Destroy both enemy towers to open the core barrier. Escort your drones and occupy the center alone for seven seconds to call a siege drone. Clear the gold camps for reinforcements. Return behind your core to heal.</p><p>Click terrain to travel, or click an opponent to pursue. Basic attacks fire automatically. Aim with the cursor and press Q W E R. Choose talents with 1 or 2. B recalls, T opens orders, Tab shows stats and Space recenters. Scroll to zoom. WASD mode uses J K L U.</p><p>Touch the stick to move and drag skills to aim. Use landscape for combat. With a controller, move and aim using both sticks, use LB, RB, A and Y for skills by default, RT to acquire and LT to cycle. D-pad up opens orders. Left and right select talents.</p>' +
       button('Back', game ? pauseMenu : home),
   )
 }
@@ -266,6 +273,9 @@ function settings() {
     '<label>Graphics' +
       select(['Low', 'Medium', 'High', 'Ultra'], config.quality, (i) => set('quality', i)) +
       '</label>' +
+      '<label>Controller skills' +
+      select(['LB · RB · A · Y', 'A · Y · LB · RB'], config.layout, (i) => set('layout', i)) +
+      '</label>' +
       Object.entries({
         calm: 'Reduced effects',
         access: 'Cyan and orange',
@@ -273,7 +283,8 @@ function settings() {
         perf: 'Performance',
       })
         .map(
-          ([k, l]) => '<label>' + l + select(['Off', 'On'], +config[k], (i) => set(k, !!i)) + '</label>',
+          ([k, l]) =>
+            '<label>' + l + select(['Off', 'On'], +config[k], (i) => set(k, !!i)) + '</label>',
         )
         .join('') +
       ['master', 'music', 'fx', 'alerts', 'dead']
@@ -317,9 +328,13 @@ function launch() {
   lastPing = 0
   menu.hidden = true
   hud.hidden = false
+  aimSlot = -1
   aimPoint = null
   overview = freeCam = false
   $('ping').hidden = $('score').hidden = true
+  axisActive = false
+  keys = {}
+  stick = [0, 0]
   focusPoint.set(game.units[me].x, 0, 0)
   battlefield()
   skills()
@@ -352,6 +367,10 @@ function moderation() {
 }
 function pauseMenu() {
   paused = true
+  aimSlot = -1
+  keys = {}
+  stick = [0, 0]
+  pending = { stop: true }
   actions = []
   modal(
     online ? 'Match continues' : 'Paused',

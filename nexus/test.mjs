@@ -63,3 +63,22 @@ console.log({
   cpu: process.cpuUsage(cpu),
   rss: process.memoryUsage().rss,
 })
+// Basic attacks must inflict damage without any player casting or bot planning.
+for (let pick = 0; pick < 8; pick++) {
+  const sim = create([pick, 1, 3, 4])
+  const [u, , enemy] = sim.units
+  u.x = -1
+  enemy.x = heroes[pick].range > 3.5 ? 4 : 1
+  u.z = enemy.z = 0
+  const old = enemy.shield + enemy.hp
+  tick(sim, [{}, {}, {}, {}])
+  assert.equal(u.hits, 1)
+  if (heroes[pick].range > 3.5)
+    assert(sim.shots.some((s) => s.pick === pick && s.target === enemy.id))
+  for (let i = 0; i < 6; i++) tick(sim, [{}, {}, {}, {}])
+  assert(enemy.shield + enemy.hp < old)
+  assert(
+    sim.events.some((e) => e.t === 0 && e.pick === pick && ['impact', 'strike'].includes(e.type)),
+  )
+}
+console.log('All 8 basic attacks fired, hit and emitted a matching visual event.')

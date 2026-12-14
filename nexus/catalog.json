@@ -1,10 +1,26 @@
 {
-  "version": 1,
+  "version": 2,
   "map": {
     "id": "quantum_outpost",
-    "width": 88,
-    "height": 44,
+    "width": 120,
+    "height": 64,
     "walls": [
+      [
+        -34,
+        -18
+      ],
+      [
+        34,
+        -18
+      ],
+      [
+        -34,
+        18
+      ],
+      [
+        34,
+        18
+      ],
       [
         -14,
         -9
@@ -25,17 +41,19 @@
     "camps": [
       [
         0,
-        -16
+        -24
       ],
       [
         0,
-        16
+        24
       ]
     ],
-    "core": 35,
+    "core": 49,
+    "spawn": 54,
+    "sanctuary": 52,
     "towers": [
-      21,
-      29
+      28,
+      40
     ],
     "reactor": 5
   },

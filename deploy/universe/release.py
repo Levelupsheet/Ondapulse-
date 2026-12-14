@@ -245,10 +245,17 @@ def check_quantum(origin, expected_sha256):
 
 def check_nexus(origin, expected_sha256):
     url=urljoin(origin,'/nexus')
-    with urllib.request.urlopen(url,timeout=10) as response:
+    with urllib.request.urlopen(url,timeout=30) as response:
         if response.geturl()!=url or response.status!=200 or response.headers.get_content_type()!='text/html':
             raise ValueError('Unexpected SheeTy Nexus response')
-        if hashlib.sha256(response.read(15*1024**2+1)).hexdigest()!=expected_sha256:
+        digest = hashlib.sha256()
+        total = 0
+        for chunk in iter(lambda: response.read(1024**2), b''):
+            total += len(chunk)
+            if total > 64*1024**2:
+                raise ValueError('Oversized SheeTy Nexus response')
+            digest.update(chunk)
+        if digest.hexdigest()!=expected_sha256:
             raise ValueError('SheeTy Nexus build does not match release manifest')
 
 def check_flight_pair(onda,abyss):

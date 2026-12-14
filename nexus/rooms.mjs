@@ -75,8 +75,10 @@ export function view(g, t) {
     winner: g.winner,
     xp: g.xp,
     reactor: g.reactor,
-    fields: g.fields.filter(inSight).map(({ x, z, r, team }) => ({ x, z, r, team })),
-    shots: g.shots.filter(inSight).map(({ x, z, team }) => ({ x, z, team })),
+    fields: g.fields.filter(inSight).map(({ x, z, r, team, k }) => ({ x, z, r, team, k })),
+    shots: g.shots
+      .filter(inSight)
+      .map(({ x, z, team, vx, vz, pick }) => ({ x, z, team, vx, vz, pick })),
     events: g.events.filter((e) => e.t === t || (inSight(e) && inSight({ x: e.X, z: e.Z }))),
     command: g.commands[t],
   }
@@ -146,7 +148,14 @@ export function attach(server, { identify, persist, report, wait = 15000, limit 
         let p = people.get(user.id) || { user }
         p.user = user
         people.set(user.id, p)
-        Object.assign(p, { ws, user, seq: -1, input: null, connected: Date.now(), last: Date.now() })
+        Object.assign(p, {
+          ws,
+          user,
+          seq: -1,
+          input: null,
+          connected: Date.now(),
+          last: Date.now(),
+        })
         if (p.room) begin(p)
         let rate = 0,
           epoch = Date.now()
@@ -201,7 +210,14 @@ export function attach(server, { identify, persist, report, wait = 15000, limit 
               Number.isFinite(a.stamp)
             ) {
               p.seq = a.seq
-              p.input = a.input
+              // Preserve one-shot commands when multiple client frames arrive in a server tick.
+              p.input = { ...p.input, ...a.input }
+              if (a.input.stop) {
+                p.input.dx = 0
+                p.input.dz = 0
+              }
+              if (a.input.dest) delete p.input.target
+              if (a.input.target != null) delete p.input.dest
               p.last = now
               p.stamp = a.stamp
               if (a.input.dx || a.input.dz || a.input.dest || a.input.cast != null) p.activity++
@@ -222,7 +238,9 @@ export function attach(server, { identify, persist, report, wait = 15000, limit 
     for (let p of people.values())
       if (
         p.ws &&
-        (now >= p.user.expires || now - p.connected > 1200000 || (!p.room && now - p.connected > 120000))
+        (now >= p.user.expires ||
+          now - p.connected > 1200000 ||
+          (!p.room && now - p.connected > 120000))
       )
         p.ws.terminate()
     for (let o of offers) if (now > o.expiry) cancel(o)

@@ -9,6 +9,7 @@ const defaults = {
   fx: 0.45,
   alerts: 0.6,
   direct: false,
+  layout: 0,
 }
 function load(k, f) {
   try {
@@ -35,10 +36,12 @@ let pick = 0,
   resolution = 1,
   turn = 0,
   aimPoint = null,
+  aimSlot = -1,
   historyList = load('history', []),
   pending = {},
   muted = false
-let audio,
+let musicGain,
+  audio,
   bus,
   beat = 0
 function beep(f, end, d, v, type = 'sine') {
@@ -65,7 +68,26 @@ function unlock() {
   bus = audio.createGain()
   bus.gain.value = config.master
   bus.connect(audio.destination)
+  musicGain = audio.createGain()
+  musicGain.connect(bus)
+  musicGain.gain.value = config.music
+  const data = Uint8Array.from(atob('@audio'), (x) => x.charCodeAt(0))
+  audio
+    .decodeAudioData(data.buffer)
+    .then((buffer) => {
+      let track = audio.createBufferSource()
+      track.buffer = buffer
+      track.loop = true
+      track.connect(musicGain)
+      track.start()
+    })
+    .catch(() => {})
   setInterval(() => {
+    musicGain.gain.setTargetAtTime(
+      paused || document.hidden ? 0 : config.music,
+      audio.currentTime,
+      0.08,
+    )
     if (paused) return
     let i = beat++ % 32,
       f = [55, 41.2, 49, 65.4][i >> 3]

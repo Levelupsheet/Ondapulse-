@@ -1,4 +1,5 @@
-import {gzipSync} from 'node:zlib';
+import {promisify} from 'node:util';
+import {gzip,gzipSync} from 'node:zlib';
 import {sheetMarket} from './sheet-market.mjs';
 const market=sheetMarket();
 import http from 'node:http';
@@ -62,6 +63,9 @@ const quantumPolicy=[
   "base-uri 'none'",
   "form-action 'none'"
 ].join('; ');
+const nexusBytes=cache.get('/nexus').body;
+const nexusTag='W/"'+createHash('sha256').update(nexusBytes).digest('hex')+'"';
+let nexusGzip;
 const nexusHtml=cache.get('/nexus').body.toString('utf8');
 const nexusScripts=Array.from(nexusHtml.matchAll(/<script>([\s\S]*?)<\/script>/g),match=>cspHash(match[1]));
 const nexusStyles=Array.from(nexusHtml.matchAll(/<style>([\s\S]*?)<\/style>/g),match=>cspHash(match[1]));
@@ -104,6 +108,23 @@ http.createServer(async(req,res)=>{
     if(req.method==='HEAD')return res.end();
     try{await pipeline(createReadStream(movie,{start,end}),res);}catch{res.destroy();}
     return;
+  }
+  if(path==='/nexus'){
+    res.setHeader('Vary','Accept-Encoding');
+    res.setHeader('ETag',nexusTag);
+    res.setHeader('Cache-Control','public, max-age=0, must-revalidate');
+    if(req.headers['if-none-match']===nexusTag)return res.writeHead(304).end();
+    const zip=(req.headers['accept-encoding']||'').split(',').some(t=>/^gzip$/i.test(t.trim()));
+    let body=nexusBytes;
+    if(zip){
+      try{
+        nexusGzip ||= promisify(gzip)(nexusBytes,{level:3});
+        body=await nexusGzip;
+        res.setHeader('Content-Encoding','gzip');
+      }catch{nexusGzip=null;}
+    }
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':body.length});
+    return res.end(req.method==='HEAD'?undefined:body);
   }
   if(path==='/quantum'){
     res.setHeader('Vary','Accept-Encoding')

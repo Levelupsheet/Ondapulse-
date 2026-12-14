@@ -6,7 +6,37 @@
 @media(max-width:900px){.kit{width:26vw}.intro{width:35vw}.kit button{font-size:11px;padding:8px}.roster img{height:42px}.intro p{font-size:12px}header button,header a{padding:7px;font-size:12px}header{margin-bottom:14px}}
 @media(orientation:portrait){main{background:linear-gradient(#03081caa,transparent 33%,#060c20 53%);padding:14px}.intro{margin-top:37vh;width:100%;max-width:none}.intro p{max-width:none}.kit{position:static;width:100%;max-width:none;margin-top:12px}.roster{grid-template-columns:repeat(4,1fr)}#sys{margin-top:65px}#mini{margin-top:65px}#skills{bottom:25vh}#talents{bottom:36vh}#hp{bottom:1vh}.brand{font-size:20px}#offer{width:90%}}
 @media(max-height:530px) and (orientation:landscape){main{padding:12px 3vw}.intro p,.kit small{display:none}.roster img{height:30px}.roster{margin:6px 0}.intro button,.intro select{padding:7px}h1{font-size:25px}#strip{font-size:11px}#strip div{font-size:10px}.modal{margin:0 auto}#talents{bottom:22vh}}
+#space{background:center/cover url(data:image/png;base64,@asset-hangar)}
+#space:before,#space:after{display:none}
+#space.playing{filter:brightness(.36)}
+main{background:linear-gradient(90deg,#020817f7,#071129e3 22%,transparent 48%,transparent 63%,#02081cd6 85%),linear-gradient(#030913b8,transparent 32%,transparent 70%,#02081682)}
+header{padding-bottom:1.5vh;border-bottom:1px solid #7cb2e046}
+button,a,select,.modal,#strip,#hp,#mini{border-radius:3px}
+h1{font-style:italic;text-transform:uppercase;font-size:clamp(29px,3.5vw,58px);margin-top:6px}
+.intro p{font-size:14px;margin:8px 0}
+.intro select,nav button,nav a,.intro section button,.kit button:last-child{background:#071324bd}
+.roster{gap:7px;margin:13px 0 18px}
+.roster button{padding:0 0 4px;overflow:hidden;background:#08152d;letter-spacing:.04em;color:white}
+.roster i{display:block;background:url(data:image/png;base64,@asset-pilots) no-repeat;background-size:400% 200%;aspect-ratio:1;margin-bottom:4px}
+.roster button.selected{outline:2px solid #afffff;box-shadow:0 0 20px #13c4ff88;color:var(--a)}
+.primary{letter-spacing:.09em;clip-path:polygon(0 0,100% 0,100% 74%,96% 100%,0 100%)}
+.kit{top:19vh;gap:8px}
+.kit button{background:linear-gradient(105deg,#0f233fec,#020c20cc);border-color:#a1ccff47;padding:9px;line-height:1.35}
+.kit button:nth-last-child(2),.kit button:nth-last-child(3){border-left:2px solid #c08fff}
+.kit small{font-size:9px;letter-spacing:.07em}
+.kit button:last-child{text-align:center;padding:12px;color:var(--a)}
+.badge,#skills button{background-image:url(data:image/png;base64,@asset-icons);background-size:400% 400%}
+.badge{float:left;width:42px;height:42px;margin-right:12px;border:1px solid #aacdf872;border-radius:3px}
+#skills button{padding:0;position:relative;box-shadow:0 3px 18px #000b;border-color:#92deff;border-radius:6px;min-width:0;width:62px}
+#skills span{position:absolute;left:-3px;top:-6px;background:#071428;border:1px solid #bfe7ff88;font:800 14px/21px system-ui;padding:0 5px;border-radius:3px}
+#skills small{position:absolute;bottom:0;color:#fff;background:#030819bf;width:100%;left:0;letter-spacing:.04em}
+#skills{gap:10px}#hp,#strip{background:linear-gradient(115deg,#0d2249f7,#030b1bed);border-top:2px solid #79dcfa}
+#talents button{background:linear-gradient(#5e389d,#201641)}
+@media(max-height:730px) and (orientation:landscape){.intro{max-width:275px}header{margin-bottom:2vh}.kit{top:16vh}.intro select,.intro section button,.primary{padding:9px}.roster{margin:8px 0}h1{font-size:30px}.kit button{padding:6px}}
+@media(pointer:coarse),(max-width:820px){#skills button{width:49px}#skills{gap:6px}#hp{font-size:11px}}
+@media(max-height:550px) and (orientation:landscape){.intro{max-width:216px}.kit{top:19vh}.badge{width:25px;height:25px;margin-right:6px}.kit button{line-height:25px;padding:3px;font-size:11px}.roster{gap:4px}.roster i{width:35px;margin:auto}.roster button{font-size:8px}.intro select,.intro section button,.primary,.kit button:last-child{padding:5px;font-size:12px}.intro section{margin:4px 0}.intro .primary{margin:2px 0}.info,.intro>small{display:none}header{margin-bottom:4px;padding:0 0 4px}.kit{gap:4px}h1{font-size:21px;margin:0}.intro em{font-size:9px}#sys button{padding:6px}}
+@media(orientation:portrait){main{background:linear-gradient(#03091ad1,transparent 20%,#040b19d9 45%,#040c1c 64%)}.kit{position:static}.info{display:none}.intro{margin-top:34vh}.roster i{max-width:66px;margin:auto}.brand{font-size:19px}header{gap:5px}nav{gap:5px}header button,header a{padding:5px;font-size:11px}}
 </style>
 <div id=space></div><canvas id=world></canvas><canvas id=bars></canvas>
-<div id=hud hidden><div id=strip></div><canvas id=mini width=352 height=176></canvas><div id=sys><button id=recall>Recall</button><button id=pingBtn>Ping</button><button id=board>Stats</button><button id=pause>Ⅱ</button></div><div id=hp></div><div id=skills></div><div id=joy><i></i></div><button id=attack>Fire</button><div id=talents></div><div id=notice></div><div id=ping hidden></div><div id=score hidden></div></div>
+<div id=hud hidden><div id=strip></div><canvas id=mini width=480 height=256></canvas><div id=sys><button id=recall>Recall</button><button id=pingBtn>Ping</button><button id=board>Stats</button><button id=pause aria-label="Pause">II</button></div><div id=hp></div><div id=skills></div><div id=joy><i></i></div><button id=attack>Fire</button><div id=talents></div><div id=notice></div><div id=ping hidden></div><div id=score hidden></div></div>
 <main id=menu><div class=modal><h2>SheeTy Nexus</h2><p id=boot>Preparing Quantum Outpost…</p><progress></progress></div></main><div id=offer hidden></div><div id=perf></div>

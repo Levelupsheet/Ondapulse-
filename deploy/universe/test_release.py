@@ -129,8 +129,10 @@ class PortalSwitch(unittest.TestCase):
                 shutil.copy(Path(__file__).with_name('portal.mjs'),folder)
                 shutil.copy(Path(__file__).with_name('sheet-market.mjs'),folder)
                 (folder/'index.html').write_text('SheeTy Universe '+version)
-                for file in ['dock-shuttle.png','station-flight.js','galaxy-map.js','three.module.min.js','three-LICENSE.txt','universe.css','gaming.html','whitepaper.html','whitepaper.css','experience.js','scenes.js','universe-icon.svg','privacy.html','pay.html','sheet.html','sheet-market.js','pay-staging.js','pay.css','sweepstakes.html','community.js','community.css','rewards.html','rewards.css','rewards.js']:
+                for file in ['quantum-sheet.html','orbital-observatory.webp','scenes.js','dock-shuttle.png','station-flight.js','galaxy-map.js','three.module.min.js','three-LICENSE.txt','universe.css','gaming.html','whitepaper.html','whitepaper.css','experience.js','scenes.js','universe-icon.svg','privacy.html','pay.html','sheet.html','sheet-market.js','pay-staging.js','pay.css','sweepstakes.html','community.js','community.css','rewards.html','rewards.css','rewards.js']:
                     (folder/file).write_text('')
+                (folder/'sheety-nexus.html').write_bytes(b'N'*(16*1024**2)+version.encode())
+                (folder/'release.json').write_text(release.json.dumps({'nexus_sha256':release.digest(folder/'sheety-nexus.html')}))
                 paths.append(folder.parent)
             process=None
             def restart(env,app):
@@ -152,6 +154,10 @@ class PortalSwitch(unittest.TestCase):
                     for path in [paths[0],paths[1],paths[0]]:
                         release.activate('staging',root,path,['portal'],conf)
                         self.assertEqual((root/'current').resolve(),path)
+                        build=path/'portal'/'sheety-nexus.html'
+                        release.check_nexus(conf['health']['portal'],release.digest(build))
+                        with self.assertRaises(ValueError):
+                            release.check_nexus(conf['health']['portal'],'0'*64)
                     def failed(env,app):
                         if (root/'current').resolve()==paths[2]:raise RuntimeError('injected failure')
                         restart(env,app)

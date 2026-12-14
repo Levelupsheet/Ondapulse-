@@ -1,6 +1,6 @@
 import { WebSocket } from 'ws'
 import { attach, validInput, view } from './rooms.mjs'
-import { create } from './rules.mjs'
+import { create, map } from './rules.mjs'
 import { setTimeout as pause } from 'node:timers/promises'
 import http from 'node:http'
 import assert from 'node:assert/strict'
@@ -44,7 +44,9 @@ function client(id, mode = 'casual', party = '', origin = 'https://www.sheethole
         setTimeout(
           () => {
             if (ws.readyState === 1)
-              ws.send(JSON.stringify({ seq: k, input: { dx: ws.slot < 2 ? 1 : -1, dz: 0 }, stamp: 0 }))
+              ws.send(
+                JSON.stringify({ seq: k, input: { dx: ws.slot < 2 ? 1 : -1, dz: 0 }, stamp: 0 }),
+              )
           },
           15 + ((k * 13) % 63),
         )
@@ -72,7 +74,7 @@ try {
   assert.equal(c.slot, 0)
   assert.equal(d.slot, 1)
   assert.equal(new Set(four.map((w) => w.slot)).size, 4)
-  assert(a.state.units[0].x > -39)
+  assert(a.state.units[0].x > -map.spawn)
   assert.equal(a.state.units[2].x, undefined)
   a.terminate()
   await pause(400)
@@ -86,7 +88,7 @@ try {
     for (let u of room.g.units.slice(4, 7)) u.hp = 1
     room.g.units[5].hp = room.g.units[6].hp = 0
     let hero = room.g.units[2]
-    hero.x = -34
+    hero.x = 1 - map.core
     hero.z = 0
     hero.next = 0
   }

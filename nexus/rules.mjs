@@ -1,19 +1,25 @@
 export const map = {
   id: 'quantum_outpost',
-  width: 88,
-  height: 44,
+  width: 120,
+  height: 64,
   walls: [
+    [-34, -18],
+    [34, -18],
+    [-34, 18],
+    [34, 18],
     [-14, -9],
     [14, -9],
     [-14, 9],
     [14, 9],
   ],
   camps: [
-    [0, -16],
-    [0, 16],
+    [0, -24],
+    [0, 24],
   ],
-  core: 35,
-  towers: [21, 29],
+  core: 49,
+  spawn: 54,
+  sanctuary: 52,
+  towers: [28, 40],
   reactor: 5,
 }
 export const factions = ['Continuum Pact', 'Meridian Throne']
@@ -253,12 +259,12 @@ function wave(g, t, kind = 'drone', z = 0) {
     g,
     kind,
     t,
-    kind === 'drone' ? side(t) * 32 : 0,
+    kind === 'drone' ? side(t) * (map.core - 3) : 0,
     z,
     siege ? 2700 : merc ? 1000 : 340,
     siege ? 9 : 5,
     siege ? 165 : merc ? 70 : 36,
-    siege ? 2.65 : 3.6,
+    siege ? 3.2 : 4.2,
   )
 }
 export function create(picks = [0, 1, 2, 3], difficulty = 1, practice = false) {
@@ -280,7 +286,7 @@ export function create(picks = [0, 1, 2, 3], difficulty = 1, practice = false) {
   for (let i = 0; i < 4; i++) {
     let t = i >> 1,
       h = heroes[picks[i]],
-      u = unit(g, 'hero', t, side(t) * 39, i % 2 ? 2 : -2, h.hp, h.range, h.power, h.speed)
+      u = unit(g, 'hero', t, side(t) * map.spawn, i % 2 ? 2 : -2, h.hp, h.range, h.power, h.speed)
     Object.assign(u, {
       pick: picks[i],
       armor: h.shield,
@@ -299,7 +305,7 @@ export function create(picks = [0, 1, 2, 3], difficulty = 1, practice = false) {
     })
   }
   for (let t of [0, 1]) {
-    unit(g, 'core', t, side(t) * 35, 0, 12500, 8, 115)
+    unit(g, 'core', t, side(t) * map.core, 0, 12500, 8, 115)
     for (let x of map.towers) unit(g, 'tower', t, side(t) * x, 0, 5750, 10, 135)
   }
   return g
@@ -321,7 +327,7 @@ export function choose(g, u, n) {
   return true
 }
 function effect(g, type, a, b, r = 1) {
-  g.events.push({ type, x: a.x, z: a.z, X: b.x, Z: b.z, r, t: a.team, time: g.time })
+  g.events.push({ pick: a.pick, type, x: a.x, z: a.z, X: b.x, Z: b.z, r, t: a.team, time: g.time })
 }
 function heal(a, u, n) {
   let value = Math.min(n, u.max - u.hp)
@@ -330,9 +336,12 @@ function heal(a, u, n) {
 }
 function hurt(g, a, u, p) {
   if (!active(u) || u.safe > g.time || u.team === a.team) return
-  if (u.kind === 'core' && g.units.some((v) => v.team === u.team && v.kind === 'tower' && active(v)))
+  if (
+    u.kind === 'core' &&
+    g.units.some((v) => v.team === u.team && v.kind === 'tower' && active(v))
+  )
     return
-  if (u.kind === 'hero' && u.x * side(u.team) > 37) return
+  if (u.kind === 'hero' && u.x * side(u.team) > map.sanctuary) return
   if (a.kind === 'hero') {
     if (a.choices[3] === 0) p *= 1.18
     if (a.choices[5] === 0) p *= 1.25
@@ -345,6 +354,20 @@ function hurt(g, a, u, p) {
   if (u.pick === 5 && u.hp < u.max * 0.4) p *= 0.72
   if (u.guard > g.time) p *= 0.52
   if (!moving(u)) p *= 0.6 + Math.max(0, g.time - 360) / 250
+  if (a.kind === 'hero' || u.kind === 'hero') {
+    g.events.push({
+      type: 'damage',
+      x: u.x,
+      z: u.z,
+      X: u.x,
+      Z: u.z,
+      t: a.team,
+      time: g.time,
+      source: a.id,
+      target: u.id,
+      amount: Math.ceil(Math.min(p, u.hp + u.shield)),
+    })
+  }
   let blocked = Math.min(p, u.shield)
   u.shield -= blocked
   if (a.kind === 'hero') a.damage += Math.min(p, u.hp + blocked)
@@ -378,9 +401,9 @@ function hurt(g, a, u, p) {
   }
 }
 function shift(u, x, z) {
-  x = clamp(x, -42, 42)
-  z = clamp(z, -20, 20)
-  if (u.team < 2) x = side(u.team) * Math.max(-36.8, x * side(u.team))
+  x = clamp(x, 2 - map.width / 2, map.width / 2 - 2)
+  z = clamp(z, 2 - map.height / 2, map.height / 2 - 2)
+  if (u.team < 2) x = side(u.team) * Math.max(0.2 - map.sanctuary, x * side(u.team))
   if (!inside(x, z, 0.52) && clear(u, { x, z }, 0.5)) {
     u.x = x
     u.z = z
@@ -448,6 +471,7 @@ function shoot(g, u, b, p, range, r = 0.55, angle = 0, target = -1) {
     r,
     left: range,
     source: u.id,
+    pick: u.pick,
     team: u.team,
     target,
   })
@@ -464,13 +488,24 @@ function resolve(g, u, skill, b) {
     if (k === 'blink') u.safe = g.time + d
   }
   if (['slow', 'well', 'mine', 'rift', 'prison'].includes(k)) {
-    g.fields.push({ ...b, r, p, k, team: u.team, source: u.id, end: g.time + d, next: g.time + 0.25 })
+    g.fields.push({
+      ...b,
+      r,
+      p,
+      k,
+      team: u.team,
+      source: u.id,
+      end: g.time + d,
+      next: g.time + 0.25,
+    })
     return
   }
   if (k === 'turret' || k === 'colossus' || k === 'forge') {
     for (let i = 0; i < (k === 'forge' ? 3 : 1); i++) {
       let v =
-        k === 'turret' ? unit(g, 'sentry', u.team, b.x, b.z, 650, 8, p) : wave(g, u.team, 'merc', b.z)
+        k === 'turret'
+          ? unit(g, 'sentry', u.team, b.x, b.z, 650, 8, p)
+          : wave(g, u.team, 'merc', b.z)
       v.x = b.x
       v.z = b.z
       v.max = v.hp = k === 'colossus' ? 2400 : 650
@@ -538,11 +573,13 @@ export function cast(g, u, i, aim) {
   if (!s || (u.root > g.time && ['dash', 'blink', 'slam'].includes(s.effect))) return false
   let range = s.range * (u.choices[1] === 0 ? 1.2 : 1),
     target =
-      aim || closest(g, u, range + 2, (v) => v.team !== u.team) || point(u.x - side(u.team) * range, u.z)
+      aim ||
+      closest(g, u, range + 2, (v) => v.team !== u.team) ||
+      point(u.x - side(u.team) * range, u.z)
   let ratio = Math.min(1, range / Math.max(0.001, dist(target, u)))
   let b = point(
-    clamp(u.x + (target.x - u.x) * ratio, -42, 42),
-    clamp(u.z + (target.z - u.z) * ratio, -20, 20),
+    clamp(u.x + (target.x - u.x) * ratio, 2 - map.width / 2, map.width / 2 - 2),
+    clamp(u.z + (target.z - u.z) * ratio, 2 - map.height / 2, map.height / 2 - 2),
   )
   if (!clear(u, b, 0.52) || inside(b.x, b.z, 0.52)) return false
   u.cd[i] = g.time + s.cooldown * (u.choices[1] === 1 ? 0.85 : 1)
@@ -566,10 +603,10 @@ function plan(g, u) {
   let low = u.hp / u.max
   u.retreat = low < 0.18 + g.difficulty * 0.055 || (u.retreat && low < 0.91)
   let enemy = closest(g, u, 13, (v) => v.team !== t && v.team !== 2)
-  let base = point(35 * s, 0),
+  let base = point(map.core * s, 0),
     react = g.reactor.at - g.time < 6
   let ally = g.units[u.id ^ 1]
-  let goal = point(-35 * s, 0)
+  let goal = point(-map.core * s, 0)
   if (react) goal = point(0, u.id % 2 ? 1 : -1)
   else if (u.id % 2 && g.time % 95 < 32 && g.time > 65 && order < 0) order = order < 0 ? 5 : order
   if (order === 5) {
@@ -577,11 +614,12 @@ function plan(g, u) {
       closest(g, u, 100, (v) => v.kind === 'camp') || g.units.find((v) => v.kind === 'camp' && v.hp)
     if (camp) goal = camp
   }
-  if (order === 0) goal = point(-35 * s, 0)
-  if (order === 1 || g.units.some((v) => v.team === 1 - t && active(v) && dist(v, base) < 9)) goal = base
+  if (order === 0) goal = point(-map.core * s, 0)
+  if (order === 1 || g.units.some((v) => v.team === 1 - t && active(v) && dist(v, base) < 9))
+    goal = base
   if (order === 3) goal = ally
   if (order === 4) goal = point(0, 0)
-  if (u.retreat || order === 2) goal = point(40 * s, 0)
+  if (u.retreat || order === 2) goal = point(map.spawn * s, 0)
   else if (enemy && dist(u, enemy) > u.range * 0.9 && order < 0 && !react && goal.kind !== 'camp')
     goal = enemy
   u.dest = point(goal.x, goal.z)
@@ -597,7 +635,10 @@ function plan(g, u) {
   if (enemy) {
     for (let i of [3, 2, 0, 1]) {
       let skill = heroes[u.pick].abilities[i === 3 ? 3 + (u.choices[2] || 0) : i]
-      if (dist(u, enemy) > skill.range + skill.radius + 1 || (skill.effect === 'blink' && !u.retreat))
+      if (
+        dist(u, enemy) > skill.range + skill.radius + 1 ||
+        (skill.effect === 'blink' && !u.retreat)
+      )
         continue
       if (cast(g, u, i, u.retreat && skill.effect === 'blink' ? goal : enemy)) break
     }
@@ -612,7 +653,7 @@ function updateUnit(g, u, input) {
     if (u.back != null && u.back <= t) {
       u.hp = u.max
       u.shield = u.armor
-      u.x = 39 * s
+      u.x = map.spawn * s
       u.z = u.id % 2 ? 2 : -2
       u.safe = t + 2
       u.back = null
@@ -635,7 +676,7 @@ function updateUnit(g, u, input) {
       resolve(g, u, skill, b)
       effect(g, skill.effect, u, b, skill.radius)
     }
-    if (u.x * s > 37) {
+    if (u.x * s > map.sanctuary) {
       u.hp = Math.min(u.max, u.hp + dt * 340)
       u.shield = u.armor
     }
@@ -665,7 +706,7 @@ function updateUnit(g, u, input) {
     } else if (u.think <= t) plan(g, u)
     if (u.recall) {
       if (u.recall <= t) {
-        u.x = s * 40
+        u.x = s * map.spawn
         u.z = 0
         u.dest = null
         u.recall = 0
@@ -673,7 +714,7 @@ function updateUnit(g, u, input) {
       return
     }
   } else if (u.kind === 'camp') u.dest = point(Math.sin(t * 0.7) * 2, map.camps[u.index][1])
-  else if (moving(u)) u.dest = point(-35 * s, 0)
+  else if (moving(u)) u.dest = point(-map.core * s, 0)
   let focus =
     human &&
     g.units.find((v) => v.id === u.focus && active(v) && v.team !== u.team && visible(g, u.team, v))
@@ -786,7 +827,7 @@ export function tick(g, inputs = []) {
   if (g.winner !== -1) return
   g.time = ++g.tick * dt
   g.events = g.events.filter((e) => e.time > g.time - 0.55)
-  if (g.tick % 360 === 1)
+  if (g.tick % 310 === 1)
     for (let t of [0, 1]) for (let i = -1; i <= 1; i++) wave(g, t, 'drone', i * 1.4)
   g.camps.forEach((c, i) => {
     if (c.at <= g.time) {

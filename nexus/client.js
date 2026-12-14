@@ -26,6 +26,7 @@ function skills() {
   Array.from($('skills').children).forEach((b, i) => {
     let start
     b.onpointerdown = (e) => {
+      aimSlot = i
       start = [e.clientX, e.clientY]
       b.setPointerCapture(e.pointerId)
     }
@@ -38,6 +39,7 @@ function skills() {
       if (d > 9) aimPoint = point(p.x + dx / 5, p.z + dz / 5)
     }
     b.onpointerup = (e) => {
+      if (!start) return
       castKey(
         i,
         e.pointerType === 'mouse'
@@ -46,10 +48,12 @@ function skills() {
             ? aimPoint
             : null,
       )
+      aimSlot = -1
       start = null
       aimPoint = null
     }
     b.onpointercancel = () => {
+      aimSlot = -1
       start = null
       aimPoint = null
     }
@@ -59,7 +63,8 @@ function acquire(cycle = false) {
   let p = player(),
     enemies = game.units
       .filter(
-        (v) => active(v) && v.team !== p.team && dist(p, v) < 16 && (online || visible(game, p.team, v)),
+        (v) =>
+          active(v) && v.team !== p.team && dist(p, v) < 16 && (online || visible(game, p.team, v)),
       )
       .sort((a, b) => dist(a, p) - dist(b, p))
   if (enemies.length)
@@ -97,9 +102,9 @@ $('world').onwheel = (e) => (zoom = clamp(zoom + Math.sign(e.deltaY) * 3, 17, 53
 $('mini').onclick = (e) => {
   let b = $('mini').getBoundingClientRect()
   focusPoint.set(
-    ((e.clientX - b.left) / b.width) * 88 - 44,
+    ((e.clientX - b.left) / b.width) * map.width - map.width / 2,
     0,
-    ((e.clientY - b.top) / b.height) * 44 - 22,
+    ((e.clientY - b.top) / b.height) * map.height - map.height / 2,
   )
   freeCam = true
 }
@@ -148,9 +153,9 @@ window.onkeydown = (e) => {
   }
   if (paused) return
   keys[e.code] = 1
-  let i = (config.direct ? ['KeyJ', 'KeyK', 'KeyL', 'KeyU'] : ['KeyQ', 'KeyW', 'KeyE', 'KeyR']).indexOf(
-    e.code,
-  )
+  let i = (
+    config.direct ? ['KeyJ', 'KeyK', 'KeyL', 'KeyU'] : ['KeyQ', 'KeyW', 'KeyE', 'KeyR']
+  ).indexOf(e.code)
   if (i >= 0) castKey(i)
   if (e.code === 'Digit1' || e.code === 'Digit2') pending.talent = +e.key - 1
   if (e.code === 'Space') {
@@ -189,10 +194,12 @@ function controls() {
       el = a[j],
       dir = edge(12) ? -1 : edge(13) ? 1 : 0,
       dx = edge(14) ? -1 : edge(15) ? 1 : 0
+    if (dx && el?.type === 'range') dir = 0
     if (dx && el?.tagName === 'SELECT') {
       el.selectedIndex = clamp(el.selectedIndex + dx, 0, el.options.length - 1)
       el.dispatchEvent(new Event('change', { bubbles: true }))
-    } else if (dir || dx || j < 0) a[j < 0 ? 0 : (j + dir + dx + a.length) % a.length]?.focus()
+    } else if (dir || (dx && el?.type !== 'range') || j < 0)
+      a[j < 0 ? 0 : (j + dir + dx + a.length) % a.length]?.focus()
     if (edge(0)) el?.click()
     if (dx && el?.type === 'range') {
       el.value = +el.value + dx * 0.05
@@ -204,7 +211,7 @@ function controls() {
   let p = player(),
     axis = (i) => (Math.abs(pad?.axes[i]) > config.dead ? pad.axes[i] : 0)
   if (axis(2) || axis(3)) aimPoint = point(p.x + axis(2) * 12, p.z + axis(3) * 12)
-  ;[4, 5, 0, 3].forEach((k, i) => {
+  ;(config.layout ? [0, 3, 4, 5] : [4, 5, 0, 3]).forEach((k, i) => {
     if (edge(k) && $('ping').hidden) castKey(i)
   })
   if (edge(7) || edge(6)) acquire(edge(6))
@@ -237,6 +244,7 @@ function controls() {
     pending.dz = z / d
     axisActive = true
   } else if (axisActive) {
+    pending.dx = pending.dz = 0
     pending.stop = true
     axisActive = false
   }
@@ -262,30 +270,41 @@ function instruments() {
           ' · ' +
           Math.round((Math.abs(r.value) * 100) / 7) +
           '%'
-  $('strip').innerHTML =
+  const update = (id, html) => {
+    const node = $(id)
+    if (node.dataset.html !== html) {
+      node.innerHTML = html
+      node.dataset.html = html
+    }
+  }
+  update(
+    'strip',
     '<strong>LV ' +
-    L +
-    '</strong>　<b>' +
-    clock(game.time) +
-    '</b>　Core ' +
-    Math.ceil((core.hp * 100) / core.max) +
-    '%<div>' +
-    status +
-    '</div>'
-  $('hp').innerHTML =
+      L +
+      '</strong>　<b>' +
+      clock(game.time) +
+      '</b>　Core ' +
+      Math.ceil((core.hp * 100) / core.max) +
+      '%<div>' +
+      status +
+      '</div>',
+  )
+  update(
+    'hp',
     '<strong>' +
-    Math.ceil(p.hp) +
-    ' HP</strong>　+' +
-    Math.ceil(p.shield) +
-    ' ◇<meter max="' +
-    p.max +
-    '" value="' +
-    p.hp +
-    '"></meter> Ally ' +
-    Math.ceil((a.hp * 100) / a.max) +
-    '% · ' +
-    game.xp[p.team] +
-    ' XP'
+      Math.ceil(p.hp) +
+      ' HP</strong>　+' +
+      Math.ceil(p.shield) +
+      ' SH<meter max="' +
+      p.max +
+      '" value="' +
+      p.hp +
+      '"></meter> Ally ' +
+      Math.ceil((a.hp * 100) / a.max) +
+      '% · ' +
+      game.xp[p.team] +
+      ' XP',
+  )
   let tier = p.choices.length,
     available = L >= 2 * tier + 2
   let label = available
@@ -295,14 +314,30 @@ function instruments() {
     : []
   if ($('talents').dataset.tier !== label.join()) {
     $('talents').dataset.tier = label.join()
-    $('talents').innerHTML = label.map((s, i) => '<button>' + (i + 1) + ' ' + s + '</button>').join('')
+    $('talents').innerHTML = label
+      .map((s, i) => '<button>' + (i + 1) + ' ' + s + '</button>')
+      .join('')
     Array.from($('talents').children).forEach((b, i) => (b.onclick = () => (pending.talent = i)))
   }
   Array.from($('skills').children).forEach((b, i) => {
+    let pad = padKeys.length > 0
     let cd = Math.ceil(p.cd[i] - game.time),
-      k = i === 3 && tier < 3 ? 'Lv 6' : cd > 0 ? cd : (config.direct ? 'JKLU' : 'QWER')[i]
+      k =
+        i === 3 && tier < 3
+          ? 'Lv 6'
+          : cd > 0
+            ? cd
+            : pad
+              ? (config.layout ? ['A', 'Y', 'LB', 'RB'] : ['LB', 'RB', 'A', 'Y'])[i]
+              : (config.direct ? 'JKLU' : 'QWER')[i]
     let s = heroes[p.pick].abilities[i === 3 ? 3 + (p.choices[2] || 0) : i]
-    b.innerHTML = k + '<small>' + s.name.split(' ')[0].slice(0, 7) + '</small>'
+    const state = k + '/' + s.name
+    if (b.dataset.state === state) return
+    b.dataset.state = state
+    b.title = s.name
+    b.style.backgroundPosition = badge(p.pick, i === 3 ? 3 + (p.choices[2] || 0) : i)
+    b.innerHTML =
+      '<span>' + k + '</span>' + '<small>' + s.name.split(' ')[0].slice(0, 7) + '</small>'
     b.style.opacity = cd > 0 ? 0.56 : 1
   })
   if (!$('score').hidden) $('score').innerHTML = stats()
@@ -315,18 +350,34 @@ function instruments() {
           ? 'Double tap map to recenter'
           : ''
   let m = $('mini').getContext('2d')
-  m.clearRect(0, 0, 352, 176)
+  m.clearRect(0, 0, 480, 256)
+  m.fillStyle = '#24355b'
+  m.fillRect(0, 110, 480, 36)
+  m.strokeStyle = '#eab45e'
+  for (let [x, z] of map.camps) {
+    m.beginPath()
+    m.arc(240 + x * 4, 128 + z * 4, 11, 0, 7)
+    m.stroke()
+  }
+  m.strokeStyle = '#cbf7ff88'
+  if (!overview)
+    m.strokeRect(
+      240 + 4 * (focusPoint.x + camera.left),
+      128 + 4 * (focusPoint.z - camera.top * 1.24),
+      camera.right * 8,
+      camera.top * 9.92,
+    )
   m.fillStyle = '#455477'
-  for (let [x, z] of map.walls) m.fillRect(176 + x * 4 - 24, 88 + z * 4 - 10, 48, 20)
+  for (let [x, z] of map.walls) m.fillRect(240 + x * 4 - 24, 128 + z * 4 - 10, 48, 20)
   m.strokeStyle = '#ffd354'
   m.beginPath()
-  m.arc(176, 88, 19, 0, 7)
+  m.arc(240, 128, 20, 0, 7)
   m.stroke()
   for (let u of game.units)
     if (active(u) && (online || visible(game, p.team, u))) {
       m.fillStyle = u.id === me ? 'white' : teamColor(u.team)
       m.beginPath()
-      m.arc(176 + 4 * u.x, 88 + 4 * u.z, u.kind === 'hero' ? 6 : moving(u) ? 2 : 5, 0, 7)
+      m.arc(240 + 4 * u.x, 128 + 4 * u.z, u.kind === 'hero' ? 6 : moving(u) ? 2 : 5, 0, 7)
       m.fill()
     }
 }
@@ -381,12 +432,12 @@ function animate(now) {
   elapsed += actual
   if (elapsed >= 1) {
     let fps = frameCount / elapsed
-    if (fps < 30 && resolution > 0.54) {
-      resolution -= 0.1
+    if (game && fps < 30 && resolution > 0.59) {
+      resolution = Math.max(0.55, resolution - 0.1)
       resize()
     }
     if (fps > 56 && resolution < 0.98) {
-      resolution += 0.05
+      resolution = Math.min(1, resolution + 0.05)
       resize()
     }
     let r = renderer.info.render
@@ -410,7 +461,7 @@ function animate(now) {
   }
 }
 window.onresize = resize
-portraitsForRoster()
+resize()
 home()
 refresh()
 requestAnimationFrame(animate)
