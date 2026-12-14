@@ -1,0 +1,131 @@
+Nexus HD release candidate · 13 December 2026
+Local, SW WebGL, simulated devices, virtual gamepad, isolated PostgreSQL.
+First-load test intentionally blocks horizon.mp4. The poster remained visible.
+
+newnode
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test
+> node build.mjs && node test.mjs && node network-test.mjs && node db-test.mjs && node soak.mjs
+
+40 ability casts, cooldown locks, talent limits, obstruction, contested and captured reactor passed.
+{
+  durations: [
+    518, 495, 618,  531,
+    484, 934, 441,  821,
+    431, 594, 803, 1004
+  ],
+  mean: 639.5,
+  wallMs: 7478.376963,
+  cpu: { user: 7743187, system: 152220 },
+  rss: 86487040
+}
+All 8 basic attacks fired, hit and emitted a matching visual event.
+18-minute limit returned a draw to both clients and skipped settlement.
+Passed solo + autofill, coop, private four, origin, duplicate, reconnect, takeover, forced final combat, private exclusion.
+{
+  updates: 226,
+  bytes: 410091,
+  ms: 4883.078189,
+  cpu: { user: 273574, system: 19482 },
+  rss: 57569280
+}
+Passed embedded Postgres schema reapplication, session expiry, idempotent settlement and blocked SP writes.
+{
+  seconds: 536.45,
+  winner: 0,
+  bytes: 77707570,
+  count: 21472,
+  cpu: { user: 2798415, system: 170857 },
+  wall: 6632.538573,
+  rss: 71876608
+}
+
+newportal
+Mobile variant, CSP separation, cache isolation, data saver and gzip passed 2127181
+Local /nexus exact response and gzip round trip, conditional 304 passed 15803807 11444425 eee366f4a9d6feca2b618ee6655ae330bd24a85481e6b02572c04588c3d097c6
+
+newswitch
+.
+----------------------------------------------------------------------
+Ran 1 test in 1.303s
+
+OK
+
+newtouch
+mobile False Medium 85% · 11 fps · 92.4 ms · 18 units · 53 calls · 29002 tris · 0 ms net · 0.00 ms sim 4
+VOID
+W
+QUANTUM
+E
+DIMENSI
+Lv 6
+RUPTURE
+errors []
+Simulated D-pad focus changed
+Simulated LB cast, talent and pause passed
+mobile True Medium 75% · 21 fps · 48.4 ms · 18 units · 45 calls · 28244 tris · 0 ms net · 0.20 ms sim 2
+VOID
+W
+QUANTUM
+E
+DIMENSI
+Lv 6
+RUPTURE
+errors []
+Portrait combat cast passed
+1024x768 emulated tablet match and touch cast passed
+
+newmotion
+Rendered all five abilities for hero 0
+Rendered all five abilities for hero 1
+Rendered all five abilities for hero 2
+Rendered all five abilities for hero 3
+Rendered all five abilities for hero 4
+Rendered all five abilities for hero 5
+Rendered all five abilities for hero 6
+Rendered all five abilities for hero 7
+All 40 casts, finite bone transforms, valid WebGL, aim bounds and draw UI passed.
+
+newnetwork
+Browser slots, last game times and errors {0, 1, 2, 3} {2: 3.7, 0: 3.7, 1: 3.7, 3: 3.7} []
+
+hdpgsql
+Service final times [ 355.35, 355.35, 355.35, 355.35 ] winners [ 0, 0, 0, 0 ]
+Four active clients, synthetic sessions, PostgreSQL settlement, XP, zero SP, board and profiles passed.
+
+autohd
+sheety-nexus.html Auto tier increase, pixel scaling, shadow fallback and Low floor passed.
+sheety-nexus-mobile.html Auto tier increase, pixel scaling, shadow fallback and Low floor passed.
+
+webkithd
+WebKit portrait cast passed
+WebKit landscape rotation, pause and exit passed
+
+replayhd
+Simulated duration 566.3000000000001
+Ability details, scoreboard, AI result, replay, exit, guest history and roster passed
+
+comparisonhd
+/tmp/prev-nexus.html spawn {'calls': 42, 'triangles': 36296}
+/tmp/prev-nexus.html reactor {'calls': 52, 'triangles': 45188}
+../dist/SheeTy-Nexus-HD.html spawn {'calls': 43, 'triangles': 46668}
+../dist/SheeTy-Nexus-HD.html reactor {'calls': 52, 'triangles': 63940}
+
+hdportcheck
+Packaged portal passed desktop, mobile, Quantum and 16 HD route checks.
+HD 52769606
+
+hdrelease-qa
+error Failed to load resource: net::ERR_FAILED
+Galaxy, close, Low fallback and reopen passed
+Phone warp to compact match, zero HD requests
+Install cancelled safely
+Corrupt response rejected
+All 16 assets fetched, verified and active
+Restored from browser cache with zero additional requests
+Desktop match and HD removal passed
+
+50a2140b9b67c91687dcec173de635ac18abb6804c49d12f8701b26c9ccfee25  sheety-nexus-mobile.html
+eee366f4a9d6feca2b618ee6655ae330bd24a85481e6b02572c04588c3d097c6  sheety-nexus.html
+cf55cf014ab3b9ff43359dcb7120ca785f743d9de2afd3eac5a5695fb1941a8b  ../dist/SheeTy-Nexus-HD.html

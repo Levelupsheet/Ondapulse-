@@ -29,6 +29,24 @@ def verify_client(mobile=False):
         if digest.hexdigest()!=expected:
             raise ValueError(f'Found {total:,} bytes with SHA-256 {digest.hexdigest()}, expected {expected}')
 
+
+def verify_pack():
+    files = json.loads(Path(__file__).with_name('hd').joinpath('index.json').read_text())
+    for f in files:
+        url=portal+'/nexus-hd/'+f['hash']+'/'+f['name']+'.png'
+        with urlopen(Request(url,method='HEAD'),timeout=12) as response:
+            if (response.status!=200 or response.geturl()!=url or
+                response.headers.get_content_type()!='image/png' or
+                response.headers.get('Content-Length')!=str(f['bytes'])):
+                raise ValueError('HD texture unavailable '+f['name'])
+
+def verify_preview():
+    for path,marker in [('/',b'id="preview-galaxy"'),('/galaxy-map.js',b'portrait,lens')]:
+        url=portal+path
+        with urlopen(Request(url,headers={'Cache-Control':'no-cache'}),timeout=12) as r:
+            if r.status!=200 or r.geturl()!=url or marker not in r.read(2*1024**2):
+                raise ValueError('Missing Nexus galaxy preview at '+path)
+
 def verify_board():
     url=api+'/nexus-api/board'
     with urlopen(Request(url,headers={'Origin':portal,'Cache-Control':'no-cache'}),timeout=15) as response:
@@ -42,7 +60,7 @@ def verify_board():
 
 if __name__=='__main__':
     failed=False
-    for name,check in [('Nexus desktop',verify_client),('Nexus mobile',lambda:verify_client(True)),('Leaderboard',verify_board)]:
+    for name,check in [('Nexus desktop',verify_client),('Nexus mobile',lambda:verify_client(True)),('HD routes',verify_pack),('Nexus galaxy',verify_preview),('Leaderboard',verify_board)]:
         try:
             check()
             print(name,'passed')
