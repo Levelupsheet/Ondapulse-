@@ -311,7 +311,27 @@ async function enter(){
    const shadows=quality.tier===2
    graphics.renderer.shadowMap.enabled=shadows
    const temp=buildOutpost(shadows,quality.tier===0)
-   try{await temp.preload(shipNumber,paint,quality.tier===0,!box('calm'))}
+   try{
+    await temp.preload(shipNumber,paint,quality.tier===0,!box('calm'))
+    if(temp.hasFilm&&!disposed&&mode==='loading'&&generation===loadGeneration){
+     // Upload meshes and textures and link the actual pipelines while the
+     // loading card is visible. No simulation time or server lease is consumed.
+     id('status').textContent='Preparing approach lights…'
+     const renderer=graphics.renderer
+     canvas.style.visibility='hidden'
+     try{
+      renderer.setSize(32,32,false)
+      for(const k of [.405,.76]){
+       temp.draw(state,innerWidth/innerHeight,0,true,k,false,quality.tier)
+       renderer.render(temp.scene,temp.camera)
+      }
+      await renderer.waitForGPU()
+     }finally{
+      canvas.style.visibility=''
+      if(!disposed)resize()
+     }
+    }
+   }
    catch(e){temp.dispose();throw e}
    if(disposed||mode!=='loading'||generation!==loadGeneration){temp.dispose();return}
    world=temp
