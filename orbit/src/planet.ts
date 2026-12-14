@@ -1,3 +1,4 @@
+import {survey} from './survey'
 import {Budget,makeRenderer} from './renderer'
 import {buildOutpost,type Frame} from './outpost'
 import {inputs} from './input'
@@ -18,9 +19,21 @@ let world:ReturnType<typeof buildOutpost>|null=null,graphics:Awaited<ReturnType<
 let state=expedition() as Frame,raf=0,prev=0,acc=0,elapsed=0,seq=0,busy=false,netTimer=0,queued:Promise<any>=Promise.resolve()
 let loadGeneration=0,mode='briefing',outbound=false,cinema=0,disposed=false,slow=0,receipt:{items:number[]}|null=null
 const duration=6.4
+// A further automatic step only after sustained misses on the lowest
+// tier. Leave text, controls, input sampling and fixed simulation step alone.
+let relief=false,pressure=0,headroom=0
+function pace(ms:number){
+ const auto=quality.preset==='auto'&&quality.tier===0
+ pressure=auto&&ms>42?pressure+Math.min(ms,150):Math.max(0,pressure-2*ms)
+ headroom=ms<26?headroom+ms:Math.max(0,headroom-3*ms)
+ if((!relief&&pressure>2000)||(relief&&(!auto||headroom>5200))){
+  relief=!relief;pressure=headroom=0;return true
+ }
+ return false
+}
 function resize(){
  if(!graphics)return
- graphics.renderer.setPixelRatio(quality.pixelRatio());graphics.renderer.setSize(innerWidth,innerHeight,false)
+ graphics.renderer.setPixelRatio(relief ? Math.min(.67,devicePixelRatio) : quality.pixelRatio());graphics.renderer.setSize(innerWidth,innerHeight,false)
 }
 function configure(){
  document.body.classList.toggle('left',box('left'));document.body.style.setProperty('--alpha',String(+val('opacity')/100))
@@ -30,9 +43,16 @@ function configure(){
   id('hint').classList.remove('warning')
   id('hint').textContent='WASD move  •  Space strike  •  Shift dodge  •  Q pulse  •  E surge'
  }
+ relief=false;pressure=headroom=0
  quality.preset=val('tier')
  quality.tier=quality.preset==='auto'?(matchMedia('(pointer:coarse)').matches?0:1):+quality.preset
  resize()
+}
+// Use the pilot's flight preset for first descent. A specific ground
+// preference always wins, including a deliberate return to Automatic.
+if(hosted&&saved('tier')===null){
+ const preset=params.get('graphics')
+ if(preset==='high'||preset==='saver')id<HTMLSelectElement>('tier').value=preset==='high'?'2':'0'
 }
 for(const name of prefs){
  const el=id<HTMLInputElement>(name),v=saved(name)
@@ -98,9 +118,14 @@ function put(name:string,value:string){
  const slot=id(name)
  if(slot.textContent!==value)slot.textContent=value
 }
+const plot=survey()
 function hud(){
+ plot(state)
  const p=state.player,enemy=state.enemies.find(o=>o.type==='keeper')
- put('vital',p.hp+' / '+p.max+' HP');const life=id<HTMLMeterElement>('life');if(life.value!==p.hp/p.max)life.value=p.hp/p.max
+ put('vital',p.hp+' / '+p.max+' HP');const life=id<HTMLMeterElement>('life');if(life.value!==p.hp/p.max||!life.parentElement!.style.getPropertyValue('--hp')){
+  life.value=p.hp/p.max
+  life.parentElement!.style.setProperty('--hp',100*life.value+'%')
+ }
  put('bag',state.loot.length+' / '+map.capacity)
  document.body.classList.toggle('hurt',p.hurt>state.tick&&!box('calm'))
  const goal=state.phase==='return'?state.progress?'Hold · '+((90-state.progress)/30).toFixed(1)+' s':'Return south to the ship':
@@ -143,10 +168,11 @@ function draw(ms=16){
 function frame(now:number){
  if(disposed||!['film','play'].includes(mode))return
  const raw=prev?Math.max(0,now-prev):16;prev=now;elapsed+=Math.min(raw,200)/1000
- if(quality.update(raw))resize()
+ const resized=quality.update(raw)
+ if(pace(raw)||resized)resize()
  if(mode==='film'){
   cinema=Math.min(1,cinema+Math.min(350,raw)/(duration*1000))
-  id('act').textContent=outbound?'03　 /　 ATMOSPHERIC EXIT':cinema<.48?'01　 /　 ATMOSPHERIC ENTRY':'02　 /　 LANDING VECTOR'
+  put('act',outbound?'03　 /　 ATMOSPHERIC EXIT':cinema<.48?'01　 /　 ATMOSPHERIC ENTRY':'02　 /　 LANDING VECTOR')
   if(cinema>=1){void handoff();return}
  }else{
   if(practice){
@@ -241,7 +267,7 @@ async function enter(){
      location.replace(path.href);return
     }
     fail(message)
-   });resize()
+   },quality.preset==='2'||quality.preset==='1');resize()
   }
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
   if(!world){

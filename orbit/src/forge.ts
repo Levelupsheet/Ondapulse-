@@ -115,13 +115,13 @@ export class Forge {
   }
 }
 
-export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite') {
+export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite', compact=false) {
   const hero = role === 'pilot'
   const trim = hero ? gold : 0xc46227
   const enamel = hero ? ivory : role === 'guard' ? 0x982819 : 0xce4623
   const energy = hero ? frost : hot
   const material = new T.MeshStandardMaterial({vertexColors:true, metalness:.36, roughness:.37})
-  const body = new Forge()
+  const body = new Forge(compact)
   // Flexible seals under a segmented breastplate, cowl and split spinal reactor.
   body.oval(graphite,[0,1.29,0],[.31,.5,.22])
   body.link(iron,[0,1.22,0],[0,1.62,.025],.27,1.42,.68)
@@ -159,7 +159,7 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite') {
   body.link(energy,[.145,1.53,1.18],[.145,1.53,1.28],.079,1,1,true)
   const torso=body.build(root,material)
   const limbs = [-1,1].map(side => {
-    const upper = new Forge(), lower = new Forge()
+    const upper = new Forge(compact), lower = new Forge(compact)
     upper.link(graphite,[0,.04,0],[side*.05,-.436,.075],.166)
     upper.link(iron,[0,-.12,.02],[side*.05,-.391,.068],.168,.81)
     lower.oval(trim,[0,0,.059],[.131,.135,.125])
@@ -172,7 +172,7 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite') {
     return {hip,knee,side}
   })
   // A double tail trails behind the pilot, clear of the reticle.
-  const mantle = new Forge()
+  const mantle = new Forge(compact)
   for (const side of [-1,1]) {
     mantle.link(hero?0x177576:0x570e18,[side*.18,1.51,-.15],[side*.31,.45,-.7],.136,1.19,.28)
     mantle.link(trim,[side*.235,1.33,-.25],[side*.443,.45,-.7],.018,.83)
@@ -195,9 +195,9 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite') {
   }
 }
 
-export function createKeeper(root: T.Group, major: boolean) {
+export function createKeeper(root: T.Group, major: boolean, compact=false) {
   const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.37,metalness:.49})
-  const head=new Forge()
+  const head=new Forge(compact)
   head.oval(graphite,[0,1.53,-.15],[1.12,1.06,1.26])
   for(let i=0;i<6;i++){
     const radius=1.05-i*.089
@@ -230,7 +230,7 @@ export function createKeeper(root: T.Group, major: boolean) {
   const shell=head.build(root,metal)
   const legs: {limb:T.Mesh,phase:number}[]=[]
   for(const s of [-1,1])for(let j=0;j<3;j++){
-    const arm=new Forge(), f=j-1
+    const arm=new Forge(compact), f=j-1
     const joint:Coord=[s*(1.98-Math.abs(f)*.37),1.98+.2*j,1.47*f]
     const end:Coord=[s*(2.56-Math.abs(f)*.39),.04,2.24*f]
     arm.link(graphite,[s*.68,1.43,f*.62],joint,.28)
@@ -246,7 +246,7 @@ export function createKeeper(root: T.Group, major: boolean) {
     arm.link(hot,[joint[0],joint[1]+.14,joint[2]],[s*2.36,1.56,1.73*f],.05,.38,1,true)
     legs.push({limb:arm.build(root,metal),phase:j*2.17+s*1.47})
   }
-  const gate=new Forge()
+  const gate=new Forge(compact)
   if(major){
     gate.hoop(gold,[0,0,0],1.62,.067)
     gate.hoop(hot,[0,0,0],1.49,.026,0,true)

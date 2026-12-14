@@ -76,13 +76,15 @@ async function checkGPU(){
   return r<20&&g>230&&b<20
  }finally{context?.unconfigure();device.destroy()}
 }
-export async function makeRenderer(canvas:HTMLCanvasElement,loss:(message:string)=>void){
+export async function makeRenderer(canvas:HTMLCanvasElement,loss:(message:string)=>void,multisample=true){
  const pref=new URLSearchParams(location.search).get('backend')
  // Explicit diagnostic selection still uses Three's WebGL fallback on init failure.
  const forced=pref==='webgl'||(pref!=='webgpu'&&!await Promise.race([
   checkGPU().catch(()=>false),new Promise<boolean>(done=>setTimeout(()=>done(false),2500))
  ]))
- const r=new T.WebGPURenderer({canvas,forceWebGL:forced,antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'})
+ // MSAA allocates four samples for every pixel for the life of the context.
+ // Automatic planetary rendering uses its adaptive pixel budget instead.
+ const r=new T.WebGPURenderer({canvas,forceWebGL:forced,antialias:multisample&&!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'})
  let disposed=false
  r.onDeviceLost=()=>{if(!disposed)loss('Graphics connection lost')}
  await r.init()

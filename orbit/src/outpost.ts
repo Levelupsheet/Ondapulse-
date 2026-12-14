@@ -63,7 +63,7 @@ export function buildOutpost(shadows=false,compact=false){
  }
  // The north end of one continuous UV layout lines up with the buried relay.
  const floor=compact?new T.MeshBasicMaterial({color:0xd5d4cb}):new T.MeshStandardMaterial({metalness:.17,roughness:.68})
- const bed=new T.PlaneGeometry(30,50,60,100)
+ const bed=new T.PlaneGeometry(30,50,compact?30:60,compact?50:100)
  const ground=bed.getAttribute('position')
  for(let i=0;i<ground.count;i++){
   const x=ground.getX(i),z=ground.getY(i)
@@ -116,7 +116,7 @@ export function buildOutpost(shadows=false,compact=false){
   rockfall.build(chunk,basalt)
  }
  // Broken basalt shelf around the refinery. Keep the central lane open.
- const ridge=new Forge()
+ const ridge=new Forge(compact)
  for(let j=0;j<84;j++){
   const side=j%2?1:-1,wall=j<52
   const x=wall?side*(14.85+rnd()):rnd()*32-16
@@ -129,7 +129,7 @@ export function buildOutpost(shadows=false,compact=false){
    glow(terrain,x-.56,h+1.12,z-.39,3.3,0xff6220)
   }
  }
- const stone=new T.MeshStandardMaterial({vertexColors:true,roughness:.92})
+ const stone=compact?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,roughness:.92})
  const crags=ridge.build(terrain,stone)
  crags.castShadow=shadows
  // Distant basalt escarpments in a single draw. Use a separate seed so
@@ -210,6 +210,13 @@ export function buildOutpost(shadows=false,compact=false){
   glow(terrain,x,.45,z,3.4,0xff6531)
   return m
  })
+ // Vent sparks share a single effect draw. Rise from the actual vents,
+ // with a hotter burst as their warning changes to the active flare.
+ const embers=compact?null:new T.Points(new T.BufferGeometry(),new T.PointsMaterial({
+  color:0xffa354,size:.125,map:glowTex,blending:T.AdditiveBlending,depthWrite:false,transparent:true
+ }))
+ const sparks=new T.BufferAttribute(new Float32Array(2*56*3),3).setUsage(T.DynamicDrawUsage)
+ if(embers){embers.geometry.setAttribute('position',sparks);embers.frustumCulled=false;terrain.add(embers)}
  const cache=new T.Group()
  cache.position.set(map.cache[0],.54,map.cache[1]);terrain.add(cache)
  const prism=new Forge()
@@ -248,8 +255,8 @@ export function buildOutpost(shadows=false,compact=false){
   const group=new T.Group();terrain.add(group)
   const body=new T.Group();group.add(body)
   const boss=kind==='keeper',elite=kind==='elite'
-  const walk=kind==='guard'||elite?createSuit(body,elite?'elite':'guard'):null
-  const creature=walk?null:createKeeper(body,boss)
+  const walk=kind==='guard'||elite?createSuit(body,elite?'elite':'guard',compact):null
+  const creature=walk?null:createKeeper(body,boss,compact&&!boss)
   body.scale.setScalar(boss?1.01:elite?1.34:walk?.94:.5)
   cast(body)
   grounding(group,boss?2.75:elite?1.33:1)
@@ -292,7 +299,7 @@ export function buildOutpost(shadows=false,compact=false){
  async function preload(n:number,tint:string,low:boolean){
   const texture=await new T.TextureLoader().loadAsync(deckTexture)
   texture.colorSpace=T.SRGBColorSpace
-  texture.anisotropy=4
+  texture.anisotropy=low?1:4
   const grain=texture.clone()
   grain.wrapS=grain.wrapT=T.RepeatWrapping
   grain.anisotropy=1
@@ -302,8 +309,7 @@ export function buildOutpost(shadows=false,compact=false){
   bedrock.repeat.set(6,4);bedrock.needsUpdate=true
   ;(shelf.material as T.MeshStandardMaterial).map=bedrock
   stone.map=grain
-  stone.bumpMap=low?null:grain
-  stone.bumpScale=.15
+  if(stone instanceof T.MeshStandardMaterial){stone.bumpMap=low?null:grain;stone.bumpScale=.15}
   stone.needsUpdate=true
   floor.map=texture
   if(floor instanceof T.MeshStandardMaterial){floor.bumpMap=low?null:texture;floor.bumpScale=.105}
@@ -314,9 +320,10 @@ export function buildOutpost(shadows=false,compact=false){
   const p=g.player,film=cinema!==null
   const k=film?(outbound?1-cinema!:cinema!):1
   const entry=smooth((k-.13)/.56),descent=smooth((k-.52)/.48)
-  camera.aspect=aspect
-  camera.fov=aspect<.9?46:39
-  camera.updateProjectionMatrix()
+  if(camera.aspect!==aspect||camera.fov===42){
+   camera.aspect=aspect;camera.fov=aspect<.9?46:39
+   camera.updateProjectionMatrix()
+  }
   pilot.position.set(p.x,0,p.z);pilot.rotation.y=p.yaw
   stride(t,p.move,Math.max(0,(p.ready[0]-g.tick-4)/5),p.heavy)
   underfoot.position.copy(pilot.position);underfoot.visible=!film
@@ -335,12 +342,14 @@ export function buildOutpost(shadows=false,compact=false){
   ship.position.set(-3*(1-entry),altitude,17+(1-descent)*8)
   ship.rotation.set(-.29*(1-descent),-.37*(1-entry),motion?Math.sin(k*pi*1.4)*(1-entry)*.7:0)
   ship.scale.setScalar(.72+.28*(1-entry))
+  // No ship draw or shadow pass at the far end of the refinery.
+  ship.visible=shadowShip.visible=film||p.z>1||aspect<.9
   fadeHull(!film&&Math.abs(p.x)<3.45&&p.z>13.25&&p.z<19.75)
   plume.scale.setScalar(film?3+7*(1-descent):2)
   plume.visible=!obscured
   const skyMix=1-smooth((k-.31)/.24)
   sky.visible=skyMix>.01;sky.position.set(0,0,17);air.visible=limb.visible=sky.visible
-  terrain.visible=k>.32;shadowShip.visible=terrain.visible
+  terrain.visible=k>.32
   fog.density=film?.014+.019*Math.sin(pi*descent):.015
   skyline.visible=shelf.visible=film||Math.abs(p.x)>5||p.z< -9||aspect>2.25
   if(shadows){
@@ -369,6 +378,20 @@ export function buildOutpost(shadows=false,compact=false){
   haze.visible=tier>0&&motion;haze.position.x=Math.sin(t*.31)*1.7
   lift.forEach((m,i)=>{m.visible=film&&k>.58&&k<.995;const a=(t*.92+i/6)%1;m.scale.setScalar(.8+a*5);m.position.y=.13+a*.28})
   cache.visible=beacon.visible=!g.cache;cache.rotation.y=t;cache.position.y=.86+.074*Math.sin(t*2)
+  if(embers){
+   embers.visible=tier>0&&motion&&!film
+   if(embers.visible){
+    const heat=g.tick%135>96?1:.38
+    embers.material.opacity=.45+.5*heat
+    for(let i=0;i<sparks.count;i++){
+     const [x,z]=map.hazards[i%map.hazards.length]
+     const age=(i*.61803+t*(.64+.04*(i%10)))%1,angle=i*2.39996+t*.21
+     const r=(i%14)*.09+.35*age
+     sparks.setXYZ(i,x+Math.cos(angle)*r+age*.39,.12+age*heat*(1.45+.42*(i%6)),z+Math.sin(angle)*r)
+    }
+    sparks.needsUpdate=true
+   }
+  }
   hazards.forEach(m=>{m.material=neon(g.tick%135>96?pink:amber);m.scale.setScalar(1.55+Math.sin(t*4)*.06)})
   let target:Point=g.phase==='return'?pad:g.enemies[0]||p
   marker.visible=!film&&Math.hypot(target.x-p.x,target.z-p.z)>5

@@ -74,3 +74,46 @@ header small{color:#eed09b}
  #hint:not(.warning){display:none}
  #hint.warning{left:var(--l);transform:none;max-width:calc(50vw - 175px)}
 }
+
+/* Full instrument layout for a keyboard and mouse. Keep the touch arc intact. */
+#survey,#suit,#slots,#move-guide{display:none}
+@media(min-width:960px) and (min-height:555px) and (pointer:fine){
+ #ui{--bronze:#b4905b;--warm:#ffe0a6;--panel:linear-gradient(150deg,#191a1ff2,#060b0edb)}
+ header{left:24px;top:21px;right:24px}
+ header>div:first-child{min-width:206px;padding:11px 14px 13px 78px;background:var(--panel);border:1px solid var(--bronze)}
+ header>div:first-child::before{
+  width:51px;left:10px;background:radial-gradient(ellipse at 34% 17%,#fff3e0,#ffaaaa44 9%,transparent 23%),
+  linear-gradient(to top,transparent var(--hp),#090410ed var(--hp)),radial-gradient(circle at 50% 65%,#ff473d,#91091d 49%,#200914 75%)
+ }
+ #vital{font:bold 17px/1.2 system-ui;font-variant-numeric:tabular-nums;margin:6px 0 2px}
+ #life{height:10px}
+ #suit{display:block;color:#a8d7da;font:600 10px system-ui;letter-spacing:.15em;text-transform:uppercase}
+ #task{position:fixed;left:50%;transform:translateX(-50%);width:min(39vw,480px);padding:10px 24px 12px;background:linear-gradient(90deg,transparent,#111519db 12%,#0c1016eb 50%,#111519db 88%,transparent);border-inline:0;border-radius:0}
+ #task small{letter-spacing:.31em;color:var(--warm)}
+ #task strong{font:500 21px Georgia,serif;letter-spacing:.02em;color:#fff4de;margin:4px auto 1px}
+ #task meter{height:13px}
+ #bag{margin-left:auto;min-width:98px}
+ #bag::before{content:'Cargo';display:block;text-transform:uppercase;font-size:9px;color:#d6af74;letter-spacing:.16em;margin-bottom:2px}
+ #bag,#pause{height:57px;border-color:#bba173bb;background:var(--panel)}
+ #survey{display:grid;position:absolute;right:24px;top:86px;width:158px;justify-items:center;gap:6px;padding:10px;border:1px solid #b09260aa;border-radius:4px;background:var(--panel);box-shadow:inset 0 2px #fdda9217,0 5px 12px #0005}
+ #survey small,#survey output{font:700 10px/1.3 system-ui;color:#efce96;text-transform:uppercase;letter-spacing:.14em}
+ #survey output{color:#fff3da;letter-spacing:.1em}
+ #survey svg{height:clamp(138px,25vh,213px);width:100%;stroke-width:.28;background:radial-gradient(#9f7c423b,transparent 76%)}
+ #survey path{stroke:#e5c38c57;fill:none;stroke-width:.26}
+ #controls{--key:63px;opacity:1}
+ #actions{border:1px solid #b3905a;border-radius:6px;background:linear-gradient(120deg,#191918f2,#080d12f5);bottom:21px;padding:15px 24px 10px;box-shadow:0 0 0 3px #0b1215de,inset 0 0 0 3px #ad94762e,0 12px 32px #000a}
+ #actions button{border-radius:10px}
+ #actions button::before{border-radius:7px}
+ #actions button::after{top:-13px;left:50%;transform:translateX(-50%);box-shadow:0 1px 4px #000}
+ #actions button span{font-size:11px}
+ #actions i{margin-top:4px}
+ #slots,#move-guide{display:flex;align-items:center;gap:9px;position:absolute;bottom:28px;right:24px;color:#f6ddb5;font:650 11px system-ui;letter-spacing:.1em;text-transform:uppercase;text-shadow:0 2px 5px #000}
+ #move-guide{left:24px;right:auto}
+ #move-guide kbd{border-radius:3px;padding:6px 9px;font:650 11px system-ui;color:#fff2d7;background:var(--panel);border:1px solid #c2a37188}
+ #hint.warning{bottom:76px;max-width:calc(50vw - 220px);white-space:normal}
+ #slots i{border:1px solid var(--bronze);background:#101111db;width:30px;height:30px;position:relative;box-shadow:inset 0 0 4px #0009}
+ #slots [data-grade=Rare]{color:#5ed7ff}
+ #slots [data-grade=Epic]{color:#d483ff}
+ #slots [data-grade=Uncommon]{color:#7fffb9}
+ #slots i:not([data-grade=""])::before{content:"";position:absolute;inset:6px;border:1px solid currentColor;background:conic-gradient(from 45deg,currentColor,#ffffff55,currentColor,#0009,currentColor);transform:rotate(45deg);box-shadow:0 0 7px currentColor}
+}

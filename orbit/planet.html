@@ -4,9 +4,18 @@
 <canvas aria-label="Planetary expedition"></canvas>
 <div id="shade"></div>
 <section id="ui" hidden>
- <header><div><small id="sector">KESTREL IX</small><strong id="vital"></strong><meter id="life" min="0" max="1" value="1"></meter></div>
+ <header><div><small id="sector">KESTREL IX</small><span id="suit"></span><strong id="vital"></strong><meter id="life" min="0" max="1" value="1"></meter></div>
  <div id="task"><small>REFINERY  /  09</small><strong id="goal"></strong><meter hidden id="boss" min="0" max="1" value="1"></meter></div>
  <button id="bag" aria-label="Cargo">0 / 4</button><button id="pause" aria-label="Pause and settings"></button></header>
+ <aside id="survey">
+  <small>North relay</small>
+  <svg viewBox="-18 -25 36 50" role="img" aria-label="North-up refinery map. Amber vents, red hostiles, cyan pilot and green landing pad.">
+   <path d="M-14 -21H14V21H-14Z M0 -22V22 M-14 0H14 M-14 -10H14 M-14 10H14 M-2 -22L0 -24L2 -22 M-3 -16L0 -19L3 -16L0 -13Z"/>
+  </svg>
+  <output id="contacts"></output>
+ </aside>
+ <div id="move-guide"><kbd>W A S D</kbd> Move <kbd>Esc</kbd> Pause</div>
+ <div id="slots" aria-hidden="true">Cargo <i></i><i></i><i></i><i></i></div>
  <div id="controls">
   <div id="stick" aria-label="Move"><i></i></div>
   <div id="actions"><button data-button="8" aria-label="Surge"><i></i><span>Surge</span></button><button data-button="4" aria-label="Pulse"><i></i><span>Pulse</span></button><button data-button="2" aria-label="Dodge"><i></i><span>Dodge</span></button><button data-button="1" aria-label="Strike"><i></i><span>Strike</span></button></div>
