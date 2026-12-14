@@ -1,0 +1,224 @@
+import {Budget,makeRenderer} from './renderer'
+import {buildOutpost,type Frame} from './outpost'
+import {inputs} from './input'
+import {OUTPOST as map,expedition,stepExpedition} from '../../server/expedition-sim.js'
+
+const id=<T extends HTMLElement=HTMLElement>(name:string)=>document.getElementById(name) as T
+const val=(key:string)=>id<HTMLInputElement>(key).value
+const box=(key:string)=>id<HTMLInputElement>(key).checked
+const panel=id<HTMLDialogElement>('panel'),start=id<HTMLButtonElement>('main'),canvas=document.querySelector('canvas')!
+const prefs=['auto','left','size','opacity','tier','calm']
+const params=new URLSearchParams(location.search),runId=params.get('run'),stage=Number(params.get('stage')),hosted=window.parent!==window
+const practice=!runId,quality=new Budget(),stick=inputs()
+const shipNumber=Number(params.get('hull')||1),paint=params.get('paint')||'blue'
+const tell=(type:string,data:object={})=>{if(hosted)parent.postMessage({type,...data},location.origin)}
+const saved=(k:string)=>{try{return localStorage.getItem('k9.'+k)}catch{return null}}
+const save=(k:string,v:string)=>{try{localStorage.setItem('k9.'+k,v)}catch{}}
+let world:ReturnType<typeof buildOutpost>|null=null,graphics:Awaited<ReturnType<typeof makeRenderer>>|null=null
+let state=expedition() as Frame,raf=0,prev=0,acc=0,elapsed=0,seq=0,busy=false,netTimer=0,queued:Promise<any>=Promise.resolve()
+let mode='briefing',outbound=false,cinema=0,disposed=false,slow=0,receipt:{items:number[]}|null=null
+const duration=6.4
+function resize(){
+ if(!graphics)return
+ graphics.renderer.setPixelRatio(quality.pixelRatio());graphics.renderer.setSize(innerWidth,innerHeight,false)
+}
+function configure(){
+ document.body.classList.toggle('left',box('left'));document.body.style.setProperty('--alpha',String(+val('opacity')/100))
+ document.body.style.setProperty('--key',val('size')+'px')
+ quality.preset=val('tier')
+ quality.tier=quality.preset==='auto'?(matchMedia('(pointer:coarse)').matches?0:1):+quality.preset
+ resize()
+}
+for(const name of prefs){
+ const el=id<HTMLInputElement>(name),v=saved(name)
+ if(el.type==='checkbox')el.checked=v===null?name==='calm'&&matchMedia('(prefers-reduced-motion:reduce)').matches:v==='1'
+ else if(v!==null)el.value=v
+ el.onchange=()=>{save(name,el.type==='checkbox'?String(+el.checked):el.value);configure()}
+}
+configure();window.addEventListener('resize',resize)
+function dialog(title:string,desc:string,button:string,status:string){
+ id('title').textContent=title;id('desc').textContent=desc;start.textContent=button;id('status').textContent=status
+ id('gear').hidden=mode!=='briefing';id('options').hidden=mode==='result'||mode==='error'
+ if(!panel.open)panel.showModal()
+}
+function cargo(){
+ const host=id('cargo');host.replaceChildren()
+ for(const i of state.loot){
+  const [name,rarity,value]=map.loot[i]
+  const row=document.createElement('div'),title=document.createElement('b'),label=document.createElement('span')
+  title.textContent=String(name);label.textContent=rarity+' · '+value+' power';if(rarity==='Epic')title.className='epic'
+  row.append(title,label);host.append(row)
+ }
+}
+function stop(){cancelAnimationFrame(raf);clearTimeout(netTimer);stick.reset();prev=0;acc=0}
+function fail(message:string){
+ if(disposed||mode==='error')return
+ stop();mode='error';id('ui').hidden=id('letter').hidden=true
+ dialog('Link interrupted',message,'Retry','Return to space to restore the ship checkpoint. Unsecured cargo will be lost.')
+ start.disabled=false;busy=false
+}
+function request(op:string,extra:object={}){
+ const perform=async()=>{
+  const body=JSON.stringify({action:'planet',runId,stage,op,...extra})
+  for(let i=0;i<3;i++){
+   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),3200)
+   try{
+    const res=await fetch('/api/sheet/authority',{method:'POST',headers:{'Content-Type':'application/json'},body,signal:abort.signal})
+    if(res.status===429||res.status>=500)throw Error('Retry')
+    if(!res.ok)return Promise.reject(Error('Checkpoint unavailable · '+res.status))
+    const data=await res.json()
+    if(data.state){state=data.state;seq=data.sequence;receipt=data.receipt}
+    return data
+   }catch(e){if(i===2)throw e;await new Promise(r=>setTimeout(r,120*(i+1)))}
+   finally{clearTimeout(timeout)}
+  }
+ }
+ queued=queued.then(perform,perform);return queued
+}
+async function poll(){
+ if(mode!=='play'||disposed)return
+ const t=performance.now()
+ try{
+  const data=await request('input',{seq:seq+1,input:stick.read()})
+  if(mode!=='play'||disposed)return
+  if(data.paused){void pause();return}
+  if(state.phase==='extracted'||state.phase==='failed'){finish();return}
+  netTimer=window.setTimeout(poll,Math.max(12,85-(performance.now()-t)))
+ }catch{fail('Reconnect within 90 seconds to continue.')}
+}
+function hud(){
+ const p=state.player,enemy=state.enemies.find(o=>o.type==='keeper')
+ id('vital').textContent=p.hp+' / '+p.max+' HP';id<HTMLMeterElement>('life').value=p.hp/p.max
+ id('bag').textContent=state.loot.length+' / '+map.capacity
+ document.body.classList.toggle('hurt',p.hurt>state.tick&&!box('calm'))
+ const goal=state.phase==='return'?state.progress?'Hold · '+((90-state.progress)/30).toFixed(1)+' s':'Return south to the ship':
+  enemy?'Relay Keeper · Phase '+enemy.phase:state.wave===0?'Clear the landing zone':state.wave===1?'Clear the refinery':'Reach the north relay'
+ id('goal').textContent=goal
+ const bar=id<HTMLMeterElement>('boss');bar.hidden=!enemy;if(enemy)bar.value=enemy.hp/enemy.max
+ stick.update(state)
+}
+function draw(){
+ if(!world||!graphics)return
+ world.draw(state,innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier)
+ graphics.renderer.render(world.scene,world.camera)
+}
+function frame(now:number){
+ if(disposed||!['film','play'].includes(mode))return
+ const raw=prev?Math.max(0,now-prev):16;prev=now;elapsed+=Math.min(raw,200)/1000
+ if(quality.update(raw))resize()
+ if(mode==='film'){
+  cinema=Math.min(1,cinema+Math.min(350,raw)/(duration*1000))
+  id('act').textContent=outbound?'03　 /　 ATMOSPHERIC EXIT':cinema<.48?'01　 /　 ATMOSPHERIC ENTRY':'02　 /　 LANDING VECTOR'
+  if(cinema>=1){void handoff();return}
+ }else{
+  if(practice){
+   acc+=Math.min(raw,200)
+   while(acc>=1000/30){stepExpedition(state as any,stick.read());acc-=1000/30}
+   if(['extracted','failed'].includes(state.phase)){finish();return}
+  }
+  slow=quality.tier===0&&raw>42?slow+1:Math.max(0,slow-1)
+  if(slow>90&&!id('hint').dataset.warn){
+   id('hint').dataset.warn='1';id('hint').textContent='Slow graphics · Pause to return safely to space'
+   id('hint').classList.add('warning')
+  }
+  hud()
+ }
+ try{draw()}catch{fail('The graphics device stopped responding.');return}
+ raf=requestAnimationFrame(frame)
+}
+function film(exit:boolean){
+ stop();mode='film';outbound=exit;cinema=box('calm')?1:0
+ id('ui').hidden=true;id('letter').hidden=false
+ id('caption').textContent=exit?'Leaving Kestrel IX':'Kestrel IX'
+ id('skip').textContent=saved('seen')||exit?'Skip':'Reduce motion'
+ tell(exit?'k9-ascent':'k9-entry')
+ raf=requestAnimationFrame(frame)
+}
+function finish(){
+ if(state.phase==='extracted')film(true)
+ else result()
+}
+function result(){
+ stop();mode='result';id('letter').hidden=id('ui').hidden=true
+ const success=state.phase==='extracted'
+ cargo()
+ dialog(success?'Extraction complete':'Signal lost',success?(practice?'Practice cleared. Cargo is not saved.':receipt?'Cargo confirmed by flight control.':'Waiting for confirmation.'):'Unsecured cargo lost. Banked inventory is safe.',hosted?'Resume flight':'Fly again',practice?'Practice · No account rewards':receipt?receipt.items.length+' components banked':'Ship checkpoint retained')
+}
+async function handoff(){
+ if(mode==='loading')return
+ mode='loading';stop();id('letter').hidden=true
+ if(outbound){result();return}
+ save('seen','1')
+ if(practice)state.phase='active'
+ else try{await request('activate')}catch{fail('Could not activate the expedition.');return}
+ if(disposed)return
+ play()
+}
+function play(){
+ stop();panel.close();mode='play';id('ui').hidden=false;id('letter').hidden=true
+ if(!practice)void poll()
+ raf=requestAnimationFrame(frame)
+}
+async function pause(){
+ if(!['play','film'].includes(mode))return
+ const prior=mode
+ stop();mode=prior==='film'?'film-pause':'paused';cargo()
+ dialog('Expedition paused','Unsecured cargo · '+state.loot.length+' / '+map.capacity,'Resume',practice?'Practice · No account rewards':'Reconnect within 90 seconds')
+ if(!practice)try{await request('pause')}catch{fail('Could not confirm pause.')}
+}
+async function enter(){
+ if(busy||disposed)return
+ busy=true;start.disabled=true
+ try{
+  if(mode==='result'){
+   if(hosted){await leave();return}
+   state=expedition(val('kit')) as Frame;id('cargo').replaceChildren();mode='briefing'
+  }
+  if(mode==='paused'||mode==='film-pause'){
+   if(!practice&&mode==='paused')await request('activate')
+   if(mode==='film-pause'){panel.close();mode='film';raf=requestAnimationFrame(frame)}
+   else play()
+   return
+  }
+  mode='loading';id('status').textContent='Loading renderer and flight model…'
+  if(!graphics){
+   graphics=await makeRenderer(canvas,fail);resize()
+  }
+  if(!world){
+   const temp=buildOutpost()
+   try{await temp.preload(shipNumber,paint,quality.tier===0)}
+   catch(e){temp.dispose();throw e}
+   world=temp
+  }
+  if(practice)state=expedition(val('kit')) as Frame
+  else await request('resume')
+  if(disposed)return
+  panel.close()
+  if(state.phase==='landing')film(false)
+  else if(['failed','extracted'].includes(state.phase))result()
+  else{if(!practice)await request('activate');play()}
+ }catch(e){console.error(e);fail('The scene or checkpoint did not load. Check connectivity, then retry.')}
+ finally{busy=false;start.disabled=false}
+}
+async function leave(){
+ if(disposed)return
+ if(!hosted){location.assign('https://abyss.sheethole.net/');return}
+ stop()
+ try{
+  const data=practice?{}:await request(mode==='result'?'space':'abort')
+  disposed=true;world?.dispose();graphics?.dispose();tell('k9-space',data)
+ }catch{fail('Could not restore the flight. Retry before leaving.')}
+}
+id('skip').onclick=()=>{if(!saved('seen')&&!outbound){id<HTMLInputElement>('calm').checked=true;save('calm','1')}cinema=1}
+id('pause').onclick=id('bag').onclick=()=>void pause()
+id('back').onclick=()=>void leave()
+start.onclick=()=>void enter()
+panel.oncancel=e=>{e.preventDefault();if(mode==='paused'||mode==='film-pause')void enter()}
+window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!panel.open){e.preventDefault();void pause()}})
+window.addEventListener('gamepaddisconnected',()=>void pause())
+document.addEventListener('visibilitychange',()=>{if(document.hidden)void pause()})
+window.addEventListener('pagehide',()=>{stop();if(!disposed){disposed=true;world?.dispose();graphics?.dispose()}})
+if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound})})
+if(params.get('loadout')==='warden')id<HTMLSelectElement>('kit').value='warden'
+if(hosted){tell('k9-ready');void enter()}
+else panel.showModal()

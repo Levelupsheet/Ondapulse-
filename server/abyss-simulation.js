@@ -108,7 +108,7 @@ export function parseInput(input){
   out.target={x:t.x,y:t.y};
  }
  if('use' in input){
-  if(input.use!=='immune'&&input.use!=='warp')return null;
+  if(input.use!=='immune'&&input.use!=='warp'&&input.use!=='continue')return null;
   out.use=input.use;
  }
  if(input.extract===true)out.extract=true;
@@ -207,7 +207,7 @@ function hurt(s){
 // renderers consume this same center, including entry, exit and quiet periods.
 export function gravityCore(s){
  const stage=stageAt(s.stage);
- if(stage.hazard!=='core')return null;
+ if(s.encounter&&s.encounter.phase!=='wave'||stage.hazard!=='core')return null;
  const radius=stage.radius;
  if(s.stage===3)return {x:WIDTH/2,y:HEIGHT/2,radius};
  const duration=Math.min(13,5+(s.stage-8)*.45);
@@ -274,12 +274,139 @@ function launchMissiles(s,input){
  }
  s.nextMissile=s.tick+[0,36,26,18][s.missileLevel];
 }
+// Only new flights explicitly enabled by the host opt in. Existing saves retain
+// the original v12 campaign, including their boss table and extraction contract.
+export const SENTINELS=Object.freeze({
+ lancer:{name:'Violet Interceptor',hp:34,width:142,height:112,speed:3.3,bonus:6,art:['enemyBlue4.png'],attack:'fan',cool:96},
+ foundry:{name:'Drone Foundry',hp:44,width:159,height:152,speed:1.9,bonus:7,art:['enemyBlack4.png'],attack:'swarm',cool:119},
+ mantle:{name:'Cinder Guardian',hp:52,width:152,height:145,speed:1.5,bonus:8,art:['meteorGrey_big1.png'],attack:'ring',cool:110},
+ veil:{name:'Veil Hunter',hp:45,width:158,height:118,speed:3.4,bonus:9,art:['enemyGreen4.png'],attack:'lance',cool:95},
+ graviton:{name:'Graviton Warden',hp:152,width:204,height:204,speed:2,bonus:38,art:['ufoGreen.png','ufoYellow.png','ufoRed.png'],attack:'well',cool:118},
+ rift:{name:'Rift Leviathan',hp:243,width:232,height:156,speed:2.3,bonus:52,art:['enemyBlue5.png'],attack:'rift',cool:145},
+ solar:{name:'Solar Architect',hp:358,width:216,height:173,speed:2.1,bonus:65,art:['enemyRed5.png'],attack:'solar',cool:112},
+ void:{name:'Null Sovereign',hp:440,width:224,height:222,speed:2.55,bonus:78,art:['ufoRed.png'],attack:'void',cool:99}
+});
+export function encounterAt(stage,major=false){
+ const tier=Math.floor((stage-1)/16);
+ const kind=major?['graviton','rift','solar','void'][(stage/4-1)%4]:['lancer','foundry','mantle','veil'][(stage-1)%4];
+ const role=SENTINELS[kind];
+ if(!role||!Number.isSafeInteger(stage)||stage<1)throw Error('Unavailable encounter');
+ return {...role,kind,major,tier,thresholds:[.67,.34],warning:major?50:44,exposure:major?42:36,
+  aux:tier?['fan','ring','swarm','lance'][(tier+stage)%4]:null,
+  hp:Math.round(role.hp*(1+.33*Math.log2(1+tier))+(major?0:Math.min(50,stage*2)))};
+}
+export function enableEncounters(s){
+ if(s.tick!==0||s.status!=='active'||s.boss)throw Error('Enable only before launch');
+ s.encounter={version:1,phase:'wave',until:0,cleared:0};
+ return s;
+}
+const quotaFor=s=>stageAt(s.stage).quota||Math.min(265,75+s.stage*10);
+export const extractionOpen=s=>!s.encounter||s.encounter.phase==='choice';
+function clearArena(s){
+ s.enemies.length=0;s.enemyBullets.length=0;s.bullets.length=0;s.missiles.length=0;
+ s.boss=null;s.beam=null;s.player.burnSince=null;s.player.vx=s.player.vy=0;
+}
+function spawnSentinel(s,major){
+ const spec=encounterAt(s.stage,major),hp=Math.round(spec.hp*(s.paired?1.46:1));
+ const {kind,width,height,speed}=spec;
+ s.encounter.phase=major?'major':'mini';
+ s.boss={kind,major,width,height,hp,maxHP:hp,x:(WIDTH-width)/2,y:-height,dx:speed,entered:false,spin:0,attackIndex:0,
+  nextAttack:s.tick+115,openUntil:0,warning:null};
+ s.remaining=Math.max(s.remaining,(major?95:65)*S);
+}
+function volley(s,b,mode,phase){
+ const shot=(x,y,a,v)=>{if(s.enemyBullets.length<64)enemyShot(s,{x,y,width:0,height:0},Math.cos(a)*v,Math.sin(a)*v,14);};
+ const x=b.x+b.width/2,y=b.y+b.height*.83;
+ if(mode==='lance'||mode==='well'||mode==='solar'||mode==='void'){
+  // Fire only along the marked columns. Both pilots see the same locked aim.
+  for(const cx of b.warning.lanes)for(let i=0;i<6;i++)shot(cx,Math.max(15,y-28*i),Math.PI/2,9);
+ }
+ if(mode==='ring'||mode==='solar'||mode==='rift'||mode==='void'){
+  const n=7+phase*2;
+  for(let i=0;i<n;i++)shot(x,y,b.spin+i*Math.PI*2/n,3.5+phase*.24);
+  b.spin+=.43;
+ }
+ if(mode==='swarm'||mode==='rift'&&phase>1){
+  for(let i=-1;i<=1&&s.enemies.length<5;i+=2)enemy(s,'enemyRed1.png',2,'drone',x+i*58,y,45,i*1.1,1.85);
+ }
+ if(mode==='fan'||mode==='swarm'||mode==='well'&&phase===3){
+  const aim=Math.atan2(b.warning.y-y,b.warning.x-x);
+  for(let i=-phase;i<=phase;i++)shot(x,y,aim+i*.23,4.5);
+ }
+}
+function sentinelStep(s,follow){
+ const b=s.boss;if(!b||b.hp<=0)return;
+ const spec=encounterAt(s.stage,b.major),p=s.player,phase=bossPhase(b);
+ if(!follow){
+  if(!b.entered){b.y+=4;if(b.y>=245){b.entered=true;b.nextAttack=s.tick+50;}return;}
+  if(!b.warning){
+   b.x+=Math.sign(b.dx)*spec.speed*(1+.14*(phase-1));
+   if(b.x<=22||b.x+b.width>=WIDTH-22){b.x=clamp(b.x,22,WIDTH-b.width-22);b.dx*=-1;}
+   b.y=250+Math.sin(s.tick*.031)*26;
+  }
+  if(!b.warning&&s.tick>=b.nextAttack){
+   const mode=b.attackIndex%3===2&&spec.aux?spec.aux:spec.attack;
+   if(mode==='rift')b.x=WIDTH-b.width-b.x;
+   const x=clamp(p.x+p.width/2,66,WIDTH-66),y=p.y+p.height/2;
+   const lanes=mode==='solar'?[140+80*(b.attackIndex%3),420+80*(b.attackIndex%3)]:mode==='void'?[x,x<360?590:130]:[x];
+   b.warning={mode,x,y,lanes,at:s.tick+spec.warning};
+  }else if(b.warning&&s.tick>=b.warning.at){
+   volley(s,b,b.warning.mode,phase);
+   b.warning=null;b.openUntil=s.tick+spec.exposure;b.nextAttack=s.tick+spec.cool-10*phase;b.attackIndex++;
+  }
+ }
+ if(!b.entered)return;
+ if(b.warning?.mode==='well'){
+  const direction=Math.sign(b.warning.x-p.x-p.width/2);
+  p.x=clamp(p.x+direction*1.6,0,WIDTH-p.width);
+ }
+ for(let i=s.bullets.length-1;i>=0&&b.hp>0;i--){
+  const shot=s.bullets[i];if(!intersects(shot,b))continue;
+  s.bullets.splice(i,1);bossHit(s,shot.damage||1);
+ }
+}
+// Resolve once, after both pilots' attacks and damage for this tick. An inactive
+// pilot cannot bank an assist, and copying a shared dead boss cannot pay twice.
+function resolveEncounter(team,progress){
+ const live=team.filter(s=>s.status==='active');
+ if(!live.length)return;
+ const lead=live[0],e=lead.encounter,b=lead.boss;
+ if(e.phase==='wave'&&progress>=quotaFor(lead)){
+  for(const s of live){clearArena(s);s.encounter.phase='intro';s.encounter.until=s.tick+60;}
+ }else if(['intro','recovery'].includes(e.phase)&&lead.tick>=e.until){
+  const major=e.phase==='recovery';
+  spawnSentinel(lead,major);
+  for(const s of live.slice(1)){s.boss=lead.boss;s.encounter.phase=lead.encounter.phase;s.remaining=Math.max(s.remaining,lead.remaining);}
+ }else if(b&&b.hp<=0){
+  const spec=SENTINELS[b.kind],another=!b.major&&lead.stage%4===0;
+  const prize=b.major?pick(lead,[['immune',4],['warp',3],['bonus',3]])[0]:null;
+  for(const s of live){
+   clearArena(s);s.loot+=spec.bonus;
+   s.clear={kind:b.major?'boss':'mini',name:spec.name,seq:++s.clearSeq,prize};
+   if(b.major){s.bossesDown++;if(prize==='bonus')s.bonus+=75;else s[prize]++;}
+   s.encounter.phase=another?'recovery':'choice';
+   s.encounter.until=s.tick+(another?3:14)*S;
+   if(another){s.player.hp=Math.min(s.player.maxHP,s.player.hp+2);s.ammo=Math.max(s.ammo,Math.ceil(s.maxAmmo*.6));}
+   else{s.encounter.cleared=s.stage;advance(s);}
+  }
+ }else if(e.phase==='choice'&&lead.tick>=e.until&&!live.some(s=>s.extract!==null)){
+  for(const s of live)if(s.extract===null){
+   s.encounter.phase='wave';s.stageTick=s.tick;s.nextSpawn=s.tick+S;s.stageStart=s.score;
+  }
+ }
+}
+
 function bossPhase(b){const k=b.hp/b.maxHP;return k>2/3?1:k>1/3?2:3;}
-function bossArt(b){const art=BOSSES[b.kind].art,k=b.hp/b.maxHP;return art[Math.min(art.length-1,Math.floor((1-k)*art.length))];}
+function bossArt(b){const art=(SENTINELS[b.kind]||BOSSES[b.kind]).art,k=b.hp/b.maxHP;return art[Math.min(art.length-1,Math.floor((1-k)*art.length))];}
 function bossHit(s,amount){
  const b=s.boss;if(!b||s.status!=='active')return;
+ if(s.encounter){
+  if(!b.entered||b.hp<=0)return;
+  if(s.tick<b.openUntil)amount*=1.6;
+  else if(b.warning&&['veil','void','solar'].includes(b.kind))amount*=.36;
+ }
  const dealt=damage(s,b,amount,true);s.score+=dealt;s.hits++;
- if(b.hp>0)return;
+ if(s.encounter||b.hp>0)return;
  const spec=BOSSES[b.kind],cx=b.x+b.width/2,cy=b.y+b.height/2;
  s.bossesDown++;s.clear={kind:'boss',name:spec.name,seq:++s.clearSeq};
  const prize=pick(s,[['immune',4],['warp',3],['bonus',3]])[0];
@@ -298,6 +425,7 @@ function advance(s){
  s.nextSpawn=s.tick+(stageAt(s.stage).boss?2*S:S);
 }
 function enemyShot(s,from,vx,vy,size=10){
+ if(s.encounter&&s.enemyBullets.length>=64)return;
  append(s,s.enemyBullets,{x:from.x+from.width/2-size/2,y:from.y+from.height*.8,width:size,height:size*1.8,vx,vy});
 }
 function aimAt(s,from,speed,spread=0){
@@ -410,6 +538,7 @@ function missileStep(s){
  }
 }
 function bossStep(s,follow){
+ if(s.encounter)return sentinelStep(s,follow);
  const kind=stageAt(s.stage).boss;
  if(!kind)return;
  if(!s.boss&&follow)return;
@@ -510,7 +639,7 @@ function supplyStep(s){
   s.nextSupply=s.tick+5*S;
  }
  if(!s.ammo&&s.tick%S===0)s.ammo=12;
- if(s.tick>=s.nextDrop){dropPowerup(s,chooseDrop(s),range(s,40,WIDTH-40),-30);s.nextDrop=time(s,9,15);}
+ if((!s.encounter||s.encounter.phase==='wave')&&s.tick>=s.nextDrop){dropPowerup(s,chooseDrop(s),range(s,40,WIDTH-40),-30);s.nextDrop=time(s,9,15);}
  if(s.tick>=s.nextTime&&s.timeSpawns<3){dropPowerup(s,'time',range(s,40,WIDTH-40),-30);s.timeSpawns++;s.nextTime=time(s,18,30);}
  const p=s.player,magnet=live(s,s.buffs.magnet),pcx=p.x+p.width/2,pcy=p.y+p.height/2;
  for(let i=s.powerups.length-1;i>=0;i--){
@@ -546,8 +675,9 @@ export function stepSimulation(s,rawInput,follow=false){
   s.immune--;s.invincible=s.tick+8*S;
  }
  // A paid or salvaged charge bypasses both the regular gate and the hold.
- if(input.use==='warp'&&s.warp>0){s.warp--;s.status='extracted';return s;}
- if(s.loot>=SHARD_GATE&&s.tick>=EXTRACT_UNLOCK&&s.extract===null){
+ if(s.encounter?.phase==='choice'&&!s.paired&&input.use==='continue'&&s.extract===null)s.encounter.until=s.tick;
+ if(extractionOpen(s)&&input.use==='warp'&&s.warp>0){s.warp--;s.status='extracted';return s;}
+ if(extractionOpen(s)&&s.loot>=SHARD_GATE&&s.tick>=EXTRACT_UNLOCK&&s.extract===null){
   if(input.extract)s.extract=s.tick;
  }
  const p=s.player;
@@ -561,25 +691,32 @@ export function stepSimulation(s,rawInput,follow=false){
  const dy=t?(drifting?0:clamp(t.y-p.height/2-p.y,-10,10)):input.dy*10;
  p.x=clamp(p.x+dx,0,WIDTH-p.width);p.y=clamp(p.y+dy,0,HEIGHT-p.height-FLOOR);
  expire(s);
+ if(s.encounter&&['intro','recovery','choice'].includes(s.encounter.phase)){
+  s.beam=null;s.remaining++;
+  if(s.extract!==null&&s.tick-s.extract>=EXTRACT_TICKS)s.status='extracted';
+  if(!s.paired)resolveEncounter([s],0);
+  return s;
+ }
  shoot(s,input);launchMissiles(s,input);
  for(let i=s.bullets.length-1;i>=0;i--){const b=s.bullets[i];b.x+=b.vx;b.y+=b.vy;if(b.y+b.height<0||b.x+b.width<0||b.x>WIDTH)s.bullets.splice(i,1);}
- if(!follow&&s.tick>=s.nextSpawn){spawnEnemy(s);s.nextSpawn=s.tick+stageAt(s.stage).spawn;}
+ if(!follow&&(!s.encounter||s.encounter.phase==='wave')&&s.tick>=s.nextSpawn){spawnEnemy(s);s.nextSpawn=s.tick+stageAt(s.stage).spawn;}
  enemyStep(s,follow);if(s.status!=='active')return s;
  laserStep(s);if(s.status!=='active')return s;
  missileStep(s);if(s.status!=='active')return s;
  const stage=stageAt(s.stage);
- if(!s.paired&&!stage.boss&&s.score-s.stageStart>=stage.quota){
+ if(!s.encounter&&!s.paired&&!stage.boss&&s.score-s.stageStart>=stage.quota){
   s.clear={kind:'stage',name:stage.name,seq:++s.clearSeq};
   s.remaining=Math.min(999*S,s.remaining+15*S);advance(s);
  }
  bossStep(s,follow);if(s.status!=='active')return s;
- gravity(s);if(s.status!=='active')return s;
+ if(!s.encounter||s.encounter.phase==='wave')gravity(s);if(s.status!=='active')return s;
  for(let i=s.enemyBullets.length-1;i>=0;i--){
   const b=s.enemyBullets[i];if(!follow){b.x+=b.vx;b.y+=b.vy;}
   if(intersects(p,b)){s.enemyBullets.splice(i,1);hurt(s);if(s.status!=='active')return s;}
   else if(b.x+b.width<0||b.x>WIDTH||b.y+b.height<0||b.y>HEIGHT)s.enemyBullets.splice(i,1);
  }
  supplyStep(s);if(s.status!=='active')return s;
+ if(s.encounter&&!s.paired)resolveEncounter([s],s.score-s.stageStart);
  if(s.extract!==null&&s.tick-s.extract>=EXTRACT_TICKS)s.status='extracted';
  return s;
 }
@@ -595,8 +732,9 @@ export function publicState(s){
  const rect=e=>({x:e.x,y:e.y,width:e.width,height:e.height});
  const moving=(e,vx=0,vy=0)=>({...rect(e),...(Number.isSafeInteger(e.id)?{id:e.id}:{}),vx,vy});
  const left=until=>until>s.tick?Math.ceil((until-s.tick)/S):0;
- const stage=stageAt(s.stage);
- return {power:s.stats.power,gear:s.gear,color:s.color,level:s.level,immune:s.immune,warp:s.warp,immuneSeconds:left(s.invincible),bonus:s.bonus,version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,core:gravityCore(s),hazard:stage.hazard||null,quota:stage.quota?{done:Math.min(stage.quota,s.teamProgress??(s.score-s.stageStart)),of:stage.quota}:null,
+ const stage=stageAt(s.stage),quota=s.encounter?quotaFor(s):stage.quota;
+ const battle=s.encounter&&s.encounter.phase!=='wave';
+ return {...(s.encounter?{encounter:{...s.encounter,quota}}:{}),power:s.stats.power,gear:s.gear,color:s.color,level:s.level,immune:s.immune,warp:s.warp,immuneSeconds:left(s.invincible),bonus:s.bonus,version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,core:battle?null:gravityCore(s),hazard:battle?null:stage.hazard||null,quota:quota&&!battle?{done:Math.min(quota,s.teamProgress??(s.score-s.stageStart)),of:quota}:null,
   score:s.score,ammo:s.ammo,maxAmmo:s.maxAmmo,rarity:s.rarity,seconds:Math.ceil(s.remaining/S),status:s.status,
   loot:s.loot,lootLost:s.lootLost,kills:s.kills,shots:s.shots,hits:s.hits,bossesDown:s.bossesDown,
   player:{...rect(s.player),hp:s.player.hp,maxHP:s.player.maxHP,vx:s.player.vx,vy:s.player.vy,hurt:s.tick<s.player.hurtUntil},
@@ -605,9 +743,10 @@ export function publicState(s){
   bullets:s.bullets.map(e=>({...moving(e,e.vx,e.vy),kind:e.kind,level:e.level})),missiles:s.missiles.map(e=>moving(e,e.vx,e.vy)),
   enemies:s.enemies.map(e=>({...moving(e,e.vx,e.vy),asset:e.asset,hp:e.hp,role:e.role,rogue:e.rogue})),
   enemyBullets:s.enemyBullets.map(e=>moving(e,e.vx,e.vy)),shards:s.shards.map(e=>({...moving(e,e.vx,e.vy),value:e.value})),
-  boss:s.boss?{...rect(s.boss),kind:s.boss.kind,name:BOSSES[s.boss.kind].name,art:bossArt(s.boss),hp:s.boss.hp,maxHP:s.boss.maxHP,phase:bossPhase(s.boss)}:null,
+  boss:s.boss?{...rect(s.boss),kind:s.boss.kind,name:(SENTINELS[s.boss.kind]||BOSSES[s.boss.kind]).name,
+   ...(s.encounter?{major:s.boss.major,open:s.tick<s.boss.openUntil,warning:s.boss.warning?{...s.boss.warning,lanes:[...s.boss.warning.lanes]}:null}:{}),art:bossArt(s.boss),hp:s.boss.hp,maxHP:s.boss.maxHP,phase:bossPhase(s.boss)}:null,
   powerups:s.powerups.map(u=>({...moving(u,0,u.vy),kind:u.kind})),beam:s.beam?{...s.beam}:null,
-  extract:s.extract===null?null:{progress:Math.min(1,(s.tick-s.extract)/EXTRACT_TICKS),seconds:Math.max(0,(EXTRACT_TICKS-(s.tick-s.extract))/S)},extractReady:s.tick>=EXTRACT_UNLOCK&&s.loot>=SHARD_GATE,
+  extract:s.extract===null?null:{progress:Math.min(1,(s.tick-s.extract)/EXTRACT_TICKS),seconds:Math.max(0,(EXTRACT_TICKS-(s.tick-s.extract))/S)},extractReady:extractionOpen(s)&&s.tick>=EXTRACT_UNLOCK&&s.loot>=SHARD_GATE,
   pickup:s.pickup?{...s.pickup}:null,clear:s.clear?{...s.clear}:null,novaSeq:s.novaSeq,shardSeq:s.shardSeq,upgraded:s.weapon.kind!=='blaster'};
 }
 
@@ -634,7 +773,10 @@ export function stepWing(a,b,first,second){
  stepSimulation(b,second,true);
  copyWorld(b,a);
  let progress=previous+a.score+b.score-total;
- if(a.stage!==stage||b.stage!==stage){
+ if(a.encounter){
+  resolveEncounter([a,b],progress);
+  if(a.encounter.phase!=='wave'||b.encounter.phase!=='wave')progress=0;
+ }else if(a.stage!==stage||b.stage!==stage){
   if(a.stage!==stage)creditWingBoss(a,b);else creditWingBoss(b,a);
   progress=0;
  }else if(!stageAt(stage).boss&&progress>=stageAt(stage).quota){

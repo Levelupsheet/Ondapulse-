@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {enableEncounters,createSimulation,publicState,stepSimulation,stepWing,continueAlone,encounterAt,NEUTRAL_INPUT as idle} from '../server/abyss-simulation.js'
+const make=(n=1)=>enableEncounters(createSimulation(123,'blue',n,15,2))
+function shot(s){
+ const b=s.boss;b.entered=true;b.hp=1;b.y=120
+ s.bullets.push({x:b.x+48,y:296,width:12,height:8,id:98765,vx:0,vy:0,damage:50})
+}
+test('all 32 stage gates and every major include a separate recovery',()=>{
+ for(let i=1;i<=32;i++){
+  const s=make(i);s.score=publicState(s).quota.of;s.loot=50;s.warp=1
+  const tick=()=>stepSimulation(s,{...idle,extract:false})
+  stepSimulation(s,{...idle,use:'warp',extract:true})
+  assert.equal(s.status,'active');assert.equal(s.warp,1);assert.equal(s.encounter.phase,'intro')
+  for(let n=0;n<60;n++)tick()
+  assert.equal(s.boss.kind,encounterAt(i).kind)
+  shot(s);tick()
+  if(i%4===0){
+   assert.equal(s.encounter.phase,'recovery');assert.equal(s.stage,i)
+   for(let n=0;n<180;n++)tick()
+   assert.equal(s.boss.kind,encounterAt(i,true).kind);shot(s);tick()
+  }
+  const loot=s.loot
+  assert.equal(s.bossesDown,Number(i%4===0));assert.equal(s.stage,i+1)
+  for(let n=0;n<350;n++)tick()
+  assert.equal(s.loot,loot);assert.equal(publicState(s).extractReady,true)
+  stepSimulation(s,{...idle,use:'warp'});assert.equal(s.status,'extracted')
+ }
+})
+test('shared kill resolves once, pilot departure preserves major gate',()=>{
+ const a=make(4),b=make(4);a.teamProgress=b.teamProgress=400
+ const tick=()=>stepWing(a,b,idle,idle)
+ for(let i=0;i<=60;i++)tick()
+ shot(a);shot(b);tick()
+ assert.equal(a.loot,b.loot);assert.equal(a.loot,9)
+ assert.equal(a.encounter.phase,'recovery');assert.equal(b.encounter.phase,'recovery')
+ continueAlone(b)
+ for(let i=0;i<180;i++)stepSimulation(b,idle)
+ assert.equal(b.boss.kind,'graviton')
+ shot(b);stepSimulation(b,idle)
+ assert.equal(b.loot,47);assert.equal(b.stage,5);assert.equal(a.stage,4)
+})
+test('death loses cargo, attack warnings precede bounded fire, no duplicated resolution',()=>{
+ const s=make(2);s.score=1000;s.loot=25
+ let warned=false
+ for(let n=0;n<2000;n++){
+  stepSimulation(s,idle)
+  if(s.boss?.warning)warned=true
+  if(s.enemyBullets.length)assert(warned)
+  assert(s.enemyBullets.length<=64)
+ }
+ assert(warned)
+ s.player.hp=1;s.player.hurtUntil=0;s.enemyBullets.push({...s.player,vx:0,vy:0})
+ stepSimulation(s,idle);assert.equal(s.status,'death');assert.equal(s.encounter.cleared,0)
+})

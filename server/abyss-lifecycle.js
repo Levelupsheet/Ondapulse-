@@ -26,7 +26,7 @@ export async function expireRuns(db,subject=null){
  // Background browser termination cannot be reliably observed; expire the server lease even when no unload request arrives.
  const filter=subject===null?'':' AND subject=$1',args=subject===null?[]:[subject];
  await db.query("UPDATE sheet_abyss_practice_runs SET status='abandoned',finished_at=clock_timestamp() WHERE status='active' AND (COALESCE(last_seen_at,started_at)<clock_timestamp()-interval '30 seconds' OR started_at<clock_timestamp()-interval '45 minutes')"+filter,args);
- await db.query("UPDATE sheet_abyss_authoritative_runs SET status='abandoned',finished_at=clock_timestamp() WHERE status='active' AND updated_at<clock_timestamp()-interval '2 seconds'"+filter,args);
+ await db.query("UPDATE sheet_abyss_authoritative_runs SET status='abandoned',finished_at=clock_timestamp() WHERE status='active' AND updated_at<clock_timestamp()-interval '2 seconds' AND (NOT (private_state ? 'visit') OR updated_at<clock_timestamp()-interval '90 seconds')"+filter,args);
 }
 export function startAbyssSweeper(pool){
  if(!pool)return ()=>{};

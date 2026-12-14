@@ -1,5 +1,5 @@
 import {promisify} from 'node:util';
-import {gzip,gzipSync} from 'node:zlib';
+import {gzip,gzipSync,createGzip} from 'node:zlib';
 import {sheetMarket} from './sheet-market.mjs';
 const market=sheetMarket();
 import http from 'node:http';
@@ -53,12 +53,13 @@ const quantumHtml=cache.get('/quantum').body.toString('utf8');
 const cspHash=source=>"'sha256-"+createHash('sha256').update(source.replace(/\r\n?/g,'\n')).digest('base64')+"'";
 const quantumScripts=Array.from(quantumHtml.matchAll(/<script>([\s\S]*?)<\/script>/g),match=>cspHash(match[1]));
 const quantumStyles=Array.from(quantumHtml.matchAll(/<style>([\s\S]*?)<\/style>/g),match=>cspHash(match[1]));
+const modular=quantumHtml.includes('/orbit/assets/quantum-');
 const quantumPolicy=[
-  "img-src data:", "media-src data:",
+  modular?"img-src 'self' data:":"img-src data:", modular?"media-src 'self' data:":"media-src data:",
   "default-src 'none'",
-  'script-src '+quantumScripts.join(' '),
+  modular?"script-src 'self'":'script-src '+quantumScripts.join(' '),
   'style-src '+quantumStyles.join(' ')+" 'unsafe-hashes' "+cspHash('width:48%'),
-  "connect-src https://onda.sheethole.net wss://onda.sheethole.net",
+  (modular?"connect-src 'self' ":"connect-src ")+"https://onda.sheethole.net wss://onda.sheethole.net",
   "frame-ancestors 'none'",
   "base-uri 'none'",
   "form-action 'none'"
@@ -113,6 +114,18 @@ http.createServer(async(req,res)=>{
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
   res.setHeader('Content-Security-Policy',path==='/nexus'?nexusFor(req).policy:path==='/quantum'?quantumPolicy:portalPolicy);
   if(path==='/api/sheet-market'){const data=await market();res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'public, max-age=60'});return res.end(req.method==='HEAD'?undefined:JSON.stringify(data));}
+  if(modular&&/^\/orbit\/assets\/[\w.-]+-[\w-]{8,}\.(?:css|js|glb|webp|mp3)$/.test(path)){
+    const file=new URL('.'+path,root),ext=path.split('.').pop();
+    const mime={js:'text/javascript',css:'text/css',glb:'model/gltf-binary',webp:'image/webp',mp3:'audio/mpeg'};
+    const info=await stat(file).catch(()=>null);
+    if(!info?.isFile())return res.writeHead(404).end();
+    const zip=['js','css'].includes(ext)&&/(?:^|,) *gzip(?:,|$)/.test(req.headers['accept-encoding']||'');
+    res.writeHead(200,{'Content-Type':mime[ext],'Cache-Control':'public, max-age=31536000, immutable',Vary:'Accept-Encoding',
+      ...(zip?{'Content-Encoding':'gzip'}:{'Content-Length':info.size})});
+    if(req.method==='HEAD')return res.end();
+    try{await pipeline(createReadStream(file),...(zip?[createGzip({level:3})]:[]),res);}catch{res.destroy();}
+    return;
+  }
   if(hdAssets.has(path)){
     const {file,bytes}=hdAssets.get(path)
     res.writeHead(200,{'Content-Type':'image/png','Content-Length':bytes,'Cache-Control':'public, max-age=31536000, immutable'})

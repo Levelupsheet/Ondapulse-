@@ -15,7 +15,7 @@ function skyPlate(id,back){
    back.material.dispose()
    back.material=new T.MeshBasicMaterial({side:T.BackSide,color:0x989db4,map:t,fog:false,toneMapped:false})
  }
- image.src='data:image/webp;base64,'+media['arc'+id]
+ image.src=(platform?'':'data:image/webp;base64,')+media['arc'+id]
 }
 function plating(n){
  const tex=texture(1024,1024,d=>{
@@ -107,6 +107,16 @@ function roadSurface(id){
     let grad=d.createLinearGradient(x,0,x+92,0)
     grad.addColorStop(0,'#3b4658');grad.addColorStop(.08,'#485367');grad.addColorStop(1,'#313b51')
     rect(x,y,91,254,grad)
+    if(id===0){
+     rect(x+3,y+3,85,245,'#0b173659')
+     rect(x+7,y+7,78,2,'#c9ecff70')
+     rect(x+7,y+10,6,225,'#00061666')
+     if(i===2||i===7){
+      rect(x+20,y,8,256,'#082443');rect(x+22,y,3,232,i===2?'#4afffb':'#d498ff')
+      for(let n=0;n<14;n++)rect(x+36,y+22+n*12,29,4,'#111d2b')
+     }
+     if(i===4||i===5){rect(x+18,y+207,59,20,'#0c1839');rect(x+21,y+211,53,3,'#5fcffc')}
+    }
     rect(x+1,y+1,89,1,'#94a7be')
     rect(x+2,y+3,1,250,'#88a9c062')
     for(let a of [4,83])for(let b of [6,239])rect(x+a,y+b,4,9,'#101b2b')
@@ -116,7 +126,7 @@ function roadSurface(id){
     }
    }
   }
-  for(let i=0;i<53000;i++){rect(r()*1024,r()*1024,1+r()*3,1+r()*62,r()<.5?'#ffffff09':'#0000000f')}
+  for(let i=0;i<(id===0?18500:53000);i++){rect(r()*1024,r()*1024,1+r()*3,1+r()*62,r()<.5?'#ffffff09':'#0000000f')}
   for(let x of [31,993]){
    rect(x-14,0,28,1024,'#202b3e')
    for(let y=0;y<1024;y+=64)rect(x-9,y,18,50,y%128?'#cadcec':'#f69728')

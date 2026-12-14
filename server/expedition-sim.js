@@ -1,0 +1,145 @@
+// Shared fixed steps for local practice and server authority. Never accept a
+// position, damage, a drop, elapsed time or a completion flag from a client.
+export const OUTPOST=Object.freeze({
+ id:'kestrel-9',version:1,seed:2186619,biome:'Derelict refinery',difficulty:'Standard',
+ chunks:[-20,-10,0,10,20],terrain:'Basalt and alloy',faction:'The Hollow',
+ hazards:[[-5,3],[5,-8]],boss:'The Relay Keeper',extraction:{x:0,z:17,radius:3,hold:90},
+ groups:[[['guard',-3,8],['guard',4,9],['sentry',1,6]],
+         [['elite',-3,-2],['sentry',4,-3],['guard',1,-5]],[['keeper',0,-15]]],
+ loot:[['Flux mesh','Uncommon',3],['Prism coil','Rare',6],['Keeper core','Epic',10],['Sealed cache','Rare',7]],
+ obstacles:[[-8,12,1.7],[7,11,1.6],[-8,2,1.4],[8,3,1.9],[-4,-7,1.4],[8,-10,1.8],[-10,-15,1.4],[11,-17,1.6]],
+ assets:['hull','refinery','rig'],cache:[-11,5],capacity:4
+})
+export const HZ=30
+export function validateManifest(m){
+ if(!m||m.id!=='kestrel-9'||m.version!==1||!Number.isSafeInteger(m.seed)||!m.chunks?.every(Number.isFinite)||
+   !m.groups?.length||!m.groups.every(g=>g.length&&g.every(([type,x,z])=>Object.hasOwn(stats,type)&&Number.isFinite(x)&&Number.isFinite(z)))||
+   !m.loot?.length||!m.extraction?.hold||!m.assets?.includes('hull'))throw Error('Unknown expedition content')
+ return m
+}
+const stats={guard:[44,2.35,1.9,9],sentry:[35,1.33,8,8],elite:[118,2.2,2.9,15],keeper:[345,1.8,5,18]}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
+export const REST={x:0,z:0,buttons:0}
+export function controls(value){
+ if(!value||Object.keys(value).length!==3||!Number.isFinite(value.x)||!Number.isFinite(value.z)||
+  Math.abs(value.x)>1||Math.abs(value.z)>1||!Number.isInteger(value.buttons)||value.buttons<0||value.buttons>15)return null
+ return {x:value.x,z:value.z,buttons:value.buttons}
+}
+export function expedition(loadout='scout'){
+ const heavy=loadout==='warden'
+ return {version:validateManifest(OUTPOST).version,planet:OUTPOST.id,phase:'landing',tick:0,wave:0,spawnAt:1,progress:0,
+  player:{x:0,z:12.7,yaw:Math.PI,hp:heavy?155:120,max:heavy?155:120,heavy,ready:[0,0,0,0],inv:0,hurt:0,move:0},
+  enemies:[],events:[],loot:[],cache:false,serial:0}
+}
+function event(s,kind,x,z,radius=1,duration=10,from=null){
+ if(s.events.length<28)s.events.push({id:++s.serial,kind,x,z,radius,start:s.tick,end:s.tick+duration,from})
+}
+function move(o,dx,dz,r=.49){
+ const before=[o.x,o.z]
+ o.x=clamp(o.x+dx,-13,13);o.z=clamp(o.z+dz,-20,20)
+ for(const [x,z,size] of OUTPOST.obstacles){
+  const d=Math.hypot(o.x-x,o.z-z)
+  if(d<size+r){
+   if(d<.00001){[o.x,o.z]=before;continue}
+   o.x=x+(o.x-x)*(size+r)/d;o.z=z+(o.z-z)*(size+r)/d
+  }
+ }
+}
+function hurt(s,n){
+ const p=s.player
+ if(p.inv>s.tick)return
+ p.hp=Math.max(0,p.hp-n);p.inv=s.tick+13;p.hurt=s.tick+8
+ if(!p.hp){s.phase='failed';s.loot=[];s.progress=0}
+}
+function pickup(s,i){
+ if(s.loot.length>=OUTPOST.capacity||s.loot.includes(i))return
+ s.loot.push(i);event(s,'salvage',s.player.x,s.player.z,1.4,24)
+}
+function attack(s,e,n){
+ e.hp=Math.max(0,e.hp-n);e.hit=s.tick+4
+ if(e.type==='keeper'&&e.hp<=e.max*.5&&e.phase===1&&e.hp){
+  e.phase=2;e.warn=null;e.next=s.tick+23
+  event(s,'shift',e.x,e.z,5,24)
+  for(const dx of [-3,3])spawn(s,'guard',clamp(e.x+dx,-12,12),e.z)
+ }
+}
+function spawn(s,type,x,z){
+ const [hp]=stats[type]
+ s.enemies.push({id:++s.serial,type,x,z,hp,max:hp,phase:1,next:s.tick+24,hit:0,warn:null})
+}
+function enemyTurn(s,e){
+ const p=s.player,d=dist(p,e),boss=e.type==='keeper'
+ const [,speed,range,dmg]=stats[e.type]
+ if(e.warn){
+  const w=e.warn
+  if(s.tick>=w.at){
+   if(w.areas.some(a=>dist(a,p)<=a.r))hurt(s,dmg)
+   for(const a of w.areas)event(s,'impact',a.x,a.z,a.r,12)
+   e.next=s.tick+(e.phase===2?23:42);e.warn=null
+  }
+ }else if(d>range*.83){
+  const f=(speed+(e.phase===2?1:0))/HZ/d
+  let x=(p.x-e.x)*f,z=(p.z-e.z)*f
+  for(const o of s.enemies)if(o!==e&&dist(e,o)<1.35){x+=(e.x-o.x)*.031;z+=(e.z-o.z)*.031}
+  const old={x:e.x,z:e.z}
+  move(e,x,z,boss?1:.46)
+  if(dist(old,e)<.016)move(e,z,-x)
+ }else if(s.tick>=e.next){
+  const r=boss?2.6:e.type==='elite'?2.1:1.52
+  const areas=[{x:p.x,z:p.z,r}]
+  if(e.phase===2)for(const offset of [-3.7,3.7])areas.push({x:p.x+offset,z:p.z-1,r:2.25})
+  e.warn={at:s.tick+(boss?31:24),areas}
+ }
+}
+export function stepExpedition(s,input){
+ if(s.phase!=='active'&&s.phase!=='return')return
+ const t=++s.tick,p=s.player
+ s.events=s.events.filter(e=>e.end>t)
+ if(s.phase==='active'&&s.spawnAt&&s.spawnAt<=t){
+  for(const group of OUTPOST.groups[s.wave])spawn(s,...group)
+  s.spawnAt=0
+ }
+ const mag=Math.max(1,Math.hypot(input.x,input.z)),dx=input.x/mag,dz=input.z/mag
+ p.move=Math.hypot(dx,dz)
+ const speed=(p.heavy?5.35:6.4)/HZ
+ if(p.move>.02)p.yaw=Math.atan2(dx,dz)
+ if(input.buttons&2&&t>=p.ready[1]){
+  p.inv=t+12;p.ready[1]=t+51
+  event(s,'dodge',p.x,p.z,1.15)
+  for(let i=0;i<8;i++)move(p,(p.move?dx:Math.sin(p.yaw))*.43,(p.move?dz:Math.cos(p.yaw))*.43)
+ }
+ move(p,dx*speed,dz*speed)
+ if(!s.cache&&Math.hypot(p.x-OUTPOST.cache[0],p.z-OUTPOST.cache[1])<1.8){s.cache=true;pickup(s,3)}
+ for(const [x,z] of OUTPOST.hazards)if(t%135>=111&&Math.hypot(p.x-x,p.z-z)<1.6)hurt(s,7)
+ if(!p.hp)return
+ if(s.phase==='return'){
+  s.progress=dist(p,OUTPOST.extraction)<=OUTPOST.extraction.radius?s.progress+1:0
+  if(s.progress>=OUTPOST.extraction.hold)s.phase='extracted'
+  return
+ }
+ let foe=null,near=Infinity
+ for(const e of s.enemies)if(dist(p,e)<near){foe=e;near=dist(p,e)}
+ if(foe&&near<=9){
+  p.yaw=Math.atan2(foe.x-p.x,foe.z-p.z)
+  if(input.buttons&1&&t>=p.ready[0]){
+   p.ready[0]=t+9;attack(s,foe,p.heavy?9:11);event(s,'arc',foe.x,foe.z,.25,5,[p.x,p.z])
+  }
+  if(input.buttons&4&&t>=p.ready[2]){
+   p.ready[2]=t+102;event(s,'pulse',p.x,p.z,5,16)
+   for(const e of s.enemies)if(dist(p,e)<5)attack(s,e,41)
+  }
+  if(input.buttons&8&&t>=p.ready[3]){
+   p.ready[3]=t+180;event(s,'surge',foe.x,foe.z,3.4,20)
+   for(const e of s.enemies)if(dist(foe,e)<3.4)attack(s,e,54)
+   p.hp=Math.min(p.max,p.hp+14)
+  }
+ }
+ s.enemies=s.enemies.filter(e=>e.hp>0)
+ for(const e of s.enemies){enemyTurn(s,e);if(!p.hp)return}
+ if(!s.spawnAt&&!s.enemies.length){
+  pickup(s,s.wave);s.wave++
+  if(s.wave===OUTPOST.groups.length)s.phase='return'
+  else s.spawnAt=t+42
+ }
+}

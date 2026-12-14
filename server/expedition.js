@@ -1,0 +1,90 @@
+import {OUTPOST,HZ,expedition,controls,REST,stepExpedition} from './expedition-sim.js'
+import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
+import {NEUTRAL_INPUT,RULES_VERSION,TICK_HZ} from './abyss-simulation.js'
+import {saveProgress} from './abyss-progress.js'
+
+export const PLANET_GRACE=90000
+const ok=data=>({status:200,data}),reject=(status=409)=>({status,data:{error:'Expedition unavailable'}})
+export function parseExpedition(body){
+ if(!body||body.action!=='planet'||typeof body.runId!=='string'||!(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(body.runId)))return null
+ const {op,stage,seq}=body
+ if(!['land','resume','activate','input','pause','abort','space'].includes(op)||!Number.isSafeInteger(stage)||stage<1)return null
+ if(op==='land'&&!['warden','scout'].includes(body.loadout))return null
+ if(op==='input'&&(!controls(body.input)||!Number.isSafeInteger(seq)||seq<1))return null
+ const allowed=['action','runId','op','stage',...(op==='input'?['seq','input']:op==='land'?['loadout']:[])]
+ return Object.keys(body).every(k=>allowed.includes(k))?body:null
+}
+function space(run){
+ return ok({space:{...inspectAuthority(run),ship:run.ship,loaner:run.loaner},receipt:run.lastPlanet.receipt})
+}
+export function operatePlanet(run,body,now,inventory){
+ const s=run.simulation,e=s.encounter,{op,stage}=body
+ if(run.partner||run.match||run.loaner||!e||e.version!==1||s.status!=='active'||run.runId!==body.runId)return reject()
+ if(!run.visit&&run.lastPlanet?.stage===stage)return op==='space'||op==='abort'?space(run):reject()
+ let visit=run.visit
+ if(!visit){
+  if(op!=='land'||e.phase!=='choice'||stage!==e.cleared||s.extract!==null||
+     now<run.lastAt||now-run.lastAt>MAX_INPUT_GAP_MS||s.tick+Math.ceil((now-run.lastAt)*TICK_HZ/1000)>=e.until)return reject()
+  // The untouched private simulation is the checkpoint. No client-supplied ship or inventory values.
+  visit=run.visit={version:1,stage,ship:{...run.ship},hp:s.player.hp,hullDamage:s.player.maxHP-s.player.hp,
+   onboard:s.loot,bankedAtEntry:inventory.shards,itemsAtEntry:{...inventory.artifacts},started:now,last:now,
+   state:expedition(body.loadout),sequence:0,carry:0,held:{...REST},paused:false}
+ }
+ const g=visit.state
+ if(visit.stage!==stage||g.planet!==OUTPOST.id||g.version!==OUTPOST.version||now<visit.last||now-visit.last>PLANET_GRACE)return reject()
+ const view=()=>ok({state:g,ship:run.ship,sequence:visit.sequence,paused:visit.paused,receipt:visit.receipt})
+ if(op==='input'){
+  if(body.seq===visit.sequence)return view()
+  if(body.seq!==visit.sequence+1||visit.paused||g.phase==='landing')return reject()
+  if(now-visit.last<35)return reject(429)
+  // Server time only. A broken connection suspends play, never backfills a long grind.
+  const elapsed=now-visit.last
+  if(elapsed>1500){visit.paused=true;visit.held={...REST}}
+  else{
+   visit.carry+=elapsed*HZ
+   while(visit.carry>=1000){stepExpedition(g,visit.held);visit.carry-=1000}
+   visit.held=controls(body.input)
+  }
+  visit.sequence=body.seq
+  if(g.phase==='extracted'&&!visit.receipt){
+   inventory.artifacts??={}
+   for(const id of g.loot){
+    const key=OUTPOST.id+'-v'+OUTPOST.version+'-'+id
+    inventory.artifacts[key]=(inventory.artifacts[key]||0)+1
+   }
+   visit.receipt={id:run.runId+'/'+stage,items:[...g.loot],at:now}
+  }
+ }
+ if(op==='activate'){
+  if(g.phase==='landing')g.phase='active'
+  if(visit.paused){visit.paused=false;visit.held={...REST}}
+ }
+ if(op==='pause'){visit.paused=true;visit.held={...REST}}
+ if(op==='space'&&!['extracted','failed'].includes(g.phase))return reject()
+ if(op==='space'||op==='abort'){
+  run.lastPlanet={stage,receipt:visit.receipt??null}
+  delete run.visit
+  run.startedAt=now-Math.ceil(s.tick*1000/TICK_HZ);run.lastAt=now;run.input={...NEUTRAL_INPUT}
+  e.until=s.tick+8*TICK_HZ
+  return space(run)
+ }
+ if(op!=='resume'&&op!=='land'||visit.paused)visit.last=now
+ return view()
+}
+// Called under the identity + session locks in the same transaction as space.
+export async function planetOperation(db,subject,hash,body,now){
+ const row=(await db.query("SELECT private_state FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND session_hash=$2 AND id=$3 AND rules_version=$4 AND status='active' FOR UPDATE",[subject,hash,body.runId,RULES_VERSION])).rows[0]
+ if(!row)return reject(404)
+ const run=row.private_state
+ if(!run.visit&&process.env.ABYSS_PLANET_V1!=='1'&&!run.lastPlanet)return reject(403)
+ if(!run.visit&&body.op==='land'&&process.env.ABYSS_PLANET_V1!=='1')return reject(403)
+ const prior=run.visit?.receipt
+ const profile=(await db.query('SELECT progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0]
+ if(!profile)return reject(404)
+ const inventory=profile.progression??{hulls:{},shards:0}
+ const result=operatePlanet(run,body,now,inventory)
+ if(result.status!==200)return result
+ if(!prior&&run.visit?.receipt)await saveProgress(db,subject,inventory)
+ await db.query("UPDATE sheet_abyss_authoritative_runs SET private_state=$2::jsonb,updated_at=clock_timestamp() WHERE id=$1 AND status='active'",[body.runId,JSON.stringify(run)])
+ return result
+}

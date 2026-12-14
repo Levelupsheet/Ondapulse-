@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Kestrel IX • SheeTy Abyss</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="/src/planet.css"></head><body>
+<canvas aria-label="Planetary expedition"></canvas>
+<div id="shade"></div>
+<section id="ui" hidden>
+ <header><div><small id="sector">KESTREL IX</small><strong id="vital"></strong><meter id="life" min="0" max="1" value="1"></meter></div>
+ <div id="task"><small>REFINERY  /  09</small><strong id="goal"></strong><meter hidden id="boss" min="0" max="1" value="1"></meter></div>
+ <button id="bag" aria-label="Cargo">0 / 4</button><button id="pause" aria-label="Pause and settings">Ⅱ</button></header>
+ <div id="controls">
+  <div id="stick" aria-label="Move"><i></i></div>
+  <div id="actions"><button data-button="8">Surge</button><button data-button="4">Pulse</button><button data-button="2">Dodge</button><button data-button="1">Strike</button></div>
+ </div>
+ <p id="hint">WASD move　•　Click or Space strike　•　Shift dodge　•　Q pulse　•　E surge</p>
+</section>
+<div id="letter" hidden><div><small id="act">01　 /　 APPROACH</small><strong id="caption">Kestrel IX</strong></div><button id="skip">Reduce motion</button></div>
+<dialog id="panel"><small id="tag">SECTOR 04　 /　 PLANETARY DESCENT</small><h1 id="title">Kestrel IX</h1>
+<p id="desc">Disable the Relay Keeper, collect its core and get back to the landing pad. Avoid the amber vents.</p>
+<div id="gear"><label>Suit<select id="kit"><option value="scout">Scout · fast · 120 HP</option><option value="warden">Warden · plated · 155 HP</option></select></label></div>
+<div id="cargo"></div>
+<details id="options"><summary>Controls &amp; graphics</summary>
+<label>Graphics<select id="tier"><option value="auto">Automatic</option><option value="0">Low</option><option value="1">Balanced</option><option value="2">High</option></select></label>
+<label>Automatic strike<input type="checkbox" id="auto"></label>
+<label>Reduced motion<input type="checkbox" id="calm"></label>
+<label>Left handed<input type="checkbox" id="left"></label>
+<label>Touch size<input type="range" id="size" min="52" max="78" value="61"></label>
+<label>Touch opacity<input type="range" id="opacity" min="40" max="100" value="87"></label></details>
+<div class="buttons"><button id="main">Begin descent</button><button id="back">Return to space</button></div>
+<small id="status" role="status">Practice · No account rewards</small></dialog>
+<script type="module" src="/src/planet.ts"></script></body></html>

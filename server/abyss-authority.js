@@ -1,5 +1,5 @@
 import {randomBytes,randomUUID} from 'node:crypto';
-import {createSimulation,parseInput,NEUTRAL_INPUT,stepSimulation,publicState,TICK_HZ} from './abyss-simulation.js';
+import {enableEncounters,createSimulation,parseInput,NEUTRAL_INPUT,stepSimulation,publicState,TICK_HZ} from './abyss-simulation.js';
 export const MAX_INPUT_GAP_MS=2000;
 const MAX_STEPS=120;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -15,7 +15,9 @@ export function parseAuthorityAction(raw){
 function serverSeed(){let seed=0;while(!seed)seed=randomBytes(4).readUInt32LE();return seed;}
 export function startAuthority(now,seed=serverSeed(),color='blue',stage=1,level=1,gear=0){
  if(!Number.isSafeInteger(now)||now<0)throw Error('Invalid server clock');
- return {runId:randomUUID(),startedAt:now,lastAt:now,sequence:0,input:{...NEUTRAL_INPUT},simulation:createSimulation(seed,color,stage,level,gear)};
+ const simulation=createSimulation(seed,color,stage,level,gear);
+ if(process.env.ABYSS_ENCOUNTERS_V2==='1')enableEncounters(simulation);
+ return {runId:randomUUID(),startedAt:now,lastAt:now,sequence:0,input:{...NEUTRAL_INPUT},simulation};
 }
 export function inspectAuthority(run){
  return {runId:run.runId,sequence:run.sequence,...publicState(run.simulation)};

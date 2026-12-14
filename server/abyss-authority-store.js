@@ -1,3 +1,4 @@
+import {parseExpedition,planetOperation} from './expedition.js';
 import {matchOperation} from './abyss-match.js';
 import {launch,settle,saveProgress,loadWarps} from './abyss-progress.js';
 import {reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
@@ -15,7 +16,7 @@ export function authorityEnabled(env){
 }
 export async function authorityOperation(pool,subject,sessionHash,raw,earn=false){
  if(earn&&['queue','leave','accept','ready','wing','watch'].includes(raw?.action))return matchOperation(pool,subject,sessionHash,raw);
- const action=parseAuthorityAction(raw);if(!action)return response(400,{error:'Invalid input'});
+ const action=earn&&raw?.action==='planet'?parseExpedition(raw):parseAuthorityAction(raw);if(!action)return response(400,{error:'Invalid input'});
  const db=await pool.connect();
  try{
   await db.query('BEGIN');
@@ -26,6 +27,10 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
   if(!liveSession.rows[0])return await finish(401,{error:'Session expired'});
   const now=Number((await db.query("SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS ms")).rows[0].ms);
   if(!Number.isSafeInteger(now))throw Error('Server clock unavailable');
+  if(action.action==='planet'){
+   const result=await planetOperation(db,subject,sessionHash,action,now);
+   return await finish(result.status,result.data);
+  }
   if(action.action==='start'){
    await expireRuns(db,subject);
    const ship=(await db.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0];
@@ -48,6 +53,7 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
   }
   const row=(await db.query('SELECT * FROM sheet_abyss_authoritative_runs WHERE id=$1 AND subject=$2 AND session_hash=$3 FOR UPDATE',[action.runId,subject,sessionHash])).rows[0];
   if(!row)return await finish(404,{error:'Run unavailable'});
+  if(row.private_state.visit)return await finish(409,{error:'Resume expedition first'});
   if(action.action==='abandon'){
    if(row.status==='active')await db.query("UPDATE sheet_abyss_authoritative_runs SET status='abandoned',finished_at=clock_timestamp() WHERE id=$1 AND subject=$2 AND session_hash=$3 AND status='active'",[action.runId,subject,sessionHash]);
    return await finish(200,{runId:row.id,status:row.status==='active'?'abandoned':row.status});

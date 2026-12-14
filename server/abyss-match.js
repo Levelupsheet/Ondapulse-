@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {parseAuthorityAction} from './abyss-authority.js';
-import {RULES_VERSION,SHARD_GATE,EXTRACT_UNLOCK,TERMINAL} from './abyss-simulation.js';
+import {extractionOpen,RULES_VERSION,SHARD_GATE,EXTRACT_UNLOCK,TERMINAL} from './abyss-simulation.js';
 import {launch,saveProgress,settle} from './abyss-progress.js';
 import {withLock,cachedPair,pairKey,adopt,drop,idlePairs,livePairs,PERSIST_MS} from './abyss-live.js';
 import {reserveStart,trimHistory} from './abyss-lifecycle.js';
@@ -25,7 +25,7 @@ async function setMatch(db,row,m){
 }
 function eligible(row){
  const s=row.private_state.simulation;
- return row.status==='active'&&s.status==='active'&&s.loot>=SHARD_GATE&&s.tick>=EXTRACT_UNLOCK&&s.extract===null;
+ return !row.private_state.visit&&row.status==='active'&&s.status==='active'&&extractionOpen(s)&&s.loot>=SHARD_GATE&&s.tick>=EXTRACT_UNLOCK&&s.extract===null;
 }
 // A short, public description of the other pilot for the match card.
 const levelOf=xp=>1+Math.floor((Math.sqrt(1+8*Math.max(0,xp)/250)-1)/2);
@@ -111,6 +111,7 @@ async function operate(db,subject,hash,raw,action){
  const peer=rows.find(r=>r.subject!==subject);
  const now=Number((await db.query('SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS ms')).rows[0].ms);
  const run=row.private_state,m=run.match;
+ if(run.visit)return fail(409);
  if(run.partner){
   const partner=peer?.id===run.partner&&peer.private_state.partner===row.id&&peer.status==='active'?peer.private_state:null;
   if(raw.action==='watch'){

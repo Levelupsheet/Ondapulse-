@@ -1,0 +1,1 @@
+{"name":"sheety-orbit","private":true,"type":"module","scripts":{"build":"tsc --noEmit && vite build","dev":"vite --host 127.0.0.1","test":"node --test test/*.test.mjs"},"dependencies":{"three":"0.180.0"},"devDependencies":{"@electric-sql/pglite":"0.6.3","@types/three":"0.180.0","typescript":"5.9.3","vite":"6.4.6"}}

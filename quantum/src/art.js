@@ -1,5 +1,5 @@
 const T=THREE,V=(...a)=>new T.Vector3(...a),cyan=0x43faff,white=0xe5faff,dark=0x101729
-const renderer=new T.WebGLRenderer({antialias:quality>=2,powerPreference:'high-performance'})
+const renderer=platform?.renderer??new T.WebGLRenderer({antialias:quality>=2,powerPreference:'high-performance'})
 $('view').append(renderer.domElement)
 const camera=new T.PerspectiveCamera(62,1,.18,11000),scene=new T.Scene()
 let shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
@@ -19,9 +19,10 @@ function texture(w,h,draw){
 }
 const flare=texture(128,128,c=>{let g=c.createRadialGradient(64,64,0,64,64,64);['#fff','#ffffff70','#ffffff20','#ffffff09','#ffffff00'].forEach((s,i)=>g.addColorStop(i/4,s));c.fillStyle=g;c.fillRect(0,0,128,128)})
 // Symmetric polygonal cross sections, ordered from the nose to the nozzle.
-function ship([num,color],detail=true){
+function ship([num,color],detail=true,legacy=false){
  let root=new T.Group(),paint=solid(colors[color],.39,.22),steel=solid(0xbed1e3),gold=solid(0xf4ab48),body=solid(dark),edge=lit(cyan),glass=solid(0x14446c,.77,.1)
  world.add(root);root.detailLevel=quality;root.jets=[];root.burn=[]
+ if(platform&&!legacy)return racingBody(root,num,color,detail)
  function loft(rows,m,side=1){
   let pos=[],idx=[],uv=[]
   for(let [z,x,w,y,h] of rows){
@@ -74,7 +75,7 @@ function cosmos(id){
  let rim=new T.DirectionalLight(0x6adfff,3);rim.position.set(-4,1,2);world.add(rim)
  let env=envMap??=texture(512,256,c=>{let g=c.createLinearGradient(0,0,0,256);['#354579','#d8edff','#577394','#051330','#a0dfff','#0f1f37','#151831'].forEach((a,i)=>g.addColorStop(i/6,a));c.fillStyle=g;c.fillRect(0,0,512,256)})
  env.mapping=T.EquirectangularReflectionMapping;scene.environment=quality>=2?env:null
- sky=mesh(world,new T.SphereGeometry(7800,36,22),new T.ShaderMaterial({side:T.BackSide,uniforms:{tint:{value:new T.Color(tone)},land:{value:+land},time:{value:0}},vertexShader:`varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
+ sky=mesh(world,new T.SphereGeometry(7800,36,22),platform?new T.MeshBasicMaterial({side:T.BackSide,color:0x061333}):new T.ShaderMaterial({side:T.BackSide,uniforms:{tint:{value:new T.Color(tone)},land:{value:+land},time:{value:0}},vertexShader:`varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
  varying vec3 d;uniform vec3 tint;uniform float land,time;
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
  float noise(vec2 p){vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -90,7 +91,7 @@ function cosmos(id){
  stars=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(xyz,3)),new T.PointsMaterial({size:1.4,sizeAttenuation:false,fog:false,color:0xddefff}));world.add(stars)
  const hole=id===2||id===7
  let radius=hole?id===7?1030:790:1580
- orb=mesh(world,new T.SphereGeometry(radius,quality<2?40:72,quality<2?28:48),new T.ShaderMaterial({uniforms:{hole:{value:+hole},tint:{value:new T.Color(tone)}},vertexShader:`varying vec3 n;varying vec3 p;void main(){n=normalMatrix*normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
+ orb=mesh(world,new T.SphereGeometry(radius,quality<2?40:72,quality<2?28:48),platform?platform.atmosphere(tone,hole):new T.ShaderMaterial({uniforms:{hole:{value:+hole},tint:{value:new T.Color(tone)}},vertexShader:`varying vec3 n;varying vec3 p;void main(){n=normalMatrix*normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
  varying vec3 n,p;uniform float hole;uniform vec3 tint;
  void main(){vec3 v=normalize(n);float rim=pow(1.-max(0.,v.z),3.);
  vec3 q=normalize(p)*7.;float a=0.;for(int i=0;i<6;i++){q=q.yzx*1.77+sin(q.zxy*1.2);a+=sin(q.x+sin(q.z)+q.y)/exp2(float(i));}
@@ -101,7 +102,7 @@ function cosmos(id){
  gl_FragColor=vec4(c,1.);}`}))
  if(hole){
   orb.position.set(0,360,0)
-  ring=mesh(world,new T.RingGeometry(radius*1.02,radius*2.58,144,2),new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{time:{value:0}},vertexShader:`varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 v;uniform float time;void main(){float r=length(v),a=atan(v.y,v.x)+time*.27;
+  ring=mesh(world,new T.RingGeometry(radius*1.02,radius*2.58,144,2),platform?platform.disk():new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{time:{value:0}},vertexShader:`varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 v;uniform float time;void main(){float r=length(v),a=atan(v.y,v.x)+time*.27;
  float f=.59+.19*sin(560.*r+3.*sin(a*5.+64.*r))+.18*sin(1240.*r+6.*sin(a*4.+r*94.));
  gl_FragColor=vec4(1.,.4+f*.4,.16+f*.39,(1.-smoothstep(.2,.5,r))*f*1.9);}`}),0,360,0)
   ring.rotation.set(1.34,.24,-.13);glow(world,0,360,0,radius*4,tone)
@@ -153,7 +154,8 @@ function circuit(g){
   return {o,r,f,up,point:(x,y,z=0)=>o.clone().addScaledVector(r,x).addScaledVector(up,y).addScaledVector(f,z),q:new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(r,up,f.clone().negate()))}
  }
  let tex=roadSurface(id)
- let road=solid(0xffffff,.22,.54);road.map=tex
+ let road=solid(id===0?0xa8c0df:0xffffff,.42,.36);road.map=tex
+ if(quality>1){road.bumpMap=tex;road.bumpScale=.055;road.roughnessMap=tex}
  function strip(x,y,X,Y,m,from=0,to=n){
   const span=Math.ceil(n/8)
   if(to-from>span){
@@ -201,6 +203,7 @@ function circuit(g){
    inst(f,0,21,0,w*2+20,2,5,0x465d83);inst(f,0,20,2.6,w*2,.7,.2,themes[id])
   }
  }
+ if(id===0)gateway(c,w,inst)
  if(id===2||id===7){
   // Deep-space observatories spanning the inside of each long bank.
   for(const u of [.052,.298,.587,.864]){
@@ -216,8 +219,8 @@ function circuit(g){
     }
   }
  }
- if(id===1||id===4||id===6){
-  let a=floor(n*.08),b=floor(n*.2),tiles=tunnelWall(id)
+ if(id===0||id===1||id===4||id===6){
+  let a=floor(n*(id===0?.195:.08)),b=floor(n*(id===0?.263:.2)),tiles=tunnelWall(id)
   for(let j=a;j<b;j+=5){
    const f=frame(frames[j].s)
    for(let k of [-1,1]){
@@ -325,12 +328,12 @@ function render(t){
   })
   traffic(game.t);paths[0](p,-1);paths[1](p,1);sparks(p)
   if(ghost){let a=playback[floor(game.t*10)];ghost.visible=!!a;if(a){let b=frame(a[0]);ghost.position.copy(b.point(a[1],1.62));ghost.quaternion.copy(b.q)}}
-  let [dist,y]=[[13,5.25],[10,4.2],[20,9],[0,2.5],[19,6]][cam]
+  let [dist,y]=[[11.9,4.65],[10,4.2],[20,9],[0,2.5],[19,6]][cam]
   let intro=cfg.calm||online||cam!==0?0:clamp((count-.65)/2.35,0,1)
   dist+=intro*18;y+=intro*8
   let back=frame(p.s-dist),aim=frame(p.s+clamp(26+p.v*.058,26,51))
   camera.position.copy(back.point(clamp(p.x+intro*7+(cam===4?6:0)-clamp(p.dx*.046,-1.6,1.6),2-game.c.w,game.c.w-2),y+lift(p)*.63+(p.immune>.4&&!reduced?.1*sin(t*78):0)))
-  camera.up.copy(f.up);camera.lookAt(aim.point(p.x*.94+clamp(p.dx*.07,-2,2),cam===3?2.3:.3))
+  camera.up.copy(f.up);camera.lookAt(aim.point(p.x*.94+clamp(p.dx*.07,-2,2),cam===3?2.3:1.05))
   camera.fov+=((cam===2?75:60)+max(0,.85-camera.aspect)*59+(reduced?0:p.v*.036+(p.fire?9:0))-camera.fov)*(1-Math.exp(-10*cameraDt))
   trail.visible=(p.fire||p.v>223)&&!reduced
   trail.material.opacity=clamp((p.v-190)/510,.05,.36);trail.quaternion.copy(camera.quaternion);trail.position.copy(camera.position);trail.translateZ((p.s*.52)%19)
@@ -342,6 +345,6 @@ function render(t){
   orb.rotation.y=t*.008
  }
  sky.position.copy(camera.position);stars.position.copy(camera.position)
- if(ring)ring.material.uniforms.time.value=t
+ if(ring?.material.uniforms)ring.material.uniforms.time.value=t
  camera.updateProjectionMatrix();renderer.render(scene,camera)
 }

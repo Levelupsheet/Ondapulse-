@@ -1,5 +1,5 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict')
-const html=fs.readFileSync('quantum-sheet.html','utf8'),vendor={exports:{}}
+const html=fs.readFileSync('dist/quantum-sheet.html','utf8'),vendor={exports:{}}
 vm.runInNewContext(html.split('<script>')[2].split('</script>')[0],{module:vendor,exports:vendor.exports,console})
 const THREE=vendor.exports,noop=()=>{},ctx=new Proxy({},{get:(_,k)=>k.startsWith('create')?()=>({addColorStop:noop}):noop})
 let elements={},storage=new Map()

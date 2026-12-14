@@ -2,7 +2,7 @@
 import os,sys,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-url=sys.argv[1] if len(sys.argv)>1 else Path('quantum-sheet.html').resolve().as_uri()
+url=sys.argv[1] if len(sys.argv)>1 else Path('dist/quantum-sheet.html').resolve().as_uri()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_BIN','/tmp/chromium'),args=['--no-sandbox','--use-angle=swiftshader','--use-gl=angle','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
  print('Chromium',b.version,flush=True)

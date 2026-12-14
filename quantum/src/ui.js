@@ -37,9 +37,12 @@ function setup(m){
  '<section>'+back()+(on&&!account?'':btn(on?'Join grid':'Start race',()=>{if(on)return join();cup=gp?{round:1,scores:Array(6).fill(0)}:null;start()},'main'))+'</section>')
 }
 function settings(){
- screen='settings';actions=[]
+ screen='settings';binding='';actions=[]
  function set(k,v){cfg[k]=v;save('options',cfg);if(master)master.gain.value=cfg.volume;if(document.body)document.body.className=cfg.calm?"calm":""}
  draw('<h2>Settings</h2>'+btn(tiltActive?'Turn tilt off':'Enable tilt steering',toggleTilt)+'<p id=tiltInfo>'+(tiltActive?'Hold your phone level with your usual driving position. Turn tilt off and on to recenter.':'Optional slight banking. Hold your phone steady when enabling.')+'</p>'+select('Graphics',['Low','Medium','High','Ultra','Automatic'],cfg.quality,i=>{quality=i===4?autoQuality():i;set('quality',i);scale=1;resize();if(show)hangar()})+
+ select('Tilt response',['Gentle','Normal','Fast'],[62,42,28].indexOf(cfg.sensitivity||42),i=>set('sensitivity',[62,42,28][i]))+
+ select('Controller',['RT drive • A boost','A drive • RT boost'],+!!cfg.swap,i=>set('swap',!!i))+
+ '<section>'+['KeyA','KeyD','KeyW','KeyS','Space','KeyR'].map((v,i)=>btn(['Left','Right','Drive','Brake','Boost','Reset'][i]+' · '+(cfg.bind?.[v]||v).replace('Key',''),e=>{binding=v;e.target.textContent='Press a key…'})).join('')+btn('Defaults',()=>{binding='';set('bind',{});settings()})+'</section>'+
  ['volume','music','fx','dead','ui'].map((k,i)=>'<label>'+['Master','Music','Effects','Stick dead zone','Interface'][i]+'<input type=range min=0 max="'+(i===3?.45:1)+'" step=.01 value="'+cfg[k]+'" data-i="'+(actions.push(e=>set(k,+e.target.value))-1)+'"></label>').join('')+
  ['auto','calm','perf'].map((k,i)=>select(['Auto accelerate','Reduced motion','Performance'][i],['Off','On'],+cfg[k],v=>set(k,!!v))).join('')+'<section>'+back()+btn('Controls',guide)+'</section>')
 }

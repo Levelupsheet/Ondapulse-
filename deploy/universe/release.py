@@ -130,7 +130,14 @@ def build(app, out, work, config, local):
         step('node','build.mjs',env=video_env)
         shutil.copy2(REPO/'deploy/universe/portal.mjs',out/'portal.mjs')
         shutil.copy2(REPO/'deploy/universe/sheet-market.mjs',out/'sheet-market.mjs')
-        shutil.copy2(REPO/'quantum/quantum-sheet.html',source/'quantum-sheet.html')
+        modular=os.environ.get('SHEETY_QUANTUM_V3')=='1'
+        if modular:
+            orbit=Path(os.environ['SHEETY_ORBIT_DIST']).resolve(strict=True)
+            shutil.copy2(orbit/'quantum.html',source/'quantum-sheet.html')
+            shutil.copytree(orbit/'assets',source/'orbit/assets',ignore=shutil.ignore_patterns('planet-*'))
+            shutil.copy2(orbit/'THREE-LICENSE.txt',source/'orbit/THREE-LICENSE.txt')
+        else:
+            shutil.copy2(REPO/'quantum/quantum-sheet.html',source/'quantum-sheet.html')
         shutil.copy2(REPO/'nexus/sheety-nexus.html',source/'sheety-nexus.html')
         shutil.copy2(REPO/'nexus/sheety-nexus-mobile.html',source/'sheety-nexus-mobile.html')
         hd=REPO/'nexus/hd'
@@ -148,6 +155,7 @@ def build(app, out, work, config, local):
                 raise ValueError('Invalid HD texture '+name)
             shutil.copy2(texture,packed/texture.name)
         files=['nexus-hd','sheety-nexus-mobile.html','sheety-nexus.html','quantum-sheet.html','dock-shuttle.png','station-flight.js','galaxy-map.js','three.module.min.js','three-LICENSE.txt','orbital-observatory.webp','index.html','gaming.html','rewards.html','sweepstakes.html','community.js','community.css','rewards.css','rewards.js','pay.html','sheet.html','pay.css','pay-staging.js','sheet-market.js','whitepaper.html','privacy.html','whitepaper.css','universe.css','experience.js','scenes.js','universe-icon.svg']
+        if modular: files.append('orbit')
         if (source/'horizon.mp4').is_file():
             if video_env.get('PORTAL_VIDEO_RIGHTS_VERIFIED') != 'true':
                 raise ValueError('Verified rights required to package video')

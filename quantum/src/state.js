@@ -38,7 +38,7 @@ function score(index){
  }
  if(scoreIndex!==index){
   scoreIndex=index
-  scoreDeck.src='data:audio/mpeg;base64,'+media['phase'+index]
+  scoreDeck.src=(platform?'':'data:audio/mpeg;base64,')+media['phase'+index]
  }
  scoreGain.gain.value=cfg.music
  scoreDeck.play().catch(()=>{})

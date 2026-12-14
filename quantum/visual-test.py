@@ -3,7 +3,7 @@ from pathlib import Path
 import os,sys,time,json
 from playwright.sync_api import sync_playwright
 out=Path(sys.argv[1]);out.mkdir(exist_ok=True)
-doc=Path('quantum-sheet.html').read_text()
+doc=Path('dist/quantum-sheet.html').read_text()
 qa=out/'inspect.html'
 qa.write_text(doc.replace('new T.WebGLRenderer({','new T.WebGLRenderer({preserveDrawingBuffer:true,').replace('resize();home();refresh();requestAnimationFrame(loop)', '''window.inspectRace={start:i=>{track=i;laps=1;start()},run:(n,control)=>{count=0;for(let i=0;i<n;i++)tick(game,control?[control]:[]);instruments();render(game.t)},apex:()=>{count=0;while(game.cars[0].s<game.c.points[1024].s&&game.t<100)tick(game);instruments();render(game.t)},game:()=>game,choose,home,garage,results,render,setup,config:cfg,player:()=>game.cars[0],scene,renderer};resize();home();refresh()'''))
 with sync_playwright() as pw:
