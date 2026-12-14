@@ -99,6 +99,10 @@ main:has(.modal){background:#010612bb;display:grid;align-items:safe center;justi
 #hud #talents{bottom:calc(max(4px,env(safe-area-inset-bottom)) + 242px)}}
 @media(max-height:680px) and (orientation:portrait){#hud #skills{bottom:134px}#hud #talents{bottom:202px}#hud #joy{bottom:8px;transform:scale(.82);transform-origin:left bottom}#hud #attack{bottom:24px}#hud #notice{top:28%}#hud #hp{left:54%;bottom:8px}}
 @media(orientation:landscape) and (max-height:530px){#hud #talents{bottom:19vh;left:45%}#hud #talents button{padding:7px 5px}}
+nav .hdShortcut{color:#ffdf93;border-color:#e4b86688}
+.hdChooser{display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin:10px 0;padding:12px;background:linear-gradient(110deg,#16273c,#2b1c42);border:1px solid #7189b880;border-radius:6px}
+.hdChooser span{font-size:12px;color:#cfddf8}.hdChooser button{grid-area:1/2/3/3;align-self:center;color:#c9faff;border-color:#5effff88}
+@media(max-width:690px){nav .hdShortcut{display:none}}
 </style>
 <div id=space></div><canvas id=world></canvas><canvas id=bars></canvas>
 <div id=hud hidden><div id=strip></div><canvas id=mini width=480 height=256></canvas><div id=sys><button id=recall>Recall</button><button id=pingBtn>Ping</button><button id=board>Stats</button><button id=pause aria-label="Pause">II</button></div><div id=hp></div><div id=skills></div><div id=joy><i></i></div><button id=attack>Fire</button><div id=talents></div><div id=notice></div><div id=ping hidden></div><div id=score hidden></div></div>
@@ -1254,6 +1258,7 @@ function body(parent, index, team) {
     arms = [],
     legs = [],
     orbit = group(chest, 0, 0.3)
+  root.wings = []
   let w = heavy ? 0.69 : 0.46
   part(chest, mantle, black, 0, 0, 0, w, 0.95, 0.39).rotation.z = Math.PI
   part(chest, mantle, paint, 0, 0.19, 0.035, w * 1.1, 0.52, 0.44).rotation.z = Math.PI
@@ -1263,7 +1268,6 @@ function body(parent, index, team) {
   let head = group(chest, 0, 0.78, 0.08)
   part(head, helm, index === 0 ? ivory : paint, 0, 0, 0, 0.365, 0.83, 0.38)
   part(head, ball, black, 0, -0.03, 0.12, 0.334, 0.316, 0.29)
-  lamp(head, accent, 0, 0.005, 0.41, 0.47, 0.063, 0.048)
   part(head, plate, iron, 0, -0.222, 0.287, 0.21, 0.147, 0.12)
   for (let s of [-1, 1]) {
     part(head, cube, ivory, s * 0.31, -0.04, 0.1, 0.105, 0.35, 0.21).rotation.z = s * 0.14
@@ -1298,6 +1302,7 @@ function body(parent, index, team) {
     }
     if (index === 3 || index === 7 || index === 1) {
       let wing = group(chest, s * 0.37, 0.32, -0.33)
+      root.wings.push(wing)
       wing.rotation.z = -s * (index === 3 ? 0.83 : 0.33)
       part(
         wing,
@@ -1373,6 +1378,10 @@ function pose(root, t, walk, attack, cast, stun, slot = -1) {
   let { index, chest, arms, legs, orbit, head } = root.rig
   let melee = index === 0 || index === 4,
     floating = [2, 7].includes(index)
+  if (stun) {
+    walk = false
+    attack = cast = 0
+  }
   const swing = attack ? Math.sin(Math.PI * attack) : 0,
     lift = cast ? Math.sin(Math.PI * cast) : 0
   root.position.y = floating ? 0.21 + 0.13 * Math.sin(t * 2) : 0
@@ -1489,6 +1498,7 @@ function pose(root, t, walk, attack, cast, stun, slot = -1) {
       root.position.y += swing * 0.23
       break
   }
+  settle(root, t, stride, swing, lift, stun, walk, follow)
 }
 function machine(parent, u) {
   let m = group(parent),
@@ -1674,6 +1684,7 @@ function showcase() {
   light.position.set(5, 10, 6)
   light.target.position.set(0, 0, 0)
   display = body(stage, pick, 0)
+  display.arrival = performance.now() / 1000
   const shade = new T.Mesh(circle, shadowMat)
   shade.rotation.x = -Math.PI / 2
   shade.position.y = -0.07
@@ -1708,6 +1719,7 @@ function battlefield() {
   clearStage()
   const floor = group(stage)
   deckScene(floor)
+  const trimId = hdTrim(floor)
   for (let [x, z] of map.walls) {
     let c = teamColor(x < 0 ? 0 : 1)
     for (let sign of [-1, 1]) {
@@ -1813,7 +1825,7 @@ function battlefield() {
     cells.get(key).add(m)
   }
   for (const [key, cell] of cells) {
-    bakeJoint(cell, 'deck/' + teamColor(1) + '/' + key)
+    bakeJoint(cell, 'deck/' + trimId + teamColor(1) + '/' + key)
     cell.matrixAutoUpdate = false
     for (const piece of cell.children) {
       piece.matrixAutoUpdate = false
@@ -1893,8 +1905,8 @@ function render(t, delta = 1 / 60) {
   const aspect = innerWidth / innerHeight
   let h = display
     ? aspect < 0.84
-      ? 8.4
-      : 4.45
+      ? 9.38
+      : 4.95
     : overview
       ? Math.max(map.height + 9, (map.width + 5) / aspect)
       : Math.max(zoom, (aspect < 0.84 ? 14 : 19) / aspect)
@@ -1906,11 +1918,14 @@ function render(t, delta = 1 / 60) {
   bars.clearRect(0, 0, innerWidth, innerHeight)
   if (display) {
     let x = aspect < 0.84 ? 0 : aspect * -0.18,
-      y = aspect < 0.84 ? -0.18 : 1.31
+      y = aspect < 0.84 ? -0.19 : 1.5
     camera.position.set(x, 3 + y, 10)
     camera.lookAt(x, y, 0)
     display.rotation.y = turn - 0.38 + (config.calm ? 0 : Math.sin(t * 0.55) * 0.24)
-    pose(display, config.calm ? 0 : t, false, false, false, false)
+    const reveal = config.calm
+      ? 1
+      : clamp((performance.now() / 1000 - display.arrival) / 1.25, 0, 1)
+    pose(display, config.calm ? 0 : t, false, 0, reveal, false, pick % 3)
   } else if (game) {
     let p = game.units.find((v) => v.id === me)
     if (!freeCam)
@@ -2097,6 +2112,7 @@ function render(t, delta = 1 / 60) {
     }
   }
   if (game && !display) particles(t)
+  updateHD()
   renderer.render(scene, camera)
 }
 
@@ -2337,11 +2353,12 @@ function suit(index, paint, accent, w, chest, head, arms, legs, orbit, root) {
   if (index === 2) part(head, ball, '#ffd792', 0, 0, 0.43, 0.107, 0.107, 0.047, true)
   const closeup = !game || config.quality >= 2
   if (closeup) detailSuit(index, paint, accent, w, chest, head, arms, legs, trim)
+  tailor(root, index, chest, arms, head, legs, w, paint, trim, accent, closeup)
   root.elbows = arms.map((a) => articulate(a, -0.42, 0.05))
   root.knees = legs.map((l) => articulate(l, -0.46, 0))
   for (const joint of [...root.elbows, ...root.knees])
     part(joint, plate, dark, 0, 0, 0, 0.155, 0.32, 0.155).rotation.z = 1.57
-  head.scale.setScalar(index === 5 ? 0.82 : 0.91)
+  root.ankles = root.knees.map((k) => articulate(k, -0.369, 0.083))
   bindSuit(root, [index, paint, accent, closeup].join('/'))
 }
 
@@ -2364,6 +2381,7 @@ function bindSuit(root, key) {
       normals = [],
       colors = [],
       ids = [],
+      coords = [],
       weights = [],
       faces = []
     const v = vec(),
@@ -2388,6 +2406,8 @@ function bindSuit(root, key) {
           v.fromBufferAttribute(normal, j).applyNormalMatrix(n)
           normals.push(v.x, v.y, v.z)
           colors.push(c.r, c.g, c.b)
+          const uv = mesh.geometry.attributes.uv
+          coords.push(uv ? uv.getX(j) : 0.5, uv ? uv.getY(j) : 0.5)
           ids.push(i, 0, 0, 0)
           weights.push(1, 0, 0, 0)
         }
@@ -2401,6 +2421,7 @@ function bindSuit(root, key) {
         color: colors,
       }))
         g.setAttribute(name, new T.Float32BufferAttribute(values, 3))
+      g.setAttribute('uv', new T.Float32BufferAttribute(coords, 2))
       g.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4))
       g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
       g.setIndex(faces)
@@ -2566,6 +2587,228 @@ function detailSuit(index, paint, accent, w, chest, head, arms, legs, trim) {
             j === 2,
           ).rotation.z = -s * (0.24 + j * 0.19)
     }
+  }
+}
+
+// Cross sections of a swept panel. Row coordinates are height, half-span,
+// centre depth, leading edge relief and sweep at the tips.
+function panel(rows) {
+  const divisions = handheld ? 6 : 16
+  const pos = [],
+    uv = [],
+    faces = []
+  rows.forEach(([y, w, z, d, cant], i) => {
+    for (let j = 0; j <= divisions; j++) {
+      const u = (2 * j) / divisions - 1,
+        a = Math.abs(u),
+        k = i * (divisions + 1) + j
+      pos.push(w * u, y + cant * a, z - d * (a * 0.3 + u * u * 0.7))
+      uv.push(j / divisions, i / (rows.length - 1))
+      if (i && j) faces.push(k - divisions - 2, k - divisions - 1, k, k - divisions - 2, k, k - 1)
+    }
+  })
+  // The reverse is visible on a moving coat tail.
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setIndex(faces)
+  g.computeVertexNormals()
+  return g
+}
+const glass = panel([
+  [-0.215, 0.215, 0.413, 0.069, 0.115],
+  [-0.1, 0.34, 0.468, 0.174, 0.106],
+  [0.05, 0.352, 0.475, 0.186, 0.111],
+  [0.115, 0.299, 0.423, 0.178, 0.095],
+])
+const optic = panel([
+  [-0.047, 0.313, 0.478, 0.145, 0.118],
+  [0.018, 0.325, 0.48, 0.155, 0.077],
+  [0.023, 0.282, 0.476, 0.114, 0.077],
+])
+const crown = panel([
+  [0.051, 0.361, 0.483, 0.206, 0.113],
+  [0.113, 0.357, 0.466, 0.201, 0.108],
+  [0.238, 0.294, 0.39, 0.152, 0.09],
+  [0.39, 0.141, 0.211, 0.072, -0.009],
+])
+const cuirass = panel([
+  [-0.092, 0.68, 0.425, 0.221, 0.163],
+  [0.026, 0.92, 0.553, 0.273, 0.17],
+  [0.249, 0.99, 0.538, 0.334, 0.112],
+  [0.389, 0.82, 0.375, 0.163, 0.055],
+  [0.42, 0.48, 0.267, 0.091, 0.041],
+])
+const fascia = panel([
+  [-0.048, 0.77, 0.545, 0.21, 0.167],
+  [-0.013, 0.86, 0.559, 0.224, 0.167],
+  [0.04, 0.872, 0.578, 0.216, 0.164],
+])
+const lappet = panel([
+  [-1, 0.098, 0.115, 0.053, 0.127],
+  [-0.704, 0.163, 0.069, 0.086, 0.029],
+  [-0.22, 0.16, 0.01, 0.092, 0],
+  [0, 0.12, 0, 0.045, 0],
+])
+const greave = panel([
+  [-0.244, 0.126, 0.212, 0.04, 0.04],
+  [-0.164, 0.171, 0.289, 0.094, 0.041],
+  [0.024, 0.19, 0.321, 0.102, 0.047],
+  [0.191, 0.178, 0.281, 0.09, 0.03],
+  [0.275, 0.117, 0.194, 0.043, -0.03],
+])
+function tailor(root, index, chest, arms, head, legs, w, paint, trim, accent, closeup) {
+  const heavy = index === 0 || index === 5,
+    plated = index === 0 ? ivory : paint
+  const carbon = '#101e34',
+    burnished = '#ae7a41',
+    highlight = '#eafcff'
+  const tall = heavy ? 1.29 : 1.48
+  root.rise = 1.015 * (tall - 1)
+  head.scale.setScalar(index === 5 ? 0.72 : heavy ? 0.78 : 0.746)
+  head.position.y = 0.761
+  chest.scale.set(heavy ? 0.935 : 0.908, 1.095, 0.972)
+  part(head, glass, '#060f1f', 0, 0, 0, 1, 1, 1)
+  part(head, optic, accent, 0, 0, 0, 1, 1, 1, true)
+  part(head, crown, plated, 0, 0, 0, 1, 1, 1)
+  part(head, optic, highlight, 0, -0.001, 0.005, 0.82, 0.59, 1, true)
+  part(chest, cuirass, plated, 0, 0, 0, w * 1.1, 1, 1)
+  part(chest, fascia, trim, 0, 0, 0, w * 1.07, 1, 1)
+  part(chest, gem, carbon, 0, 0.172, 0.574, 0.18, 0.219, 0.049)
+  part(chest, gem, trim, 0, 0.172, 0.61, 0.143, 0.18, 0.037)
+  part(chest, gem, accent, 0, 0.172, 0.637, 0.098, 0.14, 0.028, true)
+  part(chest, gem, highlight, 0, 0.172, 0.656, 0.036, 0.1, 0.019, true)
+  part(chest, mantle, carbon, 0, -0.465, 0, w * 0.79, 0.265, 0.371)
+  part(chest, plate, trim, 0, -0.468, 0.368, 0.116, 0.066, 0.126).rotation.x = 1.57
+  root.fins = []
+  for (let j = 0; j < 2; j++) {
+    const s = j ? 1 : -1,
+      arm = arms[j],
+      leg = legs[j]
+    leg.position.y = 1.03 + root.rise
+    leg.scale.set(heavy ? 1.08 : 0.948, tall, heavy ? 1.05 : 0.95)
+    arm.scale.set(heavy ? 0.984 : 0.898, heavy ? 1.13 : 1.223, 0.94)
+    arm.position.y = 0.247
+    part(leg, greave, plated, 0, -0.674, 0.013, 1, 0.869, 1)
+    part(leg, gem, trim, 0, -0.52, 0.314, 0.126, 0.157, 0.06)
+    part(leg, gem, carbon, 0, -0.53, 0.353, 0.083, 0.108, 0.04)
+    part(leg, gem, accent, 0, -0.53, 0.381, 0.035, 0.079, 0.021, true)
+    part(leg, mantle, plated, s * 0.148, -0.167, 0.048, 0.127, 0.38, 0.219).rotation.z = s * 0.128
+    // Articulated split tails, different cuts on the hovering and grounded suits.
+    const tail = group(chest, s * (heavy ? 0.34 : 0.28), -0.355, -0.355)
+    const end = group(tail, 0, -0.539, 0)
+    root.fins.push([tail, end])
+    const length = [0.89, 0.83, 1.18, 0.81, 0.94, 0.49, 0.61, 1.13][index]
+    tail.scale.set(heavy ? 1.7 : 1.43, length, 1)
+    for (const section of [tail, end]) {
+      part(section, lappet, section === end ? paint : carbon, 0, 0, 0, 1, 0.631, 1)
+      part(
+        section,
+        lappet,
+        section === end ? paint : carbon,
+        0,
+        0,
+        -0.017,
+        1,
+        0.631,
+        1,
+      ).rotation.y = Math.PI
+      part(section, gem, trim, s * 0.132, -0.297, 0.01, 0.019, 0.299, 0.031)
+    }
+    if (!closeup) continue
+    part(head, mantle, trim, s * 0.237, -0.134, 0.346, 0.058, 0.309, 0.072).rotation.z = -s * 0.49
+    part(head, gem, carbon, s * 0.105, -0.221, 0.393, 0.076, 0.117, 0.032).rotation.z = s * 0.23
+    part(head, gem, trim, s * 0.323, 0.19, 0.023, 0.034, 0.251, 0.083).rotation.x = -0.64
+    for (let k = 0; k < 3; k++) {
+      const x = s * (0.044 + k * 0.034)
+      part(
+        head,
+        gem,
+        k === 0 ? accent : iron,
+        x,
+        -0.241 + k * 0.01,
+        0.411,
+        0.012,
+        0.072,
+        0.019,
+        k === 0,
+      ).rotation.z = -s * 0.23
+      part(
+        arm,
+        mantle,
+        k ? carbon : trim,
+        s * 0.124,
+        0.127 - k * 0.059,
+        0.35,
+        0.132,
+        0.042,
+        0.053,
+      ).rotation.z = -s * 0.29
+      part(leg, pauldron, k === 0 ? trim : carbon, 0, -0.788 + k * 0.04, 0.268, 0.116, 0.033, 0.037)
+    }
+    part(arm, gem, trim, s * 0.101, -0.655, 0.424, 0.135, 0.182, 0.032)
+    part(arm, gem, carbon, s * 0.101, -0.655, 0.453, 0.102, 0.141, 0.029)
+    part(arm, gem, accent, s * 0.101, -0.655, 0.48, 0.041, 0.09, 0.022, true)
+    part(leg, mantle, carbon, 0, -0.941, 0.18, 0.214, 0.163, 0.263)
+    part(leg, mantle, plated, 0, -0.909, 0.237, 0.195, 0.139, 0.203)
+    part(leg, pauldron, burnished, s * 0.17, -0.163, 0.254, 0.049, 0.22, 0.036).rotation.z =
+      s * 0.45
+    if (index === 0 || index === 5) {
+      part(arm, plate, burnished, s * 0.242, 0.119, 0.362, 0.144, 0.061, 0.144).rotation.x = 1.57
+      part(arm, plate, carbon, s * 0.242, 0.119, 0.392, 0.118, 0.06, 0.118).rotation.x = 1.57
+      part(arm, gem, accent, s * 0.242, 0.119, 0.432, 0.043, 0.084, 0.016, true)
+    }
+  }
+}
+// Secondary motion is evaluated from the simulation clock. No physics step or
+// additional draw submissions are needed on devices using the compact rig.
+function settle(root, t, stride, swing, lift, stun, walk, follow) {
+  const { chest, arms, legs, index, head } = root.rig
+  const air = index === 2 || index === 7
+  const breathe = Math.sin(t * 2.47 + index * 0.43)
+  const lean = stun ? 0 : follow
+  const weight = stun ? 0.16 : index === 5 ? 0.068 : 0.032
+  const crouch = weight + 0.059 * swing + 0.029 * lift
+  chest.position.y += root.rise - crouch
+  chest.rotation.y += stride * 0.35 - lean * 0.49 + 0.05 * breathe
+  chest.rotation.z -= lean * 0.12
+  head.rotation.y -= 0.51 * chest.rotation.y
+  head.rotation.x -= 0.38 * chest.rotation.x + 0.042 * breathe
+  chest.position.z = 0.136 * swing + 0.077 * lift
+  for (let j = 0; j < 2; j++) {
+    const s = j ? 1 : -1
+    const knee = root.knees[j],
+      leg = legs[j],
+      foot = root.ankles[j]
+    const pulse = Math.sin(t * 2.6 + j * 0.56)
+    const [tail, end] = root.fins[j]
+    tail.rotation.set(
+      0.23 + 0.077 * pulse + (walk ? 0.56 : 0) + 0.38 * lift + 0.28 * swing,
+      0.19 * s,
+      0.24 * s - s * 0.039 * pulse,
+    )
+    end.rotation.x =
+      0.11 + 0.125 * Math.sin(t * 2.6 + j * 0.56 - 1.2) + lift * 0.39 - s * 0.42 * stride
+    const wing = root.wings[j]
+    if (wing) {
+      wing.rotation.z =
+        -s * ((index === 3 ? 0.83 : 0.33) + pulse * 0.094 + lift * 0.64 + 0.24 * swing)
+      wing.rotation.x = -0.25 + 0.23 * breathe - 0.43 * lift
+    }
+    leg.rotation.x -= crouch * 1.26 + s * 0.091
+    leg.rotation.y = s * 0.16
+    leg.position.y = 1.03 + root.rise - crouch
+    knee.rotation.x += 2.36 * crouch
+    foot.rotation.x = air ? 0.38 + 0.15 * pulse : -(leg.rotation.x + knee.rotation.x) * 0.82
+    foot.rotation.z = -leg.rotation.z
+    arms[j].rotation.z += s * (0.039 * breathe + 0.111 * lift)
+    root.elbows[j].rotation.x -= 0.142 + 0.062 * pulse + 0.376 * Math.max(0, -lean)
+    if (air) {
+      leg.rotation.x += s * 0.23 + 0.069 * pulse
+      arms[j].rotation.z += s * 0.119 * breathe
+    }
+    if (index === 4) arms[j].rotation.x += s * 0.26 * lean
+    if (index === 3) arms[j].rotation.y += s * 0.23 * lift
   }
 }
 
@@ -3089,6 +3332,7 @@ function home() {
   menu.innerHTML =
     '<header><div class=brand><i></i> SHEETY <span>NEXUS</span></div><nav>' +
     button(account ? escapeText(account.name) : 'Profile', profile) +
+    hdControl() +
     button('Settings', settings) +
     homeLink +
     '</nav></header><div class=intro><em>' +
@@ -3161,6 +3405,7 @@ function home() {
     )
   menu.querySelectorAll('.badge').forEach((o, i) => (o.style.backgroundPosition = badge(pick, i)))
   menu.scrollTop = 0
+  hdStatus()
 }
 function abilityInfo(s) {
   actions = []
@@ -3293,6 +3538,7 @@ function settings() {
         },
       ) +
       '</label>' +
+      hdOptions() +
       '<label>Controller skills' +
       select(['LB · RB · A · Y', 'A · Y · LB · RB'], config.layout, (i) => set('layout', i)) +
       '</label>' +
@@ -3323,6 +3569,7 @@ function settings() {
         .join('') +
       button('Back', game ? pauseMenu : home),
   )
+  hdStatus()
 }
 function start() {
   let options = [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== pick)
@@ -3336,6 +3583,7 @@ function start() {
   launch()
 }
 function launch() {
+  interruptHD()
   stable = slow = 0
   objectiveStatus = ''
   lastPlayerHit = -1
@@ -4112,10 +4360,305 @@ function animate(now) {
     elapsed = frameCount = 0
   }
 }
+// Optional desktop edition. No boot-time requests until the user enables the pack.
+// Mobile builds do not contain this module or the texture index.
+const hdFiles = [{"name":"deck-color","bytes":3339160,"hash":"2d5c405ee088e0827fe2451c1cc247ffb4b4148aa4e4fc32f757aadc71fdea3a"},{"name":"deck-normal","bytes":2360268,"hash":"6156af7e9d960582de28fbbd39f3ba148df188e4a688744a04aaf4077e0e7455"},{"name":"deck-surface","bytes":3295940,"hash":"bd62d1b8b2fef51d1c9c2ee7c0e6b93f3a38ad5c7397bed53c3ae6b17e93c363"},{"name":"reactor-color","bytes":4011756,"hash":"bfbb6d535c4ad48c5abf9045eac90076def2cc7582bc8cf83dbdd0bca7d6d535"},{"name":"reactor-normal","bytes":3387163,"hash":"edfe4bec897cf9031b26e7ed7481ce4d9bc1e621724090b06c9f02f55069b42c"},{"name":"reactor-surface","bytes":3951422,"hash":"8986694f18e7323492ddaad8262ff5704b5483e88fde677b7600246fc815298a"},{"name":"suit-color","bytes":2693435,"hash":"226422fc1f73683736b3ab4e9590b9c4fa4265be802758064c11e25aa3673f74"},{"name":"suit-normal","bytes":2649303,"hash":"b9054ff02936b5c5b46fa01e41da45157828ce0fda67fc7e54facc28c205894c"},{"name":"suit-surface","bytes":3348860,"hash":"c1833c63f5622b1155368711e1821179065884d618e98a833ca0dab04c5de74e"},{"name":"lift-color","bytes":3571139,"hash":"8a8abf04e4a2b76c59e5a8241271f4a063005a5141515583f9e174861638d6b6"},{"name":"lift-normal","bytes":2721401,"hash":"4ed05774864b45fbcaf092e32380c0edf731e05c513d502d088b1cd3d40df289"},{"name":"lift-surface","bytes":3508250,"hash":"2c9bfc0823b498ccd8c162b3811388df74375ba272571a72667d04cc886aa5a8"},{"name":"dock-color","bytes":3373164,"hash":"26400c9ca8e91d78b390847c66f0fe19e94b41ac8c83e15edf7fec99e67965bd"},{"name":"dock-normal","bytes":2134700,"hash":"1315f17c0b5dff1602fbc5c3bfea56aaf8b3335537274d950a0f65dbd4f5364f"},{"name":"dock-surface","bytes":3359447,"hash":"c1ef63e05723513bedf154a8bba3003aa08046a920a0cd46c8d020d964ca440e"},{"name":"sky","bytes":5064198,"hash":"1646ed927f8f9e2a900865cd49260309a91603e3314786555af2a4c30b0466b4"}]
+const hdTotal = hdFiles.reduce((n, f) => n + f.bytes, 0)
+const hdInline = $('hd-inline')
+const hdMB = (hdTotal / 1e6).toFixed(2)
+const hdStore = 'nexus-hd-' + hdFiles.map((f) => f.hash.slice(0, 5)).join('')
+const hdAvailable =
+  !handheld &&
+  renderer.capabilities.maxTextureSize >= 3072 &&
+  !!window.crypto?.subtle &&
+  (!!hdInline || location.protocol !== 'file:')
+let hdJob = null,
+  hdReady = false,
+  hdNote = '',
+  hdBytes = 0,
+  hdSky = null
+function hdOptions() {
+  if (!hdAvailable || game) return ''
+  return (
+    '<div class="hdChooser"><b>Desktop graphics</b><span id="hdMessage" role="status"></span>' +
+    button('Enable HD', hdToggle, 'hdAction') +
+    '</div>'
+  )
+}
+function hdStatus() {
+  const text = $('hdMessage')
+  const action = document.querySelector('.hdAction')
+  if (text && action) {
+    action.textContent = hdJob
+      ? 'Cancel'
+      : hdReady
+        ? 'Remove HD'
+        : hdInline
+          ? 'Enable HD'
+          : 'Download HD'
+    text.textContent = hdJob
+      ? 'Preparing ' + Math.floor((100 * hdBytes) / hdTotal) + '%'
+      : hdNote ||
+        (hdReady
+          ? 'Active on High and Ultra'
+          : (hdInline ? 'Included · ' : hdMB + ' MB · ') + 'High and Ultra materials')
+  }
+  const key = document.querySelector('.hdShortcut')
+  if (key)
+    key.textContent = hdJob
+      ? 'HD ' + Math.floor((100 * hdBytes) / hdTotal) + '%'
+      : hdReady
+        ? 'HD ✓'
+        : 'HD'
+}
+function hdControl() {
+  if (!hdAvailable) return ''
+  return button('HD', settings, 'hdShortcut')
+}
+async function hdToggle() {
+  if (hdJob) {
+    hdJob.abort()
+    return
+  }
+  if (hdReady) {
+    save('hd', false)
+    hdReady = false
+    hdNote = ''
+    hdStatus()
+    if (!hdInline && window.caches) await caches.delete(hdStore).catch(() => {})
+    // Release textures, their decoded image sources and renderer program caches together.
+    location.reload()
+    return
+  }
+  installHD(false)
+}
+function hdBoot() {
+  if (!hdAvailable) return
+  hdStatus()
+  if (load('hd', !!hdInline) && !navigator.connection?.saveData) installHD(true)
+}
+function interruptHD() {
+  if (hdJob) hdJob.abort()
+}
+async function installHD(restore) {
+  if (hdJob || hdReady || !hdAvailable || game) return
+  const job = new AbortController(),
+    signal = job.signal
+  hdJob = job
+  hdBytes = 0
+  hdNote = ''
+  hdStatus()
+  const assets = {}
+  let cacheHD
+  try {
+    if (!hdInline && window.caches) cacheHD = await caches.open(hdStore).catch(() => null)
+    for (const file of hdFiles) {
+      signal.throwIfAborted()
+      const url = '/nexus-hd/' + file.hash + '/' + file.name + '.png'
+      let bytes, cached
+      if (hdInline) {
+        const contents = $(file.name + '-source').textContent
+        const data = atob(contents)
+        const buf = new Uint8Array(data.length)
+        for (let i = 0; i < buf.length; i++) buf[i] = data.charCodeAt(i)
+        bytes = buf.buffer
+      } else {
+        cached = await cacheHD?.match(url)
+        if (restore && !cached) throw Error('Reinstall HD to restore missing files.')
+        const response = cached || (await fetch(url, { signal, cache: 'no-store' }))
+        if (!response.ok || response.headers.get('Content-Type') !== 'image/png')
+          throw Error('Asset unavailable')
+        bytes = await response.arrayBuffer()
+      }
+      const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (v) =>
+        v.toString(16).padStart(2, '0'),
+      ).join('')
+      if (bytes.byteLength !== file.bytes || file.hash !== digest) {
+        await cacheHD?.delete(url)
+        throw Error('Asset verification failed')
+      }
+      signal.throwIfAborted()
+      if (!cached && cacheHD)
+        await cacheHD
+          .put(url, new Response(bytes, { headers: { 'Content-Type': 'image/png' } }))
+          .catch(() => {
+            cacheHD = null
+          })
+      const img = new Image()
+      const source = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }))
+      img.src = source
+      try {
+        await img.decode()
+      } finally {
+        URL.revokeObjectURL(source)
+      }
+      signal.throwIfAborted()
+      const texture = new T.Texture(img)
+      assets[file.name] = texture
+      if (file.name.endsWith('-color') || file.name === 'sky') texture.colorSpace = T.SRGBColorSpace
+      if (file.name === 'sky') texture.mapping = T.EquirectangularReflectionMapping
+      else {
+        texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+        texture.wrapS = texture.wrapT = T.RepeatWrapping
+        if (file.name.startsWith('deck-')) texture.repeat.set(10, 6)
+      }
+      texture.needsUpdate = true
+      hdBytes += file.bytes
+      hdStatus()
+      await new Promise((done) => setTimeout(done, 0))
+    }
+    signal.throwIfAborted()
+    if (game) throw Error('Game already started')
+    applyHD(assets)
+    hdReady = true
+    if (!restore && config.quality < 2) {
+      selectTier(2)
+      save('cfg', config)
+    }
+    if (cacheHD || hdInline) save('hd', true)
+    else hdNote = 'Active for this session only'
+    if (!game) showcase()
+    if ($('hdMessage')) settings()
+    resize()
+  } catch (err) {
+    for (const texture of Object.values(assets)) texture.dispose()
+    save('hd', false)
+    hdNote = signal.aborted
+      ? 'Cancelled · Standard graphics'
+      : restore
+        ? 'Reinstall HD to restore files.'
+        : 'HD unavailable · Retry or use standard'
+    if (!restore && cacheHD) await caches.delete(hdStore).catch(() => {})
+  } finally {
+    hdJob = null
+    hdStatus()
+  }
+}
+function applyHD(assets) {
+  function install(mat, name, tint, strength, metal) {
+    mat.map = assets[name + '-color']
+    mat.color.set(tint)
+    mat.bumpMap = null
+    mat.normalMap = assets[name + '-normal']
+    mat.normalScale.setScalar(strength)
+    mat.roughnessMap = mat.metalnessMap = mat.aoMap = assets[name + '-surface']
+    mat.aoMapIntensity = 0.52
+    mat.roughness = 1
+    mat.metalness = metal
+    mat.envMapIntensity = name === 'suit' ? 1.19 : name === 'dock' ? 0.92 : 0.55
+    mat.needsUpdate = true
+  }
+  install(surfaces[1], 'deck', '#98a5bf', 1.08, 0.66)
+  install(centers[1], 'reactor', '#fffaff', 0.75, 0.68)
+  install(liftSurface, 'lift', '#e6ecff', 0.7, 0.62)
+  install(skinPlate, 'dock', '#aaafbb', 0.78, 0.65)
+  install(polished, 'suit', '#ffffff', 0.56, 0.83)
+  illuminate(surfaces[1], 'deck')
+  illuminate(centers[1], 'reactor')
+  illuminate(liftSurface, 'lift')
+  hdSky = assets.sky
+  scene.environment = hdSky
+  if (!game) {
+    renderer.initTexture(hdSky)
+    renderer.initTexture(polished.map)
+  }
+}
+function updateHD() {
+  const use = hdReady && config.quality >= 2
+  scene.environment = use ? hdSky : null
+  if (use && game) {
+    currentHD.value = config.calm ? 0 : game.time
+    hostileHD.value.set(teamColor(1))
+    for (const p of pads) if (p.position.x !== 0) p.material = liftSurface
+  }
+}
+const liftSurface = new T.MeshStandardMaterial()
+
+// Reuse the standard material's lighting pass. Recesses and reflected energy
+// are computed in deck coordinates, with no extra buffers or full-screen pass.
+const currentHD = { value: 0 },
+  hostileHD = { value: new T.Color(red) }
+function illuminate(mat, kind) {
+  mat.customProgramCacheKey = () => kind
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.hdPhase = currentHD
+    shader.uniforms.hdHostile = hostileHD
+    const position =
+      kind === 'deck'
+        ? `
+      vec2 p=(vMapUv/vec2(10.,6.)-.5)*vec2(120.,64.);
+      vec2 q=abs(p);
+      float rim=min(length(q),length(q-vec2(54.,0.))+.52);
+      float spill=abs(q.y-5.27);
+      float rail=(1.-smoothstep(.24,1.75,spill))*smoothstep(4.5,6.,q.x)*(1.-smoothstep(48.,50.,q.x));
+      float ao=.43+.57*smoothstep(5.42,6.12,rim);
+      float shadow=length(max(abs(q-vec2(14.,9.))-vec2(6.,2.5),vec2(0.)));
+      float pattern=.78+.22*cos(.58*q.x+hdPhase*2.1);
+      vec3 team=mix(vec3(.015,.68,1.),hdHostile,step(0.,p.x));
+      outgoingLight*=ao*(.34+.66*smoothstep(.0,1.4,shadow))*(.6+.4*smoothstep(.0,3.,q.y));
+      outgoingLight+=team*(.093*rail*pattern+.013*exp(-abs(rim-5.58)*2.2));
+    `
+        : `
+      vec2 p=vMapUv*2.-1.;
+      float r=length(p);
+      if(r>${kind === 'reactor' ? '.99' : '.883'})discard;
+      float inner=abs(r-${kind === 'reactor' ? '.458' : '.635'});
+      float outer=abs(r-${kind === 'reactor' ? '.742' : '.858'});
+      float diode=(.68+.32*sin(3.*hdPhase+p.x*6.+p.y*3.));
+      float halo=exp(-27.*inner)*diode+.39*exp(-29.*outer);
+      outgoingLight*=.74+.24*smoothstep(.05,.78,r);
+      outgoingLight+=vec3(.016,.227,.48)*halo+vec3(.028,.017,.096)*exp(-5.*r);
+    `
+    shader.fragmentShader =
+      'uniform float hdPhase;uniform vec3 hdHostile;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        position + '\n#include <opaque_fragment>',
+      )
+  }
+}
+// Segmented perimeter housings are batched into the normal station cells.
+function hdTrim(floor) {
+  if (!hdReady || config.quality < 2) return ''
+  for (const x of [-map.spawn, 0, map.spawn]) {
+    const r = x ? 4.953 : 5.552
+    for (let i = 0; i < 48; i++) {
+      const a = (i * Math.PI) / 24,
+        fin = i % 4 === 0,
+        s = Math.sin(a),
+        c = Math.cos(a)
+      const section = (d, y, w, h, l, color, lit = false) => {
+        part(floor, cube, color, x + s * d, y, c * d, w, h, l, lit).rotation.y = a
+      }
+      section(r, 0.042, r * 0.127, 0.116, 0.209, fin ? '#ae8650' : '#243654')
+      if (fin) {
+        section(r - 0.306, 0.087, 0.369, 0.157, 0.95, '#8c6745')
+        section(r - 0.339, 0.162, 0.215, 0.046, 0.62, '#172337')
+        section(r - 0.34, 0.189, 0.072, 0.014, 0.37, '#ffce78', true)
+        part(
+          floor,
+          plate,
+          '#49566a',
+          x + s * (r - 0.682),
+          0.188,
+          c * (r - 0.682),
+          0.116,
+          0.058,
+          0.116,
+        )
+      } else {
+        section(r + 0.014, 0.106, 0.47, 0.021, 0.053, i % 2 ? '#6cefff' : '#5b87be', true)
+      }
+    }
+  }
+  return 'hd/'
+}
+
 window.visualViewport?.addEventListener('resize', resize)
 window.onresize = resize
 resize()
 home()
+hdBoot()
 refresh()
 requestAnimationFrame(animate)
 

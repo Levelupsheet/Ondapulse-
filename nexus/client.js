@@ -469,9 +469,11 @@ function animate(now) {
     elapsed = frameCount = 0
   }
 }
+/* desktop assets */
 window.visualViewport?.addEventListener('resize', resize)
 window.onresize = resize
 resize()
 home()
+hdBoot()
 refresh()
 requestAnimationFrame(animate)

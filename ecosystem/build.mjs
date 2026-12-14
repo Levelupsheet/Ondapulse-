@@ -28,6 +28,9 @@ if (env.PORTAL_APPROVED_VIDEO) {
   const posterAttr=available?' poster="/horizon-poster.jpg"':'';
   if(!posterAttr)await rm(poster,{force:true});
   video=(posterAttr?'<img id="horizon-poster" fetchpriority="high" src="/horizon-poster.jpg" alt="" aria-hidden="true">':'<canvas id="horizon-still" aria-hidden="true"></canvas>')+'<video id="horizon-video" data-src="/horizon.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto"'+posterAttr+' aria-hidden="true" tabindex="-1"></video>';
+}else{
+  await copyFile(file('horizon-fallback.jpg'),file('horizon-poster.jpg'));
+  video='<img id="horizon-poster" fetchpriority="high" src="/horizon-poster.jpg" alt="" aria-hidden="true">';
 }
 let universeVideo='',pageBackdrop='';
 if (env.PORTAL_UNIVERSE_VIDEO) {

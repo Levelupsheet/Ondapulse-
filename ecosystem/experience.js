@@ -219,7 +219,12 @@ if (preview) {
         animateExit(action, card);
       });
       preview.querySelector('#preview-action').replaceChildren(action);
+      const nexus=card.classList.contains('nexus');
+      preview.dataset.project=nexus?'nexus':'';
+      preview.querySelector('#preview-galaxy').hidden=!nexus;
       preview.showModal();
+      preview.scrollTop=0;
+      if(nexus)drawScenes();
     });
   }
 }
@@ -250,8 +255,9 @@ if(intro){
     const desiredX=w*(w<=650?.5:.79),desiredY=h*(w<=650?.27:.28);
     const x=Math.max(w-rw,Math.min(0,desiredX-.805*rw));
     const y=Math.max(h-rh,Math.min(0,desiredY-.27*rh));
-    video.style.objectPosition=`${rw>w?100*x/(w-rw):50}% ${rh>h?100*y/(h-rh):50}%`;
-    for(const image of intro.querySelectorAll('#horizon-poster,#horizon-still'))image.style.objectPosition=video.style.objectPosition;
+    const position=`${rw>w?100*x/(w-rw):50}% ${rh>h?100*y/(h-rh):50}%`;
+    if(video)video.style.objectPosition=position;
+    for(const image of intro.querySelectorAll('#horizon-poster,#horizon-still'))image.style.objectPosition=position;
     intro.style.setProperty('--horizon-x',`${100*(x+.805*rw)/w}%`);
     intro.style.setProperty('--horizon-y',`${100*(y+.27*rh)/h}%`);
   }

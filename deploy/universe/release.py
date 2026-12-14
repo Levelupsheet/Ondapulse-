@@ -95,7 +95,7 @@ def build(app, out, work, config, local):
     source=work/app
     if app=='portal':
         revision=sp.check_output(['git','rev-parse','HEAD'],cwd=REPO,text=True).strip()
-        if sp.check_output(['git','status','--porcelain','--','ecosystem','quantum','nexus/sheety-nexus.html','nexus/sheety-nexus-mobile.html','deploy/universe/portal.mjs'],cwd=REPO):
+        if sp.check_output(['git','status','--porcelain','--','ecosystem','quantum','nexus/sheety-nexus.html','nexus/sheety-nexus-mobile.html','nexus/hd','deploy/universe/portal.mjs'],cwd=REPO):
             raise ValueError('Commit portal changes before packaging')
         shutil.copytree(REPO/'ecosystem',source)
     else:
@@ -121,7 +121,21 @@ def build(app, out, work, config, local):
         shutil.copy2(REPO/'quantum/quantum-sheet.html',source/'quantum-sheet.html')
         shutil.copy2(REPO/'nexus/sheety-nexus.html',source/'sheety-nexus.html')
         shutil.copy2(REPO/'nexus/sheety-nexus-mobile.html',source/'sheety-nexus-mobile.html')
-        files=['sheety-nexus-mobile.html','sheety-nexus.html','quantum-sheet.html','dock-shuttle.png','station-flight.js','galaxy-map.js','three.module.min.js','three-LICENSE.txt','orbital-observatory.webp','index.html','gaming.html','rewards.html','sweepstakes.html','community.js','community.css','rewards.css','rewards.js','pay.html','sheet.html','pay.css','pay-staging.js','sheet-market.js','whitepaper.html','privacy.html','whitepaper.css','universe.css','experience.js','scenes.js','universe-icon.svg']
+        hd=REPO/'nexus/hd'
+        entries=json.loads((hd/'index.json').read_text())
+        if len(entries)!=16 or not 50_000_000<=sum(e['bytes'] for e in entries)<=150_000_000:
+            raise ValueError('Incomplete Nexus HD manifest')
+        packed=source/'nexus-hd'
+        packed.mkdir()
+        shutil.copy2(hd/'index.json',packed/'index.json')
+        for entry in entries:
+            name=entry['name']
+            if not name.replace('-','').isalpha(): raise ValueError('Invalid HD asset name')
+            texture=hd/(name+'.png')
+            if texture.stat().st_size!=entry['bytes'] or digest(texture)!=entry['hash']:
+                raise ValueError('Invalid HD texture '+name)
+            shutil.copy2(texture,packed/texture.name)
+        files=['nexus-hd','sheety-nexus-mobile.html','sheety-nexus.html','quantum-sheet.html','dock-shuttle.png','station-flight.js','galaxy-map.js','three.module.min.js','three-LICENSE.txt','orbital-observatory.webp','index.html','gaming.html','rewards.html','sweepstakes.html','community.js','community.css','rewards.css','rewards.js','pay.html','sheet.html','pay.css','pay-staging.js','sheet-market.js','whitepaper.html','privacy.html','whitepaper.css','universe.css','experience.js','scenes.js','universe-icon.svg']
         if (source/'horizon.mp4').is_file():
             if video_env.get('PORTAL_VIDEO_RIGHTS_VERIFIED') != 'true':
                 raise ValueError('Verified rights required to package video')
@@ -175,6 +189,7 @@ def build(app, out, work, config, local):
     manifest['schema_digest']=hashlib.sha256(json.dumps(manifest['migrations'],sort_keys=True).encode()).hexdigest() if migration_files else None
     manifest['environment']= {'onda':['DATABASE_URL','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','ONDAPULSE_PUBLIC_ORIGIN','ONDAPULSE_SESSION_SECRET'], 'cheat':['DATABASE_URL','AUTH_SECRET','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI'], 'portal':['PORT'], 'abyss':['PORT']}[app]
     if app=='portal':
+        manifest['nexus_hd']=entries
         manifest['nexus_mobile_sha256']=digest(out/'sheety-nexus-mobile.html')
         manifest['nexus_sha256']=digest(out/'sheety-nexus.html')
         manifest['quantum_sha256']=digest(out/'quantum-sheet.html')
@@ -245,6 +260,13 @@ def check_quantum(origin, expected_sha256):
         if hashlib.sha256(response.read(15*1024**2+1)).hexdigest()!=expected_sha256:
             raise ValueError('Quantum SheeT build does not match release manifest')
 
+def check_nexus_hd(origin, entries):
+    for item in entries:
+        url=urljoin(origin,'/nexus-hd/'+item['hash']+'/'+item['name']+'.png')
+        with urllib.request.urlopen(urllib.request.Request(url,method='HEAD'),timeout=10) as r:
+            if r.status!=200 or r.geturl()!=url or r.headers.get_content_type()!='image/png' or r.headers.get('Content-Length')!=str(item['bytes']):
+                raise ValueError('Nexus HD asset missing '+item['name'])
+
 def check_nexus(origin, expected_sha256, mobile=False):
     url=urljoin(origin,'/nexus')
     request=urllib.request.Request(url,headers={'User-Agent':'iPhone Mobile'} if mobile else {})
@@ -296,6 +318,11 @@ def activate(env, root, target, selected, conf):
                 check_quantum(conf['health']['portal'],quantum_sha256)
                 if conf.get('public_routing_verified'):
                     check_quantum(conf['portal_build']['PORTAL_ORIGIN'],quantum_sha256)
+            entries=portal_manifest.get('nexus_hd')
+            if entries:
+                check_nexus_hd(conf['health']['portal'],entries)
+                if conf.get('public_routing_verified'):
+                    check_nexus_hd(conf['portal_build']['PORTAL_ORIGIN'],entries)
             mobile_sha=portal_manifest.get('nexus_mobile_sha256')
             if mobile_sha:
                 check_nexus(conf['health']['portal'],mobile_sha,mobile=True)

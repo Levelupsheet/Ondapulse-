@@ -9,7 +9,7 @@ const STYLES = {
   abyss:     {inner:0xf0e4ff, outer:0x8a62e8, arms:3, twist:4.2, bar:.0,  thick:.05},
   gaming:    {inner:0xffe2c4, outer:0xff6a24, arms:5, twist:1.6, bar:.0,  thick:.07},
   ascension: {inner:0xe2eeff, outer:0x5d7fe0, arms:0, twist:0,   bar:.0,  thick:.32},
-  nexus:     {inner:0xbafcff, outer:0x995bff, arms:4, twist:2.7, bar:0, thick:.09},
+  nexus:     {inner:0xdaffff, outer:0xa074ff, arms:4, twist:3.45, bar:0, thick:.13},
   quantum:   {inner:0xfdf0ff, outer:0x5fe3f2, arms:0, twist:0,   bar:.0,  thick:.04, ring:true},
 };
 
@@ -281,13 +281,31 @@ export function galaxyMap(){
   main.querySelectorAll('.service-navigation a,.services details,.faq-list details').forEach((item,i)=>item.style.setProperty('--i',i%8));
 
   let frame=0,previous=0,clock=0,lastScroll=scrollY,speed=0,active=null;
-  preview?.addEventListener('close',()=>{active=null;});
-  for(const g of galaxies)g.trigger.addEventListener('click',()=>{active=g;});
+  // Move the existing canvas to the dialog's top layer. The preview shares
+  // the map's buffers and shader and replaces its render pass while open.
+  const slot=preview?.querySelector('#preview-galaxy');
+  const detail=galaxies.find(g=>g.card.classList.contains('nexus'))?.points.clone();
+  const portrait=new THREE.Scene(), lens=new THREE.PerspectiveCamera(46,1,.1,10);
+  portrait.background=new THREE.Color(0x060914);
+  lens.position.z=2.56;
+  if(detail)portrait.add(detail);
+  const inspecting=()=>!!(detail&&preview?.open&&slot&&!slot.hidden&&slot.clientWidth&&slot.clientHeight);
+  preview?.addEventListener('close',()=>{active=null;resize();wake();});
+  for(const g of galaxies)g.trigger.addEventListener('click',()=>{active=g;resize();wake();});
+  if(slot)new ResizeObserver(()=>{if(inspecting()){resize();wake();}}).observe(slot);
   const ndc=new THREE.Vector3();
   let bufferWidth=0,bufferHeight=0,lost=false;
   function resize(){
     renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.15:1.5));pixelRatio.value=renderer.getPixelRatio();
-    renderer.setSize(innerWidth,innerHeight,false);
+    if(inspecting()&&shouldRun()){
+      if(canvas.parentNode!==slot)slot.append(canvas);
+      lens.aspect=slot.clientWidth/slot.clientHeight;
+      lens.updateProjectionMatrix();
+      renderer.setSize(slot.clientWidth,slot.clientHeight,false);
+    }else{
+      if(canvas.parentNode===slot)document.body.prepend(canvas);
+      renderer.setSize(innerWidth,innerHeight,false);
+    }
     bufferWidth=canvas.width;bufferHeight=canvas.height;
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   }
@@ -298,7 +316,7 @@ export function galaxyMap(){
     frame=0;
     if(!shouldRun()){canvas.hidden=true;document.body.classList.remove('space-3d');previous=0;return;}
     if(canvas.hidden){canvas.hidden=false;resize();document.body.classList.add('space-3d');measureBelt();}
-    if(canvas.width!==bufferWidth||canvas.height!==bufferHeight)resize();
+    if(canvas.width!==bufferWidth||canvas.height!==bufferHeight||(canvas.parentNode===slot)!==inspecting())resize();
     const dt=previous?Math.min((now-previous)/1000,.08):0;previous=now;
     if(document.body.classList.contains('warp-active')){
       gate.draw(now);
@@ -307,6 +325,15 @@ export function galaxyMap(){
     }
     const still=motion.matches;
     clock+=still?0:dt;
+    if(canvas.parentNode===slot){
+      detail.rotation.set(.82+.12*Math.sin(clock*.41),0,-.26);
+      detail.rotateY(clock*.205);
+      const m=detail.material.uniforms;
+      m.formed.value=1;m.glow.value=.24;m.clock.value=clock;m.scale.value=5.2;
+      renderer.render(portrait,lens);
+      if(!still)frame=requestAnimationFrame(draw);
+      return;
+    }
     const y=scrollY;
     speed+=(Math.min(1,Math.abs(y-lastScroll)/60)-speed)*.12;lastScroll=y;
     const crossing=Math.min(1,Math.max(0,(y-beltTop)/(beltBottom-beltTop)));

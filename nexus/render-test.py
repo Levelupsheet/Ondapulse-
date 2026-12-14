@@ -40,8 +40,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         p=b.new_page(viewport={'width':1280,'height':720})
         errors=[]
         p.on('pageerror', lambda e: errors.append(str(e)))
+        p.on('console',lambda m:errors.append(m.text[:140]) if m.type=='error' else None)
         p.add_init_script("localStorage.setItem('nexus1cfg',JSON.stringify({quality:"+os.getenv('TIER','1')+"}))")
-        p.goto(page.as_uri())
+        p.goto(page.as_uri(), timeout=120000)
+        if 'id="hd-inline"' in client:
+            p.locator('.hdShortcut').filter(has_text='✓').wait_for(timeout=120000)
         p.locator('.primary').click()
         for scene in (0,1):
             stats=p.evaluate('section=>frameCheck(section)',scene)

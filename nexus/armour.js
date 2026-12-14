@@ -235,11 +235,12 @@ function suit(index, paint, accent, w, chest, head, arms, legs, orbit, root) {
   if (index === 2) part(head, ball, '#ffd792', 0, 0, 0.43, 0.107, 0.107, 0.047, true)
   const closeup = !game || config.quality >= 2
   if (closeup) detailSuit(index, paint, accent, w, chest, head, arms, legs, trim)
+  tailor(root, index, chest, arms, head, legs, w, paint, trim, accent, closeup)
   root.elbows = arms.map((a) => articulate(a, -0.42, 0.05))
   root.knees = legs.map((l) => articulate(l, -0.46, 0))
   for (const joint of [...root.elbows, ...root.knees])
     part(joint, plate, dark, 0, 0, 0, 0.155, 0.32, 0.155).rotation.z = 1.57
-  head.scale.setScalar(index === 5 ? 0.82 : 0.91)
+  root.ankles = root.knees.map((k) => articulate(k, -0.369, 0.083))
   bindSuit(root, [index, paint, accent, closeup].join('/'))
 }
 
@@ -262,6 +263,7 @@ function bindSuit(root, key) {
       normals = [],
       colors = [],
       ids = [],
+      coords = [],
       weights = [],
       faces = []
     const v = vec(),
@@ -286,6 +288,8 @@ function bindSuit(root, key) {
           v.fromBufferAttribute(normal, j).applyNormalMatrix(n)
           normals.push(v.x, v.y, v.z)
           colors.push(c.r, c.g, c.b)
+          const uv = mesh.geometry.attributes.uv
+          coords.push(uv ? uv.getX(j) : 0.5, uv ? uv.getY(j) : 0.5)
           ids.push(i, 0, 0, 0)
           weights.push(1, 0, 0, 0)
         }
@@ -299,6 +303,7 @@ function bindSuit(root, key) {
         color: colors,
       }))
         g.setAttribute(name, new T.Float32BufferAttribute(values, 3))
+      g.setAttribute('uv', new T.Float32BufferAttribute(coords, 2))
       g.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4))
       g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
       g.setIndex(faces)

@@ -99,6 +99,10 @@ main:has(.modal){background:#010612bb;display:grid;align-items:safe center;justi
 #hud #talents{bottom:calc(max(4px,env(safe-area-inset-bottom)) + 242px)}}
 @media(max-height:680px) and (orientation:portrait){#hud #skills{bottom:134px}#hud #talents{bottom:202px}#hud #joy{bottom:8px;transform:scale(.82);transform-origin:left bottom}#hud #attack{bottom:24px}#hud #notice{top:28%}#hud #hp{left:54%;bottom:8px}}
 @media(orientation:landscape) and (max-height:530px){#hud #talents{bottom:19vh;left:45%}#hud #talents button{padding:7px 5px}}
+nav .hdShortcut{color:#ffdf93;border-color:#e4b86688}
+.hdChooser{display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin:10px 0;padding:12px;background:linear-gradient(110deg,#16273c,#2b1c42);border:1px solid #7189b880;border-radius:6px}
+.hdChooser span{font-size:12px;color:#cfddf8}.hdChooser button{grid-area:1/2/3/3;align-self:center;color:#c9faff;border-color:#5effff88}
+@media(max-width:690px){nav .hdShortcut{display:none}}
 </style>
 <div id=space></div><canvas id=world></canvas><canvas id=bars></canvas>
 <div id=hud hidden><div id=strip></div><canvas id=mini width=480 height=256></canvas><div id=sys><button id=recall>Recall</button><button id=pingBtn>Ping</button><button id=board>Stats</button><button id=pause aria-label="Pause">II</button></div><div id=hp></div><div id=skills></div><div id=joy><i></i></div><button id=attack>Fire</button><div id=talents></div><div id=notice></div><div id=ping hidden></div><div id=score hidden></div></div>

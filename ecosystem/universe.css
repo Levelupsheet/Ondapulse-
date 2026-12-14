@@ -488,3 +488,13 @@ body.warp-active #universe-transit [data-transit-message]{font-weight:700;color:
 }
 #universe .grid .card h3 .preview-open{text-align:center;text-wrap:balance;overflow-wrap:normal}
 #universe #project-preview .launch,#preview-action .launch{color:#ffb37d}
+
+/* Nexus uses the same galaxy in the card and in the project briefing. */
+#project-preview[data-project=nexus]{background:#060914;text-align:center;max-height:90svh;padding:1rem 1.25rem 1.5rem;border-color:#797fc94d}
+#project-preview[data-project=nexus] .kicker{color:#ffab74;letter-spacing:.22em;font-size:.72rem}
+#project-preview[data-project=nexus] #preview-title{font:700 clamp(1.6rem,5vw,2.15rem)/1.16 system-ui;letter-spacing:-.045em;margin:.6rem auto}
+#project-preview[data-project=nexus] #preview-detail{line-height:1.53;color:#d4d9ed;text-wrap:balance}
+#preview-galaxy{position:relative;height:clamp(8rem,27svh,15rem);width:100%;overflow:hidden}
+#preview-galaxy canvas{display:block;width:100%;height:100%}
+#preview-galaxy .space-backdrop{position:absolute;inset:0;z-index:1}
+#preview-galaxy .space-backdrop[hidden]{display:none}

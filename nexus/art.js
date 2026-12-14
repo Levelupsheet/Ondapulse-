@@ -82,6 +82,7 @@ function body(parent, index, team) {
     arms = [],
     legs = [],
     orbit = group(chest, 0, 0.3)
+  root.wings = []
   let w = heavy ? 0.69 : 0.46
   part(chest, mantle, black, 0, 0, 0, w, 0.95, 0.39).rotation.z = Math.PI
   part(chest, mantle, paint, 0, 0.19, 0.035, w * 1.1, 0.52, 0.44).rotation.z = Math.PI
@@ -91,7 +92,6 @@ function body(parent, index, team) {
   let head = group(chest, 0, 0.78, 0.08)
   part(head, helm, index === 0 ? ivory : paint, 0, 0, 0, 0.365, 0.83, 0.38)
   part(head, ball, black, 0, -0.03, 0.12, 0.334, 0.316, 0.29)
-  lamp(head, accent, 0, 0.005, 0.41, 0.47, 0.063, 0.048)
   part(head, plate, iron, 0, -0.222, 0.287, 0.21, 0.147, 0.12)
   for (let s of [-1, 1]) {
     part(head, cube, ivory, s * 0.31, -0.04, 0.1, 0.105, 0.35, 0.21).rotation.z = s * 0.14
@@ -126,6 +126,7 @@ function body(parent, index, team) {
     }
     if (index === 3 || index === 7 || index === 1) {
       let wing = group(chest, s * 0.37, 0.32, -0.33)
+      root.wings.push(wing)
       wing.rotation.z = -s * (index === 3 ? 0.83 : 0.33)
       part(
         wing,
@@ -201,6 +202,10 @@ function pose(root, t, walk, attack, cast, stun, slot = -1) {
   let { index, chest, arms, legs, orbit, head } = root.rig
   let melee = index === 0 || index === 4,
     floating = [2, 7].includes(index)
+  if (stun) {
+    walk = false
+    attack = cast = 0
+  }
   const swing = attack ? Math.sin(Math.PI * attack) : 0,
     lift = cast ? Math.sin(Math.PI * cast) : 0
   root.position.y = floating ? 0.21 + 0.13 * Math.sin(t * 2) : 0
@@ -317,6 +322,7 @@ function pose(root, t, walk, attack, cast, stun, slot = -1) {
       root.position.y += swing * 0.23
       break
   }
+  settle(root, t, stride, swing, lift, stun, walk, follow)
 }
 function machine(parent, u) {
   let m = group(parent),
@@ -502,6 +508,7 @@ function showcase() {
   light.position.set(5, 10, 6)
   light.target.position.set(0, 0, 0)
   display = body(stage, pick, 0)
+  display.arrival = performance.now() / 1000
   const shade = new T.Mesh(circle, shadowMat)
   shade.rotation.x = -Math.PI / 2
   shade.position.y = -0.07
@@ -536,6 +543,7 @@ function battlefield() {
   clearStage()
   const floor = group(stage)
   deckScene(floor)
+  const trimId = hdTrim(floor)
   for (let [x, z] of map.walls) {
     let c = teamColor(x < 0 ? 0 : 1)
     for (let sign of [-1, 1]) {
@@ -641,7 +649,7 @@ function battlefield() {
     cells.get(key).add(m)
   }
   for (const [key, cell] of cells) {
-    bakeJoint(cell, 'deck/' + teamColor(1) + '/' + key)
+    bakeJoint(cell, 'deck/' + trimId + teamColor(1) + '/' + key)
     cell.matrixAutoUpdate = false
     for (const piece of cell.children) {
       piece.matrixAutoUpdate = false
@@ -721,8 +729,8 @@ function render(t, delta = 1 / 60) {
   const aspect = innerWidth / innerHeight
   let h = display
     ? aspect < 0.84
-      ? 8.4
-      : 4.45
+      ? 9.38
+      : 4.95
     : overview
       ? Math.max(map.height + 9, (map.width + 5) / aspect)
       : Math.max(zoom, (aspect < 0.84 ? 14 : 19) / aspect)
@@ -734,11 +742,14 @@ function render(t, delta = 1 / 60) {
   bars.clearRect(0, 0, innerWidth, innerHeight)
   if (display) {
     let x = aspect < 0.84 ? 0 : aspect * -0.18,
-      y = aspect < 0.84 ? -0.18 : 1.31
+      y = aspect < 0.84 ? -0.19 : 1.5
     camera.position.set(x, 3 + y, 10)
     camera.lookAt(x, y, 0)
     display.rotation.y = turn - 0.38 + (config.calm ? 0 : Math.sin(t * 0.55) * 0.24)
-    pose(display, config.calm ? 0 : t, false, false, false, false)
+    const reveal = config.calm
+      ? 1
+      : clamp((performance.now() / 1000 - display.arrival) / 1.25, 0, 1)
+    pose(display, config.calm ? 0 : t, false, 0, reveal, false, pick % 3)
   } else if (game) {
     let p = game.units.find((v) => v.id === me)
     if (!freeCam)
@@ -925,5 +936,6 @@ function render(t, delta = 1 / 60) {
     }
   }
   if (game && !display) particles(t)
+  updateHD()
   renderer.render(scene, camera)
 }

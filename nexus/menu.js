@@ -100,6 +100,7 @@ function home() {
   menu.innerHTML =
     '<header><div class=brand><i></i> SHEETY <span>NEXUS</span></div><nav>' +
     button(account ? escapeText(account.name) : 'Profile', profile) +
+    hdControl() +
     button('Settings', settings) +
     homeLink +
     '</nav></header><div class=intro><em>' +
@@ -172,6 +173,7 @@ function home() {
     )
   menu.querySelectorAll('.badge').forEach((o, i) => (o.style.backgroundPosition = badge(pick, i)))
   menu.scrollTop = 0
+  hdStatus()
 }
 function abilityInfo(s) {
   actions = []
@@ -304,6 +306,7 @@ function settings() {
         },
       ) +
       '</label>' +
+      hdOptions() +
       '<label>Controller skills' +
       select(['LB · RB · A · Y', 'A · Y · LB · RB'], config.layout, (i) => set('layout', i)) +
       '</label>' +
@@ -334,6 +337,7 @@ function settings() {
         .join('') +
       button('Back', game ? pauseMenu : home),
   )
+  hdStatus()
 }
 function start() {
   let options = [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== pick)
@@ -347,6 +351,7 @@ function start() {
   launch()
 }
 function launch() {
+  interruptHD()
   stable = slow = 0
   objectiveStatus = ''
   lastPlayerHit = -1

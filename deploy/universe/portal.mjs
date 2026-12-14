@@ -71,10 +71,10 @@ const nexusScripts=Array.from(nexusHtml.matchAll(/<script>([\s\S]*?)<\/script>/g
 const nexusStyles=Array.from(nexusHtml.matchAll(/<style>([\s\S]*?)<\/style>/g),match=>cspHash(match[1]));
 const nexusPolicy=[
   "default-src 'none'",
-  "img-src data:",
+  "img-src data: blob:",
   'script-src '+nexusScripts.join(' '),
   'style-src '+nexusStyles.join(' '),
-  "connect-src https://onda.sheethole.net wss://onda.sheethole.net",
+  "connect-src 'self' https://onda.sheethole.net wss://onda.sheethole.net",
   "frame-ancestors 'none'",
   "base-uri 'none'",
   "form-action 'none'"
@@ -87,6 +87,18 @@ const mobileNexus=(await stat(mobileFile).catch(()=>null))?.size ? nexusEdition(
 function nexusFor(req){
   const h=req.headers
   return h['save-data']==='on' || h['sec-ch-ua-mobile']==='?1' || /Android|iPhone|iPad|iPod|Mobile/i.test(h['user-agent']||'') ? mobileNexus : fullNexus
+}
+
+// Stream the optional material maps. No pack data is put in the boot cache.
+const hdAssets=new Map()
+const hdIndex=new URL('nexus-hd/index.json',root)
+if((await stat(hdIndex).catch(()=>null))?.isFile()){
+  for (const {name,hash,bytes} of JSON.parse(await readFile(hdIndex,'utf8'))){
+    if(!/^[a-z-]+$/.test(name)||!/^[a-f0-9]{64}$/.test(hash))throw Error('Invalid HD manifest')
+    const file=new URL('nexus-hd/'+name+'.png',root)
+    if((await stat(file)).size!==bytes)throw Error('Incomplete HD pack')
+    hdAssets.set('/nexus-hd/'+hash+'/'+name+'.png',{file,bytes})
+  }
 }
 const movies=new Map();
 for(const name of ['horizon.mp4','universe-background.mp4']){
@@ -101,6 +113,13 @@ http.createServer(async(req,res)=>{
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
   res.setHeader('Content-Security-Policy',path==='/nexus'?nexusFor(req).policy:path==='/quantum'?quantumPolicy:portalPolicy);
   if(path==='/api/sheet-market'){const data=await market();res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'public, max-age=60'});return res.end(req.method==='HEAD'?undefined:JSON.stringify(data));}
+  if(hdAssets.has(path)){
+    const {file,bytes}=hdAssets.get(path)
+    res.writeHead(200,{'Content-Type':'image/png','Content-Length':bytes,'Cache-Control':'public, max-age=31536000, immutable'})
+    if(req.method==='HEAD')return res.end()
+    try{await pipeline(createReadStream(file),res)}catch{res.destroy()}
+    return
+  }
   if(movies.has(path)){
     const {file:movie,size:movieSize}=movies.get(path);
     const range=req.headers.range;

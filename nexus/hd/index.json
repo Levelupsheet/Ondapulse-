@@ -1,0 +1,82 @@
+[
+  {
+    "name": "deck-color",
+    "bytes": 3339160,
+    "hash": "2d5c405ee088e0827fe2451c1cc247ffb4b4148aa4e4fc32f757aadc71fdea3a"
+  },
+  {
+    "name": "deck-normal",
+    "bytes": 2360268,
+    "hash": "6156af7e9d960582de28fbbd39f3ba148df188e4a688744a04aaf4077e0e7455"
+  },
+  {
+    "name": "deck-surface",
+    "bytes": 3295940,
+    "hash": "bd62d1b8b2fef51d1c9c2ee7c0e6b93f3a38ad5c7397bed53c3ae6b17e93c363"
+  },
+  {
+    "name": "reactor-color",
+    "bytes": 4011756,
+    "hash": "bfbb6d535c4ad48c5abf9045eac90076def2cc7582bc8cf83dbdd0bca7d6d535"
+  },
+  {
+    "name": "reactor-normal",
+    "bytes": 3387163,
+    "hash": "edfe4bec897cf9031b26e7ed7481ce4d9bc1e621724090b06c9f02f55069b42c"
+  },
+  {
+    "name": "reactor-surface",
+    "bytes": 3951422,
+    "hash": "8986694f18e7323492ddaad8262ff5704b5483e88fde677b7600246fc815298a"
+  },
+  {
+    "name": "suit-color",
+    "bytes": 2693435,
+    "hash": "226422fc1f73683736b3ab4e9590b9c4fa4265be802758064c11e25aa3673f74"
+  },
+  {
+    "name": "suit-normal",
+    "bytes": 2649303,
+    "hash": "b9054ff02936b5c5b46fa01e41da45157828ce0fda67fc7e54facc28c205894c"
+  },
+  {
+    "name": "suit-surface",
+    "bytes": 3348860,
+    "hash": "c1833c63f5622b1155368711e1821179065884d618e98a833ca0dab04c5de74e"
+  },
+  {
+    "name": "lift-color",
+    "bytes": 3571139,
+    "hash": "8a8abf04e4a2b76c59e5a8241271f4a063005a5141515583f9e174861638d6b6"
+  },
+  {
+    "name": "lift-normal",
+    "bytes": 2721401,
+    "hash": "4ed05774864b45fbcaf092e32380c0edf731e05c513d502d088b1cd3d40df289"
+  },
+  {
+    "name": "lift-surface",
+    "bytes": 3508250,
+    "hash": "2c9bfc0823b498ccd8c162b3811388df74375ba272571a72667d04cc886aa5a8"
+  },
+  {
+    "name": "dock-color",
+    "bytes": 3373164,
+    "hash": "26400c9ca8e91d78b390847c66f0fe19e94b41ac8c83e15edf7fec99e67965bd"
+  },
+  {
+    "name": "dock-normal",
+    "bytes": 2134700,
+    "hash": "1315f17c0b5dff1602fbc5c3bfea56aaf8b3335537274d950a0f65dbd4f5364f"
+  },
+  {
+    "name": "dock-surface",
+    "bytes": 3359447,
+    "hash": "c1ef63e05723513bedf154a8bba3003aa08046a920a0cd46c8d020d964ca440e"
+  },
+  {
+    "name": "sky",
+    "bytes": 5064198,
+    "hash": "1646ed927f8f9e2a900865cd49260309a91603e3314786555af2a4c30b0466b4"
+  }
+]
