@@ -165,7 +165,7 @@ function showTransit(message){
   transit.querySelector('[data-transit-message]').textContent=message;
   transit.hidden=false;
 }
-function hideTransit(){clearTimeout(transitTimer);if(transit)transit.hidden=true;document.body.classList.remove('launching');}
+function hideTransit(){document.body.classList.remove('warp-active');clearTimeout(transitTimer);if(transit)transit.hidden=true;document.body.classList.remove('launching');}
 function returningToUniverse(){
   if(!main||main.hidden||reduced.matches)return;
   showTransit('Returning to the Universe…');
@@ -173,8 +173,16 @@ function returningToUniverse(){
 }
 function animateExit(link, element) {
   document.body.classList.add('launching');
-  showTransit(link.hasAttribute('data-return')?'Returning to the Universe…':'Entering your experience…');
-  setTimeout(()=>location.assign(link.href), motionDuration(1200,520));
+  const card=element.closest('.card');
+  const title=card?.querySelector('.preview-open')?.textContent;
+  const duration=reduced.matches?0:card?1000:motionDuration(900,520);
+  showTransit(title?'Entering '+title+'…':'Returning to the Universe…');
+  if(card && duration)dispatchEvent(new CustomEvent('universe:launch',{detail:{id:card.id.slice(12),duration}}));
+  clearTimeout(transitTimer);
+  transitTimer=setTimeout(()=>{
+    location.assign(link.href);
+    transitTimer=setTimeout(hideTransit,9000);
+  },duration);
 }
 document.querySelectorAll('.launch,[data-return]').forEach(link=>link.addEventListener('click',e=>{
   if(e.altKey || e.ctrlKey || e.shiftKey || e.metaKey || e.button!==0) return;
@@ -224,16 +232,21 @@ if(intro){
   const video=document.querySelector('#horizon-video');
   const universeVideo=document.querySelector('#universe-video');
   if(universeVideo) renderObservatorySky(universeVideo);
-  if(video) renderHorizonDepth(video,intro);
+  const poster=document.querySelector('#horizon-poster');
+  // Fit the still before waiting on metadata. It must also work when the movie is blocked.
+  poster?.addEventListener('load',fitVideo);
+  poster?.addEventListener('error',()=>poster.hidden=true);
+  if(video && !matchMedia('(pointer: coarse)').matches) renderHorizonDepth(video,intro);
   const remember=document.querySelector('#remember');
   // The approved nebula's black hole is near the upper-right of the source.
   // Align both the hotspot and camera zoom to the visible center after cover cropping.
   function fitVideo(){
-    if(!video?.videoWidth || !video.videoHeight || intro.hidden)return;
+    const vw=video?.videoWidth||poster?.naturalWidth, vh=video?.videoHeight||poster?.naturalHeight;
+    if(!vw||!vh||intro.hidden)return;
     const {width:w,height:h}=intro.getBoundingClientRect();
     if(!w || !h)return;
-    const scale=Math.max(w/video.videoWidth,h/video.videoHeight);
-    const rw=video.videoWidth*scale,rh=video.videoHeight*scale;
+    const scale=Math.max(w/vw,h/vh);
+    const rw=vw*scale,rh=vh*scale;
     const desiredX=w*(w<=650?.5:.79),desiredY=h*(w<=650?.27:.28);
     const x=Math.max(w-rw,Math.min(0,desiredX-.805*rw));
     const y=Math.max(h-rh,Math.min(0,desiredY-.27*rh));
@@ -254,7 +267,7 @@ if(intro){
   function canShowVideo(){return video&&!intro.hidden&&!document.hidden&&!reduced.matches&&!navigator.connection?.saveData;}
   function syncVideoVisibility(){
     if(!video)return;
-    const playing=canShowVideo()&&!video.paused&&video.readyState>=2;
+    const playing=canShowVideo()&&!video.paused&&video.readyState>=2&&video.classList.contains('has-frame');
     video.classList.toggle('playing',Boolean(playing));
     if(!playing&&still&&video.readyState>=2&&video.videoWidth){
       // A 4K still costs ~33 MB of canvas memory on phones; 1920 wide is plenty behind the copy.
@@ -272,6 +285,7 @@ if(intro){
   }
   function decodedFrame(){
     if(!canShowVideo()||video.readyState<2)return;
+    if(!video.paused && video.currentTime===0 && !video.dataset.presented)return;
     const remaining=intro.classList.contains('horizon-loading')
       ? Math.max(0,motionDuration(1500,900)-(performance.now()-entranceStarted)):0;
     if(firstFrameTimer!==undefined)return;
@@ -287,10 +301,15 @@ if(intro){
   }
   function startVideo(){
     if(intro.hidden||document.hidden)return;
+    fitVideo();
     if(!canShowVideo()){settleEntrance();return;}
     if(intro.classList.contains('horizon-loading')&&!videoLoadTimer)videoLoadTimer=setTimeout(fallback,6500);
     video.defaultMuted=true;video.muted=true;video.playsInline=true;
     if(!video.getAttribute('src')){video.preload='auto';video.src=video.dataset.src;video.load();}
+    if(video.requestVideoFrameCallback && !video.dataset.requested){
+      video.dataset.requested='yes';
+      video.requestVideoFrameCallback(()=>{video.dataset.presented='yes';decodedFrame();});
+    }
     decodedFrame();
     if(playPending)return;
     playPending=true;
@@ -312,7 +331,7 @@ if(intro){
   // Warm the second video after the entrance is playing, or as soon as the
   // visitor enters. Do not compete with the first video's initial load.
   function prepareUniverseVideo(){
-    if(!universeVideo||document.hidden||reduced.matches||navigator.connection?.saveData)return;
+    if(!universeVideo||main.hidden||!universeVideo.getClientRects().length||document.hidden||reduced.matches||navigator.connection?.saveData)return;
     if(!universeVideo.getAttribute('src')){
       universeVideo.preload='auto';
       universeVideo.src=universeVideo.dataset.src;
@@ -514,9 +533,17 @@ if (orbitalCanvas) {
 
 const flightSwitch = document.querySelector('.flight-switch');
 if (flightSwitch) {
-  import('./galaxy-map.js').then(({galaxyMap})=>galaxyMap()).catch(()=>{});
+  // Defer both heavy renderers until the portal is visible.
+  function prepareOrbit(){
+  import('./galaxy-map.js').then(({galaxyMap})=>galaxyMap()).catch(()=>document.body.classList.remove('space-3d'));
   import('./station-flight.js').then(({stationFlight})=>stationFlight(flightSwitch)).catch(()=>{
     flightSwitch.hidden=true;
     document.querySelector('.flight-status').textContent='Explore destinations below.';
   });
+  }
+  if(!main.hidden)prepareOrbit();
+  else {
+    const watch=new MutationObserver(()=>{if(!main.hidden){watch.disconnect();prepareOrbit();}});
+    watch.observe(main,{attributes:true,attributeFilter:['hidden']});
+  }
 }

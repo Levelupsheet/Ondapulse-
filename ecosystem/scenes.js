@@ -37,6 +37,12 @@ function paint(canvas){
     planet.addColorStop(0,'#bddbff');planet.addColorStop(.4,'#526793');planet.addColorStop(1,'#12172d');
     disk(0,110,113,planet);
     line([[-45,5],[0,-30],[43,7],[5,-3],[0,8],[-5,-3],[-45,5]],'#ae96ff',3);
+  }else if(kind==='nexus'){
+    for(let i=0;i<6;i++){
+      c.rotate(Math.PI/3);
+      line([[0,-65],[39,-24],[16,-13],[0,-45]],i%2?'#9f73ff':'#6ff6ff',3);
+    }
+    disk(0,0,10,'#beffff');
   }else if(kind==='quantum'){
     for(let i=0;i<8;i++){
       const r=12+i*i*2.8,x=45-i*7;

@@ -4,6 +4,10 @@ export const products = [
   { id:'abyss', preview:'Sign in to fly through endless sectors. Collect 20 shards to extract, save your stage and upgrade your ship.', name:'SheeTy Abyss', role:'Arcade gaming', tagline:'Enter the abyss. Defy gravity. Survive.', action:'Play Game', status:'Launch awaiting deployment' },
   { id:'gaming', preview:'Browse Warzone, Apex Legends and Battlefield highlights in Creator Corner.', name:'SheeT Gaming', role:'Creator Corner', tagline:'Clutch moments. Insane plays. Unfiltered gaming.', action:'Explore highlights' }
 ];
+export const games = [
+  {id:'quantum', name:'Quantum SheeT', role:'Wormhole racing', tagline:'Race your Abyss ship through the wormhole circuit.', preview:'Pilot your ship through alien worlds and black holes. Race on desktop or mobile with touch, keyboard or controller.', action:'Launch race'},
+  {id:'nexus', name:'SheeTy Nexus', role:'2v2 arena', tagline:'Seize the reactor and break the rival core on Quantum Outpost.', preview:'Choose one of eight heroes. Play solo against AI or practice your abilities on desktop or mobile. Controller input is supported.', action:'Launch Nexus'}
+];
 export const futureExperiences = [
   {id:'ascension', name:'SheeTy Abyss: Ascension', role:'PC extraction adventure', tagline:'Choose a faction. Recover the keys to a dying galaxy.', preview:'In 2186, two factions race to recover three keys before TON 619 consumes the Milky Way. Fly to contested planets, defeat their guardians and extract with your discoveries.', status:'Coming soon'},
 ];

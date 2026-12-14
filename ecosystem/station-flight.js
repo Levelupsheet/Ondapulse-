@@ -2,7 +2,8 @@ import * as THREE from './three.module.min.js';
 
 export function stationFlight(button) {
   const hero = button.closest('.observatory');
-  const renderer = new THREE.WebGLRenderer({alpha:true,antialias:true, powerPreference:'low-power'});
+  const destinations=[...hero.closest('main').querySelectorAll('.grid .preview-open')];
+  const renderer = new THREE.WebGLRenderer({alpha:true,antialias:!matchMedia("(pointer: coarse)").matches, powerPreference:'low-power'});
   const canvas = renderer.domElement;
   canvas.className = 'station-view';
   canvas.setAttribute('aria-hidden','true');
@@ -43,8 +44,8 @@ export function stationFlight(button) {
   part(spire,armor,-4,15,-2,5,25,6);
   part(spire,hull,-8,12,-3,3,22,4);
   part(box,ice,-4,29,-2,.18,4,.18);
-  for(let i=0;i<6;i++){
-    const a=i*Math.PI/3,x=32*Math.sin(a),z=32*Math.cos(a);
+  for(let i=0;i<destinations.length;i++){
+    const a=i*2*Math.PI/destinations.length,x=32*Math.sin(a),z=32*Math.cos(a);
     part(box,hull,x*.67,-1,z*.67,3.2,1.9,18,a);
     part(box,ice,x*.67,.02,z*.67,.12,.1,16,a);
     deck(x,-1,z,6,5);deck(x,2.2,z,4.3,2);
@@ -250,14 +251,20 @@ export function stationFlight(button) {
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const quality=document.querySelector('#universe-quality');
   const preview=document.querySelector('#project-preview');
-  const destinations=[...main.querySelectorAll('.grid .preview-open')];
-  const colors=[0x64eee1,0xfac775,0xb6a2ff,0x8cd8ff,0xf3a3dc,0xe7bb82];
+
+  const colors=[0x64eee1,0xfac775,0xb6a2ff,0x8cd8ff,0xf3a3dc,0x5fe3f2,0xb684ff];
   const hitTargets=[];
   const focus={index:-1,amount:0};
   const pulseGeometry=new THREE.TorusGeometry(4.5,.09,6,48);
   const beamGeometry=new THREE.CylinderGeometry(3.6,4.4,14,24,1,true);
+  const compact=matchMedia('(max-width:850px), (pointer:coarse) and (orientation:portrait)');
+  const menu=document.createElement('nav');
+  menu.className='dock-menu';
+  menu.setAttribute('aria-label','Station destinations');
+  menu.innerHTML='<h2>Choose your destination</h2>';
+  hero.append(menu);
   const markers=destinations.map((trigger,i)=>{
-    const a=i*Math.PI/3;
+    const a=i*2*Math.PI/destinations.length;
     const anchor=new THREE.Vector3(32*Math.sin(a),5,32*Math.cos(a));
     const ring=new THREE.Mesh(new THREE.TorusGeometry(4.5,.15,6,48),new THREE.MeshBasicMaterial({color:colors[i]}));
     ring.rotation.x=Math.PI/2;ring.position.copy(anchor);scene.add(ring);
@@ -289,7 +296,7 @@ export function stationFlight(button) {
     // Decode the name like an incoming transmission.
     let decoding=0;
     function decode(delay=0){
-      if(motion.matches)return;
+      if(motion.matches||compact.matches)return;
       clearInterval(decoding);const started=performance.now()+delay,glyphs='▚▞▙▟◢◣◤◥01<>/\\';
       decoding=setInterval(()=>{
         const t=(performance.now()-started)/700;
@@ -300,7 +307,7 @@ export function stationFlight(button) {
       },45);
     }
     label.addEventListener('pointerenter',()=>decode());label.addEventListener('focus',()=>decode());
-    hero.append(label);
+    menu.append(label);
     function open(){
       if(preview.open||focus.index>=0)return;
       // Fly to the dock, then open its briefing.
@@ -311,7 +318,7 @@ export function stationFlight(button) {
       },motion.matches?0:750);
     }
     label.addEventListener('click',open);
-    return {anchor,label,open,decode,pulse,beam,phase:i/6};
+    return {anchor,label,open,decode,pulse,beam,phase:i/destinations.length};
   });
   const ray=new THREE.Raycaster();
   canvas.addEventListener('click',event=>{
@@ -356,6 +363,8 @@ export function stationFlight(button) {
       camera.position.lerp(flyTo,pull*.85);
       look.lerp(dock,pull);
     }
+    if(compact.matches)camera.setViewOffset(hostWidth,hostHeight,0,Math.min(130,hostHeight*.14),hostWidth,hostHeight);
+    else if(camera.view?.enabled)camera.clearViewOffset();
     camera.lookAt(look);
     // placeHole reads the camera's world matrix; refresh it now rather than using the
     // previous frame's (identity on the very first frame, which put the hole off-screen).
@@ -373,9 +382,9 @@ export function stationFlight(button) {
       // Front docks read larger and brighter; far docks recede. Labels bob with their beacon.
       const near=THREE.MathUtils.clamp(1-(camera.position.distanceTo(anchor)-(reach-34))/68,0,1);
       point.copy(anchor);point.y+=7+Math.sin(clock*1.3+i*1.7)*.7;point.project(camera);
-      const hidden=emerge>.15||focus.amount>.2||Math.abs(point.x)>.96||Math.abs(point.y)>.91;
+      const hidden=!compact.matches&&(emerge>.15||focus.amount>.2||Math.abs(point.x)>.96||Math.abs(point.y)>.91);
       if(label.hidden!==hidden)label.hidden=hidden;
-      if(!hidden){
+      if(!hidden&&!compact.matches){
         // Only touch styles that changed, so an idle orbit does not restyle every frame.
         const pos=((point.x+1)*.5*hostWidth).toFixed(1)+'px '+((1-point.y)*.5*hostHeight).toFixed(1)+'px',depth=near.toFixed(2),layer=String(1+Math.round(near*10));
         if(m.pos!==pos){m.pos=pos;label.style.translate=pos;}
@@ -404,7 +413,7 @@ export function stationFlight(button) {
     canvas.hidden=low;hero.classList.toggle('in-flight',!low);
     button.hidden=true;
     if(low)markers.forEach(m=>m.label.hidden=true);
-    const bounds=host.getBoundingClientRect();visible=bounds.bottom>0&&bounds.top<innerHeight;
+    const bounds=host.getBoundingClientRect();visible=!main.hidden&&bounds.bottom>0&&bounds.top<innerHeight&&!document.body.classList.contains("warp-active");
     if(!low&&!document.hidden&&visible){resize();frame=requestAnimationFrame(draw);}
   }
   // The title burns away over the station: swoop down into orbit as it clears.

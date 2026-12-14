@@ -9,6 +9,7 @@ const STYLES = {
   abyss:     {inner:0xf0e4ff, outer:0x8a62e8, arms:3, twist:4.2, bar:.0,  thick:.05},
   gaming:    {inner:0xffe2c4, outer:0xff6a24, arms:5, twist:1.6, bar:.0,  thick:.07},
   ascension: {inner:0xe2eeff, outer:0x5d7fe0, arms:0, twist:0,   bar:.0,  thick:.32},
+  nexus:     {inner:0xbafcff, outer:0x995bff, arms:4, twist:2.7, bar:0, thick:.09},
   quantum:   {inner:0xfdf0ff, outer:0x5fe3f2, arms:0, twist:0,   bar:.0,  thick:.04, ring:true},
 };
 
@@ -84,6 +85,13 @@ export function galaxyMap(){
   document.body.prepend(canvas);
   document.body.classList.add('space-3d');
   const scene=new THREE.Scene();
+  const gate=launchGate(renderer,new THREE.Camera());
+  addEventListener('universe:launch',({detail})=>{
+    if(!shouldRun()||motion.matches)return;
+    gate.start(detail);
+    document.body.classList.add('warp-active');
+    wake();
+  });
   scene.background=new THREE.Color(0x03050b);
   const camera=new THREE.PerspectiveCamera(50,1,.5,2000);
   const pixelRatio={value:1};
@@ -259,14 +267,6 @@ export function galaxyMap(){
       get hover(){return hover;},set hover(v){hover=v;},get target(){return target;}};
   });
 
-  // Letters and copy rise in as each card arrives.
-  for(const card of cards){
-    const title=card.querySelector('h3 .preview-open');
-    if(title&&!title.querySelector('.lt')){
-      const text=title.textContent;title.textContent='';title.setAttribute('aria-label',text);
-      [...text].forEach((ch,i)=>{const s=document.createElement('span');s.className='lt';s.setAttribute('aria-hidden','true');s.style.setProperty('--i',i);s.textContent=ch;title.append(s);});
-    }
-  }
   // Reveal as soon as any part is about to enter (a ratio threshold never fires for
   // sections taller than the screen, leaving them blank), and never leave content above
   // the viewport hidden, e.g. after jumping to a destination link.
@@ -297,9 +297,14 @@ export function galaxyMap(){
   function draw(now){
     frame=0;
     if(!shouldRun()){canvas.hidden=true;document.body.classList.remove('space-3d');previous=0;return;}
-    if(canvas.hidden){canvas.hidden=false;document.body.classList.add('space-3d');measureBelt();}
+    if(canvas.hidden){canvas.hidden=false;resize();document.body.classList.add('space-3d');measureBelt();}
     if(canvas.width!==bufferWidth||canvas.height!==bufferHeight)resize();
     const dt=previous?Math.min((now-previous)/1000,.08):0;previous=now;
+    if(document.body.classList.contains('warp-active')){
+      gate.draw(now);
+      frame=requestAnimationFrame(draw);
+      return;
+    }
     const still=motion.matches;
     clock+=still?0:dt;
     const y=scrollY;
@@ -366,23 +371,82 @@ export function galaxyMap(){
       g.points.rotateY(clock*g.spin*(active===g?4:1)+g.phase);
       const arrive=Math.min(1,Math.max(0,(innerHeight-box.top)/(innerHeight*.55)));
       const m=g.material.uniforms;
-      m.formed.value+=((still?1:arrive)-m.formed.value)*.08;
+      const target=still||g.card.classList.contains('in-view')?1:arrive;
+      m.formed.value=Math.max(.76,m.formed.value+(target-m.formed.value)*(1-Math.exp(-dt*8)));
       g.hover+=((active===g?1:g.target)-g.hover)*.1;
       m.glow.value=g.hover;m.clock.value=clock;
       m.scale.value=size*14;
     }
     renderer.render(scene,camera);
-    frame=requestAnimationFrame(draw);
+    if(!still)frame=requestAnimationFrame(draw);
   }
-  function wake(){if(!frame&&shouldRun()){resize();previous=0;frame=requestAnimationFrame(draw);}}
-  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;cancelAnimationFrame(frame);frame=0;});
+  function wake(){
+    if(!shouldRun()){
+      cancelAnimationFrame(frame);frame=0;canvas.hidden=true;
+      document.body.classList.remove('space-3d','warp-active');
+      return;
+    }
+    if(!frame){previous=0;frame=requestAnimationFrame(draw);}
+  }
+  motion.addEventListener('change',wake);
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;canvas.hidden=true;document.body.classList.remove('space-3d','warp-active');cancelAnimationFrame(frame);frame=0;});
   canvas.addEventListener('webglcontextrestored',()=>{lost=false;wake();});
   addEventListener('scroll',wake,{passive:true});
   addEventListener('resize',()=>{resize();measureBelt();wake();});
-  addEventListener('load',measureBelt);new ResizeObserver(measureBelt).observe(main);
+  addEventListener('load',measureBelt);new ResizeObserver(()=>{measureBelt();wake();}).observe(main);
   document.fonts?.ready.then(measureBelt);
   document.addEventListener('visibilitychange',wake);
   quality?.addEventListener('change',wake);
   new MutationObserver(wake).observe(main,{attributes:true,attributeFilter:['hidden']});
   measureBelt();resize();wake();
+}
+
+// Reuse the map's WebGL context. The tunnel is a full-screen procedural pass.
+function launchGate(renderer,camera){
+  let start=0,duration=1;
+  const scene=new THREE.Scene();
+  const uniforms={progress:{value:0},aspect:{value:1},colorA:{value:new THREE.Color()},colorB:{value:new THREE.Color()}};
+  const material=new THREE.ShaderMaterial({
+    uniforms,depthTest:false,depthWrite:false,
+    vertexShader:'varying vec2 pos;void main(){pos=position.xy;gl_Position=vec4(pos,0.,1.);}',
+    fragmentShader:`
+      varying vec2 pos;uniform float aspect,progress;uniform vec3 colorA,colorB;
+      float hash(float n){return fract(sin(n*75.23)*4153.43);}
+      void main(){
+        vec2 p=pos*vec2(aspect,1.);
+        float t=progress, speed=t*t;
+        float r=max(.002,length(p)), angle=atan(p.y,p.x);
+        float z=1./(r+.07);
+        vec3 c=vec3(.012,.021,.056);
+        for(int j=0;j<3;j++){
+          float k=float(j);
+          float ray=(angle+sin(z*.25+t)*.17+speed*.42)*85.+k*37.;
+          float seed=hash(floor(ray)+k*41.);
+          float s=fract(z*(.3+seed*.5)-speed*(3.+k*1.5)+seed*9.);
+          float line=(1.-smoothstep(.01,.21,abs(fract(ray)-.5)))*pow(s,6.-speed*4.);
+          c+=mix(colorA,colorB,seed)*line*(.12+seed)*smoothstep(.03,.24,r);
+        }
+        float gate=.11+1.7*pow(t,3.);
+        c+=mix(colorA,colorB,.5+.5*sin(angle*3.+t*5.))*.016/(.008+abs(r-gate));
+        c+=colorA*(.07+t*.22)/(.14+r);
+        c+=vec3(.94,.97,1.)*(1.-smoothstep(.0,.15+t*.19,r))*.8;
+        gl_FragColor=vec4(c*(1.-smoothstep(.74,1.,t)),1.);
+      }`
+  });
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(2,2),material);
+  mesh.frustumCulled=false;
+  scene.add(mesh);
+  return {
+    start(detail){
+      const style=STYLES[detail.id]||STYLES.abyss;
+      start=performance.now();duration=detail.duration;
+      uniforms.colorA.value.set(style.outer);
+      uniforms.colorB.value.set(style.inner);
+    },
+    draw(now){
+      uniforms.progress.value=THREE.MathUtils.clamp((now-start)/duration,0,1);
+      uniforms.aspect.value=innerWidth/innerHeight;
+      renderer.render(scene,camera);
+    }
+  };
 }

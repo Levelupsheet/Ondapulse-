@@ -1,0 +1,64 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test
+> node build.mjs && node test.mjs && node network-test.mjs && node db-test.mjs && node soak.mjs
+
+40 ability casts, cooldown locks, talent limits, obstruction, contested and captured reactor passed.
+{
+  durations: [
+    518, 495, 618,  531,
+    484, 934, 441,  821,
+    431, 594, 803, 1004
+  ],
+  mean: 639.5,
+  wallMs: 8540.208564,
+  cpu: { user: 8712332, system: 169455 },
+  rss: 86700032
+}
+All 8 basic attacks fired, hit and emitted a matching visual event.
+Passed solo + autofill, coop, private four, origin, duplicate, reconnect, takeover, forced final combat, private exclusion.
+{
+  updates: 212,
+  bytes: 380657,
+  ms: 3878.558684,
+  cpu: { user: 181091, system: 18534 },
+  rss: 58314752
+}
+Passed embedded Postgres schema reapplication, session expiry, idempotent settlement and blocked SP writes.
+{
+  seconds: 536.45,
+  winner: 0,
+  bytes: 76529390,
+  count: 21472,
+  cpu: { user: 2561806, system: 257769 },
+  wall: 6578.277726,
+  rss: 72400896
+}
+mobile False 6 fps · 181.5 ms · 18 units · 109 calls · 42204 tris · 0 ms net · 1.50 ms sim 4
+VOID
+W
+QUANTUM
+E
+DIMENSI
+Lv 6
+RUPTURE
+errors []
+Simulated D-pad focus changed
+Simulated LB cast, talent and pause passed
+mobile True 16 fps · 61.1 ms · 18 units · 115 calls · 43436 tris · 0 ms net · 0.30 ms sim 3
+VOID
+W
+QUANTUM
+E
+DIMENSI
+Lv 6
+RUPTURE
+errors []
+1024x768 emulated tablet match and touch cast passed
+Browser slots, last game times and errors {0, 1, 2, 3} {1: 2.6, 0: 2.6, 3: 2.6, 2: 2.6} []
+Local /nexus exact response and gzip round trip, conditional 304 passed 16106055 11657534 9473a6e7db0d32d38a260ea5a86b53086c17aa0bb75616e0ba10b48156d73016
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.976s
+
+OK

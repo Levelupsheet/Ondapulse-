@@ -1,0 +1,10 @@
+Request http://127.0.0.1:4668/horizon.mp4 net::ERR_FAILED
+phone cold load with video blocked, poster OK
+phone seven destinations, no horizontal overflow
+phone warp activated
+opened http://127.0.0.1:4668/nexus SheeTy Nexus • Quantum Outpost []
+Request http://127.0.0.1:4668/horizon.mp4 net::ERR_FAILED
+desktop cold load with video blocked, poster OK
+desktop seven destinations, no horizontal overflow
+desktop warp activated
+opened http://127.0.0.1:4668/quantum Quantum SheeT • SheeTy Universe []

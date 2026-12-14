@@ -1,7 +1,8 @@
 import {readFile,writeFile,copyFile,rm} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {products,futureExperiences,services,educationLauncher,productLauncher} from './registry.mjs';
+import {createHash} from "node:crypto";
+import {games,products,futureExperiences,services,educationLauncher,productLauncher} from './registry.mjs';
 import {creatorPage} from './creator.mjs';
 import {faqSection,whitepaperPage} from './whitepaper.mjs';
 const file = name => new URL(name,import.meta.url);
@@ -9,9 +10,9 @@ const env = process.env;
 const links = {
   onda:productLauncher('onda',env.ONDA_LAUNCH_ORIGIN),
   cheat:educationLauncher(env.PORTAL_ORIGIN || 'http://localhost',env.EDUCATION_ORIGIN || 'https://www.sheethole.net'),
-  abyss:productLauncher('abyss',env.ABYSS_LAUNCH_ORIGIN),gaming:'/gaming.html'
+  abyss:productLauncher('abyss',env.ABYSS_LAUNCH_ORIGIN),gaming:'/gaming.html',quantum:'/quantum',nexus:'/nexus'
 };
-const destinations = [...products, ...futureExperiences];
+const destinations = [...products, ...futureExperiences, ...games];
 const cards = destinations.map(p=>`<article id="destination-${p.id}" class="card ${p.id}"><div class="scene" aria-hidden="true"><canvas data-scene="${p.id}"></canvas></div><div class="copy"><p class="kicker">${p.role}</p><h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="${p.preview}">${p.name}</button></h3><p>${p.tagline}</p>${links[p.id]?`<a class="launch" href="${p.id==='cheat' ? links[p.id]+'dashboard' : links[p.id]}">${p.action} <span>↗</span></a>`:`<small>${p.status}</small>`}</div></article>`).join('');
 let video='';
 if (env.PORTAL_APPROVED_VIDEO) {
@@ -20,10 +21,13 @@ if (env.PORTAL_APPROVED_VIDEO) {
   // Derive a still from the same authorized video if ffmpeg is available.
   const poster=fileURLToPath(file('horizon-poster.jpg'));
   await rm(poster,{force:true});
-  const frame=spawnSync('ffmpeg',['-nostdin','-loglevel','error','-y','-i',fileURLToPath(file('horizon.mp4')),'-vf','scale=960:-2','-frames:v','1',poster],{timeout:10000});
-  const posterAttr=frame.status===0?' poster="/horizon-poster.jpg"':'';
+  // The production still comes from frame zero of the approved nebula clip.
+  const pinned = createHash('sha256').update(await readFile(file('horizon.mp4'))).digest('hex')==='2f6e6bd450a6630a0ec5b1d3c33538b2a899bc0f7e6822eebc15791898cc24ef';
+  if(pinned)await copyFile(file('horizon-fallback.jpg'),poster);
+  const available=pinned||spawnSync('ffmpeg',['-nostdin','-loglevel','error','-y','-i',fileURLToPath(file('horizon.mp4')),'-vf','scale=1440:-2','-frames:v','1',poster],{timeout:10000}).status===0;
+  const posterAttr=available?' poster="/horizon-poster.jpg"':'';
   if(!posterAttr)await rm(poster,{force:true});
-  video=(posterAttr?'<img id="horizon-poster" src="/horizon-poster.jpg" alt="" aria-hidden="true">':'<canvas id="horizon-still" aria-hidden="true"></canvas>')+'<video id="horizon-video" data-src="/horizon.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto"'+posterAttr+' aria-hidden="true" tabindex="-1"></video>';
+  video=(posterAttr?'<img id="horizon-poster" fetchpriority="high" src="/horizon-poster.jpg" alt="" aria-hidden="true">':'<canvas id="horizon-still" aria-hidden="true"></canvas>')+'<video id="horizon-video" data-src="/horizon.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto"'+posterAttr+' aria-hidden="true" tabindex="-1"></video>';
 }
 let universeVideo='',pageBackdrop='';
 if (env.PORTAL_UNIVERSE_VIDEO) {
@@ -47,7 +51,7 @@ const arcClip=creatorConfig.videos.find(v=>v.id==='6FOUe6u3dUA');
 if(arcClip)Object.assign(arcClip,{type:'short',category:'Arc Raiders',featured:true});
 else creatorConfig.videos.unshift({type:'short',id:'6FOUe6u3dUA',title:'Arc Raiders · SheeT Gaming',category:'Arc Raiders',featured:true});
 const template=await readFile(file('template.html'),'utf8');
-await writeFile(file('index.html'),template.replace('<!--login-options-->',signInLinks).replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->',video ? '' : '<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo).replace('<!--orbit-nodes-->',destinations.map(p=>`<a class="orbit-node orbit-${p.id}" href="#destination-${p.id}"><i aria-hidden="true"></i><span>${p.name}</span></a>`).join('')).replace('<!--products-->',cards).replace('<!--project-faq-->',faqSection()).replace('<!--services-->',services.map(([name,info])=>`<details${name==='$SheeT' ? ' id="sheet-token"' : ''}><summary>${name}</summary><p>${info}</p>${name==='SheeT Wallet & Rewards' ? '<button type="button" class="service-rewards" data-rewards-open>Browse SP rewards ↗</button>' : ''}${name==='$SheeT' ? '<div class="token-contract"><strong>Contract address (CA)</strong><code>0xe2a762499bC8553C9103314d19D4a16a8A9aCccc</code><a href="/sheet.html">Token transparency ↗</a></div>' : ''}</details>`).join('')));
+await writeFile(file('index.html'),template.replace('<!--login-options-->',signInLinks).replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->','<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo).replace('<!--orbit-nodes-->',destinations.map(p=>`<a class="orbit-node orbit-${p.id}" href="#destination-${p.id}"><i aria-hidden="true"></i><span>${p.name}</span></a>`).join('')).replace('<!--products-->',cards).replace('<!--project-faq-->',faqSection()).replace('<!--services-->',services.map(([name,info])=>`<details${name==='$SheeT' ? ' id="sheet-token"' : ''}><summary>${name}</summary><p>${info}</p>${name==='SheeT Wallet & Rewards' ? '<button type="button" class="service-rewards" data-rewards-open>Browse SP rewards ↗</button>' : ''}${name==='$SheeT' ? '<div class="token-contract"><strong>Contract address (CA)</strong><code>0xe2a762499bC8553C9103314d19D4a16a8A9aCccc</code><a href="/sheet.html">Token transparency ↗</a></div>' : ''}</details>`).join('')));
 await writeFile(file('gaming.html'),creatorPage(creatorConfig));
 
 
