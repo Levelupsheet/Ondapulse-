@@ -45,13 +45,13 @@ with sync_playwright() as pw:
      const v=window.__k9
      if(v?.mode==='play'){
       if(last){samples.push(t-last);total+=t-last}
-      last=t;peak=Math.max(peak,draws);units=Math.max(units,v.state.enemies.length)
+      last=t;peak=Math.max(peak,draws,v.draws||0);units=Math.max(units,v.state.enemies.length)
      }else last=0
      draws=0;requestAnimationFrame(count)
     })
     window.measure=()=>{
      const a=samples.slice().sort((a,b)=>a-b),q=x=>a[Math.floor(x*a.length)]
-     return {active:total/1000,frames:a.length,ms:[q(.5),q(.95),q(.99)],fps:a.length*1000/total,peakDraw:peak,
+     return {active:total/1000,frames:a.length,ms:[q(.5),q(.95),q(.99)],fps:a.length*1000/total,low1:1000/(a.slice(-Math.ceil(.01*a.length)).reduce((x,y)=>x+y,0)/Math.ceil(.01*a.length)),peakDraw:peak,
       enemies:units,longTasks:slow,heap:performance.memory?.usedJSHeapSize,renderer:document.querySelector('canvas').dataset.backend}
     }""")
     p.on('console',lambda e:errors.append(e.text[:200]) if e.type=='error' or 'used in submit' in e.text else None)

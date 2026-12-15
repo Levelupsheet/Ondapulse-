@@ -382,7 +382,7 @@ window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!panel.open){e.preve
 window.addEventListener('gamepaddisconnected',()=>void pause())
 document.addEventListener('visibilitychange',()=>{if(document.hidden)void pause()})
 window.addEventListener('pagehide',()=>{stop();if(!disposed){disposed=true;world?.dispose();graphics?.dispose()}})
-if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound})})
+if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,draws:graphics?.renderer.info.render.drawCalls})})
 if(params.get('loadout')==='warden')id<HTMLSelectElement>('kit').value='warden'
 if(hosted){panel.showModal();tell('k9-ready');void enter()}
 else panel.showModal()

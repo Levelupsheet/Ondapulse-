@@ -109,6 +109,11 @@ class AbyssPackaging(unittest.TestCase):
             html=root/'orbit/planet.html'
             html.write_text(''.join(f'<link href="/orbit/assets/{name}">' for name in names))
             release.validate_planet(root)
+            hull=assets/'hull-2-1-abcdefgh.glb'
+            hull.unlink()
+            with self.assertRaisesRegex(ValueError,'Missing Kestrel IX hull'):
+                release.validate_planet(root)
+            hull.write_bytes(b'hull')
             (assets/names[0]).unlink()
             with self.assertRaises(FileNotFoundError):
                 release.validate_planet(root)
@@ -173,7 +178,7 @@ class AbyssPackaging(unittest.TestCase):
             self.assertNotEqual(result.returncode,0)
             self.assertIn('Unexpected Abyss media in Levels',result.stderr)
             (guest/'Levels'/'unapproved.mp4').write_bytes(b'fixture')
-            with patch.object(release,'run',side_effect=run), patch.object(release,'integrate'), self.assertRaisesRegex(ValueError,'Unexpected Abyss release media'):
+            with patch.dict(release.PINS['abyss'],{'planet':None}), patch.object(release,'run',side_effect=run), patch.object(release,'integrate'), self.assertRaisesRegex(ValueError,'Unexpected Abyss release media'):
                 release.build('abyss',out.parent/'rejected',work,{}, {})
 
 class PortalSwitch(unittest.TestCase):

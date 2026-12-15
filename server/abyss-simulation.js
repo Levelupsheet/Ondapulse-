@@ -328,7 +328,7 @@ function collectBossDrop(s){
  if(!c||s.tick<c.reveal)return;
  const p=s.player,dx=p.x+p.width/2-c.x-18,dy=p.y+p.height/2-c.y-18,d=Math.hypot(dx,dy);
  if(d<76){
-  s.loot+=c.value;s.shardSeq++;s.sheetPickup=s.shardSeq;delete s.bossShard;
+  s.loot+=c.value;s.bossCargo=(s.bossCargo||0)+c.value;s.shardSeq++;s.sheetPickup=s.shardSeq;delete s.bossShard;
  }else if(s.tick>=c.reveal+28){
   const speed=Math.min(32,d);
   c.vx=dx/d*speed;c.vy=dy/d*speed;c.x+=c.vx;c.y+=c.vy;
@@ -395,7 +395,7 @@ function horizonStep(s){
  s.dilation=(s.dilation||0)+extra;
  s.remaining=Math.max(0,s.remaining-Math.floor(s.dilation/100));
  s.dilation%=100;
- if(!s.remaining)s.status='timeout';
+ if(!s.remaining)timeExpired(s);
 }
 function sentinelStep(s,follow){
  const b=s.boss;if(!b||b.hp<=0)return;
@@ -775,6 +775,14 @@ function expire(s){
  if(!live(s,s.buffs.missiles))s.missileLevel=0;
  if(!live(s,s.buffs.shield))s.shieldHits=0;
 }
+// Legacy cargo keeps its existing timeout policy. Only the new physical
+// boss pickups require a successful extraction. Never debit banked shards.
+function timeExpired(s){
+ s.status='timeout';
+ if(s.bossCargo){
+  s.lootLost=Math.min(s.loot,s.bossCargo);s.loot-=s.lootLost;s.bossCargo=0;
+ }
+}
 export function stepSimulation(s,rawInput,follow=false,pace=s.chrono ? .72 : 1){
  const input=parseInput(rawInput);if(!input)throw Error('Invalid input');
  if(s.version!==RULES_VERSION)throw Error('Rules version mismatch');
@@ -782,7 +790,7 @@ export function stepSimulation(s,rawInput,follow=false,pace=s.chrono ? .72 : 1){
  s.tick++;
  const hold=s.encounter&&['intro','recovery','choice'].includes(s.encounter.phase);
  if(!hold&&(!s.chrono||s.tick%5!==0))s.remaining--;
- if(s.remaining<=0||s.tick>=MAX_TICKS){s.remaining=Math.max(0,s.remaining);s.status='timeout';return s;}
+ if(s.remaining<=0||s.tick>=MAX_TICKS){s.remaining=Math.max(0,s.remaining);timeExpired(s);return s;}
  collectBossDrop(s);
  if(input.use==='immune'&&s.immune>0&&s.tick>=s.invincible){
   s.immune--;s.invincible=s.tick+8*S;

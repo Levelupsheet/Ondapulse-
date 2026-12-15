@@ -90,3 +90,15 @@ test('solo route choice advances immediately and cannot bypass encounters',()=>{
  assert.equal(s.encounter.phase,'wave')
  assert.equal(s.stageTick,s.tick)
 })
+
+test('timing out keeps legacy cargo but never banks an unextracted boss pickup',()=>{
+ const s=make();s.score=publicState(s).quota.of;s.loot=21
+ for(let i=0;i<=60;i++)stepSimulation(s,idle)
+ shot(s);stepSimulation(s,idle)
+ const ordinary=s.loot
+ for(let i=0;i<185;i++)stepSimulation(s,idle)
+ assert.equal(s.bossCargo,1);assert.equal(s.loot,ordinary+1)
+ stepSimulation(s,{...idle,use:'continue'})
+ s.remaining=1;stepSimulation(s,idle);stepSimulation(s,idle)
+ assert.equal(s.status,'timeout');assert.equal(s.loot,ordinary);assert.equal(s.lootLost,1)
+})
