@@ -66,7 +66,16 @@ function attack(s,e,n){
 }
 function spawn(s,type,x,z){
  const [hp]=stats[type]
- s.enemies.push({id:++s.serial,type,x,z,hp,max:hp,phase:1,next:s.tick+24,hit:0,warn:null})
+ const unit={id:++s.serial,type,x,z,hp,max:hp,phase:1,next:s.tick+24,hit:0,warn:null}
+ // A second-phase reinforcement can be called beside any column.
+ if(!walkable(unit,unit)){
+  for(let i=0;i<16;i++){
+   const a=i*Math.PI/8
+   unit.x=clamp(x+3*Math.cos(a),-13,13);unit.z=clamp(z+3*Math.sin(a),-20,20)
+   if(walkable(unit,unit))break
+  }
+ }
+ s.enemies.push(unit)
 }
 function enemyTurn(s,e){
  const p=s.player,d=dist(p,e),boss=e.type==='keeper'
@@ -78,13 +87,16 @@ function enemyTurn(s,e){
    for(const a of w.areas)event(s,'impact',a.x,a.z,a.r,12)
    e.next=s.tick+(e.phase===2?23:42);e.warn=null
   }
- }else if(d>range*.83){
-  const f=(speed+(e.phase===2?1:0))/HZ/d
-  let x=(p.x-e.x)*f,z=(p.z-e.z)*f
+ }else if(d>range*.83||!walkable(e,p,0)){
+  // Move around the column before winding up. Once telegraphed, the ground
+  // impact stays where it was marked even if the pilot dodges behind cover.
+  const goal=walkingRoute(e,p).next
+  const f=Math.min(1,(speed+(e.phase===2?1:0))/HZ/Math.max(.01,dist(e,goal)))
+  let x=(goal.x-e.x)*f,z=(goal.z-e.z)*f
   for(const o of s.enemies)if(o!==e&&dist(e,o)<1.35){x+=(e.x-o.x)*.031;z+=(e.z-o.z)*.031}
   const old={x:e.x,z:e.z}
-  move(e,x,z,boss?1:.46)
-  if(dist(old,e)<.016)move(e,z,-x)
+  move(e,x,z,boss?1:.49)
+  if(dist(old,e)<.016)move(e,z,-x,boss?1:.49)
  }else if(s.tick>=e.next){
   const r=boss?2.6:e.type==='elite'?2.1:1.52
   const areas=[{x:p.x,z:p.z,r}]
@@ -94,12 +106,40 @@ function enemyTurn(s,e){
 }
 // The floor is convex except for the authored circular obstacles. Test the
 // swept suit radius along each segment, including both endpoints.
-function walkable(a,b){
+function walkable(a,b,radius=.4899){
  const dx=b.x-a.x,dz=b.z-a.z
  return OUTPOST.obstacles.every(([x,z,r])=>{
   const k=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1)
-  return Math.hypot(a.x+k*dx-x,a.z+k*dz-z)>=r+.4899
+  return Math.hypot(a.x+k*dx-x,a.z+k*dz-z)>=r+radius
  })
+}
+// The authored central lanes go around the refinery columns. Use the shortest
+// certified walk via these waypoints only if the direct swept segment is blocked.
+// The graph is built lazily, once per runtime. Never persist it in a save.
+const lanes=[[0,-18],[0,-12],[0,-4],[0,1],[0,8],[0,14],[0,19],
+ [-6,-18],[-7,-11],[-9,-6],[-6,-2],[-5,6],[-5,15],
+ [13,-19.85],[8,-19.85],[13,-14],[5,-17],[5,-12],[4,-6],[5,0],[4,7],[4,14],
+ [-12.7,-18],[-12.7,-11],[-12,-2],[-12,7],[-12,16],
+ [12.7,-13],[12,-5],[12,0],[12,8],[12,16]].map(([x,z])=>({x,z}))
+let paths
+export function walkingRoute(a,b){
+ if(walkable(a,b))return {next:b,length:dist(a,b)}
+ if(!paths){
+  paths=lanes.map(u=>lanes.map(v=>walkable(u,v)?dist(u,v):Infinity))
+  for(let k=0;k<lanes.length;k++)for(const row of paths)for(let j=0;j<row.length;j++)
+   row[j]=Math.min(row[j],row[k]+paths[k][j])
+ }
+ let length=Infinity,next=b
+ const tails=lanes.map(v=>walkable(v,b)?dist(v,b):Infinity)
+ for(let i=0;i<lanes.length;i++){
+  if(dist(a,lanes[i])<.12||!walkable(a,lanes[i]))continue
+  const first=dist(a,lanes[i])
+  for(let j=0;j<lanes.length;j++){
+   const total=first+paths[i][j]+tails[j]
+   if(total<length){length=total;next=lanes[i]}
+  }
+ }
+ return {length,next}
 }
 export function recoverySite(boss,player){
  const clear=(p,r)=>Math.abs(p.x)<=13-r&&Math.abs(p.z)<=20-r&&
@@ -115,16 +155,27 @@ export function recoverySite(boss,player){
   if(shard)break
  }
  shard??={x:player.x,z:player.z}
+ // Target about three seconds to the centre at the equipped suit's
+ // walking speed. Only the visible shard and a reachable deck may be used.
+ const speed=player.heavy?5.35:6.4,desired=speed*3
  let pad,best=Infinity
- // Prefer a visible, unobstructed approach from BOTH the pilot and reward.
- const candidate=(q)=>{
-  if(!clear(q,3.1)||dist(q,player)<4.2||dist(q,shard)<5||dist(q,OUTPOST.extraction)<6)return
-  const score=Math.abs(dist(q,boss)-13)+.28*dist(q,player)+(walkable(player,q)?0:4)+(walkable(shard,q)?0:50)
+ const alternatives=[]
+ function candidate(q){
+  if(dist(q,boss)>20.001||!clear(q,3.1)||dist(q,player)<4.2||dist(q,shard)<5||dist(q,OUTPOST.extraction)<6||
+     Math.hypot(q.x-OUTPOST.cache[0],q.z-OUTPOST.cache[1])<4.1)return
+  if(!walkable(shard,q)){alternatives.push(q);return}
+  const run=dist(shard,q)
+  const score=Math.abs(run-desired)+(walkable(player,q)?0:2)+.08*dist(q,player)
   if(score<best){pad=q;best=score}
  }
  for(const [x,z] of [[0,-15],[2,-3],[-1,8],[-6,-13],[5,5]])candidate({x,z})
- for(const d of [14,12,10,8,6,16,18,20])for(let i=0;i<32;i++)candidate(sample(boss,d,i,32))
- // All sockets are inside the connected walkable component of this map.
+ for(const d of [desired,14,12,10,8,6,16,18,20])for(let i=0;i<32;i++)candidate(sample(boss,d,i,32))
+ // Prefer direct pickup-to-boarding routes. In a pocket behind an obstacle,
+ // keep the nearest reachable alternative by actual navigable path length.
+ if(!pad)for(const q of alternatives){
+  const run=walkingRoute(shard,q).length
+  if(run<best){pad=q;best=run}
+ }
  return {shard,pad}
 }
 function defeat(s,boss){
@@ -183,7 +234,7 @@ export function stepExpedition(s,input){
   return
  }
  let foe=null,near=Infinity
- for(const e of s.enemies)if(dist(p,e)<near){foe=e;near=dist(p,e)}
+ for(const e of s.enemies)if(dist(p,e)<near&&walkable(p,e,0)){foe=e;near=dist(p,e)}
  if(foe&&near<=9){
   p.yaw=Math.atan2(foe.x-p.x,foe.z-p.z)
   if(input.buttons&1&&t>=p.ready[0]){

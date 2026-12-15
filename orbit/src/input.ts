@@ -27,7 +27,9 @@ export function inputs(){
  window.addEventListener('keyup',e=>keys.delete(e.code))
  window.addEventListener('blur',reset)
  function read(consume=true){
-  const gamepad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)
+  let gamepad:Gamepad|null|undefined
+  // Some embedders disable Gamepad access. Keep touch and keys active.
+  try{gamepad=Array.from(navigator.getGamepads?.()||[]).find(p=>p&&p.connected!==false)}catch{}
   const axis=(n:number)=>{const x=gamepad?.axes[n]||0;return Math.abs(x)>.17?x:0}
   let buttons=taps|(mouse||document.querySelector<HTMLInputElement>('#auto')!.checked?1:0)
   if(consume)taps=0

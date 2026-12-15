@@ -52,7 +52,7 @@ with sync_playwright() as pw:
     window.measure=()=>{
      const a=samples.slice().sort((a,b)=>a-b),q=x=>a[Math.floor(x*a.length)]
      return {active:total/1000,frames:a.length,ms:[q(.5),q(.95),q(.99)],fps:a.length*1000/total,low1:1000/(a.slice(-Math.ceil(.01*a.length)).reduce((x,y)=>x+y,0)/Math.ceil(.01*a.length)),peakDraw:peak,
-      enemies:units,longTasks:slow,heap:performance.memory?.usedJSHeapSize,renderer:document.querySelector('canvas').dataset.backend}
+      enemies:units,longTasks:slow,heap:performance.memory?.usedJSHeapSize,renderer:document.querySelector('canvas').dataset.backend,resources:__k9.resources}
     }""")
     p.on('console',lambda e:errors.append(e.text[:200]) if e.type=='error' or 'used in submit' in e.text else None)
     if args.high:

@@ -2,12 +2,12 @@
 from playwright.sync_api import sync_playwright
 import os,time,json
 from pathlib import Path
-from pacing import init,stats
+from pacing import init,stats,flags
 dest=Path(os.getenv('QA_OUT','/tmp/paired-v3'))
 dest.mkdir(exist_ok=True,parents=True)
 origin='http://127.0.0.1:4187'
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_BIN'),args=['--disable-accelerated-2d-canvas','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
+ b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_BIN'),args=(flags if os.getenv('QA_SOFTWARE')=='1' else [])+['--disable-accelerated-2d-canvas','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
  pages=[];errors=[]
  for i in range(2):
   p=b.new_page(viewport={'width':390 if i else 1100,'height':780 if i else 660},has_touch=bool(i),is_mobile=bool(i),reduced_motion='reduce')
@@ -20,7 +20,10 @@ with sync_playwright() as pw:
  for p in pages:p.locator('#startButton').click()
  try:
   for p in pages:p.locator('#wing-panel[data-auto]').wait_for()
-  for i,p in enumerate(pages):p.screenshot(path=dest/f'offer{i}.jpg')
+  # Capturing both WebGL frames can take longer than the cancellable timer
+  # on software GPUs. Retain the offer evidence in the Canvas cases.
+  if os.getenv('QA_3D')!='1':
+   for i,p in enumerate(pages):p.screenshot(path=dest/f'offer{i}.jpg')
   if os.getenv('QA_CANCEL')=='1':
    pages[0].keyboard.press('x')
    for p in pages:p.get_by_role('button',name='Join queue',exact=True).wait_for()
@@ -76,6 +79,9 @@ with sync_playwright() as pw:
    print(len(f),f[-1],g[int(len(g)*.95)],max(g))
   assert any(s['buff'] for s in data[0]['frames'])
   if os.getenv('QA_DEATH')=='1':assert ['watch',200,'watch'] in data[watching]['actions']
+  if os.getenv('QA_3D')=='1':
+   for p in pages:
+    assert stats(p)['draw']>0 and p.locator('body.stage-3d').count()==1
   assert not errors,errors
  finally:
   for i,p in enumerate(pages):

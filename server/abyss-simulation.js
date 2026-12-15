@@ -146,7 +146,30 @@ export function meteorHP(stage,base){
  // Large bodies gain armor faster than small rocks. Splinters stay easy to clear.
  return base+Math.ceil((base>=4?3:2)*Math.log2(1+(stage-1)/4));
 }
+// Keep freshly arriving silhouettes legible. Resolve only initial overlaps,
+// never steer an existing formation, consume a random number or defer a spawn.
+// Older saved runs retain their original lane choices.
+function entryLane(s,x,y,size){
+ const half=size/2,cy=y+half
+ function open(lane){
+  for(const o of s.enemies){
+   const dy=cy-o.y-o.height/2,gap=half+o.width/2+9
+   if(Math.abs(dy)>=gap)continue
+   const dx=lane+half-o.x-o.width/2
+   if(dx*dx+dy*dy<gap*gap)return false
+  }
+  return true
+ }
+ if(open(x))return x
+ const step=Math.max(36,half)
+ for(let offset=step;offset<WIDTH;offset+=step){
+  if(x+offset<=WIDTH-size&&open(x+offset))return x+offset
+  if(x-offset>=0&&open(x-offset))return x-offset
+ }
+ return x
+}
 function enemy(s,asset,baseHp,role,x,y,size,vx,vy,extra={}){
+ if(s.encounter?.lanes&&s.encounter.phase==='wave'&&y<=0)x=entryLane(s,x,y,size)
  append(s,s.enemies,{asset,baseHp,hp:role==='rock'?meteorHP(s.stage,baseHp):baseHp+Math.floor(2*Math.log2(1+(s.stage-1)/3)),role,x,y,width:size,height:size,vx,vy,rogue:false,phase:Math.floor(random(s)*628),lastShot:s.tick,born:s.tick,...extra});
 }
 function spawnEnemy(s){
@@ -301,7 +324,7 @@ export function encounterAt(stage,major=false){
 }
 export function enableEncounters(s){
  if(s.tick!==0||s.status!=='active'||s.boss)throw Error('Enable only before launch');
- s.encounter={version:1,repairable:true,phase:'wave',until:0,cleared:0};
+ s.encounter={version:1,repairable:true,lanes:true,phase:'wave',until:0,cleared:0};
  return s;
 }
 const quotaFor=s=>stageAt(s.stage).quota||Math.min(265,75+s.stage*10);

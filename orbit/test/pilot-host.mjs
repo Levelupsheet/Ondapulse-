@@ -89,7 +89,7 @@ createServer(async(req,res)=>{
  if(req.headers.host!=='127.0.0.1:4187')return res.writeHead(403).end()
  if(/^\/fixture\/[01]$/.test(req.url)){
   const {token}=pilots[+req.url.at(-1)]
-  return res.writeHead(303,{Location:'/?render=2d','Set-Cookie':'__Host-abyss-session='+token+'; Secure; HttpOnly; SameSite=Lax; Path=/'}).end()
+  return res.writeHead(303,{Location:process.env.QA_3D==='1'?'/?render=3d':'/?render=2d','Set-Cookie':'__Host-abyss-session='+token+'; Secure; HttpOnly; SameSite=Lax; Path=/'}).end()
  }
  if(req.url==='/report')return res.end(JSON.stringify(pilots.map(({actions,frames,retried})=>({actions,frames,retried}))))
  if(req.url.startsWith('/api/sheet/'))return identity(req,res)

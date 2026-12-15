@@ -6,7 +6,7 @@ import {createSuit,createKeeper,Forge} from './forge'
 import deckTexture from '../assets/planet-refinery.webp'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {hull,disposeTree,ion} from './renderer'
-import {OUTPOST as map} from '../../server/expedition-sim.js'
+import {walkingRoute,OUTPOST as map} from '../../server/expedition-sim.js'
 
 type Point={x:number,z:number}
 type Body=Point&{id:number,type:string,hp:number,max:number,hit:number,phase:number,warn:{at:number,areas:(Point&{r:number})[]}|null}
@@ -259,6 +259,15 @@ export function buildOutpost(shadows=false,compact=false){
  glow(crystal,0,0,0,3.3,0xff9f30)
  ring(crystal,0,-.93,0,1.06,.062,amber)
  const marker=ring(terrain,0,.08,0,1,.035,amber)
+ // Two chevrons in one draw. Their points turn at the next walkable corner.
+ const arrows=new T.BufferGeometry()
+ const chevrons:number[]=[]
+ for(const d of [0,.54])for(const side of [-1,1]){
+  const x=side*.46
+  chevrons.push(0,0,d, x,0,d-.34, x,0,d-.57, 0,0,d, x,0,d-.57, 0,0,d-.23)
+ }
+ arrows.setAttribute('position',new T.Float32BufferAttribute(chevrons,3))
+ const guidance=part(terrain,arrows,new T.MeshBasicMaterial({side:T.DoubleSide,toneMapped:false}),0,.18,0)
  // Soft contact plus a projected silhouette under the same directional key.
  function grounding(parent:T.Group,radius:number) {
   shade(parent,0,0,2.5*radius,1.85*radius)
@@ -303,6 +312,30 @@ export function buildOutpost(shadows=false,compact=false){
    o.material.transparent=value;o.material.opacity=value?.21:1;o.material.depthWrite=!value;o.material.needsUpdate=true
   }})
  }
+ // Auto can cross into the compact tier AFTER the desktop world loads.
+ // Retain the authored meshes, colour maps, vertex lighting and actors.
+ // Swap only the static landscape shaders at the budget boundary.
+ const variants:{mesh:T.Mesh,lit:T.Material,baked:T.Material}[]=[]
+ let reduced=false
+ function terrainTier(low:boolean){
+  if(low===reduced)return
+  reduced=low
+  for(const v of variants)v.mesh.material=low?v.baked:v.lit
+ }
+ function prepareTerrain(){
+  if(compact)return
+  const baked=new Map<T.Material,T.MeshBasicMaterial>()
+  for(const material of [floor,stone,basalt,shelf.material]){
+   if(!(material instanceof T.MeshStandardMaterial))continue
+   const flat=new T.MeshBasicMaterial({color:material===floor?0xd5d4cb:material.color,
+    map:material.map,vertexColors:material.vertexColors})
+   baked.set(material,flat)
+  }
+  terrain.traverse(o=>{
+   if(o instanceof T.Mesh&&baked.has(o.material))
+    variants.push({mesh:o,lit:o.material,baked:baked.get(o.material)!})
+  })
+ }
  async function preload(n:number,tint:string,low:boolean,cinematic=true){
   const texture=await new T.TextureLoader().loadAsync(deckTexture)
   texture.colorSpace=T.SRGBColorSpace
@@ -322,6 +355,7 @@ export function buildOutpost(shadows=false,compact=false){
   floor.map=texture
   if(floor instanceof T.MeshStandardMaterial){floor.bumpMap=low?null:texture;floor.bumpScale=.105}
   floor.needsUpdate=true
+  prepareTerrain()
   const paint=colors[tint]??colors.blue
   model=await hull(n,paint,low);ship.add(model);cast(model)
   if(cinematic){
@@ -337,6 +371,7 @@ export function buildOutpost(shadows=false,compact=false){
  }
  function draw(g:Frame,aspect:number,t:number,motion:boolean,cinema:number|null,outbound:boolean,tier:number,skip=false){
   const p=g.player,film=cinema!==null&&!!shot
+  terrainTier(tier===0&&!film)
   const k=film?(outbound?1-cinema!:cinema!):1
   const entry=smooth((k-.46)/.36),descent=smooth((k-.46)/.43)
   if(camera.aspect!==aspect||camera.fov===42||camera.far!==(film?900:140)){
@@ -440,9 +475,19 @@ export function buildOutpost(shadows=false,compact=false){
    }
   }
   hazards.forEach(m=>{m.visible=!d;m.material=neon(g.tick%135>96?pink:amber);m.scale.setScalar(1.55+Math.sin(t*4)*.06)})
-  let target:Point=g.phase==='return'?(g.shard||site):g.enemies[0]||p
-  marker.visible=!film&&age>=60&&Math.hypot(target.x-p.x,target.z-p.z)>5
-  const dx=target.x-p.x,dz=target.z-p.z,L=Math.max(.1,Math.hypot(dx,dz));marker.position.set(p.x+dx*2.25/L,.15,p.z+dz*2.25/L);marker.scale.setScalar(.32)
+  const route=g.phase==='return'?walkingRoute(p,g.shard||site):null
+  const target:Point=route?.next||g.enemies[0]||p
+  const dx=target.x-p.x,dz=target.z-p.z,L=Math.max(.1,Math.hypot(dx,dz))
+  marker.visible=!film&&!route&&L>5
+  guidance.visible=!film&&age>=60&&!!route&&route.length>(g.shard?1.85:3)
+  if(guidance.visible){
+   const reach=Math.min(1,(2.35+(motion?.16*Math.sin(t*5):0))/L)
+   guidance.position.set(p.x+dx*reach,.18,p.z+dz*reach)
+   guidance.rotation.y=Math.atan2(dx,dz)
+   ;(guidance.material as T.MeshBasicMaterial).color.setHex(g.shard?0xffce68:0x60ffff)
+  }
+  const reach=Math.min(1,2.25/L)
+  marker.position.set(p.x+dx*reach,.15,p.z+dz*reach);marker.scale.setScalar(.32)
   for(const r of units.values())r.group.visible=false
   const counts:Record<string,number>={}
   for(const e of g.enemies){
@@ -467,5 +512,10 @@ export function buildOutpost(shadows=false,compact=false){
   }
   flux.update(g.events,g.tick,motion)
  }
- return {scene,camera,draw,preload,get hasFilm(){return !!shot},dispose:()=>{disposeTree(scene);sun.shadow.dispose();flux.dispose();paints.forEach(m=>m.dispose())}}
+ return {scene,camera,draw,preload,get hasFilm(){return !!shot},dispose:()=>{
+  terrainTier(false)
+  for(const m of new Set(variants.map(v=>v.baked)))m.dispose()
+  variants.length=0
+  disposeTree(scene);sun.shadow.dispose();flux.dispose();paints.forEach(m=>m.dispose())
+ }}
 }

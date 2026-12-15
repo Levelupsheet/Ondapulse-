@@ -52,9 +52,13 @@ with sync_playwright() as pw:
             if i==1 or phase!='extracted':
                 p.screenshot(path=output/('result'+str(i)+'.jpg'),quality=90)
             assert mode=='result' and phase=='extracted' and not errors
+            resources=p.frames[1].evaluate('()=>__k9.resources')
+            print('before departure',resources,flush=True)
+            assert resources['canvases']==1 and resources['geometries']>0 and resources['textures']>0
             assert a.locator('#back').is_hidden()
             a.locator('#main').click()
         p.wait_for_selector('iframe',state='detached')
+        assert len(p.frames)==1 and not p.locator('canvas').count()
         data=p.evaluate('window.restored')
         assert data['space']['stage']==2 and data['space']['loot']==31
         inv=p.request.get(origin+'/inventory').json()

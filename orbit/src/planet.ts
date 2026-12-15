@@ -3,7 +3,7 @@ import {Budget,makeRenderer} from './renderer'
 import {frameMeter} from './frame-meter.js'
 import {buildOutpost,type Frame} from './outpost'
 import {inputs} from './input'
-import {OUTPOST as map,expedition,stepExpedition} from '../../server/expedition-sim.js'
+import {walkingRoute,OUTPOST as map,expedition,stepExpedition} from '../../server/expedition-sim.js'
 
 const id=<T extends HTMLElement=HTMLElement>(name:string)=>document.getElementById(name) as T
 const val=(key:string)=>id<HTMLInputElement>(key).value
@@ -168,7 +168,8 @@ function hud(){
  put('bag',state.loot.length+' / '+map.capacity+(state.shardTaken?'  +1 ◆':''))
  document.body.classList.toggle('hurt',p.hurt>state.tick&&!box('calm'))
  const dest=state.shard||state.pad||map.extraction
- const range=Math.ceil(Math.hypot(p.x-dest.x,p.z-dest.z))+' m'
+ const meters=state.phase==='return'?walkingRoute(p,dest).length:0
+ const range=Number.isFinite(meters)?Math.ceil(meters)+' m':'Follow beacon'
  const goal=state.phase==='return'?age<46?'Keeper defeated':state.progress?'Boarding · '+((90-state.progress)/30).toFixed(1)+' s':
    state.shard?'Sheet Shard · '+range:age<96?'Ship inbound':'Board ship · '+range:
   enemy?'Relay Keeper · Phase '+enemy.phase:state.wave===0?'Clear the landing zone':state.wave===1?'Clear the refinery':'Reach the north relay'
@@ -308,7 +309,7 @@ async function enter(){
   if(hosted){panel.classList.add('loading');id('gear').hidden=id('options').hidden=true;id('title').textContent='Kestrel IX';id('desc').textContent='Preparing the landing zone…'}
   id('status').textContent='Loading renderer and flight model…'
   if(!graphics){
-   graphics=await makeRenderer(canvas,message=>{
+   const acquired=await makeRenderer(canvas,message=>{
     // On device loss a fresh canvas/context is required. A verified reload
     // resumes the checkpoint. Guest practice cannot settle inventory.
     if(disposed)return
@@ -317,7 +318,9 @@ async function enter(){
      location.replace(path.href);return
     }
     fail(message)
-   },quality.preset==='2'||quality.preset==='1');resize()
+   },quality.preset==='2'||quality.preset==='1')
+   if(disposed||mode!=='loading'||generation!==loadGeneration){acquired.dispose();return}
+   graphics=acquired;resize()
   }
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
   if(world&&!world.hasFilm&&!box('calm')){world.dispose();world=null}
@@ -337,6 +340,11 @@ async function enter(){
       renderer.setSize(32,32,false)
       for(const k of [.405,.76]){
        temp.draw(state,innerWidth/innerHeight,0,true,k,false,quality.tier)
+       renderer.render(temp.scene,temp.camera)
+      }
+      if(quality.preset==='auto'&&quality.tier>0){
+       // Compile the alternate static materials before accepting input.
+       temp.draw(state,innerWidth/innerHeight,0,false,null,false,0)
        renderer.render(temp.scene,temp.camera)
       }
       await renderer.waitForGPU()
@@ -370,7 +378,7 @@ async function leave(){
  const op=mode==='result'?'space':'abort';mode='leaving';loadGeneration++
  try{
   const data=practice?{}:await request(op)
-  disposed=true;world?.dispose();graphics?.dispose();tell('k9-space',data)
+  releaseWorld();tell('k9-space',data)
  }catch{fail('Could not restore the flight. Retry before leaving.')}
 }
 id('skip').onclick=()=>{if(!saved('seen')&&!outbound){id<HTMLInputElement>('calm').checked=true;save('calm','1')}cinema=1}
@@ -381,8 +389,21 @@ panel.oncancel=e=>{e.preventDefault();if(mode==='paused'||mode==='film-pause')vo
 window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!panel.open){e.preventDefault();void pause()}})
 window.addEventListener('gamepaddisconnected',()=>void pause())
 document.addEventListener('visibilitychange',()=>{if(document.hidden)void pause()})
-window.addEventListener('pagehide',()=>{stop();if(!disposed){disposed=true;world?.dispose();graphics?.dispose()}})
-if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,draws:graphics?.renderer.info.render.drawCalls})})
+function releaseWorld(){
+ if(disposed)return
+ disposed=true
+ stop()
+ world?.dispose()
+ graphics?.dispose()
+ world=null;graphics=null
+}
+window.addEventListener('pagehide',releaseWorld)
+// A back-forward cache restore may revive the document after GPU teardown.
+// Restore from the authority checkpoint rather than showing an inert canvas.
+window.addEventListener('pageshow',e=>{if(e.persisted&&disposed)location.reload()})
+if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,draws:graphics?.renderer.info.render.drawCalls,
+ resources:graphics&&{...graphics.renderer.info.memory,backend:graphics.backend,tier:quality.tier,
+  pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length}})})
 if(params.get('loadout')==='warden')id<HTMLSelectElement>('kit').value='warden'
 if(hosted){panel.showModal();tell('k9-ready');void enter()}
 else panel.showModal()
