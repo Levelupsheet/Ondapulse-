@@ -50,6 +50,30 @@ The preceding gameplay, touch, roster and ten-visit matrix was run with SheeT 53
 
 ![Stage nine after local boarding](captures/return-nine.jpg)
 
+## Independent processes and natural queue handoff
+
+The packaged flight service ran over loopback. Two independent Chromium processes used separate browser profiles. The QA broker replaced only the external identity provider with synthetic subjects and mapped the recognized staging callback back to loopback. Actual SheeT ID authorization, challenge and code exchange, session cookies, profile, point balance, run and match routes used local HTTP and two disposable PostgreSQL-compatible databases. The users started with 65 and 66 test SP and 9,000 synthetic banked shards each. No stage edits, simulation hooks or time acceleration were used after launch. No live Google login, public staging or EC2 traffic was involved.
+
+The first harness attempt waited on gameplay while the saved-flight confirmation was still open. The corrected runner selects **Resume** in the existing dialog. Starting at stage four and five, the pilots cleared their waves and bosses. Pilot one reached the planet decision first and remained reserved while pilot zero fought Graviton. A shared offer arrived around 74 seconds. The players automatically accepted and extracted. The two destinations were five and six. They joined stage five at about 85 seconds.
+
+The first replay captured 90 and 97 wing updates. Both had 87 observations of own fire and partner bullets. The two final snapshots agreed on tick 444, armor 54 and 46 and an active stage-five wave. Pilot zero received 606 flight snapshots containing 2,102,527 uncompressed JSON bytes over the full journey. Pilot one received 1,183 snapshots with 5,449,258 bytes. These measurements precede compression and exclude connection overhead. They cannot establish production egress. The mixed presentation run ended in WebGL and Canvas respectively. Reduced motion was on. Both viewports measured 420 × 768.
+
+| Pilot zero | Pilot one |
+|---|---|
+| ![Pilot zero sees 46 armor on the partner](captures/broker-pilot-zero.jpg) | ![Pilot one sees 54 armor on the partner](captures/broker-pilot-one.jpg) |
+
+The second run forced Canvas on both clients. Both selected their saved missions from the confirmation dialog. They played through the stage-four and stage-five waves with no forced clear and automatically joined after about 75 seconds. In stage five together, both saw Lancer die at **tick 2,886**. Pilot zero received 655 paired responses, pilot one 657. Each had 607 snapshots with shots fired and partner fire present. Pilot zero's boss drop changed carried cargo from 271 to 272 and pilot one's from 261 to 262. The game showed +1 Sheet Shard on both screens. Partner armor readouts mirrored 52 and 43. A fresh profile read after the pickup returned 9,093 and 9,547 banked shards, exactly the starting balance plus 93 and 547 secured on the preceding solo legs. Neither pilot received the unsecured wing cargo in the bank. Zero page exceptions. The end ticks were 3,031 and 3,032.
+
+| Pilot zero after the kill | Pilot one after the kill |
+|---|---|
+| ![Personal pickup and 272 cargo](captures/wing-drop-zero.jpg) | ![Personal pickup and 262 cargo](captures/wing-drop-one.jpg) |
+
+The long test includes a full shared wave and requires more time than the opening snapshot probe. From the web checkout pass the packaged `abyss` directory from the immutable build. The two host ports 4282 and 4283 are loopback only.
+
+```sh
+QA_BOSS=1 bash orbit/test/broker-pair.sh "$release/abyss"
+```
+
 ## Reproduction
 
 Use the [existing setup and regression commands](RUNS.md). Set CHROMIUM_BIN to the installed browser binary. The release package ran 156 server tests, 82 flight tests and 3 database tests. All passed. The nine deployment tests passed separately. The total of 250 excludes browser journeys, the SQL probe, transport benchmarks, region sweeps within a single test, and ecosystem build and routing checks. The latter passed. The browser runs used Chromium 141.0.7390.0 and a Linux CPU renderer. Run the performance cases sequentially.
