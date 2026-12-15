@@ -1,0 +1,30 @@
+# Combat balance trials
+
+The same simulation as the packaged client and authority ran 576 isolated stage starts. These trials compare input policies. They cannot estimate human success rates. Each cell counts clears across seeds 123 through 126. There are four starts per cell. Both pilots fire continuously and aim at the boss or first visible enemy. Tracking holds vertical position at 1090. Evading varies it sinusoidally by 60 units. Stop at a route choice, terminal state or 13,500 ticks.
+
+The first 216 starts model progression. The remaining 360 hold level and gear constant. To repeat the second run in a disposable copy of `orbit/test/balance.mjs`, replace the array of three loadouts with `['red','green','blue','orange','purple'].map(color=>[color,8,1])`. Run both with Node from the Onda checkout.
+
+| Cohort | Color | Level / gear | Input | 1 | 2 | 3 | 4 | 8 | 12 | 16 | 32 | 80 | Patches | Ammo pickups | Dry ticks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| balance | red | 1 / 0 | track | 4 | 4 | 0 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 44 | 0 |
+| balance | red | 1 / 0 | evade | 4 | 4 | 3 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 60 | 0 |
+| balance | blue | 8 / 1 | track | 4 | 4 | 0 | 4 | 2 | 4 | 0 | 0 | 0 | 0 | 48 | 0 |
+| balance | blue | 8 / 1 | evade | 4 | 4 | 4 | 4 | 1 | 4 | 0 | 0 | 0 | 3 | 54 | 0 |
+| balance | purple | 18 / 3 | track | 4 | 4 | 1 | 4 | 4 | 4 | 4 | 4 | 0 | 1 | 30 | 0 |
+| balance | purple | 18 / 3 | evade | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 0 | 2 | 36 | 0 |
+| colors | red | 8 / 1 | track | 4 | 4 | 0 | 4 | 1 | 0 | 0 | 0 | 0 | 1 | 51 | 0 |
+| colors | red | 8 / 1 | evade | 4 | 4 | 4 | 4 | 1 | 0 | 0 | 0 | 0 | 1 | 60 | 0 |
+| colors | green | 8 / 1 | track | 4 | 4 | 0 | 4 | 1 | 0 | 0 | 0 | 0 | 1 | 52 | 0 |
+| colors | green | 8 / 1 | evade | 4 | 4 | 4 | 4 | 1 | 0 | 0 | 0 | 0 | 3 | 65 | 0 |
+| colors | blue | 8 / 1 | track | 4 | 4 | 0 | 4 | 2 | 4 | 0 | 0 | 0 | 0 | 48 | 0 |
+| colors | blue | 8 / 1 | evade | 4 | 4 | 4 | 4 | 1 | 4 | 0 | 0 | 0 | 3 | 54 | 0 |
+| colors | orange | 8 / 1 | track | 4 | 4 | 0 | 4 | 4 | 4 | 0 | 0 | 0 | 1 | 31 | 0 |
+| colors | orange | 8 / 1 | evade | 4 | 4 | 4 | 4 | 3 | 4 | 0 | 0 | 0 | 0 | 36 | 0 |
+| colors | purple | 8 / 1 | track | 4 | 4 | 1 | 4 | 4 | 4 | 0 | 0 | 0 | 1 | 30 | 0 |
+| colors | purple | 8 / 1 | evade | 4 | 4 | 4 | 4 | 3 | 4 | 0 | 0 | 0 | 0 | 36 | 0 |
+
+## Interpretation
+
+The moving rare hull cleared all four stage-three runs where fixed tracking cleared none. At level eight with one module, Epic and SHEET cleared three of four stage-eight evasive runs versus one of four for Common, Uncommon and Rare. None cleared stage 16 at that level. The level-18 SHEET hull cleared all four stage-32 runs but none at 80. Revisit the transition around stages 8 and 12 with manually aimed pilots and more seeds. Short runs with identical inputs do not establish that the late game is fair.
+
+Only six repairs were collected in the progression sweep and eleven in the equal-level sweep. Neither study recorded a dry tick. Explicit empty-ammo tests cover reserve recovery. Preserve supply, healing, XP and price settings while measuring collection-focused play.

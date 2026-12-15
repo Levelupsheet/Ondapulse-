@@ -1,0 +1,38 @@
+# Release gate · HOLD
+
+15 December 2026. The owner authorized main and the existing EC2 workflow after mandatory validation. No main ref, workflow, public route, account, database or AWS configuration was changed. The paired branch is `codex/abyss-refinement-v3` in both repositories.
+
+## Source and artifact identities
+
+| Item | Revision or digest |
+|---|---|
+| Onda main at inspection | `69d1c399f2cadc215b085c1c5d12dea5e99e66ed` |
+| SheeT main at inspection | `e2b3307e9d343760f08b62c951ee1875b4219d5b` |
+| Previous Onda pin | `7e702a637801992f50b5c898490ac51a51a2baa2` |
+| Previous SheeT pin | `e2b3307e9d343760f08b62c951ee1875b4219d5b` |
+| Candidate Onda source | `9c603e5860ed83f0c293dae31db1be2541413a7a` |
+| Candidate Onda tree | `0a4365eea21878b8b8a6754ed246453f4e9e3362` |
+| Candidate SheeT source | `cc4ed2e7fabe0a0a041eade4e384c689ce6b732c` |
+| Candidate SheeT tree | `d63a0143c8258bb5f3c1f66f74d4bc6bb4874cab` |
+| Manifest and evidence checkpoint | `f7f966c5b8bec5d80ecbc3100bf99537d917b83c` |
+| Onda archive SHA-256 | `226c9075cdf665b1606cafd471dac7c2393b7b3793c818eef5be48c41de485ef` |
+| Abyss archive SHA-256 | `c6053e62cff84da795228cd85c7a8fca478e07616fc12f33b57017cb0588a628` |
+
+The source pin precedes the manifest commit by design. Verified Git object trees were identical to the local trees. The account-flow probe added after packaging is only a standalone diagnostic. Previous pins are repository evidence. The live generation SHA is unknown.
+
+## Results and open gates
+
+- [Automated suites, real browser play and account probes](EVIDENCE/RUNS.md) passed in isolation. Package build-only generation `20261215T141103551989Z` used the actual production-mode release script with a private UNIVERSE_ROOT and verified tree cache. It packaged Onda and Abyss only. Both tar checksums, the existing archive validator and all 12 served immutable orbit assets passed. The 179 MiB flight archive includes about 4.7 MiB of planetary assets before compression. Onda was about 3.3 MiB archived.
+- The marker `planet=kestrel-v3` pairs the runtime with its authority. The packaged server reported `abyssPlanet=true` and an explicit `ABYSS_PLANET_V1=0` override reported false. The standalone smoke used no DB or ledger credentials. It therefore reported database and live rewards false. The game session tests used the two isolated stores described above. Client build switches are VITE_ABYSS_ENCOUNTERS and VITE_ABYSS_PLANET. Server defaults are ABYSS_ENCOUNTERS_V2 and ABYSS_PLANET_V1. Explicit operator overrides still apply.
+- Read-only public probes returned 200 for the portal, flight HTML, flight health and Onda API health. The latter reported database true, live true and rules v12. The flight asset was `SheeTyGame-DOy-0efl.js`. The public /orbit/planet.html still returned 404. This is the pre-release service.
+- [Performance](EVIDENCE/PERFORMANCE.md) remains below the verification threshold. No direct physical GPU, iOS, Android, controller, independent live pilots or authenticated staging host were available. Public device and network checks remain open. Production generation status, CPU, memory, disk headroom, egress and cost were not accessible. No additional paid resources were provisioned. Actual monthly headroom is unknown.
+- No schema diff. No live database operation or backup was attempted. Retain the normal protected database dump and migration checks at activation. Rollback tests exercised generation switching and failed activation recovery in a temporary root. Live rollback has not been run.
+
+## When cleared
+
+1. Recheck both main heads. If changed, integrate without force and rerun the gates against new pins. Never substitute a documentation commit for a verified source tree.
+2. Close the outstanding device and staging checks. Review [the register](FEATURE_REGISTER.md) and run another full integrated mission. Move the validated flight ref first. Integrate the paired web manifest last through existing branch protections.
+3. Observe the SheeTy Universe production workflow. It uses GitHub Actions verification and AWS SSM only when SHEETY_DEPLOY_ENABLED is true. Confirm the actual generation, both revisions, backups, host headroom, active flags and HTTPS health. Validate the live portal, identity, planet route and its content types. Confirm resume, pickup settlement and two independent pilots before recording PASS.
+4. If the activated generation fails, the deployer restores the prior link automatically. The documented operator fallback is `./deploy-all.sh --production --rollback --approve-production` from the deployment checkout. Verify both services and existing balances again. Never restore database contents automatically.
+
+[Continuation](HANDOFF.md)
