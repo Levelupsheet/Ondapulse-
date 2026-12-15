@@ -71,3 +71,58 @@ The captures show a lighter warp field under sustained load while preserving the
 ![Flight rendering comparison](captures/flight-comparison.jpg)
 
 No hardware conclusions follow from these values. The remaining task is to isolate presentation stalls with a hardware GPU, then recheck signed wing play and physical mobile pacing.
+
+## Second-cycle results
+
+Use the same pacing procedure as above on flight 53c76452. No gameplay state was changed during measurement. Each scene had its own tab. The two earlier builds on the same runner are the comparison and each has one sample per scene. The samples are directional. They cannot certify performance on a real desktop or phone.
+
+| Scenario | FPS | 1% low | Median / p95 / p99 ms | Peak calls | Long tasks / max ms | Heap MB |
+|---|---:|---:|---|---:|---:|---:|
+| deskauto | 50.91 | 15.00 | 16.7 / 33.4 / 50.1 | 37 | 1 / 79 | 14.62 |
+| desk2d | 46.64 | 14.40 | 16.7 / 50.0 / 66.7 | Canvas | 0 / 0 | 7.10 |
+| touchauto | 43.00 | 6.82 | 16.7 / 66.6 / 133.3 | 37 | 0 / 0 | 12.64 |
+| touch2d | 59.73 | 41.87 | 16.7 / 16.7 / 16.8 | Canvas | 0 / 0 | 6.61 |
+| deskauto&spread | 46.60 | 13.33 | 16.7 / 33.4 / 50.1 | 64 | 0 / 0 | 18.77 |
+
+### Desktop investigation
+
+In a diagnostic pass the old candidate drew 40.91 FPS normally and 60.00 FPS with the complete instrument display temporarily hidden. A compositor inspection showed a 1366 × 768 backing layer repainting repeatedly. The transformed root also contained the bottom keyboard legends. The new layout positions desktop cards independently, updates the scanner separately, makes the flight clear opaque and stops animating ammo width between shots. All instruments remain visible. Desktop Auto moved from 29.91 on the original build to 40.70 in the first V3 candidate to 50.91 in this pass. Desktop spread fire moved from 31.69 to 46.60 since the first V3 build. Mobile Auto was 43.00 versus 45.07 in the previous candidate and 43.25 in the original. Mobile Canvas remained near 60. A separate repeat during development measured 46.44 for mobile Auto. Variance and the p99 tail require device checks.
+
+![Desktop instruments under continuous fire](captures/desktop-instruments.jpg)
+
+### Planet and wing
+
+The 980 × 600 desktop WebGL2 pass on the paired build measured 12.51 FPS, up from 9.25. Median, p95 and p99 were 66.6, 200 and 400 ms. The 1% low was 1.73. It reached 88 draws, 16 long tasks and 24.92 MB sampled JS heap. A separate material-only trial measured 14.72 FPS. The 740 × 360 software WebGPU pass measured 34.97 FPS versus 34.44, with 33.3 / 50 / 66.7 ms, 6.58 low, 91 draws, five long tasks and 33.54 MB sampled JS heap. Both reached extraction. The WebGL2 pass overlapped the short hangar UI check. Timings include screenshots, unrelated load can skew the distribution and the sampled heap is not retained GPU memory.
+
+| Two-client WebGL scenario | Desktop FPS | Touch FPS | Desktop p95 / p99 ms | Touch p95 / p99 ms | Server result |
+|---|---:|---:|---|---|---|
+| Automatic join and shared boss | 14.97 | 15.32 | 200 / 350 | 200 / 283.3 | Both collected after tick 422 |
+| Automatic join and forced disruption | 13.91 | 13.90 | 133.3 / 266.7 | 133.4 / 300 | Active at 624 and 625 |
+
+The two 3D clients used the same CPU rasterizer. A prior stress run with additional browser sessions switched to Canvas, which failed the retained-3D assertion. Single-host emulation cannot establish the public two-network result. Canvas matchmaking, a duplicate request, queue cancellation, requeue, solo recovery and both spectator directions passed. See [the validation record](REPLAY.md).
+
+### Trace procedure
+
+Use a local build on port 4173, with the browser binary in CHROMIUM_BIN. Run `QA_OUT=/tmp/flight-trace python3 orbit/test/flight-trace.py`. Software reproduction also sets QA_SOFTWARE=1. This diagnostic exports aggregate event counts and percentiles without raw arguments or URLs. Its event classes overlap. It must run separately from the FPS comparison. The first capture on software WebGL2 caught a 97.9 ms program query. Animation callbacks reached 106.8 ms despite a 1.87 ms p95. A separate shader investigation linked this class of waits to first use of new program variants. The measured timer extension was available, but no claim about physical GPU time is inferred from Chromium event durations.
+
+The original endurance results remain historical. Neither 20-minute session has been rerun on this exact pair. Ten new signed round trips, including one pause and reload, passed after a missing-hull abort. Record physical mobile, hardware-backed solo, the sustained desktop co-op trace and full-duration retests before certifying SA-31.
+
+## First-use desktop shader pass · 99a04329
+
+The 53c76452 implementation submitted shaders ahead of combat. Three r160 still resolved some uniforms and attributes at first use. In two 15-second seed-501 launches the worst WebGL program queries during flight were 176.4 ms and 206.3 ms. The second one occurred at tick 49. An experiment limited to drivers exposing parallel compilation failed to help the CPU renderer. The final version adds the adaptive background and instanced sprite variants to desktop warmup and resolves ready programs in idle callbacks. The work expires after 3.5 seconds and stops on entry to play or a hidden document. Synchronous drivers process one program per callback. There is no new lifecycle on coarse-pointer devices.
+
+Both experimental warm launches moved the measured queries to the hangar. A further two instrumented launches on the pinned build reached active ticks 903 and 901 in WebGL. All logged waits were before the simulation. The largest hangar waits were 203.4 and 32.5 ms with another browser running. A synchronous query can still hold an entire input frame. Record first-click latency on hardware including immediate launch. These short runs do not prove the absence of later hitches. They log calls over 10 ms and calls over 1 ms after tick 80.
+
+The separate clean 11-second desktop run used the same setup and instrumentation as the second cycle. The extra work addresses first-use stalls. There was no demonstrated increase in steady-state throughput from shader warmup alone.
+
+| Scene | Frames | FPS | 1% low | p50 / p95 / p99 ms | Peak calls | Long tasks / max ms | Heap MB |
+|---|---:|---:|---:|---|---:|---|---:|
+| Auto | 541 | 49.26 | 13.85 | 16.7 / 33.4 / 66.6 | 37 | 2 / 95 | 14.40 |
+| Canvas | 513 | 46.78 | 13.85 | 16.7 / 50.0 / 66.6 | Canvas | 0 / 0 | 6.41 |
+| Auto spread | 514 | 46.73 | 13.32 | 16.7 / 33.4 / 50.1 | 60 | 1 / 50 | 18.29 |
+
+In the latest WebGL pair, the interruption test reached 15.98 and 15.61 FPS. Both were active at tick 658 with a maximum measured response gap of 2,430 ms on the impaired link. The boss pair ran with heavy storage contention and reached 10.47 and 10.87 FPS, both still in WebGL. Both collected the drop after a single shared impact at tick 427. Do not use this sample for an isolated comparison. The hardware gate is open.
+
+The pacing runner now accepts QA_PROBE=1 for separate shader calls and QA_PROFILE=1 for aggregate Chromium events. Use the exact two-revision invocation in [active work](../ACTIVE_FEATURE.md). Both modes archive the client to a disposable directory and use an isolated guest. Leave QA_SOFTWARE unset for the hardware comparison.
+
+The trace consumer originally timed out during browser contention. It now allows up to a minute for trace delivery and reports that failure separately. A 5.1-second rerun on the pinned build returned 260 animation callbacks. Their median / p95 / p99 / maximum were 0.870 / 1.957 / 4.116 / 5.408 ms. No GetProgram timing appeared in that trace. These short callback durations exclude work on the other browser threads and the adapter. They are insufficient to establish 60 FPS.

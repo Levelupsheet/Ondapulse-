@@ -68,7 +68,7 @@ with sync_playwright() as pw:
    p.wait_for_timeout(800);p.screenshot(path=dest/'watch.jpg')
    p.locator('#watch-exit').click()
    p.wait_for_selector('#startScreen')
-  else:time.sleep(6)
+  else:time.sleep(13 if os.getenv('QA_LATENCY')=='high' else 6)
   data=pages[0].request.get(origin+'/report').json()
   for pilot in data:
    f=pilot['frames'];g=sorted(y['at']-x['at'] for x,y in zip(f,f[1:]))

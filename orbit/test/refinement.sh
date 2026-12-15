@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage from the web checkout after installing orbit dependencies and Python Playwright:
-# bash orbit/test/refinement.sh /absolute/path/to/SheeT [boss|gap|auto|watch|resume|mission|choice|recovery|all]
+# bash orbit/test/refinement.sh /absolute/path/to/SheeT [boss|gap|auto|watch|resume|mission|eighth|choice|recovery|all]
 set -euo pipefail
 tests="$(cd "$(dirname "$0")" && pwd)"
 origin="$(cd "$1" && pwd)"
@@ -20,7 +20,7 @@ cleanup(){
  kill "$server" 2>/dev/null || true
 }
 trap cleanup EXIT
-for name in boss gap auto watch resume mission choice recovery; do
+for name in boss gap auto watch resume mission eighth choice recovery; do
  if [[ ${2:-all} != all && ${2:-all} != "$name" ]]; then continue; fi
  echo "Running $name"
  export QA_OUT="$work/$name"
@@ -32,12 +32,16 @@ for name in boss gap auto watch resume mission choice recovery; do
    auto) QA_AUTO=1; QA_CANCEL=1; QA_DEATH=1;;
    watch) QA_WATCH_TOUCH=1; QA_DEATH=1;;
    resume) script=rejoin;;
-   mission|choice|recovery)
+   mission|eighth|choice|recovery)
     extra=()
-    if [[ $name != choice ]]; then extra+=("--$name"); fi
+    if [[ $name == eighth ]]; then extra+=(--mission --stage 8)
+    elif [[ $name != choice ]]; then extra+=("--$name"); fi
     python3 -u "$tests/approach.py" flight --out "$QA_OUT" "${extra[@]}"
     continue;;
  esac
+ # The 3D wing scenarios exercise automatic consent. Manual consent and
+ # cancellation remain covered by the regular matrix.
+ if [[ ${QA_3D:-0} == 1 && ( $name == gap || $name == boss ) ]]; then QA_AUTO=1; fi
  node "$tests/pilot-host.mjs" flight >"$name-host.log" 2>&1 & relay=$!
  for i in {1..80}; do
    if grep -q ^ready "$name-host.log"; then break; fi

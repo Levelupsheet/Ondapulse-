@@ -15,3 +15,19 @@ Recorded 15 December 2026. Candidate fixes are verified locally unless an open s
 | A09 | P1 cargo · fixed in candidate | Pick up the new boss shard then let the flight expire. Historical timeout semantics included the new shard. | Only the new drop is forfeited. Preserve ordinary timeout cargo. Run matching client and server timeout tests. |
 | A10 | P1 release test · resolved | Enable the planet manifest and run the old tampered-media fixture. It tried to compile missing planetary sources. | Keep legacy fixtures on the old policy, add missing-hull coverage and rerun all nine deployment tests plus the complete paired archive. |
 | A11 | P1 planetary frame time · OPEN | Run the 740 × 360 WebGPU endurance fixture. Shared software rendering missed 30 FPS. | Confirm two tiers and long-session behavior on physical devices. Instrumentation now reports the renderer’s draw counter on test builds. |
+
+## Second verification cycle
+
+| ID | State | Reproduction, fix and remaining risk |
+|---|---|---|
+| A12 | P1 · fixed in candidate | With an idle controller connected, start extraction on another device. The old pad poll could cancel it. Disconnecting a pad could also leave a timer pending. Holds now track an owner, recheck before arming, cancel on suspension and neutralize controls under a menu. Three unit cases and a full controller menu run passed. |
+| A13 | P1 · fixed in candidate | Approach the northeast column from the edge after a Keeper defeat. Eleven grid cases in the initial new solver could not find a route. Additional waypoints and verified paths closed all 3,636 grid cases and 24,048 additional valid random positions. |
+| A14 | P1 · fixed in candidate | A hunter could aim through solid refinery props. The first strike now respects cover, with collision-checked pursuit and fixed attack warnings. All 448 two-suit starts reached a valid firing angle. |
+| A15 | P2 · mitigation verified | A tall desktop backing surface was repainted for small HUD changes. Splitting the panels preserved the central flight view and improved the first-wave frame distribution. Hardware pacing is still tracked by A01. |
+| A16 | P2 · fixed in candidate | A full-roster prompt did not identify XP or time dilation and a disabled boost concealed the missing amount from touch users. The 393 px test now covers failed acknowledgement, same-ID recovery, claim, the resulting 11 SP shortfall and legacy salvage. |
+| A17 | P2 · mitigation verified | New arrivals could occupy the same lane as an existing large target. Upper entry spacing reduced 420 stacks to 7 over 15,132 arrivals without an extra random draw or spawn delay. Continue checking residual cases in moving gravity. |
+| A18 | P1 · fixed in candidate | The desktop terrain stayed on its startup materials after Auto selected the lowest tier. That tier now reuses the same map and vertex colors with static shading. A late renderer initialization also disposes the acquired renderer if the visit has already ended. Recheck device-specific graphics loss and A11. |
+| A19 | P0 · open | Two 3D clients and simultaneous extra browser stress caused both to drop to Canvas. The isolated 3D kill, pickups and 2.44 s interruption passed without switching, at approximately 14–15 FPS per client. Repeat on independent hardware before clearing the performance and public network gates. |
+| A20 | P1 · mitigation verified | A shader program query stalled a desktop animation frame for 97.9 ms. Compilation alone left first-use linking and variant discovery until gameplay. | The hangar prepares program interfaces and hidden instanced pages only on desktop. The first-use probe found no in-flight query above 10 ms in either of two repeat launches. Check hangar input delays on synchronous drivers. |
+
+[Reproduction and captures](EVIDENCE/REPLAY.md)

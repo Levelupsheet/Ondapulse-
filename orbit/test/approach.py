@@ -17,6 +17,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("flight", type=Path)
 parser.add_argument("--out", type=Path, default=Path("/tmp/approach"))
 parser.add_argument("--mission", action="store_true", help="Play stage four from the first wave with deterministic input")
+parser.add_argument("--stage", type=int, choices=(4,8), default=4, help="Starting stage for a full mission")
 parser.add_argument("--webkit" , action="store_true")
 parser.add_argument("--recovery", action="store_true", help="Run the WebGL 2 context-loss case only")
 args = parser.parse_args()
@@ -55,7 +56,7 @@ def build(root):
   return {dx:0,dy:0,fire:true,target:{x:Math.max(0,Math.min(720,x)),y:1090}};
  };
 """
-        module.write_text(module.read_text().replace('createSimulation(seed,ship.color)', "createSimulation(123,ship.color,4,18,3)"))
+        module.write_text(module.read_text().replace('createSimulation(seed,ship.color)', f"createSimulation(123,ship.color,{args.stage},18,3)"))
     module.write_text(module.read_text().replace(needle, fixture + needle))
     env = dict(os.environ, VITE_ABYSS_PLANET="1", VITE_ABYSS_ENCOUNTERS="1",
                SHEETY_ORBIT_DIST=str(orbit))
@@ -138,7 +139,7 @@ def mission(browser):
     for _ in range(1500):
         page.wait_for_timeout(125)
         phase,foe,age,pick,tick,stage,status,seq=page.evaluate("""()=>[sim.encounter.phase,sim.boss?.kind,sim.tick-sim.clear?.impact?.tick,sim.sheetPickup,sim.tick,sim.stage,sim.status,sim.clearSeq]""")
-        assert stage==4 and status=='active',(phase,status,errors)
+        assert stage==args.stage and status=='active',(phase,status,errors)
         name=phase
         if age is not None and 0<=age<121:
             name=('impact' if age<73 else 'drop')+str(seq)
@@ -172,10 +173,10 @@ def mission(browser):
     assert frame.evaluate("()=>__k9.state.phase==='extracted'&&__k9.state.shardTaken")
     assert tick==page.evaluate('sim.tick')
     page.frame_locator('iframe').locator('#main').click()
-    until(page,"sim.stage===5 && sim.encounter.phase==='wave' && sim.enemies.length>0")
+    until(page,f"sim.stage==={args.stage+1} && sim.encounter.phase==='wave' && sim.enemies.length>0")
     assert page.evaluate('sim.loot')>=cargo
     snap('resume')
-    print('stage 4 to 5, two kills, one landing, space paused, Keeper shard and boarding',cargo,errors,flush=True)
+    print(f'stage {args.stage} to {args.stage+1}, two kills, one landing, space paused, Keeper shard and boarding',cargo,errors,flush=True)
     assert not errors
 
 def exercise(browser):

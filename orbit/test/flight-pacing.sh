@@ -29,6 +29,12 @@ PY
  ) > "$rev.log" 2>&1
  (cd "$rev" && exec node server.js) >>"$rev.log" 2>&1 & server=$!
  for i in {1..50}; do if curl -fs http://127.0.0.1:4173/healthz; then break;fi;sleep .2;done
- python3 -u "$tests/flight-pacing.py" "$rev" | tee "$rev.txt"
+ if [[ ${QA_PROBE:-0} == 1 ]]; then
+  python3 -u "$tests/first-use.py" | tee "$rev-probe.txt"
+ elif [[ ${QA_PROFILE:-0} == 1 ]]; then
+  QA_OUT="$work/$rev-trace" python3 -u "$tests/flight-trace.py" | tee "$rev-profile.txt"
+ else
+  python3 -u "$tests/flight-pacing.py" "$rev" | tee "$rev.txt"
+ fi
  kill "$server"; wait "$server" || true;server=
 done

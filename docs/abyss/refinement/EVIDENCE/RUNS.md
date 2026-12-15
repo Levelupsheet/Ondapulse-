@@ -76,3 +76,7 @@ For the signed visit test start `node orbit/test/visit-host.mjs` on loopback por
 | ![Pair](captures/pair.jpg) | ![Receipt](captures/receipt.jpg) | ![Next stage](captures/resumed.jpg) |
 
 See [balance outcomes](BALANCE.md) and [the feature register](../FEATURE_REGISTER.md).
+
+## Second-cycle evidence
+
+[Current build, 250 tests, visual checks and signed visits](REPLAY.md) supersede the original counts above. Keep the original runs as the comparison point. Release identity and the deployment hold are in [the gate](../RELEASE_GATE.md).

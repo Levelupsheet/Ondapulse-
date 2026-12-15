@@ -1,20 +1,28 @@
 # Active gate · SA-31 desktop pacing
 
-15 December 2026 · `codex/abyss-refinement-v3` in both repositories. Release sources [9c603e58](https://github.com/Levelupsheet/Ondapulse-/commit/9c603e5860ed83f0c293dae31db1be2541413a7a) / [cc4ed2e7](https://github.com/Levelupsheet/SheeT/commit/cc4ed2e7fabe0a0a041eade4e384c689ce6b732c). See [paired revisions and rollback](RELEASE_GATE.md).
+15 December 2026 · `codex/abyss-refinement-v3` in both repositories. Release sources [fabe06bb](https://github.com/Levelupsheet/Ondapulse-/commit/fabe06bbf0f6add01966037f81f7367b32042dce) and [99a04329](https://github.com/Levelupsheet/SheeT/commit/99a04329195a7f4e96eefa5ba995b1244674e52c). Web manifest [9c758244](https://github.com/Levelupsheet/Ondapulse-/commit/9c75824428e20a096dfdf7425dcabb27c131f988). See [paired revisions and rollback](RELEASE_GATE.md).
 
-The current candidate improved stage-one 1366 × 768 software Auto from 29.91 to 40.70 FPS. Both ended with 683 × 384 backing buffers. Frame time p95 improved from 100.0 to 66.6 ms. The p99 result stayed near 117 ms. A higher average does not clear the 60 FPS desktop target. The terrain path, wing network and browser compositor need separate captures.
+The matched stage-one 1366 × 768 software Auto sample moved from 29.91 FPS on main to 49.26 on the new client. Frame p95 moved from 100.0 to 33.4 ms. Heavy spread fire moved from 24.88 to 46.73 FPS. Two instrumented 15-second launches avoided measured shader waits in combat. Synchronous driver work in the hangar remains a risk. Desktop target 60 FPS remains open. The last 3D reconnect run was near 16 FPS per pilot on the shared CPU renderer.
 
-## Exact next test
+## Exact next hardware test
 
-On an available hardware-backed Chromium runner with the two maintained repositories side by side, start in the web checkout. Confirm the renderer in browser diagnostics before benchmarking. Fetch approved commits if they are absent locally. Use the [setup](EVIDENCE/RUNS.md) and run the following without the software flag.
+Use adjacent checkouts of the two remote refinement branches named web and flight. Work from web with installed dependencies as in [RUNS](EVIDENCE/RUNS.md). Use a hardware-backed Chromium runner and set CHROMIUM_BIN to its binary. Verify the adapter returned by the trace and reject software emulation as hardware evidence. Fetch the source commits if missing. Run sequentially, without other game processes on port 4173.
 
 ```sh
 git status --short --branch
 git -C ../flight status --short --branch
-git -C ../flight rev-parse HEAD
-QA_DESKTOP=1 QA_TRACE_MS=11000 bash orbit/test/flight-pacing.sh ../flight e2b3307e9d343760f08b62c951ee1875b4219d5b cc4ed2e7fabe0a0a041eade4e384c689ce6b732c
+cmp server/abyss-simulation.js ../flight/src/abyss-simulation.js
+unset QA_SOFTWARE
+base=e2b3307e9d343760f08b62c951ee1875b4219d5b
+next=99a04329195a7f4e96eefa5ba995b1244674e52c
+QA_DESKTOP=1 QA_TRACE_MS=11000 bash orbit/test/flight-pacing.sh ../flight "$base" "$next"
+QA_PROFILE=1 bash orbit/test/flight-pacing.sh ../flight "$base" "$next"
+QA_PROBE=1 bash orbit/test/flight-pacing.sh ../flight 53c764525eac896427f0578acfd1130489cc936b "$next"
+QA_DESKTOP=1 QA_SECONDS=1202 bash orbit/test/combat.sh ../flight
 ```
 
-Collect three cold and warm traces each. Record real adapter, resolution, DPR, screen refresh, thermal state and renderer tier. Attribute the worst frames to main-thread work, compositor, shader initialization, video upload or GPU time using the trace. Optimize the measured hotspot. Do not change time, hitboxes, drops or protections to meet a frame budget.
+Collect three cold and warm captures including an immediate launch. Measure spin and launch input latency, first projectile, first rock, first backdrop quality transition, gravity lens and the 1% slowest frames. Check synchronous program waits, animation work, compositor costs, display refresh and hardware GPU timing. Attribute the worst frames before retuning. Keep the simulation clock and visual quality intact. Record the actual adapter, resolution, DPR, refresh rate, tier, temperatures where available and the [performance counters](EVIDENCE/PERFORMANCE.md).
 
-Then repeat the [20-minute runs](EVIDENCE/PERFORMANCE.md), the signed gap/boss cases on two networks and two representative phones. Success means verified 60 FPS desktop, a stable supported mobile tier of at least 30 FPS, no sustained regression, no growing GPU resources, secure receipts and no repeated transitions. Continue SA-26, SA-28 and SA-32 with an authenticated staging environment. There is no physical GPU or live test identity in the remote sandbox.
+Repeat sustained ground and two-client workloads on isolated hardware. Check physical controller, iOS Safari and Android Chrome input, safe areas and thermal pacing. Desktop must sustain the 60 FPS target. Minimum mobile tier must remain stable at 30 FPS or better. Check shader lifetime through ten transitions with no retained world or repeated rewards. The remote runner exposes software rendering and synthetic input only.
+
+Next independent gates are two real networks with staging accounts (SA-26), verified staging identity, purchases and scores (SA-28), and package activation, host health and rollback (SA-32). See the [continuation](HANDOFF.md) and [all 32 statuses](FEATURE_REGISTER.md).

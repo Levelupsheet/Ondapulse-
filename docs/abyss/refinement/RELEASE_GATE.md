@@ -10,20 +10,20 @@
 | SheeT main at inspection | `e2b3307e9d343760f08b62c951ee1875b4219d5b` |
 | Previous Onda pin | `7e702a637801992f50b5c898490ac51a51a2baa2` |
 | Previous SheeT pin | `e2b3307e9d343760f08b62c951ee1875b4219d5b` |
-| Candidate Onda source | `9c603e5860ed83f0c293dae31db1be2541413a7a` |
-| Candidate Onda tree | `0a4365eea21878b8b8a6754ed246453f4e9e3362` |
-| Candidate SheeT source | `cc4ed2e7fabe0a0a041eade4e384c689ce6b732c` |
-| Candidate SheeT tree | `d63a0143c8258bb5f3c1f66f74d4bc6bb4874cab` |
-| Manifest and evidence checkpoint | `f7f966c5b8bec5d80ecbc3100bf99537d917b83c` |
-| Onda archive SHA-256 | `226c9075cdf665b1606cafd471dac7c2393b7b3793c818eef5be48c41de485ef` |
-| Abyss archive SHA-256 | `c6053e62cff84da795228cd85c7a8fca478e07616fc12f33b57017cb0588a628` |
+| Candidate Onda source | `fabe06bbf0f6add01966037f81f7367b32042dce` |
+| Candidate Onda tree | `1a3f72bc92b13a639c78e6ee08c37093442e3418` |
+| Candidate SheeT source | `99a04329195a7f4e96eefa5ba995b1244674e52c` |
+| Candidate SheeT tree | `7b921398c24fb1fdc779d46229d6e8c250245abd` |
+| Manifest checkpoint | `9c75824428e20a096dfdf7425dcabb27c131f988` |
+| Onda archive SHA-256 | `1d6f245906d08a64c8f31ff58c3845d89665f58b525a0ee4010e0127383f60fc` |
+| Abyss archive SHA-256 | `2463d4c706e6aad733c9ba75f43150d3df9154009eae3abb8b6691f69e3437d9` |
 
-The source pin precedes the manifest commit by design. Verified Git object trees were identical to the local trees. The account-flow probe added after packaging is only a standalone diagnostic. Previous pins are repository evidence. The live generation SHA is unknown.
+The source pin precedes the manifest commit by design. Verified Git object trees were identical to the local trees. The follow-up trace program only runs on loopback. Previous pins are repository evidence. The live generation SHA is unknown.
 
 ## Results and open gates
 
-- [Automated suites, real browser play and account probes](EVIDENCE/RUNS.md) passed in isolation. Package build-only generation `20261215T141103551989Z` used the actual production-mode release script with a private UNIVERSE_ROOT and verified tree cache. It packaged Onda and Abyss only. Both tar checksums, the existing archive validator and all 12 served immutable orbit assets passed. The 179 MiB flight archive includes about 4.7 MiB of planetary assets before compression. Onda was about 3.3 MiB archived.
-- The marker `planet=kestrel-v3` pairs the runtime with its authority. The packaged server reported `abyssPlanet=true` and an explicit `ABYSS_PLANET_V1=0` override reported false. The standalone smoke used no DB or ledger credentials. It therefore reported database and live rewards false. The game session tests used the two isolated stores described above. Client build switches are VITE_ABYSS_ENCOUNTERS and VITE_ABYSS_PLANET. Server defaults are ABYSS_ENCOUNTERS_V2 and ABYSS_PLANET_V1. Explicit operator overrides still apply.
+- The [paired replay](EVIDENCE/REPLAY.md) passed 250 suite tests. The software 3D pair completed the latest reconnect case near 16 FPS per client. The boss run with competing disk activity fell near 11 FPS. Graphics targets remain open. Package build-only generation `20261215T151644761400Z` used the actual production-mode release script with a private UNIVERSE_ROOT and verified tree cache. It packaged Onda and Abyss only. Both tar checksums, the existing archive validator and all 12 served immutable orbit assets passed. The 179 MiB flight archive includes about 4.7 MiB of planetary assets before compression. Onda was about 3.3 MiB archived.
+- The marker `planet=kestrel-v3` pairs the runtime with its authority. The packaged server reported `abyssPlanet=true` and an explicit `ABYSS_PLANET_V1=0` override reported false. The standalone smoke used no DB or ledger credentials. It therefore reported database and live rewards false. The account tests exercised two isolated databases and the match fixture used its own temporary store. Client build switches are VITE_ABYSS_ENCOUNTERS and VITE_ABYSS_PLANET. Server defaults are ABYSS_ENCOUNTERS_V2 and ABYSS_PLANET_V1. Explicit operator overrides still apply.
 - Read-only public probes returned 200 for the portal, flight HTML, flight health and Onda API health. The latter reported database true, live true and rules v12. The flight asset was `SheeTyGame-DOy-0efl.js`. The public /orbit/planet.html still returned 404. This is the pre-release service.
 - [Performance](EVIDENCE/PERFORMANCE.md) remains below the verification threshold. No direct physical GPU, iOS, Android, controller, independent live pilots or authenticated staging host were available. Public device and network checks remain open. Production generation status, CPU, memory, disk headroom, egress and cost were not accessible. No additional paid resources were provisioned. Actual monthly headroom is unknown.
 - No schema diff. No live database operation or backup was attempted. Retain the normal protected database dump and migration checks at activation. Rollback tests exercised generation switching and failed activation recovery in a temporary root. Live rollback has not been run.

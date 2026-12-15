@@ -28,3 +28,22 @@ The first 216 starts model progression. The remaining 360 hold level and gear co
 The moving rare hull cleared all four stage-three runs where fixed tracking cleared none. At level eight with one module, Epic and SHEET cleared three of four stage-eight evasive runs versus one of four for Common, Uncommon and Rare. None cleared stage 16 at that level. The level-18 SHEET hull cleared all four stage-32 runs but none at 80. Revisit the transition around stages 8 and 12 with manually aimed pilots and more seeds. Short runs with identical inputs do not establish that the late game is fair.
 
 Only six repairs were collected in the progression sweep and eleven in the equal-level sweep. Neither study recorded a dry tick. Explicit empty-ammo tests cover reserve recovery. Preserve supply, healing, XP and price settings while measuring collection-focused play.
+
+## Second-cycle sweeps
+
+Run `node orbit/test/wave-audit.mjs` on the current source pair. The earlier comparison ran the same harness before the new entry flag. The probe steers at enemies, pursues nearby repairs and ammo and samples up to 3,600 ticks per wave. It uses seeds 701–732 at stages 3, 8, 14, 22, 28, 50 and 80 with level-12 green and orange hulls and two modules. A stack means initial centres closer than 48 percent of the sum of widths. Exclude small fragments.
+
+| Metric | Before | After |
+|---|---:|---:|
+| Arrivals | 15,132 | 15,132 |
+| Stacked | 420 | 7 |
+| Overlapping pilot on arrival | 0 | 0 |
+| Peak concurrent hostiles on screen in simulation | 24 | 24 |
+| Peak hostile projectiles | 64 | 64 |
+| Active gravity samples | 365,634 | 365,625 |
+| Repair pickups | 13 | 20 |
+| Ammo pickups | 221 | 216 |
+| Empty-ammo ticks | 0 | 0 |
+| Total ticks | 573,956 | 573,979 |
+
+This is a 98.3 percent reduction in initial stacks. The seven residual cases are retained for future review. Lane changes affect later aiming and pickups even with the same seeds. Keep current healing and supply rates until manual play confirms a need. Three separate level-eight hulls completed twelve missions and kept independent progression in [the roster test](REPLAY.md).

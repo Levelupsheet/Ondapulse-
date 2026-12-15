@@ -78,7 +78,10 @@ async function serve(url,{body,headers}){
  return response(r.data,r.status)
 }
 const identity=abyssIdentity({origin,internal:'http://127.0.0.1',earning:true},async (...args)=>{
- const msg=JSON.parse(args[1].body||'{}'),delay=30+Math.floor(7*Math.sin((msg.sequence||0)*1.3))
+ const msg=JSON.parse(args[1].body||'{}')
+ // Vary both directions deterministically. Keep the original timing as the default.
+ const slow=process.env.QA_LATENCY==='high' && msg.action==='wing'
+ const delay=(slow?95:30)+Math.floor((slow?42:7)*Math.sin((msg.sequence||0)*1.3))
  await sleep(delay)
  // PGlite has one connection. Keep separate transactions from interleaving.
  const op=lock.then(()=>serve(...args));lock=op.catch(console.error)
