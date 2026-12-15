@@ -14,13 +14,14 @@ export function survey(){
   svg.append(o)
   return o
  }
- let built=false,next=0,last='',cache:SVGCircleElement,pilot:SVGCircleElement
+ let built=false,next=0,last='',dock:SVGCircleElement,gem:SVGCircleElement,cache:SVGCircleElement,pilot:SVGCircleElement
  const contacts:SVGCircleElement[]=[]
  function init(){
   for(const [x,z,r] of site.obstacles)circle(x,z,r,'#a593714d','#987b53')
   for(const [x,z] of site.hazards)circle(x,z,1.6,'#ff913645','#ffa465')
   const pad=site.extraction
-  circle(pad.x,pad.z,pad.radius,'#40f5cb20','#75fadd')
+  gem=circle(0,0,1.1,"#ffcc66")
+  dock=circle(pad.x,pad.z,pad.radius,'#40f5cb20','#75fadd')
   cache=circle(site.cache[0],site.cache[1],1,'#dcb0ff')
   pilot=circle(0,0,1.15,'#c9ffff','#10fcff')
   built=true
@@ -34,6 +35,8 @@ export function survey(){
   if(now<next)return
   next=now+120
   if(!built)init()
+  move(dock,g.pad||site.extraction);dock.style.visibility=g.phase==='return'?'visible':'hidden'
+  gem.style.visibility=g.shard?'visible':'hidden';if(g.shard)move(gem,g.shard)
   move(pilot,g.player);cache.style.visibility=g.cache?'hidden':'visible'
   while(contacts.length<g.enemies.length)contacts.push(circle(0,0,.88,'#ff554d','#ffb789'))
   contacts.forEach((marker,i)=>{
@@ -46,7 +49,7 @@ export function survey(){
   const signature=[g.player.heavy,g.enemies.length,g.phase,...g.loot].join('/')
   if(signature===last)return
   last=signature
-  data.textContent=g.phase==='return'?'Extract south':g.enemies.length+' hostile'+(g.enemies.length===1?'':'s')
+  data.textContent=g.phase==='return'?'Board at beacon':g.enemies.length+' hostile'+(g.enemies.length===1?'':'s')
   suit.textContent=g.player.heavy?'Warden':'Scout'
   cargo.forEach((slot,i)=>{
    const item=site.loot[g.loot[i]]

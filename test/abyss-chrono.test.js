@@ -42,7 +42,8 @@ test('the singularity owns an empty arena across tiers and all attack cycles',()
 test('winning slows world motion and the equipped clock without slowing player input',()=>{
  const s=singularity()
  s.boss.hp=0;stepSimulation(s,idle)
- assert.ok(s.chrono);assert.equal(s.stage,5)
+ assert.ok(s.chrono);assert.equal(s.stage,4)
+ for(let i=0;i<120;i++)stepSimulation(s,idle)
  stepSimulation(s,{...idle,use:'continue'})
  s.nextSpawn=9999
  const start=s.remaining
@@ -79,6 +80,8 @@ test('chrono persists at victory, survives extraction on this hull, and ends per
  s.status='extracted';settle(progress,run)
  const bank=progress.shards
  const next={ship,simulation:singularity()}
+ // Pre-V3 launches retain their original wreck rules.
+ delete next.simulation.encounter.repairable
  loadWarps(next,launch(progress,ship))
  assert.ok(next.simulation.chrono)
  position(next.simulation,10);next.simulation.player.hp=1
@@ -93,4 +96,21 @@ test('all 21 rarity slots are weighted before choosing a frame',()=>{
   const slots=Array.from({length:21},(_,i)=>chooseUnowned([],n=>n===21?i:0,weights))
   assert.equal(slots.filter(s=>!['red','green'].includes(s.color)).length,rare)
  }
+})
+test('lost V3 encounter disables the ship and permits the quoted repair without losing XP or saved stage',()=>{
+ const ship={shipNum:1,color:'blue'}
+ const inventory={shards:9000,hulls:{'1-blue':{stage:3,saved:true,xp:360,repairs:2}}}
+ const s=singularity()
+ s.status='death';s.player.hp=0;s.loot=53
+ settle(inventory,{ship,simulation:s})
+ const h=hull(inventory,ship)
+ assert(h.disabled&&!h.destroyed&&h.cost>0)
+ assert.equal(inventory.shards,9000)
+ assert.equal(launch(inventory,ship).loaner,true)
+ assert.equal(repair(inventory,ship),true)
+ assert.equal(repair(inventory,ship),false)
+ assert.equal(inventory.shards,9000-h.cost)
+ assert.equal(hull(inventory,ship).stage,3)
+ assert(hull(inventory,ship).xp>=360)
+ assert.equal(hull(inventory,ship).repairs,3)
 })

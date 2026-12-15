@@ -92,10 +92,60 @@ function enemyTurn(s,e){
   e.warn={at:s.tick+(boss?31:24),areas}
  }
 }
+// The floor is convex except for the authored circular obstacles. Test the
+// swept suit radius along each segment, including both endpoints.
+function walkable(a,b){
+ const dx=b.x-a.x,dz=b.z-a.z
+ return OUTPOST.obstacles.every(([x,z,r])=>{
+  const k=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1)
+  return Math.hypot(a.x+k*dx-x,a.z+k*dz-z)>=r+.4899
+ })
+}
+export function recoverySite(boss,player){
+ const clear=(p,r)=>Math.abs(p.x)<=13-r&&Math.abs(p.z)<=20-r&&
+  OUTPOST.obstacles.every(([x,z,w])=>Math.hypot(x-p.x,z-p.z)>r+w)&&
+  OUTPOST.hazards.every(([x,z])=>Math.hypot(x-p.x,z-p.z)>r+1.6)
+ const sample=(c,d,i,n)=>({x:c.x+d*Math.cos(i*2*Math.PI/n),z:c.z+d*Math.sin(i*2*Math.PI/n)})
+ let shard
+ for(const d of [0,1.3,2.6,3.9,5.2,6.5,8,9.5]){
+  for(let i=0;i<24;i++){
+   const q=sample(boss,d,i,24)
+   if(clear(q,.6)&&walkable(player,q)){shard=q;break}
+  }
+  if(shard)break
+ }
+ shard??={x:player.x,z:player.z}
+ let pad,best=Infinity
+ // Prefer a visible, unobstructed approach from BOTH the pilot and reward.
+ const candidate=(q)=>{
+  if(!clear(q,3.1)||dist(q,player)<4.2||dist(q,shard)<5||dist(q,OUTPOST.extraction)<6)return
+  const score=Math.abs(dist(q,boss)-13)+.28*dist(q,player)+(walkable(player,q)?0:4)+(walkable(shard,q)?0:50)
+  if(score<best){pad=q;best=score}
+ }
+ for(const [x,z] of [[0,-15],[2,-3],[-1,8],[-6,-13],[5,5]])candidate({x,z})
+ for(const d of [14,12,10,8,6,16,18,20])for(let i=0;i<32;i++)candidate(sample(boss,d,i,32))
+ // All sockets are inside the connected walkable component of this map.
+ return {shard,pad}
+}
+function defeat(s,boss){
+ const {pad,shard}=recoverySite(boss,s.player)
+ s.defeat={tick:s.tick,x:boss.x,z:boss.z,id:boss.id}
+ s.pad=pad;s.shard=shard;s.shardTaken=false
+ s.enemies=[];s.spawnAt=0;s.phase='return';s.player.move=0
+ pickup(s,s.wave);s.wave++
+ event(s,'shift',boss.x,boss.z,4,36)
+}
 export function stepExpedition(s,input){
  if(s.phase!=='active'&&s.phase!=='return')return
  const t=++s.tick,p=s.player
  s.events=s.events.filter(e=>e.end>t)
+ if(s.defeat&&s.phase==='return'){
+  const age=t-s.defeat.tick
+  if(age===35)event(s,'impact',s.defeat.x,s.defeat.z,5.7,22)
+  if(age===46)event(s,'salvage',s.shard.x,s.shard.z,2.3,28)
+  if(age===92)event(s,'dodge',s.pad.x,s.pad.z,3,18)
+  if(age<60)return
+ }
  if(s.phase==='active'&&s.spawnAt&&s.spawnAt<=t){
   for(const group of OUTPOST.groups[s.wave])spawn(s,...group)
   s.spawnAt=0
@@ -121,10 +171,14 @@ export function stepExpedition(s,input){
   }
  }
  if(!s.cache&&Math.hypot(p.x-OUTPOST.cache[0],p.z-OUTPOST.cache[1])<1.8){s.cache=true;pickup(s,3)}
- for(const [x,z] of OUTPOST.hazards)if(t%135>=111&&Math.hypot(p.x-x,p.z-z)<1.6)hurt(s,7)
+ if(!s.defeat)for(const [x,z] of OUTPOST.hazards)if(t%135>=111&&Math.hypot(p.x-x,p.z-z)<1.6)hurt(s,7)
  if(!p.hp)return
  if(s.phase==='return'){
-  s.progress=dist(p,OUTPOST.extraction)<=OUTPOST.extraction.radius?s.progress+1:0
+  if(s.shard&&dist(p,s.shard)<1.85){
+   s.shardTaken=true;event(s,'salvage',s.shard.x,s.shard.z,1.8,18);s.shard=null
+  }
+  if(s.defeat&&t-s.defeat.tick<96)return
+  s.progress=dist(p,s.pad||OUTPOST.extraction)<=OUTPOST.extraction.radius?s.progress+1:0
   if(s.progress>=OUTPOST.extraction.hold)s.phase='extracted'
   return
  }
@@ -145,6 +199,8 @@ export function stepExpedition(s,input){
    p.hp=Math.min(p.max,p.hp+14)
   }
  }
+ const keeper=s.enemies.find(e=>e.type==='keeper'&&e.hp===0)
+ if(keeper){defeat(s,keeper);return}
  s.enemies=s.enemies.filter(e=>e.hp>0)
  for(const e of s.enemies){enemyTurn(s,e);if(!p.hp)return}
  if(!s.spawnAt&&!s.enemies.length){

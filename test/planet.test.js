@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {startAuthority} from '../server/abyss-authority.js'
 import {enableEncounters} from '../server/abyss-simulation.js'
 import {parseExpedition,operatePlanet} from '../server/expedition.js'
-import {validateManifest,OUTPOST,expedition,stepExpedition} from '../server/expedition-sim.js'
+import {recoverySite,validateManifest,OUTPOST,expedition,stepExpedition} from '../server/expedition-sim.js'
 export function pilot(g){
  const p=g.player
- const target=g.phase==='return'?OUTPOST.extraction:g.enemies[0]??p
+ const target=g.phase==='return'?(g.shard||g.pad):g.enemies[0]??p
  const dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz)
  const m=d>(g.phase==='return'?1:3)?1/d:0
  return {x:dx*m,z:dz*m,buttons:13}
@@ -49,8 +49,35 @@ test('serialized checkpoint, pause, duplicate input, receipt, idempotent return 
   assert.deepEqual(cmd('input',t+2,{seq,input}),r)
  }
  assert.equal(run.visit.state.phase,'extracted')
- assert.deepEqual(Object.values(inv.artifacts),[1,1,1]);assert.equal(inv.shards,101)
+ assert.deepEqual(Object.values(inv.artifacts),[1,1,1]);assert.equal(inv.shards,102)
  assert.deepEqual(cmd('space',t+5),cmd('space',t+8))
  assert.equal(cmd('land',t+50).status,409);assert.equal(run.simulation.player.hp,checkpoint.player.hp)
  assert.equal(run.simulation.loot,checkpoint.loot)
+})
+test('local boarding under edge, wall and obstructed final hits, including a serialized resume',()=>{
+ for(const [x,z] of [[0,0],[12,-19],[-13,-20],[-4,-7],[7,11],[-8,2],[12,19],[5,-8],[0,-15]]){
+  const boss={x,z},player={x:Math.max(-12,Math.min(12,x)),z:z>0?z-4:z+4}
+  const site=recoverySite(boss,player)
+  assert.deepEqual(site,recoverySite(boss,player))
+  const {pad,shard}=site
+  assert(Math.hypot(pad.x-x,pad.z-z)<=20.01)
+  assert(Math.hypot(shard.x-pad.x,shard.z-pad.z)>=5)
+  assert(Math.hypot(pad.x,pad.z-17)>=6)
+  assert(Math.hypot(player.x-pad.x,player.z-pad.z)>=4.2)
+  for(const [ox,oz,r] of OUTPOST.obstacles){
+   assert(Math.hypot(ox-pad.x,oz-pad.z)>r+3)
+   assert(Math.hypot(ox-shard.x,oz-shard.z)>r+.49)
+  }
+  for(const [ox,oz] of OUTPOST.hazards)assert(Math.hypot(ox-pad.x,oz-pad.z)>4.6)
+ }
+ const g=expedition();g.phase='active'
+ for(let t=0;t<2000&&g.phase==='active';t++)stepExpedition(g,pilot(g))
+ assert(g.shard&&!g.shardTaken&&g.pad&&g.defeat)
+ const saved=JSON.parse(JSON.stringify(g))
+ for(let t=0;t<500&&saved.progress<45;t++)stepExpedition(saved,pilot(saved))
+ assert(saved.shardTaken&&!saved.shard);assert.equal(saved.progress,45)
+ for(let t=0;t<25;t++)stepExpedition(saved,{x:0,z:1,buttons:0})
+ assert.equal(saved.progress,0)
+ for(let t=0;t<300&&saved.phase!=='extracted';t++)stepExpedition(saved,pilot(saved))
+ assert.equal(saved.phase,'extracted')
 })

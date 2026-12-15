@@ -1,6 +1,6 @@
 import {OUTPOST,HZ,expedition,controls,REST,stepExpedition} from './expedition-sim.js'
 import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
-import {NEUTRAL_INPUT,RULES_VERSION,TICK_HZ} from './abyss-simulation.js'
+import {extractionOpen,leaveOrbit,NEUTRAL_INPUT,RULES_VERSION,TICK_HZ} from './abyss-simulation.js'
 import {saveProgress} from './abyss-progress.js'
 
 export const PLANET_GRACE=90000
@@ -19,11 +19,14 @@ function space(run){
 }
 export function operatePlanet(run,body,now,inventory){
  const s=run.simulation,e=s.encounter,{op,stage}=body
+ // A lost queue-leave response must not strand a solo flight. Never split a
+ // live reservation. The same row lock serializes landing with matchmaking.
+ if(run.match&&!run.match.next&&(!run.match.other||now>run.match.until||now-run.match.seen>9000))run.match=null
  if(run.partner||run.match||run.loaner||!e||e.version!==1||s.status!=='active'||run.runId!==body.runId)return reject()
  if(!run.visit&&run.lastPlanet?.stage===stage)return op==='space'||op==='abort'?space(run):reject()
  let visit=run.visit
  if(!visit){
-  if(op!=='land'||e.phase!=='choice'||stage!==e.cleared||s.extract!==null||
+  if(op!=='land'||!extractionOpen(s)||e.phase!=='choice'||stage!==e.cleared||s.extract!==null||
      now<run.lastAt||now-run.lastAt>MAX_INPUT_GAP_MS||s.tick+Math.ceil((now-run.lastAt)*TICK_HZ/1000)>=e.until)return reject()
   // The untouched private simulation is the checkpoint. No client-supplied ship or inventory values.
   visit=run.visit={version:1,stage,ship:{...run.ship},hp:s.player.hp,hullDamage:s.player.maxHP-s.player.hp,
@@ -52,7 +55,9 @@ export function operatePlanet(run,body,now,inventory){
     const key=OUTPOST.id+'-v'+OUTPOST.version+'-'+id
     inventory.artifacts[key]=(inventory.artifacts[key]||0)+1
    }
-   visit.receipt={id:run.runId+'/'+stage,items:[...g.loot],at:now}
+   const shards=g.shardTaken?1:0
+   inventory.shards=(inventory.shards??0)+shards
+   visit.receipt={shards,id:run.runId+'/'+stage,items:[...g.loot],at:now}
   }
  }
  if(op==='activate'){
@@ -65,7 +70,7 @@ export function operatePlanet(run,body,now,inventory){
   run.lastPlanet={stage,receipt:visit.receipt??null}
   delete run.visit
   run.startedAt=now-Math.ceil(s.tick*1000/TICK_HZ);run.lastAt=now;run.input={...NEUTRAL_INPUT}
-  e.until=s.tick+8*TICK_HZ
+  leaveOrbit(s)
   return space(run)
  }
  if(op!=='resume'&&op!=='land'||visit.paused)visit.last=now

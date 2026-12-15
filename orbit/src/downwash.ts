@@ -71,7 +71,7 @@ export function downwash(sky:T.Group,detail:T.Group,camera:T.Camera,frame:number
    const angle=i*2.39996+k*1.8
    const f=(i*.618+k*5.9)%1
    const radius=1.14+f*(4.8+1.18*Math.sin(i*17.3))
-   p.set(Math.sin(angle)*radius,.09+.42*Math.sin(f*Math.PI),18.1+Math.cos(angle)*radius)
+   p.set(ship.position.x+Math.sin(angle)*radius,.09+.42*Math.sin(f*Math.PI),ship.position.z+1.1+Math.cos(angle)*radius)
    const r=Math.sin(f*Math.PI)
    size.set(4.16*r,(1.52+.48*Math.sin(i*5))*r,1)
    grit.setMatrixAt(i,m.compose(p,q,size))

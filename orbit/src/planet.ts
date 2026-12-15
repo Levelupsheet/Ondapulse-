@@ -19,7 +19,7 @@ const saved=(k:string)=>{try{return localStorage.getItem('k9.'+k)}catch{return n
 const save=(k:string,v:string)=>{try{localStorage.setItem('k9.'+k,v)}catch{}}
 let world:ReturnType<typeof buildOutpost>|null=null,graphics:Awaited<ReturnType<typeof makeRenderer>>|null=null
 let state=expedition() as Frame,raf=0,prev=0,acc=0,elapsed=0,seq=0,busy=false,netTimer=0,queued:Promise<any>=Promise.resolve()
-let loadGeneration=0,mode='briefing',outbound=false,cinema=0,disposed=false,slow=0,receipt:{items:number[]}|null=null
+let loadGeneration=0,mode='briefing',outbound=false,cinema=0,disposed=false,slow=0,receipt:{items:number[],shards?:number}|null=null
 const duration=6.4
 // A further automatic step only after sustained misses on the lowest
 // tier. Leave text, controls, input sampling and fixed simulation step alone.
@@ -52,11 +52,11 @@ function resize(){
  const filmRatio=Math.min(devicePixelRatio,inOrbit()?1.85:1.42,Math.sqrt(limit/(innerWidth*innerHeight)))
  let target=ratio
  if(mode==='film'&&quality.preset!=='0'&&!relief){
-  target=Math.max(filmRatio,ratio)
+  target=filmRatio
   if(quality.preset==='auto'&&cinemaStep>0)target=Math.min(target,cinemaStep===1?1:.72)
  }
- graphics.renderer.setPixelRatio(target)
- graphics.renderer.setSize(innerWidth,innerHeight,false)
+ if(quality.preset==='auto'&&!inOrbit())target=Math.min(target,Math.sqrt((relief?470000:1180000)/(innerWidth*innerHeight)))
+ graphics.renderer.setDrawingBufferSize(innerWidth,innerHeight,target)
 }
 function configure(graphicsChanged=true){
  document.body.classList.toggle('left',box('left'));document.body.style.setProperty('--alpha',String(+val('opacity')/100))
@@ -147,6 +147,9 @@ function put(name:string,value:string){
  if(slot.textContent!==value)slot.textContent=value
 }
 const plot=survey()
+const noCamera=id<HTMLButtonElement>('skip-impact')
+let skipHit=false,played='',inbound=false,taken=false
+noCamera.onclick=()=>{skipHit=true;noCamera.hidden=true}
 function hud(){
  plot(state)
  const p=state.player,enemy=state.enemies.find(o=>o.type==='keeper')
@@ -154,9 +157,20 @@ function hud(){
   life.value=p.hp/p.max
   life.parentElement!.style.setProperty('--hp',100*life.value+'%')
  }
- put('bag',state.loot.length+' / '+map.capacity)
+ const kill=state.defeat,age=kill?state.tick-kill.tick:Infinity
+ if(kill&&played!==kill.id+'/'+kill.tick){
+  played=kill.id+'/'+kill.tick;inbound=taken=skipHit=false
+  if(age<35)tell('k9-hit')
+ }
+ if(kill&&age>=51&&!inbound){inbound=true;if(age<96)tell('k9-inbound')}
+ if(state.shardTaken&&!taken){taken=true;tell('k9-shard')}
+ noCamera.hidden=age>=60||skipHit||box('calm')
+ put('bag',state.loot.length+' / '+map.capacity+(state.shardTaken?'  +1 ◆':''))
  document.body.classList.toggle('hurt',p.hurt>state.tick&&!box('calm'))
- const goal=state.phase==='return'?state.progress?'Hold · '+((90-state.progress)/30).toFixed(1)+' s':'Return south to the ship':
+ const dest=state.shard||state.pad||map.extraction
+ const range=Math.ceil(Math.hypot(p.x-dest.x,p.z-dest.z))+' m'
+ const goal=state.phase==='return'?age<46?'Keeper defeated':state.progress?'Boarding · '+((90-state.progress)/30).toFixed(1)+' s':
+   state.shard?'Sheet Shard · '+range:age<96?'Ship inbound':'Board ship · '+range:
   enemy?'Relay Keeper · Phase '+enemy.phase:state.wave===0?'Clear the landing zone':state.wave===1?'Clear the refinery':'Reach the north relay'
  put('goal',goal)
  const bar=id<HTMLMeterElement>('boss');if(bar.hidden!==!enemy)bar.hidden=!enemy;if(enemy&&bar.value!==enemy.hp/enemy.max)bar.value=enemy.hp/enemy.max
@@ -190,7 +204,7 @@ function presentFrame(ms:number){
 type Point2={x:number,z:number}
 function draw(ms=16){
  if(!world||!graphics)return
- world.draw(presentFrame(ms),innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier)
+ world.draw(presentFrame(ms),innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier,skipHit)
  graphics.renderer.render(world.scene,world.camera)
 }
 function frame(now:number){
@@ -242,7 +256,7 @@ function result(){
  stop();mode='result';id('letter').hidden=id('ui').hidden=true
  const success=state.phase==='extracted'
  cargo()
- dialog(success?'Extraction complete':'Signal lost',success?(practice?'Practice cleared. Cargo is not saved.':receipt?'Cargo confirmed by flight control.':'Waiting for confirmation.'):'Unsecured cargo lost. Banked inventory is safe.',hosted?'Resume flight':'Fly again',practice?'Practice · No account rewards':receipt?receipt.items.length+' components banked':'Ship checkpoint retained')
+ dialog(success?'Extraction complete':'Signal lost',success?(practice?'Guest flight complete. Cargo stays local.':receipt?receipt.shards?'Cargo and 1 Sheet Shard banked.':'Cargo confirmed by flight control.':'Waiting for confirmation.'):'Unsecured cargo lost. Banked inventory is safe.',hosted?'Resume flight':'Fly again',practice?'Guest · No account rewards':receipt?receipt.items.length+' components banked':'Ship checkpoint retained')
 }
 async function handoff(){
  if(mode==='loading')return
@@ -269,7 +283,7 @@ async function pause(){
  const prior=mode
  id('ui').hidden=true;id('letter').hidden=true
  stop();mode=prior==='film'?'film-pause':'paused';cargo()
- dialog('Expedition paused','Unsecured cargo · '+state.loot.length+' / '+map.capacity,'Resume',practice?'Practice · No account rewards':'Reconnect within 90 seconds')
+ dialog('Expedition paused','Unsecured cargo · '+state.loot.length+' / '+map.capacity,'Resume',practice?'Guest · No account rewards':'Reconnect within 90 seconds')
  if(!practice)try{await request('pause')}catch{fail('Could not confirm pause.')}
 }
 async function enter(){

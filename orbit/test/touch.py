@@ -30,7 +30,7 @@ with sync_playwright() as pw:
   mode,g=p.evaluate('()=>[__k9.mode,__k9.state]')
   if mode!='play':break
   player=g['player'];ret=g['phase']=='return'
-  dest=dict(x=0,z=17) if ret else (g['enemies'] or [player])[0]
+  dest=(g.get('shard') or g['pad']) if ret else (g['enemies'] or [player])[0]
   dx=dest['x']-player['x'];dz=dest['z']-player['z'];r=math.hypot(dx,dz)
   m=44/r if r>(1 if ret else 3) else 0
   points[0].update(x=stick['x']+dx*m,y=stick['y']+dz*m)

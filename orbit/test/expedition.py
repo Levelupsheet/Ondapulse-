@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     p.on('pageerror',lambda e:errors.append(str(e)[:180]))
     p.add_init_script("""navigator.getGamepads=()=>{
      const g=window.__k9?.state;if(!g)return []
-     let r=g.phase==='return',p=g.player,t=r?{x:0,z:17}:g.enemies[0]||p
+     let r=g.phase==='return',p=g.player,t=r?(g.shard||g.pad):g.enemies[0]||p
      let x=t.x-p.x,z=t.z-p.z,d=Math.hypot(x,z),m=d>(r?1:3)?1/d:0
      return [{axes:[x*m,z*m],buttons:[1,0,1,1].map(pressed=>({pressed}))}]
     }
@@ -76,6 +76,9 @@ with sync_playwright() as pw:
             if i==1:
                 label=(('liftoff' if out else 'entry' if film<.5 else 'approach') if mode=='film' else
                     'keeper'+str(boss) if boss else 'zone'+str(wave) if phase=='active' else phase)
+                if phase=='return' and mode=='play':
+                    age=p.evaluate('()=>__k9.state.tick-__k9.state.defeat.tick')
+                    label='final' if age<38 else 'shard' if age<60 else 'inbound' if age<96 else 'board'
                 if label not in seen and (mode=='play' or mode=='film' and .18<film<.82):
                     seen.add(label)
                     p.screenshot(path=args.out/(label+'.jpg'),quality=88)

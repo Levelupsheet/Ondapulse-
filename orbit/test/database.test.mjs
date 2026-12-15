@@ -54,7 +54,7 @@ test('real PostgreSQL transactions · session isolation, checkpoint, rollback, r
  assert((await command('resume')).data.paused)
  let g=(await command('activate')).data.state,seq=1,retried=false
  while(seq<700&&g.phase!=='extracted'){
-  const returning=g.phase==='return',p=g.player,target=returning?OUTPOST.extraction:g.enemies[0]||p
+  const returning=g.phase==='return',p=g.player,target=returning?(g.shard||g.pad):g.enemies[0]||p
   const dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz),m=d>(returning?1:3)?1/d:0
   const body={seq:++seq,input:{x:dx*m,z:dz*m,buttons:13}}
   now+=100
@@ -74,7 +74,7 @@ test('real PostgreSQL transactions · session isolation, checkpoint, rollback, r
  assert(retried)
  assert.equal(g.phase,'extracted')
  const {artifacts,...preserved}=await read()
- assert.deepEqual(preserved,before)
+ assert.deepEqual(preserved,{...before,shards:before.shards+1})
  assert.deepEqual(Object.values(artifacts),[1,1,1])
  const restored=(await command('space')).data
  assert.deepEqual((await command('space')).data,restored)

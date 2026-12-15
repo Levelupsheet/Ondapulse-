@@ -137,3 +137,5 @@ header small{color:#eed09b}
 #skip{min-height:44px;border:1px solid #a7d5f45e;background:#051421aa;border-radius:22px;padding:8px 16px;color:#eaf6ff;font:600 13px system-ui}
 @media(min-width:900px){#letter{padding-inline:5vw}}
 @media(max-height:440px){#letter{padding-bottom:var(--b)}#caption{font-size:22px}}
+#skip-impact{position:fixed;z-index:4;pointer-events:auto;bottom:23%;right:max(16px,env(safe-area-inset-right));padding:10px 15px;background:#071628d6;border:1px solid #78dfff80;color:#c6ebff;border-radius:5px;font:600 12px system-ui}
+#skip-impact[hidden]{display:none}

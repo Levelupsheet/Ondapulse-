@@ -17,14 +17,14 @@ test('all 32 stage gates and every major include a separate recovery',()=>{
   shot(s);tick()
   if(i%4===0){
    assert.equal(s.encounter.phase,'recovery');assert.equal(s.stage,i)
-   for(let n=0;n<180;n++)tick()
+   for(let n=0;n<300;n++)tick()
    assert.equal(s.boss.kind,encounterAt(i,true).kind);shot(s);tick()
   }
   const loot=s.loot
-  assert.equal(s.bossesDown,Number(i%4===0));assert.equal(s.stage,i+1)
+  assert.equal(s.bossesDown,Number(i%4===0));assert.equal(s.stage,i);assert.equal(s.encounter.nextStage,i+1);assert(!publicState(s).extractReady)
   for(let n=0;n<350;n++)tick()
-  assert.equal(s.loot,loot);assert.equal(publicState(s).extractReady,true)
-  stepSimulation(s,{...idle,use:'warp'});assert.equal(s.status,'extracted')
+  assert.equal(s.loot,loot+1);assert(!s.bossShard);assert.equal(publicState(s).extractReady,true)
+  stepSimulation(s,{...idle,use:'warp'});assert.equal(s.status,'extracted');assert.equal(s.stage,i+1)
  }
 })
 test('shared kill resolves once, pilot departure preserves major gate',()=>{
@@ -35,10 +35,10 @@ test('shared kill resolves once, pilot departure preserves major gate',()=>{
  assert.equal(a.loot,b.loot);assert.equal(a.loot,9)
  assert.equal(a.encounter.phase,'recovery');assert.equal(b.encounter.phase,'recovery')
  continueAlone(b)
- for(let i=0;i<180;i++)stepSimulation(b,idle)
+ for(let i=0;i<300;i++)stepSimulation(b,idle)
  assert.equal(b.boss.kind,'graviton')
  shot(b);stepSimulation(b,idle)
- assert.equal(b.loot,47);assert.equal(b.stage,5);assert.equal(a.stage,4)
+ assert.equal(b.loot,48);assert.equal(b.stage,4);assert.equal(b.encounter.nextStage,5);assert.equal(a.stage,4)
 })
 test('death loses cargo, attack warnings precede bounded fire, no duplicated resolution',()=>{
  const s=make(2);s.score=1000;s.loot=25

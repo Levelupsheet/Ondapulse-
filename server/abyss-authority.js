@@ -1,5 +1,5 @@
 import {randomBytes,randomUUID} from 'node:crypto';
-import {enableEncounters,createSimulation,parseInput,NEUTRAL_INPUT,stepSimulation,publicState,TICK_HZ} from './abyss-simulation.js';
+import {SHARD_GATE,enableEncounters,createSimulation,parseInput,NEUTRAL_INPUT,stepSimulation,publicState,TICK_HZ} from './abyss-simulation.js';
 export const MAX_INPUT_GAP_MS=2000;
 const MAX_STEPS=120;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,7 +36,7 @@ export function advanceAuthority(run,raw,now){
  // Only a live, bounded two-pilot reservation can extend a cleared route.
  // Keep movement, input expiry and extraction on the regular server clock.
  const m=run.match,e=run.simulation.encounter;
- if(m?.other&&now<=m.until&&now-m.seen<=9000&&e?.phase==='choice'){
+ if(run.simulation.loot>=SHARD_GATE&&m?.other&&now<=m.until&&now-m.seen<=9000&&e?.phase==='choice'){
   e.until=Math.max(e.until,target+2*TICK_HZ);
   if(run.input.use==='continue')delete run.input.use;
  }

@@ -191,3 +191,20 @@ test('a stale reservation cannot freeze the next wave or admit a late accept',as
  assert.equal(a.simulation.encounter.phase,'wave');
  assert.equal((await call(0,'accept',{ticket})).data.phase,'closed');
 });
+
+test('V3 packet outage keeps the clock advancing and expires stale controls',()=>{
+ const [a,b]=startWing(0,flights.map(f=>({...f,stage:1})))
+ for(const run of [a,b])run.simulation.encounter={version:1,repairable:true,phase:'wave',cleared:0,until:0}
+ advanceWing(a,b,command(1,{dx:1,dy:0,fire:true}),100)
+ for(let i=1;i<=8;i++)advanceWing(b,a,command(i),i*100)
+ const shots=a.simulation.shots,x=a.simulation.player.x
+ for(let i=9;i<=27;i++)advanceWing(b,a,command(i),i*100)
+ assert.equal(a.simulation.shots,shots)
+ assert.equal(a.simulation.player.x,x)
+ assert.equal(advanceWing(a,b,command(2),2800),200)
+ assert.equal(a.simulation.status,'active')
+ assert.equal(a.simulation.tick,b.simulation.tick)
+ for(let i=28;i<=82;i++)assert.equal(advanceWing(b,a,command(i),i*100),200)
+ assert.equal(a.simulation.status,'abandoned')
+ assert.equal(b.simulation.status,'active')
+})

@@ -10,7 +10,7 @@ import {OUTPOST as map} from '../../server/expedition-sim.js'
 
 type Point={x:number,z:number}
 type Body=Point&{id:number,type:string,hp:number,max:number,hit:number,phase:number,warn:{at:number,areas:(Point&{r:number})[]}|null}
-export type Frame={phase:string,tick:number,wave:number,spawnAt:number,progress:number,cache:boolean,loot:number[],
+export type Frame={defeat?:Point&{tick:number,id:number},pad?:Point,shard?:Point|null,shardTaken?:boolean,phase:string,tick:number,wave:number,spawnAt:number,progress:number,cache:boolean,loot:number[],
  player:Point&{hp:number,max:number,heavy:boolean,yaw:number,move:number,ready:number[],inv:number,hurt:number},enemies:Body[],
  events:(Point&{kind:string,radius:number,start:number,end:number,from:number[]|null})[]}
 
@@ -251,6 +251,13 @@ export function buildOutpost(shadows=false,compact=false){
  const aura=ring(pilot,0,.12,0,.83,.041,cyan)
  const lamp=glow(pilot,0,1.5,-.37,1.07,cyan)
  lamp.material.opacity=.61
+ const recovery=new T.Group(),crystal=new T.Group()
+ terrain.add(recovery,crystal)
+ ring(recovery,0,.12,0,3,.056,cyan)
+ const charge=ring(recovery,0,.13,0,2.82,.085,amber)
+ const shardGem=part(crystal,new T.OctahedronGeometry(.48),neon(0xffd27c),0,0,0,.8,1.74,.8)
+ glow(crystal,0,0,0,3.3,0xff9f30)
+ ring(crystal,0,-.93,0,1.06,.062,amber)
  const marker=ring(terrain,0,.08,0,1,.035,amber)
  // Soft contact plus a projected silhouette under the same directional key.
  function grounding(parent:T.Group,radius:number) {
@@ -328,7 +335,7 @@ export function buildOutpost(shadows=false,compact=false){
    shot=rig
   }
  }
- function draw(g:Frame,aspect:number,t:number,motion:boolean,cinema:number|null,outbound:boolean,tier:number){
+ function draw(g:Frame,aspect:number,t:number,motion:boolean,cinema:number|null,outbound:boolean,tier:number,skip=false){
   const p=g.player,film=cinema!==null&&!!shot
   const k=film?(outbound?1-cinema!:cinema!):1
   const entry=smooth((k-.46)/.36),descent=smooth((k-.46)/.43)
@@ -351,16 +358,45 @@ export function buildOutpost(shadows=false,compact=false){
   const ahead=keeper?Math.min(1,Math.max(0,(p.z-keeper.z-3.5)/4)):0
   const aim=V(p.x*.92,0,p.z-1.85-keeperBlend*(1.04+.98*ahead))
   const pos=aim.clone().add(V(2.4*dist,13.68*dist,10.6*dist).multiplyScalar(1+keeperBlend*(.116+.09*ahead)))
+  const d=g.defeat,age=d?g.tick-d.tick:Infinity,site=g.pad||pad
+  const focus=d&&motion&&!skip&&!film?smooth(age/13)*(1-smooth((age-38)/22)):0
+  const arrived=motion&&!skip?smooth((age-51)/45):1
+  if(d&&focus){
+   const center=V(d.x,1.1,d.z)
+   pos.lerp(center.clone().add(V(4.4-age*.068,4.7,7.9).multiplyScalar(dist)),focus)
+   aim.lerp(center,focus)
+  }
+  if(d&&age>51&&age<107&&!film&&motion&&!skip){
+   const look=smooth((age-51)/21)*(1-smooth((age-76)/31))*.69
+   const gaze=V(site.x,1.8,site.z)
+   aim.lerp(gaze,look);pos.lerp(gaze.clone().add(V(-6,10,12).multiplyScalar(dist)),look)
+  }
+  if(g.phase==='return'&&!film&&age>=96){
+   // Frame the boarding circle and the pilot together as the camera settles.
+   const approach=smooth(1-Math.hypot(p.x-site.x,p.z-site.z)/9)
+   aim.z+=approach*2.35;pos.z+=approach*2.35
+  }
   const compression=film?.11*Math.exp(-(((k-.89)*45)**2)):0
   const altitude=1.2+(1-descent)*8.6+.18*Math.sin(pi*descent*2)-compression
-  ship.position.set(-1.65*(1-entry),altitude,17+(1-descent)*8)
+  ship.position.set(site.x-1.65*(1-entry)-4.2*(1-arrived),altitude+12*(1-arrived),site.z+(1-descent)*8-5*(1-arrived))
   ship.rotation.set(.16*(1-descent)+.12*Math.sin(pi*descent),-.31*(1-entry),-.34*(1-entry),'YXZ')
-  ship.scale.setScalar(.72)
-  ship.visible=film||p.z>1||aspect<.9
+  ship.rotation.z-=.36*(1-arrived);ship.scale.setScalar(.72)
+  ship.visible=film||(d?age>=51:!keeper&&(p.z>1||aspect<.9))
+  recovery.visible=!film&&!!d&&age>=51
+  if(recovery.visible){
+   recovery.position.set(site.x,0,site.z)
+   charge.scale.setScalar(g.progress?1-g.progress/105:1)
+  }
+  crystal.visible=!!g.shard&&age>=46&&!film
+  if(crystal.visible){
+   crystal.position.set(g.shard!.x,1.14,g.shard!.z)
+   shardGem.rotation.y=motion?t*2.7:0
+   shardGem.position.y=motion?.17*Math.sin(t*3.7):0
+  }
   shadowShip.visible=ship.visible&&k>.6
   shadowShip.position.set(ship.position.x,.084,ship.position.z)
-  fadeHull(!film&&Math.abs(p.x)<3.45&&p.z>13.25&&p.z<19.75)
-  detail.visible=film&&!!shot
+  fadeHull(!film&&Math.abs(p.x-site.x)<3.45&&p.z>site.z-3.75&&p.z<site.z+2.75)
+  detail.visible=(film||arrived<1&&age>=51)&&!!shot
   if(model)model.visible=!compact||!detail.visible
   plume.scale.setScalar(2);plume.visible=!film&&!obscured
   sky.visible=false;terrain.visible=k>=.475
@@ -384,13 +420,13 @@ export function buildOutpost(shadows=false,compact=false){
    aim.lerp(ship.position.clone().add(V(0,-1.2*(1-track),-.65)),1-settle)
   }
   camera.position.copy(pos);camera.lookAt(aim)
-  if(shot&&(film||showing))shot(k,t,aspect)
+  if(shot&&(film||showing||d&&age>=51&&age<=100))shot(film?k:.57+.43*arrived,t,aspect)
   showing=film
   for(const [z,group] of sectors)group.visible=Math.abs(z-p.z)<(film?65:tier===0&&aspect>=.9?13:17)
   haze.visible=tier>0&&motion;haze.position.x=Math.sin(t*.31)*1.7
   cache.visible=beacon.visible=!g.cache;cache.rotation.y=t;cache.position.y=.86+.074*Math.sin(t*2)
   if(embers){
-   embers.visible=tier>0&&motion&&!film
+   embers.visible=tier>0&&motion&&!film&&!d
    if(embers.visible){
     const heat=g.tick%135>96?1:.38
     embers.material.opacity=.45+.5*heat
@@ -403,9 +439,9 @@ export function buildOutpost(shadows=false,compact=false){
     sparks.needsUpdate=true
    }
   }
-  hazards.forEach(m=>{m.material=neon(g.tick%135>96?pink:amber);m.scale.setScalar(1.55+Math.sin(t*4)*.06)})
-  let target:Point=g.phase==='return'?pad:g.enemies[0]||p
-  marker.visible=!film&&Math.hypot(target.x-p.x,target.z-p.z)>5
+  hazards.forEach(m=>{m.visible=!d;m.material=neon(g.tick%135>96?pink:amber);m.scale.setScalar(1.55+Math.sin(t*4)*.06)})
+  let target:Point=g.phase==='return'?(g.shard||site):g.enemies[0]||p
+  marker.visible=!film&&age>=60&&Math.hypot(target.x-p.x,target.z-p.z)>5
   const dx=target.x-p.x,dz=target.z-p.z,L=Math.max(.1,Math.hypot(dx,dz));marker.position.set(p.x+dx*2.25/L,.15,p.z+dz*2.25/L);marker.scale.setScalar(.32)
   for(const r of units.values())r.group.visible=false
   const counts:Record<string,number>={}
@@ -419,6 +455,15 @@ export function buildOutpost(shadows=false,compact=false){
    u.lens.material.opacity=e.warn?1:.67
    u.bar.scale.x=1.55*e.hp/e.max;u.bar.material=neon(e.phase===2?amber:pink)
    u.marks.forEach((m,i)=>{const a=e.warn?.areas[i];m.visible=!!a;if(a){m.position.set(a.x-e.x,.13,a.z-e.z);m.scale.setScalar(a.r*2);m.material.color.setHex(e.warn!.at-g.tick<9?0xff223a:amber)}})
+  }
+  if(d&&age<46&&!skip){
+   if(!units.has('keeper1'))units.set('keeper1',enemy('keeper'))
+   const u=units.get('keeper1')!,fall=smooth((age-6)/36)
+   u.group.visible=true;u.group.position.set(d.x,0,d.z)
+   u.body.rotation.set(motion?fall*.75:0,Math.atan2(p.x-d.x,p.z-d.z),motion?-fall*1.07:0)
+   u.body.position.y=.16-1.5*fall;u.body.scale.setScalar(1.01-.93*smooth((age-30)/16))
+   u.creature?.(t,2,false);u.lens.material.opacity=1-fall
+   u.bar.visible=false;u.marks.forEach(m=>m.visible=false)
   }
   flux.update(g.events,g.tick,motion)
  }

@@ -297,11 +297,39 @@ export function encounterAt(stage,major=false){
 }
 export function enableEncounters(s){
  if(s.tick!==0||s.status!=='active'||s.boss)throw Error('Enable only before launch');
- s.encounter={version:1,phase:'wave',until:0,cleared:0};
+ s.encounter={version:1,repairable:true,phase:'wave',until:0,cleared:0};
  return s;
 }
 const quotaFor=s=>stageAt(s.stage).quota||Math.min(265,75+s.stage*10);
-export const extractionOpen=s=>!s.encounter||s.encounter.phase==='choice';
+// The next stage is a pending destination, not a live wave. Older saved
+// choices already contain the advanced stage and must never advance twice.
+export const destination=s=>s.encounter?.nextStage??s.stage;
+export const extractionOpen=s=>!s.encounter||(s.encounter.phase==='choice'&&!(s.encounter.finishUntil>s.tick));
+export function leaveOrbit(s){
+ const e=s.encounter;
+ if(e?.phase!=='choice')return;
+ if(e.nextStage===s.stage+1)advance(s);
+ delete e.nextStage;delete e.finishUntil;
+ e.phase='wave';s.stageTick=s.tick;s.nextSpawn=s.tick+S;s.stageStart=s.score;
+}
+// One private drop per living pilot. The pickup travels from the defeat
+// position to the ship after the impact. No camera callback awards loot.
+function bossDrop(s,b){
+ const x=clamp(b.x+b.width/2,32,WIDTH-32),y=clamp(b.y+b.height/2,54,HEIGHT-130);
+ s.clear.impact={kind:b.kind,x,y,width:b.width,height:b.height,art:bossArt(b),tick:s.tick};
+ s.bossShard={x:x-18,y:y-18,width:36,height:36,vx:0,vy:0,value:1,id:s.nextEntityId++,reveal:s.tick+73};
+}
+function collectBossDrop(s){
+ const c=s.bossShard;
+ if(!c||s.tick<c.reveal)return;
+ const p=s.player,dx=p.x+p.width/2-c.x-18,dy=p.y+p.height/2-c.y-18,d=Math.hypot(dx,dy);
+ if(d<76){
+  s.loot+=c.value;s.shardSeq++;s.sheetPickup=s.shardSeq;delete s.bossShard;
+ }else if(s.tick>=c.reveal+28){
+  const speed=Math.min(32,d);
+  c.vx=dx/d*speed;c.vy=dy/d*speed;c.x+=c.vx;c.y+=c.vy;
+ }
+}
 function clearArena(s){
  s.enemies.length=0;s.enemyBullets.length=0;s.bullets.length=0;s.missiles.length=0;
  s.boss=null;s.beam=null;s.player.burnSince=null;s.player.vx=s.player.vy=0;
@@ -459,13 +487,15 @@ function resolveEncounter(team,progress){
    s.clear={kind:b.major?'boss':'mini',name:spec.name,seq:++s.clearSeq,prize};
    if(b.major){s.bossesDown++;if(prize==='bonus')s.bonus+=75;else s[prize]++;}
    s.encounter.phase=another?'recovery':'choice';
-   s.encounter.until=s.tick+(another?3:14)*S;
+   bossDrop(s,b);
+   s.encounter.finishUntil=s.tick+2*S;
+   s.encounter.until=s.encounter.finishUntil+(another?3:21)*S;
    if(another){s.player.hp=Math.min(s.player.maxHP,s.player.hp+2);s.ammo=Math.max(s.ammo,Math.ceil(s.maxAmmo*.6));}
-   else{s.encounter.cleared=s.stage;advance(s);}
+   else{s.encounter.cleared=s.stage;s.encounter.nextStage=s.stage+1;}
   }
  }else if(e.phase==='choice'&&lead.tick>=e.until&&!live.some(s=>s.extract!==null)){
   for(const s of live)if(s.extract===null){
-   s.encounter.phase='wave';s.stageTick=s.tick;s.nextSpawn=s.tick+S;s.stageStart=s.score;
+   leaveOrbit(s);
   }
  }
 }
@@ -747,14 +777,15 @@ export function stepSimulation(s,rawInput,follow=false,pace=s.chrono ? .72 : 1){
  if(s.status!=='active')return s;
  s.tick++;
  const hold=s.encounter&&['intro','recovery','choice'].includes(s.encounter.phase);
- if(hold||!s.chrono||s.tick%5!==0)s.remaining--;
+ if(!hold&&(!s.chrono||s.tick%5!==0))s.remaining--;
  if(s.remaining<=0||s.tick>=MAX_TICKS){s.remaining=Math.max(0,s.remaining);s.status='timeout';return s;}
+ collectBossDrop(s);
  if(input.use==='immune'&&s.immune>0&&s.tick>=s.invincible){
   s.immune--;s.invincible=s.tick+8*S;
  }
  // A paid or salvaged charge bypasses both the regular gate and the hold.
- if(s.encounter?.phase==='choice'&&!s.paired&&input.use==='continue'&&s.extract===null)s.encounter.until=s.tick;
- if(extractionOpen(s)&&input.use==='warp'&&s.warp>0){s.warp--;s.status='extracted';return s;}
+ if(s.encounter?.phase==='choice'&&extractionOpen(s)&&!s.paired&&input.use==='continue'&&s.extract===null)s.encounter.until=s.tick;
+ if(extractionOpen(s)&&input.use==='warp'&&s.warp>0){s.warp--;leaveOrbit(s);s.status='extracted';return s;}
  if(extractionOpen(s)&&s.loot>=SHARD_GATE&&s.tick>=EXTRACT_UNLOCK&&s.extract===null){
   if(input.extract)s.extract=s.tick;
  }
@@ -770,8 +801,8 @@ export function stepSimulation(s,rawInput,follow=false,pace=s.chrono ? .72 : 1){
  p.x=clamp(p.x+dx,0,WIDTH-p.width);p.y=clamp(p.y+dy,0,HEIGHT-p.height-FLOOR);
  expire(s);
  if(s.encounter&&['intro','recovery','choice'].includes(s.encounter.phase)){
-  s.beam=null;s.remaining++;
-  if(s.extract!==null&&s.tick-s.extract>=EXTRACT_TICKS)s.status='extracted';
+  s.beam=null;
+  if(s.extract!==null&&s.tick-s.extract>=EXTRACT_TICKS){leaveOrbit(s);s.status='extracted';}
   if(!s.paired)resolveEncounter([s],0);
   return s;
  }
@@ -795,7 +826,7 @@ export function stepSimulation(s,rawInput,follow=false,pace=s.chrono ? .72 : 1){
  }
  supplyStep(s);if(s.status!=='active')return s;
  if(s.encounter&&!s.paired)resolveEncounter([s],s.score-s.stageStart);
- if(s.extract!==null&&s.tick-s.extract>=EXTRACT_TICKS)s.status='extracted';
+ if(s.extract!==null&&s.tick-s.extract>=EXTRACT_TICKS){leaveOrbit(s);s.status='extracted';}
  return s;
 }
 // Shards are kept by extraction, a final victory or riding out the clock, and lost on death.
@@ -824,6 +855,8 @@ export function publicState(s){
   bullets:s.bullets.map(e=>({...moving(e,e.vx,e.vy),kind:e.kind,level:e.level})),missiles:s.missiles.map(e=>moving(e,e.vx,e.vy)),
   enemies:s.enemies.map(e=>({...moving(e,e.vx,e.vy),asset:e.asset,hp:e.hp,role:e.role,rogue:e.rogue})),
   enemyBullets:s.enemyBullets.map(e=>moving(e,e.vx,e.vy)),shards:s.shards.map(e=>({...moving(e,e.vx,e.vy),value:e.value})),
+  ...(s.bossShard&&s.tick>=s.bossShard.reveal?{sheetShard:moving(s.bossShard,s.bossShard.vx,s.bossShard.vy)}:{}),
+  ...(s.sheetPickup?{sheetPickup:s.sheetPickup}:{}),
   boss:s.boss?{...rect(s.boss),kind:s.boss.kind,name:(SENTINELS[s.boss.kind]||BOSSES[s.boss.kind]).name,
    ...(s.encounter?{major:s.boss.major,nodes:s.boss.nodes.map(n=>({...n})),segments:s.boss.segments.map(v=>({...v})),
     echo:!!s.boss.echoAt,guarded:s.boss.kind==='void'&&!!(s.boss.attackIndex%2),open:s.tick<s.boss.openUntil,warning:s.boss.warning?{...s.boss.warning,lanes:[...s.boss.warning.lanes]}:null}:{}),art:bossArt(s.boss),hp:s.boss.hp,maxHP:s.boss.maxHP,phase:bossPhase(s.boss)}:null,

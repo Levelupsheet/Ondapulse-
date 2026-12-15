@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     p.set_default_timeout(65000)
     p.add_init_script("""navigator.getGamepads=()=>{
       const g=window.__k9?.state;if(!g)return []
-      let r=g.phase==='return',p=g.player,t=r?{x:0,z:17}:g.enemies[0]||p
+      let r=g.phase==='return',p=g.player,t=r?(g.shard||g.pad):g.enemies[0]||p
       let x=t.x-p.x,z=t.z-p.z,d=Math.hypot(x,z),m=d>(r?1:3)?1/d:0
       return [{axes:[x*m,z*m],buttons:[1,0,1,1].map(pressed=>({pressed}))}]
     }""")
@@ -58,7 +58,7 @@ with sync_playwright() as pw:
         data=p.evaluate('window.restored')
         assert data['space']['stage']==2 and data['space']['loot']==31
         inv=p.request.get(origin+'/inventory').json()
-        assert inv['progression']['shards']==106
+        assert inv['progression']['shards']==106+i
         totals=inv['progression'].get('artifacts',{})
         if i:
             assert list(totals.values())==[i,i,i] and inv['dropped']

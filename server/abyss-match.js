@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {parseAuthorityAction} from './abyss-authority.js';
-import {extractionOpen,RULES_VERSION,SHARD_GATE,EXTRACT_UNLOCK,TERMINAL} from './abyss-simulation.js';
+import {destination,extractionOpen,RULES_VERSION,SHARD_GATE,EXTRACT_UNLOCK,TERMINAL} from './abyss-simulation.js';
 import {storeChrono,launch,saveProgress,settle} from './abyss-progress.js';
 import {withLock,cachedPair,pairKey,adopt,drop,idlePairs,livePairs,PERSIST_MS} from './abyss-live.js';
 import {reserveStart,trimHistory} from './abyss-lifecycle.js';
@@ -40,20 +40,26 @@ async function peerCard(db,peer){
  const run=peer.private_state;
  return {name:name||'Pilot',level:levelOf(xp),shipLevel:run.simulation.level,ship:run.ship};
 }
+// Early reservation prevents pilots with staggered boss clears from perpetually
+// missing one another. Neither the price nor mutual consent can be bypassed.
+function reservable(row){
+ const r=row.private_state,s=r.simulation;
+ return eligible(row)||!!(s.encounter?.repairable&&!r.visit&&!r.partner&&row.status==='active'&&s.status==='active'&&s.extract===null);
+}
 async function enqueue(db,row,now){
  const m=row.private_state.match;
- const waiting={seen:now,since:m?.since||now,eligible:eligible(row)};
+ const waiting={seen:now,since:m?.since||now,eligible:reservable(row)};
  if(waiting.eligible){
   const peer=(await db.query(`SELECT * FROM ${runs} WHERE status='active' AND subject<>$1 AND rules_version=$2
    AND private_state->'match'->>'eligible'='true' AND (private_state->'match'->>'seen')::bigint>$3
    AND updated_at>clock_timestamp()-interval '2 seconds'
    ORDER BY (private_state->'match'->>'since')::bigint LIMIT 1 FOR UPDATE SKIP LOCKED`,[row.subject,RULES_VERSION,now-4500])).rows[0];
-  if(peer&&eligible(peer)&&!peer.private_state.partner){
-   const forming=!atGate(row)||!atGate(peer);
+  if(peer&&reservable(peer)&&!peer.private_state.partner){
+   const forming=![row,peer].every(r=>eligible(r)&&atGate(r));
    const offer={ticket:randomUUID(),forming,until:now+(forming?FORM_MS:OFFER_MS),seen:now};
    await setMatch(db,peer,{...offer,other:row.id});
    await setMatch(db,row,{...offer,other:peer.id});
-   return ok({phase:forming?'forming':'offer',ticket:offer.ticket,stage:Math.min(row.private_state.simulation.stage,peer.private_state.simulation.stage),peer:await peerCard(db,peer)});
+   return ok({phase:forming?'forming':'offer',ticket:offer.ticket,stage:Math.min(destination(row.private_state.simulation),destination(peer.private_state.simulation)),peer:await peerCard(db,peer)});
   }
  }
  await setMatch(db,row,waiting);
@@ -151,8 +157,8 @@ async function operate(db,subject,hash,raw,action){
  }
  if(action.ticket&&action.ticket!==m.ticket)return ended();
  if(m.forming){
-  if(![row,peer].every(eligible)){await setMatch(db,row,null);return ended();}
-  if(atGate(row)&&atGate(peer)){
+  if(![row,peer].every(reservable)){await setMatch(db,row,null);return ended();}
+  if([row,peer].every(r=>eligible(r)&&atGate(r))){
    // A fresh offer clock starts only now. Never count a premature accept.
    m.forming=other.forming=false;
    m.until=other.until=now+OFFER_MS;
@@ -167,7 +173,7 @@ async function operate(db,subject,hash,raw,action){
  m.seen=now;
  await setMatch(db,row,m);
  return ok({phase:m.forming?'forming':m.ready?'waiting':m.accepted?(other.accepted?'extract':'accepted'):'offer',ticket:m.ticket,
-  stage:Math.min(run.simulation.stage,peer.private_state.simulation.stage),peer:await peerCard(db,peer)});
+  stage:Math.min(destination(run.simulation),destination(peer.private_state.simulation)),peer:await peerCard(db,peer)});
 }
 async function transact(pool,subject,hash,raw,action){
  const db=await pool.connect();

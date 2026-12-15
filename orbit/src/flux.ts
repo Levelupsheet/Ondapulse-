@@ -83,15 +83,18 @@ export function fluxPool(scene: T.Group, glow: T.Texture) {
     const shower = new T.LineSegments(sparks,new T.LineBasicMaterial({transparent:true,
       blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}))
     shower.frustumCulled=false
-    group.add(trace,flash,shower)
+    // World-space bolt keeps its width even on GPUs restricted to 1px lines.
+    const bolt=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({
+      color:0x64f8ff,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}))
+    group.add(trace,flash,shower,bolt)
     scene.add(group)
-    return {group,ring,trace,coords,shower,ends,flash}
+    return {group,ring,trace,bolt,coords,shower,ends,flash}
   }
   const pool: ReturnType<typeof makeSlot>[]=[]
   function update(events:Burst[],tick:number,motion:boolean){
     for(let i=events.length;i<pool.length;i++)pool[i].group.visible=false
     for(let i=0;i<events.length;i++){
-      const {group,ring,trace,coords,shower,ends,flash}=pool[i]??(pool[i]=makeSlot())
+      const {group,ring,trace,bolt,coords,shower,ends,flash}=pool[i]??(pool[i]=makeSlot())
       const e=events[i], u=(tick-e.start)/(e.end-e.start)
       group.visible=true
       group.position.set(e.x,0,e.z)
@@ -102,9 +105,13 @@ export function fluxPool(scene: T.Group, glow: T.Texture) {
       flash.material.color.setHex(tint)
       flash.material.opacity=(motion?.81:.35)*(1-u)
       ring.visible=!e.from
-      trace.visible=!!e.from
+      bolt.visible=trace.visible=!!e.from
       if(e.from){
         const dx=e.from[0]-e.x,dz=e.from[1]-e.z
+        const v=motion?.8-.65*u:.5
+        bolt.position.set(dx*v,1.4,dz*v);bolt.rotation.y=Math.atan2(dx,dz)
+        bolt.scale.set(.145,.145,Math.max(.23,Math.hypot(dx,dz)*.36))
+        bolt.material.opacity=1-.6*u
         for(let k=0;k<16;k++){
           const a=k/15, noise=motion?Math.sin(k*113+tick*9)*Math.sin(a*Math.PI)*.124:0
           coords.setXYZ(k,dx*a+noise,1.4+noise,dz*a-noise)

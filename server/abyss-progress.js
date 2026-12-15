@@ -40,7 +40,7 @@ export function settle(progress,{ship,loaner,boughtWarps=0,simulation:s}){
  if(loaner)return;
  const h=hull(progress,ship);
  progress.hulls[key(ship)]={
-  ...(s.encounter&&s.status==='death'?{destroyed:true}:{}),
+  ...(s.encounter&&!s.encounter.repairable&&s.status==='death'?{destroyed:true}:{}),
   ...(s.chrono&&s.status!=='death'?{chrono:true}:{}),
   xp:h.xp+rewardPoints(s),
   repairs:h.repairs,

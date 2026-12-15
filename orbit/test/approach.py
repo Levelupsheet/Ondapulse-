@@ -38,10 +38,10 @@ def build(root):
     fixture = """
  window.sim=sim;
  window.boundary=n=>{
-  Object.assign(sim,enableEncounters(createSimulation(501,ship.color,n+1,8,1)));
+  Object.assign(sim,enableEncounters(createSimulation(501,ship.color,n,8,1)));
   sim.loot=104;
   sim.tick=350;
-  Object.assign(sim.encounter,{phase:'choice',cleared:n,until:1190});
+  Object.assign(sim.encounter,{phase:'choice',cleared:n,nextStage:n+1,until:1190});
  };
 """
     module.write_text(module.read_text().replace(needle, fixture + needle))
@@ -114,7 +114,7 @@ def exercise(browser):
     page.add_init_script("""navigator.getGamepads=()=>{
       const g=window.__k9?.state
       if(!g)return window.pressB?[{axes:[0,0],buttons:[{}, {pressed:true}]}]:[]
-      const r=g.phase==='return',p=g.player,t=r?{x:0,z:17}:g.enemies[0]||p
+      const r=g.phase==='return',p=g.player,t=r?(g.shard||g.pad):g.enemies[0]||p
       const x=t.x-p.x,z=t.z-p.z,d=Math.hypot(x,z),m=d>(r?1:3)?1/d:0
       return [{axes:[x*m,z*m],buttons:[1,0,1,1].map(pressed=>({pressed}))}]
     }""")
