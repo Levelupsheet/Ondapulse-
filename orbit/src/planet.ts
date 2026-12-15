@@ -90,7 +90,7 @@ function dialog(title:string,desc:string,button:string,status:string){
  panel.classList.remove("loading")
  id('title').textContent=title;id('desc').textContent=desc;start.textContent=button;id('status').textContent=status
  const rate=id('surface-rate')
- rate.textContent=mode==='paused'&&graphics?timing.read(graphics.backend):''
+ rate.textContent=mode==='paused'&&graphics?timing.read(graphics.backend,canvas.width+'×'+canvas.height+' · '+quality.preset):''
  rate.hidden=!rate.textContent
  id('gear').hidden=mode!=='briefing';id('options').hidden=mode==='result'||mode==='error'
  syncBack()

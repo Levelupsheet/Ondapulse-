@@ -16,7 +16,8 @@ from playwright.sync_api import sync_playwright
 parser = argparse.ArgumentParser()
 parser.add_argument("flight", type=Path)
 parser.add_argument("--out", type=Path, default=Path("/tmp/approach"))
-parser.add_argument("--webkit", action="store_true")
+parser.add_argument("--mission", action="store_true", help="Play stage four from the first wave with deterministic input")
+parser.add_argument("--webkit" , action="store_true")
 parser.add_argument("--recovery", action="store_true", help="Run the WebGL 2 context-loss case only")
 args = parser.parse_args()
 source = args.flight.resolve()
@@ -44,6 +45,17 @@ def build(root):
   Object.assign(sim.encounter,{phase:'choice',cleared:n,nextStage:n+1,until:1190});
  };
 """
+    if args.mission:
+        # Fixed loadout and controller only. Do not set HP, score, stage transitions or rewards.
+        fixture = """
+ window.sim=sim;
+ input=()=>{
+  const target=sim.boss||sim.enemies.find(e=>e.y<990);
+  const x=target?target.x+target.width/2:360+200*Math.sin(sim.tick/45);
+  return {dx:0,dy:0,fire:true,target:{x:Math.max(0,Math.min(720,x)),y:1090}};
+ };
+"""
+        module.write_text(module.read_text().replace('createSimulation(seed,ship.color)', "createSimulation(123,ship.color,4,18,3)"))
     module.write_text(module.read_text().replace(needle, fixture + needle))
     env = dict(os.environ, VITE_ABYSS_PLANET="1", VITE_ABYSS_ENCOUNTERS="1",
                SHEETY_ORBIT_DIST=str(orbit))
@@ -102,6 +114,70 @@ def recovery(browser):
     page.close()
 
 
+def mission(browser):
+    page=browser.new_page(viewport={"width":1152,"height":680})
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.set_default_timeout(120000)
+    page.add_init_script("""window.routeLog=[]
+    addEventListener('abyss-route',e=>routeLog.push(e.detail.reason))
+    navigator.getGamepads=()=>{
+     const g=window.__k9?.state
+     if(!g)return []
+     const r=g.phase==='return',p=g.player,t=r?(g.shard||g.pad):g.enemies[0]||p
+     const x=t.x-p.x,z=t.z-p.z,d=Math.hypot(x,z),m=d>(r?1:3)?1/d:0
+     return [{axes:[x*m,z*m],buttons:[1,0,1,1].map(pressed=>({pressed}))}]
+    }""")
+    page.goto(origin+'/?backend=webgl')
+    page.locator('#spin-button').click()
+    page.locator('#startButton').click()
+    page.wait_for_selector('body.playing')
+    def snap(name):
+        page.screenshot(path=args.out/(name+'.jpg'),quality=89)
+    seen=set()
+    for _ in range(1500):
+        page.wait_for_timeout(125)
+        phase,foe,age,pick,tick,stage,status,seq=page.evaluate("""()=>[sim.encounter.phase,sim.boss?.kind,sim.tick-sim.clear?.impact?.tick,sim.sheetPickup,sim.tick,sim.stage,sim.status,sim.clearSeq]""")
+        assert stage==4 and status=='active',(phase,status,errors)
+        name=phase
+        if age is not None and 0<=age<121:
+            name=('impact' if age<73 else 'drop')+str(seq)
+            if age<32:continue
+        if name not in seen:
+            print(tick,name,foe,pick,flush=True)
+            seen.add(name)
+            snap(name)
+        if phase=='choice' and age>130:break
+    assert seq==2 and {'impact1','impact2','drop1','drop2'}.issubset(seen)
+    page.wait_for_selector('body.approaching')
+    page.wait_for_timeout(3800)
+    snap('planet')
+    cargo=page.evaluate('sim.loot')
+    assert page.evaluate('sim.sheetPickup>0 && !sim.bossShard')
+    page.wait_for_selector('iframe',state='attached')
+    assert page.evaluate('routeLog')==['approach','land']
+    def until(context,expression):
+        for _ in range(480):
+            if context.evaluate('()=>!!('+expression+')'):return
+            page.wait_for_timeout(250)
+        raise AssertionError((expression,errors))
+    frame=page.frames[1]
+    until(frame,"window.__k9?.mode==='play'")
+    tick=page.evaluate('sim.tick')
+    until(frame,"window.__k9?.state.phase==='return'")
+    snap('keeper')
+    until(frame,"window.__k9?.state.progress>10")
+    snap('extraction')
+    until(frame,"window.__k9?.mode==='result'")
+    assert frame.evaluate("()=>__k9.state.phase==='extracted'&&__k9.state.shardTaken")
+    assert tick==page.evaluate('sim.tick')
+    page.frame_locator('iframe').locator('#main').click()
+    until(page,"sim.stage===5 && sim.encounter.phase==='wave' && sim.enemies.length>0")
+    assert page.evaluate('sim.loot')>=cargo
+    snap('resume')
+    print('stage 4 to 5, two kills, one landing, space paused, Keeper shard and boarding',cargo,errors,flush=True)
+    assert not errors
+
 def exercise(browser):
     print(browser.version, flush=True)
     page = browser.new_page(viewport={"width": 740, "height": 374} if args.webkit
@@ -148,6 +224,15 @@ def exercise(browser):
         page.locator("#startButton").click()
         page.wait_for_selector("body.playing")
 
+    # An unavailable scene must not start a countdown or invite a broken landing.
+    page.route('**/orbit/planet.html',lambda r:r.fulfill(status=404,body='Unavailable'))
+    start()
+    page.evaluate('boundary(1)')
+    page.get_by_role('button',name='Landing offline · Continue').click()
+    page.wait_for_timeout(700)
+    assert page.evaluate("sim.stage===2 && sim.encounter.phase==='wave'")
+    assert not page.locator('iframe').count()
+    page.unroute('**/orbit/planet.html')
     start()
     boundary(1)
     page.wait_for_timeout(1100)
@@ -253,7 +338,9 @@ with TemporaryDirectory() as name:
             flags = [] if args.webkit else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader",
                                             "--disable-accelerated-2d-canvas"]
             instance = driver.launch(executable_path=executable, args=flags)
-            if args.recovery:
+            if args.mission:
+                mission(instance)
+            elif args.recovery:
                 recovery(instance)
             else:
                 exercise(instance)

@@ -8,7 +8,7 @@ const ok=data=>({status:200,data}),reject=(status=409)=>({status,data:{error:'Ex
 export function parseExpedition(body){
  if(!body||body.action!=='planet'||typeof body.runId!=='string'||!(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(body.runId)))return null
  const {op,stage,seq}=body
- if(!['land','resume','activate','input','pause','abort','space'].includes(op)||!Number.isSafeInteger(stage)||stage<1)return null
+ if(!['offer','land','resume','activate','input','pause','abort','space'].includes(op)||!Number.isSafeInteger(stage)||stage<1)return null
  if(op==='land'&&!['warden','scout'].includes(body.loadout))return null
  if(op==='input'&&(!controls(body.input)||!Number.isSafeInteger(seq)||seq<1))return null
  const allowed=['action','runId','op','stage',...(op==='input'?['seq','input']:op==='land'?['loadout']:[])]
@@ -24,6 +24,20 @@ export function operatePlanet(run,body,now,inventory){
  if(run.match&&!run.match.next&&(!run.match.other||now>run.match.until||now-run.match.seen>9000))run.match=null
  if(run.partner||run.match||run.loaner||!e||e.version!==1||s.status!=='active'||run.runId!==body.runId)return reject()
  if(!run.visit&&run.lastPlanet?.stage===stage)return op==='space'||op==='abort'?space(run):reject()
+ // Rejoin one already safe, solo checkpoint. No combat frame, alternate
+ // stage, queued extraction or second expedition can be rolled back here.
+ if(op==='offer'){
+  if(run.visit||e.phase!=='choice'||e.cleared!==stage||!e.nextStage||s.extract!==null||run.input.extract||
+    run.input.use||now<run.lastAt||now-run.lastAt>PLANET_GRACE)return reject()
+  if(run.rejoined===stage){
+   if(run.rejoinSeq!==run.sequence||now-run.lastAt>MAX_INPUT_GAP_MS)return reject()
+  }else{
+   run.rejoined=stage;run.rejoinSeq=run.sequence
+   run.startedAt=now-Math.ceil(s.tick*1000/TICK_HZ);run.lastAt=now;run.input={...NEUTRAL_INPUT}
+   e.until=Math.max(e.until,s.tick+10*TICK_HZ)
+  }
+  return ok({space:{...inspectAuthority(run),ship:run.ship,loaner:false,resumedOffer:true}})
+ }
  let visit=run.visit
  if(!visit){
   if(op!=='land'||!extractionOpen(s)||e.phase!=='choice'||stage!==e.cleared||s.extract!==null||

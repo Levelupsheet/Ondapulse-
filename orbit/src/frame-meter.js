@@ -12,8 +12,9 @@ export function frameMeter(){
    cursor=(cursor+1)%times.length;
    count=Math.min(count+1,times.length);
   },
-  /** @param {string} backend */
-  read(backend){
+  /** @param {string} backend
+   * @param {string} [details] */
+  read(backend,details=''){
    if(count<2)return '';
    const at=i=>times[(cursor+times.length-1-i)%times.length];
    const newest=at(0);
@@ -21,7 +22,12 @@ export function frameMeter(){
    while(frames+1<count&&newest-at(frames)<10000)frames++;
    const elapsed=newest-at(frames);
    if(elapsed<1000)return '';
-   return backend+' · '+(1000*frames/elapsed).toFixed(1)+' FPS over '+(elapsed/1000).toFixed(1)+' s';
+   const title=backend+' · '+(1000*frames/elapsed).toFixed(1)+' FPS over '+(elapsed/1000).toFixed(1)+' s';
+   if(!details)return title;
+   // Calculate percentiles only when the pilot opens the menu.
+   const gaps=Array.from({length:frames},(_,i)=>at(i)-at(i+1)).sort((a,b)=>a-b);
+   const q=k=>gaps[Math.ceil(frames*k)-1].toFixed(1);
+   return title+' · '+details+' · p50 / p95 / p99  '+q(.5)+' / '+q(.95)+' / '+q(.99)+' ms';
   }
  };
 }

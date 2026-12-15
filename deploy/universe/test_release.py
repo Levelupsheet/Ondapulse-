@@ -95,6 +95,27 @@ class PortalVideos(unittest.TestCase):
                 with self.assertRaises(ValueError):release.portal_video_env(root,{}, {})
             
 class AbyssPackaging(unittest.TestCase):
+    def test_planet_entry_must_point_to_real_immutable_assets(self):
+        with tempfile.TemporaryDirectory() as dest:
+            root=Path(dest)
+            assets=root/'orbit/assets'
+            assets.mkdir(parents=True)
+            names=['planet-abcdefgh.js','renderer-abcdefgh.js','planet-abcdefgh.css','planet-kestrel-abcdefgh.webp']
+            for name in names:
+                (assets/name).write_text('fixture')
+            for n in range(1,4):
+                for lod in range(2):
+                    (assets/f'hull-{n}-{lod}-abcdefgh.glb').write_bytes(b'hull')
+            html=root/'orbit/planet.html'
+            html.write_text(''.join(f'<link href="/orbit/assets/{name}">' for name in names))
+            release.validate_planet(root)
+            (assets/names[0]).unlink()
+            with self.assertRaises(FileNotFoundError):
+                release.validate_planet(root)
+            html.write_text('<html>no game here</html>')
+            with self.assertRaises(ValueError):
+                release.validate_planet(root)
+
     def test_reused_abyss_checkout_produces_release_manifest_and_archive(self):
         import json
         import tarfile
@@ -124,7 +145,9 @@ class AbyssPackaging(unittest.TestCase):
                 if cmd[0]=='npm':return
                 return real_run(*cmd,**kwargs)
             with patch.object(release,'run',side_effect=run), patch.object(release,'integrate'):
-                record=release.build('abyss',out,work,{}, {})
+                # Retain the pre-planet package fixture for rollback coverage.
+                with patch.dict(release.PINS['abyss'],{'planet':None}):
+                    record=release.build('abyss',out,work,{}, {})
             self.assertEqual(record['commit'],release.PINS['abyss']['revision'])
             self.assertEqual(record['media_policy'],release.PINS['abyss']['media_policy'])
             self.assertEqual(json.loads((out/'release.json').read_text()),record)

@@ -1,4 +1,5 @@
 import {communityHandler,startCommunityJob,recordCommunityActivity} from './community.js';
+import {existsSync as hasReleaseFile} from 'node:fs';
 import {flushLive} from './abyss-match.js';
 import {RULES_VERSION} from './abyss-simulation.js';
 import {rewardsEnabled} from './abyss-rewards.js';
@@ -27,6 +28,12 @@ import { readPortfolio, writePortfolio } from './portfolio.js';
 import { googleAuth } from './google.js';
 import { sheetIdentity } from './sheet-id.js';
 
+// Defaults travel with the paired generation, so rollback needs no mutable
+// systemd configuration. Operator kill switches always take precedence.
+if(hasReleaseFile(new URL('./abyss-kestrel-v3',import.meta.url))){
+ process.env.ABYSS_ENCOUNTERS_V2??='1';
+ process.env.ABYSS_PLANET_V1??='1';
+}
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
 const google = googleAuth(process.env, pool);
 const rewardLedger = process.env.ABYSS_SP_EARNING==='1'&&process.env.UNIVERSE_ABYSS_REWARDS_DATABASE_URL ? new pg.Pool({connectionString:process.env.UNIVERSE_ABYSS_REWARDS_DATABASE_URL,max:4,connectionTimeoutMillis:1500,query_timeout:2000}) : null;
@@ -362,7 +369,7 @@ const service = createServer(async (request, response) => {
     if (path === '/wallet-sdk.js') return reply(response, 200, 'application/javascript', await readFile(new URL('../node_modules/magic-sdk/dist/magic.js', import.meta.url)));
     if (path === '/api/health') {
       if (pool) await pool.query('SELECT 1');
-      return json(response, 200, { status: 'ok', database: Boolean(pool), abyssRules:RULES_VERSION, abyssLive:Boolean(sheet&&rewardsEnabled(process.env,rewardLedger)) });
+      return json(response, 200, { status: 'ok', database: Boolean(pool), abyssRules:RULES_VERSION, abyssPlanet:process.env.ABYSS_ENCOUNTERS_V2==='1'&&process.env.ABYSS_PLANET_V1==='1', abyssLive:Boolean(sheet&&rewardsEnabled(process.env,rewardLedger)) });
     }
     if (path === '/api/market/status') {
       if (!pool) return json(response, 503, { error: 'Market status is unavailable.' });

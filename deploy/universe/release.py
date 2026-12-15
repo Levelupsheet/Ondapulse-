@@ -94,6 +94,23 @@ def portal_video_env(work, config, local):
                     PORTAL_UNIVERSE_VIDEO_RIGHTS_VERIFIED='true')
     return settings
 
+def landing_assets(html):
+    paths=set(re.findall(r'["\'](/orbit/assets/[\w.-]+-[\w-]{8,}\.(?:webp|js|css))["\']', html))
+    for name,ext in [('planet-', '.js'),('renderer-', '.js'),('planet-', '.css'),('planet-kestrel-', '.webp')]:
+        if not any(p.startswith('/orbit/assets/'+name) and p.endswith(ext) for p in paths):
+            raise ValueError('Incomplete Kestrel IX entry')
+    return sorted(paths)
+
+def validate_planet(guest):
+    html=(guest/'orbit/planet.html').read_text()
+    for path in landing_assets(html):
+        if not (guest/path[1:]).stat().st_size:
+            raise ValueError('Empty Kestrel IX asset')
+    for n in range(1,4):
+        for lod in range(2):
+            if not any(p.stat().st_size for p in (guest/'orbit/assets').glob(f'hull-{n}-{lod}-*.glb')):
+                raise ValueError('Missing Kestrel IX hull')
+
 def build(app, out, work, config, local):
     source=work/app
     if app=='portal':
@@ -178,7 +195,20 @@ def build(app, out, work, config, local):
             integrate(app,source,origin)
             step('npm','run','prisma:generate')
             step('npm','test')
-        step('npm','run','build')
+        if app=='abyss' and PINS[app].get('planet')=='kestrel-v3':
+            # Always compile the companion runtime from the pinned Onda tree.
+            companion=work/'onda'
+            checkout_product('onda',companion,config,local)
+            if digest(companion/'server/abyss-simulation.js')!=digest(source/'src/abyss-simulation.js'):
+                raise ValueError('Abyss simulation mismatch')
+            orbit=companion/'orbit'
+            for args in [('ci','--ignore-scripts','--no-audit','--no-fund'),('test',),('run','build')]:
+                run('npm',*args,cwd=orbit)
+                commands.append('orbit npm '+' '.join(args))
+            step('npm','run','build',env={'VITE_ABYSS_ENCOUNTERS':'1','VITE_ABYSS_PLANET':'1','SHEETY_ORBIT_DIST':str((orbit/'dist').resolve())})
+            validate_planet(source/'dist-guest')
+        else:
+            step('npm','run','build')
         if app in ('onda','abyss'): integrate(app,source,origin)
         if app == 'onda':
             # Root dependency installation covers the Onda suite. Multiplayer
@@ -224,6 +254,11 @@ def build(app, out, work, config, local):
         manifest['background_video_sha256']=digest(out/'horizon.mp4')
         if (out/'universe-background.mp4').is_file():
             manifest['universe_video_sha256']=digest(out/'universe-background.mp4')
+    if app in ('onda','abyss') and PINS['abyss'].get('planet')=='kestrel-v3':
+        manifest['planet']='kestrel-v3'
+        manifest['flight_pair']={k:PINS[k]['revision'] for k in ('onda','abyss')}
+        if app=='onda':
+            (out/'server/abyss-kestrel-v3').write_text(PINS['abyss']['revision']+'\n')
     if app=='abyss':
         manifest['media_policy']=PINS[app]['media_policy']
     (out/'release.json').write_text(json.dumps(manifest,indent=2)+'\n')
@@ -343,7 +378,7 @@ def check_nexus(origin, expected_sha256, mobile=False):
         if digest.hexdigest()!=expected_sha256:
             raise ValueError('SheeTy Nexus build does not match release manifest')
 
-def check_flight_pair(onda,abyss):
+def check_flight_pair(onda,abyss,planet=False):
     with urllib.request.urlopen(urljoin(onda,'/api/health'),timeout=5) as r:
         state=json.load(r)
     if state.get('abyssRules')!='abyss-fixed-step-v12' or state.get('abyssLive') is not True:
@@ -351,6 +386,17 @@ def check_flight_pair(onda,abyss):
     with urllib.request.urlopen(urljoin(abyss,'/'),timeout=5) as r:
         if r.headers.get('X-Abyss-Live')!='1' or b'LIVE \xc2\xb7 V12' not in r.read(131072):
             raise ValueError('Abyss v12 hangar or ABYSS_SP_EARNING unavailable')
+
+    if planet:
+        if not state.get('abyssPlanet'):
+            raise ValueError('Kestrel authority is disabled')
+        with urllib.request.urlopen(urljoin(abyss,'/orbit/planet.html'),timeout=6) as r:
+            paths=landing_assets(r.read(131072).decode())
+        for path in paths:
+            request=urllib.request.Request(urljoin(abyss,path),method='HEAD')
+            with urllib.request.urlopen(request,timeout=6) as r:
+                if r.status!=200 or r.headers.get_content_type()=='text/html':
+                    raise ValueError('Kestrel asset not served')
 
 def activate(env, root, target, selected, conf):
     current=root/'current'
@@ -394,10 +440,13 @@ def activate(env, root, target, selected, conf):
                 if conf.get('public_routing_verified'):
                     check_nexus(conf['portal_build']['PORTAL_ORIGIN'],nexus_sha256)
         if conf.get('verify_flight_pair'):
-            check_flight_pair(conf['health']['onda'],conf['health']['abyss'])
+            pair=[json.loads((target/a/'release.json').read_text()).get('flight_pair') for a in ('onda','abyss')]
+            if pair[0]!=pair[1]:
+                raise ValueError('Flight generation mismatch')
+            check_flight_pair(conf['health']['onda'],conf['health']['abyss'],bool(pair[0]))
             if conf.get('public_routing_verified'):
                 sites=conf['portal_build']
-                check_flight_pair(sites['ONDA_LAUNCH_ORIGIN'],sites['ABYSS_LAUNCH_ORIGIN'])
+                check_flight_pair(sites['ONDA_LAUNCH_ORIGIN'],sites['ABYSS_LAUNCH_ORIGIN'],bool(pair[0]))
     except BaseException:
         if old: link(current,old)
         else: current.unlink()

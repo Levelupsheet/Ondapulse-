@@ -152,7 +152,11 @@ function enemy(s,asset,baseHp,role,x,y,size,vx,vy,extra={}){
 function spawnEnemy(s){
  const stage=stageAt(s.stage),[asset,baseHp,role]=pick(s,stage.pool.map(e=>[e,e[3]??1]))[0];
  if(stage.rogue&&random(s)<stage.rogue){
-  const size=range(s,34,78)*1.5,corner=Math.floor(random(s)*4);
+  const size=range(s,34,78)*1.5;
+  let corner=Math.floor(random(s)*4);
+  // Nose-in corner arrivals must not appear on top of a pilot hugging an edge.
+  // In a wing both ships use the same upper spawn lanes for safe warning time.
+  if(s.encounter&&corner>=2&&(s.paired||Math.abs((corner%2?WIDTH:0)-s.player.x-s.player.width/2)<size+90))corner-=2;
   enemy(s,'rogue-optimized.gif',6,'rock',corner%2?WIDTH-size:0,corner>=2?HEIGHT-size:0,size,corner%2?-2.5:2.5,corner>=2?-3.2:3.2,{rogue:true});
   return;
  }

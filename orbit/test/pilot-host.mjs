@@ -55,12 +55,23 @@ async function serve(url,{body,headers}){
  }
  if(msg.action==='wing'&&r.status===200){
   const v=r.data
-  pilot.frames.push({at:Date.now(),tick:v.tick,hp:v.player.hp,other:v.wing?.player.hp,stage:v.stage,shots:v.shots,peerShots:v.wing?.bullets.length,status:v.status})
+  if(msg.sequence===8&&subject==='qa1'){
+   const s=cachedPair(v.runId).rows.find(r=>r.id===v.runId).private_state.simulation
+   s.buffs.shield=s.tick+750;s.shieldHits=3
+   s.weapon={kind:'spread',level:2,until:s.tick+750}
+  }
+  // Accelerate only the wave objective in the optional shared boss test.
+  // Let the real paired simulation create the boss, resolve hits and drop loot.
+  if(process.env.QA_BOSS==='1'&&subject==='qa0'&&msg.sequence===20){
+   for(const row of cachedPair(v.runId).rows)row.private_state.simulation.teamProgress=v.encounter.quota
+  }
+  pilot.frames.push({x:v.boss&&v.boss.x+v.boss.width/2,boss:v.boss?.kind,hpBoss:v.boss?.hp,
+   kill:v.clear?.impact?.tick,drop:!!v.sheetShard,collected:v.sheetPickup,loot:v.loot,buff:v.wing?.buffs?.shield>0&&v.wing?.weapon?.kind==='spread',at:Date.now(),tick:v.tick,hp:v.player.hp,other:v.wing?.player.hp,stage:v.stage,shots:v.shots,peerShots:v.wing?.bullets.length,status:v.status})
   // Lost reply after a successful commit. Retry must reuse sequence.
   if(msg.sequence===12&&!pilot.retried){pilot.retried=true;return response({},503)}
-  if(process.env.QA_DEATH==='1'&&subject==='qa0'&&v.sequence===63){
+  if(process.env.QA_DEATH==='1'&&subject===(process.env.QA_WATCH_TOUCH==='1'?'qa1':'qa0')&&v.sequence===63){
    const s=cachedPair(v.runId).rows.find(r=>r.id===v.runId).private_state.simulation
-   s.player.hp=1;s.player.hurtUntil=s.invincible=0
+   s.buffs.shield=0;s.shieldHits=0;s.player.hp=1;s.player.hurtUntil=s.invincible=0
    s.enemyBullets.push({...s.player,vx:0,vy:0})
   }
  }else if(msg.action!=='input')pilot.actions.push([msg.action,r.status,r.data.phase])

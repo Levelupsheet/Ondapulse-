@@ -81,3 +81,25 @@ test('local boarding under edge, wall and obstructed final hits, including a ser
  for(let t=0;t<300&&saved.phase!=='extracted';t++)stepExpedition(saved,pilot(saved))
  assert.equal(saved.phase,'extracted')
 })
+test('one safe solo reconnect after a lost leave, fresh six-second choice and no rollback after boarding',()=>{
+ const run=startAuthority(1000,88);run.ship={shipNum:1,color:'blue'}
+ const s=enableEncounters(run.simulation)
+ Object.assign(s.encounter,{phase:'choice',cleared:1,nextStage:2,until:60})
+ const body={runId:run.runId,op:'offer',action:'planet',stage:1}
+ const use=(op='offer',now=66000)=>operatePlanet(run,{...body,op},now,{shards:50})
+ assert(parseExpedition(body))
+ assert.equal(use('offer',92000).status,409)
+ run.match={other:'partner',until:70000,seen:65000}
+ assert.equal(use().status,409)
+ run.match={eligible:true,seen:3200}
+ const result=use()
+ assert.equal(result.status,200)
+ assert.equal(result.data.space.stage,1)
+ assert.equal(result.data.space.resumedOffer,true)
+ assert.equal(use('offer',66500).data.space.tick,result.data.space.tick)
+ assert.equal(run.lastAt,66000)
+ assert.equal(use('land',66100).status,200)
+ assert.equal(use('offer',66150).status,409)
+ assert.equal(use('abort',66200).data.space.stage,2)
+ assert.equal(use('offer',66300).status,409)
+})
