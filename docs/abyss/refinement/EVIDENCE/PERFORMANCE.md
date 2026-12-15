@@ -34,6 +34,10 @@ The first revision is SheeT e2b3307e. The second is cc4ed2e7. Each browser frame
 | Build | Renderer | Size | Active s | FPS | Frame ms p50 / p95 / p99 | 1% low | Peak draws | Long tasks | JS heap MB |
 |---|---|---|---|---|---|---|---|---|---|
 | Original | WebGL2 | 980 × 600 | 27.13 | 7.85 | 100.0 / 316.6 / 533.4 | n/a | 90 | 11 | 25.36 |
+| Candidate | WebGL2 | 980 × 600 | 25.42 | 9.25 | 99.9 / 233.3 / 516.6 | 1.15 | 91 | 13 | 29.33 |
+| Candidate | WebGPU | 740 × 360 | 22.73 | 34.44 | 33.3 / 50.0 / 66.7 | 6.49 | 91 | 3 | 24.80 |
+
+In the independent 980 × 600 software WebGL2 case the new build moved from 7.85 to 9.25 FPS. The 95th percentile improved from 316.6 to 233.3 ms, but the run still failed the frame-time target. The WebGPU sample uses a different viewport and input profile. Comparing these two rows does not measure the relative speed of the APIs.
 
 ## Co-op, network and memory
 
