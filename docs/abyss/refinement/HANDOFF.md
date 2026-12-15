@@ -9,6 +9,12 @@
 - Completed clean packaging, 250 tests, SQL account and retry cases, two release flag states, 12 asset responses, the ten-visit test, waypoint coverage, 3,048 static terrain camera samples, five-color comparisons, controller and multi-touch emulation, and offline sound checks. The second-cycle register has 16 scoped passes, 13 in progress, one performance failure and two blocked. No feature is marked deployed.
 - Production health was read only. The live planet URL still returned HTTP 404. Keep the package off main while the gates remain open. No AWS change, production data operation or new infrastructure was performed. No deployment runs in the background. Check both working trees before continuing.
 
+## Latest endurance checkpoint
+
+On the paired source, the shared CPU ran 1,202 seconds of desktop Auto and 51 full WebGPU ground extractions with 1206.52 seconds of active ground combat. No page errors were recorded. Desktop averaged 23.29 FPS and fell back to Canvas during the third minute. Ground averaged 18.06 FPS. **SA-31 remains failed**. The next task is the isolated hardware-backed desktop run in [ACTIVE_FEATURE.md](ACTIVE_FEATURE.md). Port the resulting diagnostic traces back to this register before any graphics retuning.
+
+The longer broker and economy evidence is in web 49674e37 and terrain camera probes in 0e11b2b9. QA and documentation are separate from the pinned runtime. Recheck both remote main heads before any eventual integration.
+
 ## Checkpoint references
 
 Earlier integration checkpoints were Onda 13e1dd9b with SheeT 095ce628, then Onda 9c603e58 with SheeT cc4ed2e7. The first second-cycle manifest 1dbdc3d3 paired the same server with SheeT 53c76452 before the desktop shader change. All remain on the remote branch histories. A [960-run economy audit](EVIDENCE/BALANCE.md) verified that 432 losses excluded unsecured cargo and 528 extractions each carried two boss shards. Review the nonmonotonic stage-eight difficulty and high late-stage yield without repricing existing rewards from bot results alone. The matched software Auto sample improved from 29.91 FPS on main to 49.26 FPS. The desktop target remains unmet.

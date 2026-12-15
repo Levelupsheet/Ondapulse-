@@ -4,6 +4,8 @@
 
 The matched stage-one 1366 × 768 software Auto sample moved from 29.91 FPS on main to 49.26 on the new client. Frame p95 moved from 100.0 to 33.4 ms. Heavy spread fire moved from 24.88 to 46.73 FPS. Two instrumented 15-second launches avoided measured shader waits in combat. Synchronous driver work in the hangar remains a risk. Desktop target 60 FPS remains open. The last 3D reconnect run was near 16 FPS per pilot on the shared CPU renderer.
 
+A 20-minute shared CPU run dropped desktop Auto to Canvas after about 136 seconds and averaged 23.29 FPS. Ground completed 51 extractions but averaged 18.06 FPS. Find out whether sustained load triggers this fallback on a physical desktop. Compare the timing around the first two boss sequences and around the change in renderer. The first external request to the two configured staging health addresses returned 503 from this network.
+
 ## Exact next hardware test
 
 Use adjacent checkouts of the two remote refinement branches named web and flight. Work from web with installed dependencies as in [RUNS](EVIDENCE/RUNS.md). Use a hardware-backed Chromium runner and set CHROMIUM_BIN to its binary. Verify the adapter returned by the trace and reject software emulation as hardware evidence. Fetch the source commits if missing. Run sequentially, without other game processes on port 4173.

@@ -105,7 +105,7 @@ The two 3D clients used the same CPU rasterizer. A prior stress run with additio
 
 Use a local build on port 4173, with the browser binary in CHROMIUM_BIN. Run `QA_OUT=/tmp/flight-trace python3 orbit/test/flight-trace.py`. Software reproduction also sets QA_SOFTWARE=1. This diagnostic exports aggregate event counts and percentiles without raw arguments or URLs. Its event classes overlap. It must run separately from the FPS comparison. The first capture on software WebGL2 caught a 97.9 ms program query. Animation callbacks reached 106.8 ms despite a 1.87 ms p95. A separate shader investigation linked this class of waits to first use of new program variants. The measured timer extension was available, but no claim about physical GPU time is inferred from Chromium event durations.
 
-The original endurance results remain historical. Neither 20-minute session has been rerun on this exact pair. Ten new signed round trips, including one pause and reload, passed after a missing-hull abort. Record physical mobile, hardware-backed solo, the sustained desktop co-op trace and full-duration retests before certifying SA-31.
+The original endurance results remain historical. See the paired endurance rerun below. Ten new signed round trips, including one pause and reload, passed after a missing-hull abort. Record physical mobile, hardware-backed solo, the sustained desktop co-op trace and isolated hardware endurance results before certifying SA-31.
 
 ## First-use desktop shader pass · 99a04329
 
@@ -126,3 +126,16 @@ In the latest WebGL pair, the interruption test reached 15.98 and 15.61 FPS. Bot
 The pacing runner now accepts QA_PROBE=1 for separate shader calls and QA_PROFILE=1 for aggregate Chromium events. Use the exact two-revision invocation in [active work](../ACTIVE_FEATURE.md). Both modes archive the client to a disposable directory and use an isolated guest. Leave QA_SOFTWARE unset for the hardware comparison.
 
 The trace consumer originally timed out during browser contention. It now allows up to a minute for trace delivery and reports that failure separately. A 5.1-second rerun on the pinned build returned 260 animation callbacks. Their median / p95 / p99 / maximum were 0.870 / 1.957 / 4.116 / 5.408 ms. No GetProgram timing appeared in that trace. These short callback durations exclude work on the other browser threads and the adapter. They are insufficient to establish 60 FPS.
+
+## Paired endurance rerun · fabe06bb / 99a04329
+
+These are contention tests. The desktop flight and mobile-sized planetary replay ran simultaneously on the CPU renderer and overlapped with some test and build activity. Each used a dedicated loopback server. They measure response under pressure. The isolated short measurements above are the controlled comparison. Neither establishes behavior on a graphics card or on a phone.
+
+| Scenario | Frames | Mean FPS | 1% low | p50 / p95 / p99 ms | Peak draws | Long tasks |
+|---|---:|---:|---:|---|---:|---:|
+| Desktop Auto, 1366 × 768 | 27,996 | 23.29 | 3.89 | 33.3 / 116.7 / 200.0 | 84 | 152 |
+| Ground WebGPU, 740 × 360 emulated | 21,784 | 18.06 | 5.40 | 50.0 / 100.0 / 133.4 | 91 | 118 |
+
+- Flight included 1,202 wall seconds with automatic steering, five observed boss families, 5,422 boss ticks, up to 102 simulated objects in the tracked categories and three ship replacements after loss. The worst long task was 246 ms. Sampled JS heap ranged from 13.70 to 17.65 MB and ended at 16.19 MB. No page exceptions. At one-second sampling intervals, 136 in-play observations were WebGL and 1,057 were Canvas. The change occurred between minutes two and three. Reduced-motion was enabled. The 3D retention gate failed.
+- Ground completed 51 successful extractions over 1206.52 active seconds, excluding loading and films. All 51 reports showed WebGPU with a single canvas, 135 geometries, 15 textures and tier 0. At most 3 enemies were visible in the state sample. Median sampled heap moved from 24.54 MB across the first ten visits to 25.51 MB over the last ten. No recorded browser or submission errors. The sampler itself retains timing data. These counters cannot rule out driver memory growth.
+- Reproduce the flight case from web with `QA_SOFTWARE=1 QA_DESKTOP=1 QA_SECONDS=1202 bash orbit/test/combat.sh ../flight`. Serve the test build under /orbit/ on 127.0.0.1 port 8044 and run `python3 orbit/test/expedition.py --software --webgpu --cycles 10 --seconds 1200`. For device comparisons omit software forcing and run each job separately. Use [the active gate](../ACTIVE_FEATURE.md) for the next test.
