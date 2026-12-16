@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
-import {descent as createDescent} from './descent'
+import {undercarriage} from './downwash'
+import {descent as createDescent,drives} from './descent'
 import {padMarkings,polish} from './airframe'
 import {fluxPool} from './flux'
 import {createSuit,createKeeper,Forge} from './forge'
@@ -298,7 +299,12 @@ export function buildOutpost(shadows=false,compact=false){
  for(let i=0;i<300;i++)xyz.push(rnd()*38-19,rnd()*6,rnd()*48-24)
  dust.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  const haze=new T.Points(dust,new T.PointsMaterial({size:.06,color:0xbff5ff,transparent:true,opacity:.46}));terrain.add(haze)
- const plume=glow(ship,0,.12,3.8,6,cyan)
+ const dock=new T.Group()
+ ship.add(dock)
+ let gear:ReturnType<typeof undercarriage>|undefined,burn:ReturnType<typeof drives>|undefined
+ let closeModel:T.Group|undefined
+ const contacts=new T.Group()
+ terrain.add(contacts)
  const shadowShip=shade(terrain,0,17,10,9)
  const detail=new T.Group()
  detail.visible=sky.visible=false
@@ -356,16 +362,25 @@ export function buildOutpost(shadows=false,compact=false){
   if(floor instanceof T.MeshStandardMaterial){floor.bumpMap=low?null:texture;floor.bumpScale=.105}
   floor.needsUpdate=true
   prepareTerrain()
-  const paint=colors[tint]??colors.blue
-  model=await hull(n,paint,low);ship.add(model);cast(model)
+  if(!Object.hasOwn(colors,tint))throw Error('Missing hull finish')
+  const paint=colors[tint]
+  // Both exported LODs use the same original model and atlas coordinates.
+  // Fall back only to a different resolution of this exact hull.
+  model=await hull(n,paint,low).catch(()=>hull(n,paint,!low))
+  model.name='Hull '+n+' / '+tint
+  ship.add(model);cast(model);polish(model,n)
+  gear=undercarriage(dock,n)
+  burn=drives(dock,n,glowTex,low)
+  const spread=[1.14,1.95,2.48][n-1]*.87*.72
+  for(const side of [-1,1])shade(contacts,side*spread,1.44,1.2,1.44)
+  shade(contacts,0,-1.06,1.12,1.36)
   if(cinematic){
    // A missing optional art asset must not strand an active expedition.
    const hero=low?await hull(n,paint).catch(()=>null):model
    if(!hero)return
-   if(low)detail.add(hero)
+   if(low){closeModel=hero;detail.add(hero);polish(hero,n)}
    const rig=await createDescent(sky,detail,camera,n,glowTex).catch(()=>null)
    if(!rig)return
-   polish(hero,n)
    shot=rig
   }
  }
@@ -432,8 +447,13 @@ export function buildOutpost(shadows=false,compact=false){
   shadowShip.position.set(ship.position.x,.084,ship.position.z)
   fadeHull(!film&&Math.abs(p.x-site.x)<3.45&&p.z>site.z-3.75&&p.z<site.z+2.75)
   detail.visible=(film||arrived<1&&age>=51)&&!!shot
-  if(model)model.visible=!compact||!detail.visible
-  plume.scale.setScalar(2);plume.visible=!film&&!obscured
+  if(model)model.visible=!closeModel||!detail.visible
+  dock.visible=!obscured
+  const leg=film?k:.57+.43*arrived
+  if(gear){gear.visible=leg>.54;gear.scale.y=T.MathUtils.smoothstep(leg,.54,.78)}
+  contacts.visible=ship.visible&&altitude<1.6&&arrived>.96
+  if(contacts.visible)contacts.position.set(ship.position.x,.035,ship.position.z)
+  if(ship.visible&&dock.visible)burn?.(film?1-smooth((k-.38)/.39):.35*(1-arrived),t)
   sky.visible=false;terrain.visible=k>=.475
   fog.density=k<.475?0:.015+.041*(1-entry)
   fog.color.setHex(0x102324).lerp(mist,k<.475?0:1-entry)

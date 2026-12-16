@@ -78,11 +78,11 @@ function orbit(sky:T.Group,albedo:T.Texture){
 
 // Recessed baffles and individual ion streams sit on the actual engine axes
 // of the three Blender hulls. Each stream narrows and fades away from its throat.
-function drives(ship:T.Group,frame:number,halo:T.Texture){
+export function drives(ship:T.Group,frame:number,halo:T.Texture,compact=false){
  const root=new T.Group()
  ship.add(root)
  const span=[1.14,1.95,2.48][frame-1]
- const fittings=new Forge()
+ const fittings=new Forge(compact)
  const metal=new T.MeshStandardMaterial({vertexColors:true,metalness:.46,roughness:.32})
  const plasma=new T.MeshBasicNodeMaterial({...additive,side:T.DoubleSide})
  const v=uv().y
@@ -128,11 +128,11 @@ function drives(ship:T.Group,frame:number,halo:T.Texture){
   nav.scale.set(.42,.42,1)
   fittings.oval(0xe1faff,[nav.position.x,nav.position.y,nav.position.z],[.055,.045,.09],0,0,true)
  }
- fittings.build(root,metal)
+ fittings.build(root,metal).name='Engine fittings'
  return (power:number,t:number)=>{
   const hot=power*(.96+.04*Math.sin(51*t))
   intensity.value=.3+.7*hot
-  jets.forEach((o,i)=>o.scale.z=.25+hot*(i%2?4.8:3.7))
+  jets.forEach((o,i)=>{o.visible=hot>.01;o.scale.z=.25+hot*(i%2?4.8:3.7)})
   flares.forEach((o,i)=>{
    const r=i%2?2.3+hot*1.4:.87+hot*.42
    o.scale.set(r,i%2?r*.28:r,1)
@@ -173,13 +173,12 @@ export async function descent(sky:T.Group,detail:T.Group,camera:T.PerspectiveCam
  const [terrain,smoke]=await Promise.all([loader.loadAsync(crust),loader.loadAsync(vapor)])
  terrain.colorSpace=T.SRGBColorSpace;terrain.anisotropy=4
  const landing=downwash(sky,detail,camera,frame,smoke,halo)
- const space=orbit(sky,terrain),burn=drives(detail,frame,halo),cloud=cloudDeck(camera,smoke)
+ const space=orbit(sky,terrain),cloud=cloudDeck(camera,smoke)
  return (k:number,t:number,aspect:number)=>{
   sky.visible=k<.475
   landing(k)
   cloud(k)
   if(k>=1)return
-  burn(1-ease((k-.38)/.39),t)
   if(!sky.visible)return
   space(k)
   // Chase coordinates: relative motion from a close three-quarter view

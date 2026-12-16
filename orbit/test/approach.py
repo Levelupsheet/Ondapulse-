@@ -223,7 +223,7 @@ def returns(page,boundary,errors):
           performance.memory?.usedJSHeapSize]""")
     for i in range(args.cycles):
         page.evaluate("counts=[]")
-        boundary(1)
+        boundary(i+1)
         page.wait_for_selector('iframe',state='attached')
         frame=page.frames[1]
         wait(frame,"window.__k9?.mode==='play'")
@@ -256,7 +256,7 @@ def returns(page,boundary,errors):
         assert [t for t,_ in samples if t.startswith('Resuming')]==['Resuming flight in T-minus '+str(n) for n in range(4,-1,-1)],samples
         elapsed=samples[-1][1]-samples[-5][1]
         assert 3870+(1300 if not i else 0)<=elapsed<9200,elapsed
-        wait(page,"sim.stage===2&&sim.encounter.phase==='wave'&&sim.enemies.length>0")
+        wait(page,f"sim.stage==={i+2}&&sim.encounter.phase==='wave'&&sim.enemies.length>0")
         assert page.evaluate("sim.loot===104 && glCanvas===document.querySelector('#gameCanvas3d')")
         assert page.evaluate('preps')==i+1 and len(page.frames)==1
         page.wait_for_timeout(4500)
@@ -264,7 +264,7 @@ def returns(page,boundary,errors):
         later=buffer()
         print('visit',i+1,'elapsed',round(elapsed),'buffers',first,later,'errors',errors,flush=True)
         assert first[0:3]==[487,877,390] and first[4:6]==[1,True],first
-        assert not errors and later[4]==1
+        assert not errors and later[4]==1 and later[0]>=390
         page.evaluate("localStorage.setItem('k9.calm','1')")
     page.close()
 

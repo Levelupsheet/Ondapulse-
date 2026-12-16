@@ -5,7 +5,7 @@ import {positionView,normalView,vec3,mix,float} from 'three/tsl'
 // once at load, independent of the meshes used by the racing renderer.
 function stencil(atlas:T.CanvasTexture,frame:number){
  const c=(atlas.image as HTMLCanvasElement).getContext('2d')!
- c.save();c.setTransform(1,0,0,1,0,0)
+ c.save();c.setTransform(c.canvas.width/1024,0,0,c.canvas.height/1024,0,0)
  let seed=2186
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  c.fillStyle='#06091866';c.fillRect(0,0,1024,1024)
@@ -51,12 +51,16 @@ function stencil(atlas:T.CanvasTexture,frame:number){
 }
 
 export function polish(model:T.Group,frame:number){
+ const painted=new Set<T.Texture>()
  model.traverse(o=>{
   if(!(o instanceof T.Mesh))return
   const base=o.material as T.MeshStandardMaterial
   const glass=base.name==='Canopy',paint=base.name==='Livery'
   if(!paint&&!glass)return
-  if(paint)stencil(base.map as T.CanvasTexture,frame)
+  if(paint&&base.map&&!painted.has(base.map)){
+   painted.add(base.map)
+   stencil(base.map as T.CanvasTexture,frame)
+  }
   const m=new T.MeshStandardNodeMaterial({
    name:base.name,map:base.map,bumpMap:base.bumpMap,bumpScale:.018,
    color:glass?0x061122:0xffffff,metalness:glass?.8:.57,roughness:glass?.17:.29

@@ -35,8 +35,12 @@ export function advanceAuthority(run,raw,now){
  if(run.lastPlanet?.pending===run.sequence&&!run.visit&&!run.partner&&
     run.simulation.encounter?.phase==='wave'&&run.simulation.stageTick===run.simulation.tick&&now-run.lastAt<=90000){
   delete run.lastPlanet.pending;
-  run.startedAt=now-Math.ceil(run.simulation.tick*1000/TICK_HZ);
-  run.lastAt=now;
+  // Normal round trips retain sub-second simulation cadence. The first
+  // hostile cannot spawn until one second after the wave starts.
+  if(now-run.lastAt>=500){
+   run.startedAt=now-Math.ceil(run.simulation.tick*1000/TICK_HZ);
+   run.lastAt=now;
+  }
  }
  const target=Math.floor((now-run.startedAt)*TICK_HZ/1000),steps=target-run.simulation.tick;
  if(now-run.lastAt>MAX_INPUT_GAP_MS||steps>MAX_STEPS){
