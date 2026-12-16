@@ -1,3 +1,4 @@
+import {destination} from './destination.js'
 import {rotationGuide} from './orientation'
 import {returnClock} from './return-clock.js'
 import {survey} from './survey'
@@ -258,7 +259,7 @@ function film(exit:boolean){
  misses=cinemaStep=0
  resize()
  id('ui').hidden=true;id('letter').hidden=false
- id('caption').textContent=exit?'Leaving Kestrel IX':'Kestrel IX'
+ id('caption').textContent=(exit?'Leaving ':'')+destination.title
  id('skip').textContent=saved('seen')||exit?'Skip':'Reduce motion'
  tell(exit?'k9-ascent':'k9-entry')
  raf=requestAnimationFrame(frame)
@@ -272,7 +273,7 @@ function prepareFlight(){
  const output=id('countdown'),track=id('departure'),tick=returnClock()
  let frame=0,last=-1,ready=false
  panel.classList.add('secured')
- tag('Kestrel IX')
+ tag(destination.title)
  start.hidden=true;panel.querySelector<HTMLElement>('.buttons')!.hidden=true
  track.hidden=false;output.textContent='Preparing flight…'
  track.style.setProperty('--charge','0')
@@ -374,14 +375,14 @@ async function enter(){
    return
   }
   mode='loading';id('back').hidden=true;
-  if(hosted){panel.classList.add('loading');id('gear').hidden=id('options').hidden=true;id('title').textContent='Kestrel IX';id('desc').textContent='Preparing the landing zone…'}
+  if(hosted){panel.classList.add('loading');id('gear').hidden=id('options').hidden=true;id('title').textContent=destination.title;id('desc').textContent='Preparing the landing zone…'}
   id('status').textContent='Loading renderer and flight model…'
   // The authenticated checkpoint wins over stale URL hints, including on reload.
   if(!practice){
    const checkpoint=await request('resume')
    if(disposed||mode!=='loading'||generation!==loadGeneration)return
    if(checkpoint.space?.runId===runId){releaseWorld();tell('k9-space',checkpoint);return}
-   if(checkpoint.state.planet!==map.id)throw Error('Unexpected planet')
+   if(checkpoint.state.planet!==destination.id||checkpoint.state.version!==destination.version)throw Error('Unexpected planet')
    shipNumber=checkpoint.ship.shipNum;paint=checkpoint.ship.color
   }
   if(!Number.isInteger(shipNumber)||shipNumber<1||shipNumber>3||!['red','green','blue','orange','purple'].includes(paint))throw Error('Unknown ship')

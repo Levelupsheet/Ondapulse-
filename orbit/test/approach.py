@@ -25,7 +25,8 @@ args = parser.parse_args()
 source = args.flight.resolve()
 args.out.mkdir(parents=True, exist_ok=True)
 orbit = Path(__file__).resolve().parents[1] / "dist-test"
-origin = "http://127.0.0.1:4195"
+port = int(os.getenv("QA_APPROACH_PORT", "4195"))
+origin = f"http://127.0.0.1:{port}"
 
 
 def build(root):
@@ -238,6 +239,10 @@ def returns(page,boundary,errors):
         wait(frame,"__k9.mode==='result'||__k9.mode==='error'",timeout=140)
         assert frame.evaluate("__k9.state.phase==='extracted'&&__k9.state.shardTaken")
         assert frame.locator('#main').is_hidden()
+        assert frame.locator('#tag').text_content().endswith('Kestrel IX')
+        resources=frame.evaluate('__k9.resources')
+        print('surface',i+1,resources,flush=True)
+        assert resources['canvases']==1 and resources['geometries']>0
         wait(frame,"document.querySelector('#countdown').textContent.endsWith('4')")
         if not i:
             # Deliberate visibility edge, while the animation clock is still active.
@@ -268,7 +273,7 @@ def returns(page,boundary,errors):
         later=buffer()
         print('visit',i+1,'elapsed',round(elapsed),'buffers',first,later,'errors',errors,flush=True)
         assert first[0:3]==[487,877,390] and first[4:6]==[1,True],first
-        assert not errors and later[4]==1 and later[0]>=390
+        assert not errors and later[4:6]==[1,True] and later[0]>=390 and later[1]>=702
         page.evaluate("localStorage.setItem('k9.calm','1')")
     page.close()
 
@@ -298,6 +303,8 @@ def exercise(browser):
         page.wait_for_selector("body.approaching .planet-route")
         assert page.locator(".planet-route button:visible").count() == 1
         assert not page.locator(".planet-route select:visible").count()
+        assert page.locator(".planet-route h2").text_content() == "Kestrel IX"
+        assert "Keeper core" in page.locator(".planet-route small").text_content()
         assert page.locator(".planet-route strong").text_content() == "T−06"
         assert page.locator("#hud-stage-name").text_content() == f"Stage {stage} secured"
 
@@ -419,7 +426,7 @@ def exercise(browser):
 with TemporaryDirectory() as name:
     work = Path(name)
     build(work)
-    server = subprocess.Popen(["node", "server.js"], cwd=work, env=dict(os.environ, PORT="4195"))
+    server = subprocess.Popen(["node", "server.js"], cwd=work, env=dict(os.environ, PORT=str(port)))
     try:
         for _ in range(80):
             if server.poll() is not None:

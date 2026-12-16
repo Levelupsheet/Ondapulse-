@@ -5,7 +5,7 @@ import {descent as createDescent,drives} from './descent'
 import {padMarkings,polish} from './airframe'
 import {fluxPool} from './flux'
 import {createSuit,createKeeper,Forge} from './forge'
-import deckTexture from '../assets/planet-refinery.webp'
+import {environment as skyArt} from './environment'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {hull,disposeTree,ion} from './renderer'
 import {walkingRoute,OUTPOST as map} from '../../server/expedition-sim.js'
@@ -24,11 +24,11 @@ export function buildOutpost(shadows=false,compact=false){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,140)
  const terrain=new T.Group(),sky=new T.Group(),pilot=new T.Group(),ship=new T.Group()
  scene.add(terrain,sky,pilot,ship,camera)
- const mist=new T.Color(0x768497)
- const fog=new T.FogExp2(0x102324,.013)
- scene.background=new T.Color(0x122443);scene.fog=fog
- scene.add(new T.HemisphereLight(0x98b9cc,0x49332a,.87))
- const sun=new T.DirectionalLight(0xffe3c5,3.25),rim=new T.DirectionalLight(0x73d8eb,1.65)
+ const mist=new T.Color(skyArt.mist)
+ const fog=new T.FogExp2(skyArt.fog,skyArt.density)
+ scene.background=new T.Color(skyArt.sky);scene.fog=fog
+ scene.add(new T.HemisphereLight(skyArt.ambient,skyArt.ground,.87))
+ const sun=new T.DirectionalLight(skyArt.sun,3.25),rim=new T.DirectionalLight(skyArt.rim,1.65)
  sun.position.set(-9,10,-8);rim.position.set(4,3,8);scene.add(sun,rim)
  if(shadows){
   sun.castShadow=true
@@ -344,7 +344,7 @@ export function buildOutpost(shadows=false,compact=false){
   })
  }
  async function preload(n:number,tint:string,low:boolean,cinematic=true){
-  const texture=await new T.TextureLoader().loadAsync(deckTexture)
+  const texture=await new T.TextureLoader().loadAsync(skyArt.deck)
   texture.colorSpace=T.SRGBColorSpace
   texture.anisotropy=low?1:4
   const grain=texture.clone()

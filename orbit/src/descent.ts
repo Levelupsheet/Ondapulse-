@@ -1,7 +1,6 @@
 import * as T from 'three/webgpu'
 import {float, vec2, vec3, positionLocal, positionView, normalView, texture, uv, uniform, mix} from 'three/tsl'
-import crust from '../assets/planet-kestrel.webp'
-import vapor from '../assets/planet-vapor.webp'
+import {environment as skyArt} from './environment'
 import {downwash} from './downwash'
 import type {Mounts} from './selected-hull'
 import {Forge} from './forge'
@@ -37,7 +36,7 @@ function nightSky(){
 function orbit(sky:T.Group,albedo:T.Texture){
  const radius=233,center=vector(0,-210,-182)
  const tangent=Math.sqrt(center.lengthSq()-radius*radius)
- const sun=vec3(-.117,.136,-1).normalize()
+ const sun=vec3(skyArt.sunrise[0],skyArt.sunrise[1],skyArt.sunrise[2]).normalize()
  const ice=vec3(.075,.45,1),gold=vec3(1,.39,.095)
  const stars=nightSky()
  stars.wrapS=stars.wrapT=T.RepeatWrapping
@@ -73,7 +72,7 @@ function orbit(sky:T.Group,albedo:T.Texture){
  return (k:number)=>{
   const bank=ease(k/.48)
   sky.rotation.set(.014+.34*ease((k-.16)/.34),0,.21-bank*.39)
-  travel.value.set(.012-.09*k,.05-.4*k)
+  travel.value.set(.012+skyArt.vaporDrift[0]*k,.05+skyArt.vaporDrift[1]*k)
  }
 }
 
@@ -176,7 +175,7 @@ function cloudDeck(camera:T.PerspectiveCamera,noise:T.Texture){
 export async function descent(sky:T.Group,detail:T.Group,camera:T.PerspectiveCamera,span:number,halo:T.Texture){
  const ship=detail.parent!
  const loader=new T.TextureLoader()
- const [terrain,smoke]=await Promise.all([loader.loadAsync(crust),loader.loadAsync(vapor)])
+ const [terrain,smoke]=await Promise.all([loader.loadAsync(skyArt.terrain),loader.loadAsync(skyArt.vapor)])
  terrain.colorSpace=T.SRGBColorSpace;terrain.anisotropy=4
  const landing=downwash(sky,detail,camera,span,smoke,halo)
  const space=orbit(sky,terrain),cloud=cloudDeck(camera,smoke)

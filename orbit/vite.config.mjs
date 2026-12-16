@@ -1,3 +1,4 @@
+import {destination,routeInfo} from './src/destination.js'
 import {defineConfig} from 'vite'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
@@ -23,6 +24,12 @@ export default defineConfig({
    return 'export function mount(THREE,platform){const media='+JSON.stringify(paths)+';\n'+source+'\n}'
   },
   transformIndexHtml:{order:'pre',handler(html,ctx){
+   if(ctx.filename.endsWith('planet.html')){
+    const publicRoute=encodeURIComponent(JSON.stringify(routeInfo()))
+    return html.replaceAll('__WORLD__',destination.title)
+      .replace('__SITE__',destination.site.toUpperCase()+'  /  '+destination.sector)
+      .replace('</head>','<meta name="abyss-world" content="'+publicRoute+'"></head>')
+   }
    if(ctx.filename.endsWith('quantum.html'))return read('src/base.html').split('<script>')[0]+'<script type="module" src="/src/racing.ts"></script></html>'
   }},
   configureServer(server){server.middlewares.use((req,res,next)=>{
