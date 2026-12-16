@@ -55,16 +55,22 @@ def build(root):
  input=()=>{
   const target=sim.boss||sim.enemies.find(e=>e.y<990);
   const x=target?target.x+target.width/2:360+200*Math.sin(sim.tick/45);
-  return {dx:0,dy:0,fire:true,target:{x:Math.max(0,Math.min(720,x)),y:1090}};
+  // Closing the range on a teleport shortens projectile travel. A common
+  // ship following the Rift Leviathan from the back line dies at seed 123.
+  const y=sim.boss?.kind==='rift'?730:1090;
+  return {dx:0,dy:0,fire:true,target:{x:Math.max(0,Math.min(720,x)),y}};
  };
 """
         module.write_text(module.read_text().replace('createSimulation(seed,ship.color)', f"createSimulation(123,ship.color,{args.stage},18,3)"))
     module.write_text(module.read_text().replace(needle, fixture + needle))
-    if args.cycles:
+    if args.cycles or args.mission:
+        # A randomized rarity made the mission test alternate between death
+        # and success. Use a common ship for Rift and an epic for continuity.
+        paint='red' if args.mission and args.stage==8 else 'orange'
         selector = root / "src/shipSelector.js"
         text = selector.read_text()
         assert "const ship=getRandomShip();" in text
-        selector.write_text(text.replace("const ship=getRandomShip();","const ship=ships.find(s=>s.shipNum===2&&s.color==='orange');"))
+        selector.write_text(text.replace("const ship=getRandomShip();",f"const ship=ships.find(s=>s.shipNum===2&&s.color==='{paint}');"))
     env = dict(os.environ, VITE_ABYSS_PWA="1", VITE_ABYSS_HULL_V4="1", VITE_ABYSS_RETURN_V4="1", VITE_ABYSS_PLANET="1", VITE_ABYSS_ENCOUNTERS="1",
                SHEETY_ORBIT_DIST=str(orbit))
     subprocess.run(["npm", "run", "build"], cwd=root, env=env, check=True)
@@ -140,6 +146,7 @@ def mission(browser):
     page.locator('#spin-button').click()
     page.locator('#startButton').click()
     page.wait_for_selector('body.playing')
+    assert page.evaluate('sim.color')==('red' if args.stage==8 else 'orange')
     def snap(name):
         page.screenshot(path=args.out/(name+'.jpg'),quality=89)
     seen=set()

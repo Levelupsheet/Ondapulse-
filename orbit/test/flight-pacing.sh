@@ -17,6 +17,12 @@ for ref in "${2:-e2b3307e9d343760f08b62c951ee1875b4219d5b}" "${3:-HEAD}"; do
   cd "$rev"
   python3 - <<'PY'
 from pathlib import Path
+# Match the actual rendered silhouette too. The simulation color alone does
+# not determine the source art when the hangar is using a randomized roll.
+selector=Path('src/shipSelector.js')
+roll='const ship=getRandomShip();'
+assert roll in selector.read_text()
+selector.write_text(selector.read_text().replace(roll,"const ship=ships.find(s=>s.shipNum===2&&s.color==='blue');"))
 p=Path('src/local-session.js')
 init='const sim=createSimulation(seed,ship.color);'
 assert init in p.read_text()
