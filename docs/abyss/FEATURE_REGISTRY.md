@@ -24,7 +24,7 @@ Each ID links to its full [acceptance criteria](ACCEPTANCE_CRITERIA.md). Cross-r
 | [S02](ACCEPTANCE_CRITERIA.md#s02) | Charged fire | P1 | specified | S01 P04 | F controls.js, shared rules | Existing held fire | Prototype reversible alternate input and test taps |
 | [S03](ACCEPTANCE_CRITERIA.md#s03) | Threat readability | P1 | specified | S01 | F flight-art.js | V3 tracer art | Compare shots on all backdrops |
 | [S04](ACCEPTANCE_CRITERIA.md#s04) | Encounter cadence | P0 | testing | A05 | Shared abyss-simulation.js | Mini each stage and major every fourth | Replay fourth and eighth stages |
-| [S05](ACCEPTANCE_CRITERIA.md#s05) | Planet offer | P0 | testing | S04 A08 | F approach.js, landing.js | Kestrel after eligible solo clears | Probe missing assets and canceled queue |
+| [S05](ACCEPTANCE_CRITERIA.md#s05) | Planet offer | P0 | testing | S04 A08 | F approach.js, landing.js | T−04 through T−01, cancel and flyby | Test actual Safari foreground changes |
 | [S06](ACCEPTANCE_CRITERIA.md#s06) | Instruments | P1 | refining | A06 | F hud.js, instruments.css | Desktop and touch layouts | Measure paint costs during sustained fire |
 | [C01](ACCEPTANCE_CRITERIA.md#c01) | Ship identity | P0 | refining | A01 | F hull.js, mission.js, W selected-hull.ts | Three models substituted for 15 ship keys | Review all exit shots, damaged ships and reconnects |
 | [C02](ACCEPTANCE_CRITERIA.md#c02) | Landed ship | P0 | refining | C01 | W outpost.ts, downwash.ts | Gear and engines previously hidden on landing | Review gear contact and thrust at grazing angles |
@@ -32,9 +32,9 @@ Each ID links to its full [acceptance criteria](ACCEPTANCE_CRITERIA.md). Cross-r
 | [C04](ACCEPTANCE_CRITERIA.md#c04) | Shot continuity | P1 | refining | C01 C03 E03 | W descent.ts, F finale.js | Existing entry and exit retained | Review skipped and reduced motion cuts |
 | [C05](ACCEPTANCE_CRITERIA.md#c05) | Assisted touchdown | P2 | specified | C04 P04 | W planet.ts | Skip available | Test optional accessible interaction without penalty |
 | [C06](ACCEPTANCE_CRITERIA.md#c06) | External production | P2 | discovered | C04 | ASSET_MANIFEST.md | No external generation needed for dynamic hull | Brief only when a reusable plate solves a documented gap |
-| [G01](ACCEPTANCE_CRITERIA.md#g01) | Third-person camera | P1 | blocked | A06 E03 | W outpost.ts | Isometric fallback only | Pass gate 1 then implement collision-aware follow camera |
-| [G02](ACCEPTANCE_CRITERIA.md#g02) | Traversal | P1 | specified | G01 P05 | W server/expedition-sim.js | Planar movement | Test acceleration and ground contacts |
-| [G03](ACCEPTANCE_CRITERIA.md#g03) | Pilot animation | P1 | specified | G02 | W forge.ts | Procedural suit | Audit joint proportions in close view |
+| [G01](ACCEPTANCE_CRITERIA.md#g01) | Third-person camera | P1 | refining | A06 E03 | W chase.ts, input.ts, outpost.ts | Follow, flank signals, touch and mouse look, saved overhead option | Sweep props and wall corners on real devices, tune framing and lock-on |
+| [G02](ACCEPTANCE_CRITERIA.md#g02) | Traversal | P1 | refining | G01 P05 | W input.ts | Camera-relative controls, simultaneous touch actions | Review turns and contacts on device |
+| [G03](ACCEPTANCE_CRITERIA.md#g03) | Pilot animation | P1 | refining | G02 | W forge.ts | Beveled suit, segmented reactor and joint batches | Review gait and close combat poses |
 | [G04](ACCEPTANCE_CRITERIA.md#g04) | Combat states | P1 | specified | G02 P05 | W server/expedition-sim.js | Basic strike, dodge, pulse, surge | Implement stamina and cancel windows in isolation |
 | [G05](ACCEPTANCE_CRITERIA.md#g05) | Equipment | P1 | specified | G04 L04 | W forge.ts | No interchangeable combat styles | Tune two complementary actions |
 | [G06](ACCEPTANCE_CRITERIA.md#g06) | Tactics | P1 | specified | G02 G04 | W server/expedition-sim.js | Guards, sentries and elites | Trace spacing and cover choices |
@@ -54,8 +54,8 @@ Each ID links to its full [acceptance criteria](ACCEPTANCE_CRITERIA.md). Cross-r
 | [B03](ACCEPTANCE_CRITERIA.md#b03) | Attack variety | P1 | specified | B02 G06 | W server/expedition-sim.js | Area warnings | Check fair escapes at minimum movement |
 | [B04](ACCEPTANCE_CRITERIA.md#b04) | Scaling | P1 | specified | H04 B01 | Shared rules | Stage-based scaling | Test novice, veteran and pair extremes |
 | [B05](ACCEPTANCE_CRITERIA.md#b05) | Finishes | P1 | refining | S04 | F finale.js, W outpost.ts | V3 final hit, fall and recovery | Review final damage frame and shard continuity |
-| [E01](ACCEPTANCE_CRITERIA.md#e01) | Extraction summary | P0 | testing | L04 A02 | W planet.ts, planet.css | Prior manual button and hardcoded sector 04 | Verify all cargo combinations and narrow widths |
-| [E02](ACCEPTANCE_CRITERIA.md#e02) | Return timing | P0 | testing | E01 | W return-clock.js, server/expedition.js | Foreground-only clock and bounded retry | Test failed acknowledgment and real backgrounding |
+| [E01](ACCEPTANCE_CRITERIA.md#e01) | Extraction summary | P0 | testing | L04 A02 | W planet.ts, planet.css | Packaged return after successful extraction has no manual button | Check long cargo names and small screens |
+| [E02](ACCEPTANCE_CRITERIA.md#e02) | Return timing | P0 | testing | E01 | W return-clock.js, server/expedition.js | Automatic 4 s after ready, hidden tab pause, reload and repeat visit | Test device background and failed acknowledgment |
 | [E03](ACCEPTANCE_CRITERIA.md#e03) | Control transfer | P0 | refining | E02 A07 C01 | F flight.js, W planet.ts | Restored scene and first-input grace | Cross-check sound, controls and repeated rotations |
 | [H01](ACCEPTANCE_CRITERIA.md#h01) | Station hub | P2 | specified | L03 R01 | F shipSelector.js | Existing hangar | Measure navigation to repair and stash |
 | [H02](ACCEPTANCE_CRITERIA.md#h02) | Roll integrity | P1 | testing | M04 | W server/abyss-respin.js | Free and boosted transaction coverage | Check cross-device ownership with test users |

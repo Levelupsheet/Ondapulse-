@@ -87,7 +87,7 @@ Mini-boss every level. Major boss every fourth level, with distinct abilities an
 
 ## S05
 
-After every successfully completed eligible level and required bosses, spawn a visible planet naturally in flight. Approach animation, planet name and six-second auto-land countdown with cancel. Cancel animates ship passing planet, then next level title and enemies/asteroids resume. Ensure no duplicate planets or skipped levels. Verify co-op agreement and reconnect behavior.
+After every successfully completed eligible level and required bosses, spawn a visible planet naturally in flight. Approach animation, planet name and four-second auto-land countdown starting at T−04 with cancel. Cancel animates ship passing planet, then next level title and enemies/asteroids resume. Ensure no duplicate planets or skipped levels. Verify co-op agreement and reconnect behavior.
 
 ## S06
 

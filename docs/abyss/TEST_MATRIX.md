@@ -1,5 +1,7 @@
 # V4 validation matrix
 
+The [follow-camera test record](KESTREL_FOLLOW.md) supersedes the earlier opt-in defaults, landing timing and view checks below.
+
 Use [runtime revisions](DEVELOPMENT_PROGRESS.md). The local matrix covers Linux, Node 24, Playwright and Chromium 141.0.7390.0 using software WebGL2 or Canvas. All credentials, identities and ledgers in write tests were disposable. The signed fixtures enter through a test identity provider. Production Google consent and WAN traffic are outside these tests. No acceptance follows from a local pass alone.
 
 | Systems and build | Expected check | Observed result | Open gates |

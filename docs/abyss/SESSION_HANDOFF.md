@@ -1,6 +1,10 @@
 # Session handoff · SheeTy Abyss Web
 
-## Checkpoint on 16 December 2026
+## Follow camera and four-second transitions · 16 December 2026
+
+Continue from main in both repositories. Read [the paired release evidence and rollback notes](KESTREL_FOLLOW.md) first. The older branch instructions and opt-in defaults below describe the prior checkpoint. The new owner request supersedes the six-second approach requirement.
+
+## Earlier checkpoint on 16 December 2026
 
 Resume on `codex/abyss-web-v4` in both repositories. Review the two branch heads and any later commits before editing. GitHub source revisions for this playable candidate are [SheeT e0e31f9b](https://github.com/Levelupsheet/SheeT/commit/e0e31f9b38eec151431cb8d55496604a1c1be3da) and [Ondapulse- a5916499](https://github.com/Levelupsheet/Ondapulse-/commit/a59164991613a48d1621bd78bc2850ab145c0994). Tests and documents follow the code. The [latest artifact digests](evidence/latest.sha256) apply to the local production-mode flag-on build. No private key, cookie, database or paid resource is required for loopback.
 

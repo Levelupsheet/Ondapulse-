@@ -1,0 +1,14 @@
+{
+  "onda": {
+    "repository": "Levelupsheet/Ondapulse-",
+    "revision": "3a24c464d3537114d2cb910f93613171d78fe3dc",
+    "tree": "0889d5b23ed32014785d8fae1d02912dfcf3ad5f"
+  },
+  "abyss": {
+    "repository": "Levelupsheet/SheeT",
+    "revision": "a6519e15884d08cf8bdd3095624a25a311dd7d47",
+    "tree": "7e83b81209cbc6e0ef3af5acd53df949934007c5",
+    "media_policy": "owner-authorized-game-media-v1",
+    "planet": "kestrel-v3"
+  }
+}

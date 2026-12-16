@@ -2,9 +2,13 @@
 
 Start from [the handoff](SESSION_HANDOFF.md) and compare the current GitHub trees with the source pair recorded there. Preserve new work. The immediate issue is the Auto frame-time tail under sustained desktop and touch load. First instrument the 3D flight layer before and after the switch to reduced detail. Compare the e1756025 and e0e31f9b flight revisions with the same 2-blue art and check whether first-use shader upload explains the slow frames. Repeat against the V3 main control. Match the rendered hull, stage, seed and graphics mode across control and candidate. Run sequentially on an idle machine. Record startup separately from the first wave, spread, video sector and post-planet transition. Do not attribute frame changes on a shared CPU to a single shader without evidence.
 
+## Current candidate
+
+Use main and the [updated defaults](KESTREL_FOLLOW.md). Reproduce the 390 × 760 three-input turn at the southern pad, rotate to 844 × 390, and sweep the camera behind both vent approaches. Compare Auto frame times against overhead using identical inputs on hardware. Verify the four-second return in Safari and check the current production asset hashes before calling this shipped.
+
 ## Rebuild the two isolated checkouts
 
-Use disposable sibling copies of Levelupsheet/Ondapulse- and Levelupsheet/SheeT named web and flight, both on the V4 branch. Use Node 24 and a Python environment with Playwright and Chromium. Install dependencies only in these disposable copies because SheeT tracks historical build products. Run these commands from their parent directory.
+Use disposable sibling copies of Levelupsheet/Ondapulse- and Levelupsheet/SheeT named web and flight, both on main. Use Node 24 and a Python environment with Playwright and Chromium. Install dependencies only in these disposable copies because SheeT tracks historical build products. Run these commands from their parent directory.
 
 ```bash
 set -e
