@@ -29,3 +29,15 @@ The separate return fixture uses Auto, touch DPR 3, 390 × 790 viewport, 390 × 
 The [second full ten-visit run](evidence/selected-returns.log) used the e1756025 and a5916499 source pair with the selected 2-orange ship, world binding and rotation prompts on. Each stage boundary was seeded on one ongoing guest session. Actual descent, gamepad-driven combat, shard collection, boarding and the next wave ran each time. The full film played on the first visit. Reduced motion was enabled on subsequent visits. Half the summaries included landscape and portrait changes. There were no recorded browser errors. The first sample with visibility interruption took 7521 ms including hidden time and screenshot overhead. The visible-only samples took 3973–4034 ms from observed T-minus 4 to 0. The observer timestamps include message delivery jitter.
 
 The initial WebGL2 world reported 128 geometries and 14 textures. Each later visit reported 113 and 10, one planetary canvas per visit. The flight buffer again started at 487 × 877 and settled at 390 × 702, with one original canvas and the same 35.1 MB JS heap bucket in all ten samples. No progressively shrinking buffer was observed. These figures measure live resources within each frame and are insufficient to rule out driver memory growth after disposal.
+
+## Matched hull control · A06
+
+The earlier benchmark fixed the simulation color but still let the hangar choose the visible ship. Flight pacing now also fixes the art to 2-blue in a disposable checkout. This control takes precedence over the single samples above. The full [matched runs](evidence/matched-flight.json) used QA_AUTO_ONLY=1 and QA_SOFTWARE=1, first baseline then candidate, followed by candidate then baseline. Each entry is 11 s after a 2.3 s warm-up. The package used encounter rules with the planet disabled for the first-wave measurement. The new timer, PWA and ground scene were inactive.
+
+| Mode | Baseline FPS, forward / reverse | e1756025 FPS, forward / reverse | Baseline mean | e1756025 mean | p99 range in candidate |
+|---|---|---|---:|---:|---|
+| Desktop | 48.82 / 48.99 | 48.18 / 51.20 | 48.90 | 49.69 | 50.1 ms |
+| Desktop spread | 46.91 / 43.30 | 43.82 / 48.46 | 45.11 | 46.14 | 50.0–66.7 ms |
+| Touch | 43.25 / 45.82 | 45.27 / 41.00 | 44.53 | 43.14 | 100–116.6 ms |
+
+All p50 samples were 16.7 ms. Desktop at the adaptive floor used 683 × 384 in both versions. The touch backing buffer increased from 234 × 427 to 390 × 712, a factor of 2.78 in shaded pixels. The small desktop difference is within same-host variation. A06 remains open and the touch tail warrants investigation. Collect on-device timings before selecting a default. The V4 high-tier procedural warp field remains available.

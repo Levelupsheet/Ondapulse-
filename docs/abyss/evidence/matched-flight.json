@@ -1,0 +1,667 @@
+{
+  "seed": 501,
+  "ship": "2-blue",
+  "software": true,
+  "samples": [
+    {
+      "frames": 537,
+      "ms": [
+        16.700000000000728,
+        33.400000000001455,
+        50
+      ],
+      "fps": 48.82040092731488,
+      "low1": 17.996400719855753,
+      "draw": 36,
+      "long": 0,
+      "maxLong": 0,
+      "memory": 13964506,
+      "bytes": 4726877,
+      "state": [
+        901,
+        10,
+        1,
+        "active"
+      ],
+      "metrics": null,
+      "view": [
+        "has-readout ship-confirmed playing stage-3d abyss-strained",
+        [
+          [
+            "contacts",
+            480,
+            396,
+            216
+          ],
+          [
+            "gameCanvas3d",
+            683,
+            384,
+            1366
+          ],
+          [
+            "gameCanvas",
+            300,
+            150,
+            1366
+          ],
+          [
+            "",
+            1366,
+            768,
+            0
+          ]
+        ]
+      ],
+      "order": "forward",
+      "release": "99a04329195a7f4e96eefa5ba995b1244674e52c",
+      "scenario": "deskauto",
+      "browser": "141.0.7390.0"
+    },
+    {
+      "frames": 475,
+      "ms": [
+        16.700000000000728,
+        50.10000000000218,
+        100
+      ],
+      "fps": 43.248657015387415,
+      "low1": 9.375585974123332,
+      "draw": 37,
+      "long": 0,
+      "maxLong": 0,
+      "memory": 12610537,
+      "bytes": 4463958,
+      "state": [
+        889,
+        9,
+        1,
+        "active"
+      ],
+      "metrics": null,
+      "view": [
+        "has-readout ship-confirmed playing stage-3d abyss-strained",
+        [
+          [
+            "contacts",
+            480,
+            396,
+            0
+          ],
+          [
+            "gameCanvas3d",
+            234,
+            427,
+            390
+          ],
+          [
+            "gameCanvas",
+            300,
+            150,
+            390
+          ],
+          [
+            "",
+            390,
+            800,
+            0
+          ]
+        ]
+      ],
+      "order": "forward",
+      "release": "99a04329195a7f4e96eefa5ba995b1244674e52c",
+      "scenario": "touchauto",
+      "browser": "141.0.7390.0"
+    },
+    {
+      "frames": 516,
+      "ms": [
+        16.700000000000728,
+        33.400000000001455,
+        50.099999999998545
+      ],
+      "fps": 46.91122323741988,
+      "low1": 14.99250374812591,
+      "draw": 69,
+      "long": 0,
+      "maxLong": 0,
+      "memory": 15035333,
+      "bytes": 4900338,
+      "state": [
+        921,
+        2,
+        1,
+        "active"
+      ],
+      "metrics": null,
+      "view": [
+        "has-readout ship-confirmed playing stage-3d abyss-strained",
+        [
+          [
+            "contacts",
+            480,
+            396,
+            216
+          ],
+          [
+            "gameCanvas3d",
+            683,
+            384,
+            1366
+          ],
+          [
+            "gameCanvas",
+            300,
+            150,
+            1366
+          ],
+          [
+            "",
+            1366,
+            768,
+            0
+          ]
+        ]
+      ],
+      "order": "forward",
+      "release": "99a04329195a7f4e96eefa5ba995b1244674e52c",
+      "scenario": "deskauto&spread",
+      "browser": "141.0.7390.0"
+    },
+    {
+      "frames": 530,
+      "ms": [
+        16.700000000000728,
+        33.400000000001455,
+        50.100000000000364
+      ],
+      "fps": 48.184008364016556,
+      "low1": 12.853470437018014,
+      "draw": 36,
+      "long": 0,
+      "maxLong": 0,
+      "memory": 13254280,
+      "bytes": 5533401,
+      "state": [
+        863,
+        9,
+        1,
+        "active"
+      ],
+      "metrics": null,
+      "view": [
+        "has-readout ship-confirmed playing stage-3d abyss-strained",
+        [
+          [
+            "contacts",
+            480,
+            396,
+            216
+          ],
+          [
+            "gameCanvas3d",
+            683,
+            384,
+            1366
+          ],
+          [
+            "gameCanvas",
+            300,
+            150,
+            1366
+          ],
+          [
+            "",
+            1366,
+            768,
+            0
+          ]
+        ]
+      ],
+      "order": "forward",
+      "release": "e17560254df3bc65c076e54788d2fb994c7cee6e",
+      "scenario": "deskauto",
+      "browser": "141.0.7390.0"
+    },
+    {
+      "frames": 498,
+      "ms": [
+        16.700000000000728,
+        50,
+        100
+      ],
+      "fps": 45.27437361358594,
+      "low1": 9.373828271466008,
+      "draw": 36,
+      "long": 0,
+      "maxLong": 0,
+      "memory": 14499608,
+      "bytes": 4606163,
+      "state": [
+        891,
+        9,
+        1,
+        "active"
+      ],
+      "metrics": null,
+      "view": [
+        "has-readout ship-confirmed playing stage-3d abyss-strained",
+        [
+          [
+            "contacts",
+            480,
+            396,
+            0
+          ],
+          [
+            "gameCanvas3d",
+            390,
+            712,
+            390
+          ],
+          [
+            "gameCanvas",
+            300,
+            150,
+            390
+          ],
+          [
+            "",
+            390,
+            800,
+            0
+          ]
+        ]
+      ],
+      "order": "forward",
+      "release": "e17560254df3bc65c076e54788d2fb994c7cee6e",
+      "scenario": "touchauto",
+      "browser": "141.0.7390.0"
+    },
+    {
+      "frames": 482,
+      "ms": [
+        16.700000000000728,
+        49.900000000001455,
+        66.70000000000073
+      ],
+      "fps": 43.819775264555076,
+      "low1": 13.623978201634877,
+      "draw": 64,
+      "long": 0,
+      "maxLong": 0,
+      "memory": 16166585,
+      "bytes": 4305442,
+      "state": [
+        887,
+        3,
+        1,
+        "active"
+      ],
+      "metrics": null,
+      "view": [
+        "has-readout ship-confirmed playing stage-3d abyss-strained",
+        [
+          [
+            "contacts",
+            480,
+            396,
+            216
+          ],
+          [
+            "gameCanvas3d",
+            683,
+            384,
+            1366
+          ],
+          [
+            "gameCanvas",
+            300,
+            150,
+            1366
+          ],
+          [
+            "",
+            1366,
+            768,
+            0
+          ]
+        ]
+      ],
+      "order": "forward",
+      "release": "e17560254df3bc65c076e54788d2fb994c7cee6e",
+      "scenario": "deskauto&spread",
+      "browser": "141.0.7390.0"
+    },
+    {
+      "frames": 564,
+      "ms": [
+        16.700000000000728,
+        33.399999999999636,
+        50.100000000000364
+      ],
+      "fps": 51.19732757212106,
+      "low1": 12.409513960703066,
+      "draw": 35,
+      "long": 0,
+      "maxLong": 0,
+      "memory": 16128478,
+      "bytes": 6497480,
+      "state": [
+        863,
+        9,
+        1,
+        "active"
+      ],
+      "metrics": null,
+      "view": [
+        "has-readout ship-confirmed playing stage-3d abyss-strained",
+        [
+          [
+            "contacts",
+            480,
+            396,
+            216
+          ],
+          [
+            "gameCanvas3d",
+            683,
+            384,
+            1366
+          ],
+          [
+            "gameCanvas",
+            300,
+            150,
+            1366
+          ],
+          [
+            "",
+            1366,
+            768,
+            0
+          ]
+        ]
+      ],
+      "order": "reverse",
+      "release": "e17560254df3bc65c076e54788d2fb994c7cee6e",
+      "scenario": "deskauto",
+      "browser": "141.0.7390.0"
+    },
+    {
+      "frames": 451,
+      "ms": [
+        16.700000000000728,
+        66.69999999999709,
+        116.59999999999854
+      ],
+      "fps": 41.00186372107824,
+      "low1": 7.892659826361529,
+      "draw": 37,
+      "long": 0,
+      "maxLong": 0,
+      "memory": 12177647,
+      "bytes": 3935734,
+      "state": [
+        892,
+        9,
+        1,
+        "active"
+      ],
+      "metrics": null,
+      "view": [
+        "has-readout ship-confirmed playing stage-3d abyss-strained",
+        [
+          [
+            "contacts",
+            480,
+            396,
+            0
+          ],
+          [
+            "gameCanvas3d",
+            390,
+            712,
+            390
+          ],
+          [
+            "gameCanvas",
+            300,
+            150,
+            390
+          ],
+          [
+            "",
+            390,
+            800,
+            0
+          ]
+        ]
+      ],
+      "order": "reverse",
+      "release": "e17560254df3bc65c076e54788d2fb994c7cee6e",
+      "scenario": "touchauto",
+      "browser": "141.0.7390.0"
+    },
+    {
+      "frames": 533,
+      "ms": [
+        16.700000000000728,
+        33.400000000001455,
+        50
+      ],
+      "fps": 48.456748034001556,
+      "low1": 17.985611510791347,
+      "draw": 57,
+      "long": 0,
+      "maxLong": 0,
+      "memory": 16975020,
+      "bytes": 4586069,
+      "state": [
+        894,
+        3,
+        1,
+        "active"
+      ],
+      "metrics": null,
+      "view": [
+        "has-readout ship-confirmed playing stage-3d abyss-strained",
+        [
+          [
+            "contacts",
+            480,
+            396,
+            216
+          ],
+          [
+            "gameCanvas3d",
+            683,
+            384,
+            1366
+          ],
+          [
+            "gameCanvas",
+            300,
+            150,
+            1366
+          ],
+          [
+            "",
+            1366,
+            768,
+            0
+          ]
+        ]
+      ],
+      "order": "reverse",
+      "release": "e17560254df3bc65c076e54788d2fb994c7cee6e",
+      "scenario": "deskauto&spread",
+      "browser": "141.0.7390.0"
+    },
+    {
+      "frames": 538,
+      "ms": [
+        16.700000000000728,
+        33.400000000001455,
+        50.100000000000364
+      ],
+      "fps": 48.98524069234902,
+      "low1": 13.327410039982208,
+      "draw": 37,
+      "long": 1,
+      "maxLong": 54,
+      "memory": 12706519,
+      "bytes": 3855520,
+      "state": [
+        860,
+        9,
+        1,
+        "active"
+      ],
+      "metrics": null,
+      "view": [
+        "has-readout ship-confirmed playing stage-3d abyss-strained",
+        [
+          [
+            "contacts",
+            480,
+            396,
+            216
+          ],
+          [
+            "gameCanvas3d",
+            683,
+            384,
+            1366
+          ],
+          [
+            "gameCanvas",
+            300,
+            150,
+            1366
+          ],
+          [
+            "",
+            1366,
+            768,
+            0
+          ]
+        ]
+      ],
+      "order": "reverse",
+      "release": "99a04329195a7f4e96eefa5ba995b1244674e52c",
+      "scenario": "deskauto",
+      "browser": "141.0.7390.0"
+    },
+    {
+      "frames": 504,
+      "ms": [
+        16.700000000000728,
+        50,
+        99.90000000000146
+      ],
+      "fps": 45.81984799447253,
+      "low1": 7.828810020876812,
+      "draw": 36,
+      "long": 0,
+      "maxLong": 0,
+      "memory": 14875927,
+      "bytes": 3931946,
+      "state": [
+        881,
+        9,
+        1,
+        "active"
+      ],
+      "metrics": null,
+      "view": [
+        "has-readout ship-confirmed playing stage-3d abyss-strained",
+        [
+          [
+            "contacts",
+            480,
+            396,
+            0
+          ],
+          [
+            "gameCanvas3d",
+            234,
+            427,
+            390
+          ],
+          [
+            "gameCanvas",
+            300,
+            150,
+            390
+          ],
+          [
+            "",
+            390,
+            800,
+            0
+          ]
+        ]
+      ],
+      "order": "reverse",
+      "release": "99a04329195a7f4e96eefa5ba995b1244674e52c",
+      "scenario": "touchauto",
+      "browser": "141.0.7390.0"
+    },
+    {
+      "frames": 477,
+      "ms": [
+        16.700000000000728,
+        50,
+        83.39999999999782
+      ],
+      "fps": 43.29986746791089,
+      "low1": 6.122199093914529,
+      "draw": 59,
+      "long": 0,
+      "maxLong": 0,
+      "memory": 17171389,
+      "bytes": 4301681,
+      "state": [
+        888,
+        3,
+        1,
+        "active"
+      ],
+      "metrics": null,
+      "view": [
+        "has-readout ship-confirmed playing stage-3d abyss-strained",
+        [
+          [
+            "contacts",
+            480,
+            396,
+            216
+          ],
+          [
+            "gameCanvas3d",
+            683,
+            384,
+            1366
+          ],
+          [
+            "gameCanvas",
+            300,
+            150,
+            1366
+          ],
+          [
+            "",
+            1366,
+            768,
+            0
+          ]
+        ]
+      ],
+      "order": "reverse",
+      "release": "99a04329195a7f4e96eefa5ba995b1244674e52c",
+      "scenario": "deskauto&spread",
+      "browser": "141.0.7390.0"
+    }
+  ]
+}

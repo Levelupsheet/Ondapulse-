@@ -24,3 +24,14 @@ Use [runtime revisions](DEVELOPMENT_PROGRESS.md). The local matrix covers Linux,
 - The [common ship replay](evidence/stage8.jpg) closed distance on the Rift Leviathan at Stage 8 and passed both kills, landing, Keeper shard and extraction into Stage 9. The unchanged long-range steering failure is retained in the balance audit. No boss or pilot stats were patched.
 - The [missing ship test](evidence/retry.jpg) returned HTTP 503 for the real green JPEG. No alternate hull was requested. Retry loaded the selected mesh and landing gear using a single canvas. A broken asset can still block entry until retry or rollback.
 - Rebuilt both regular packages and reran all four suites. All 262 tests passed. The shared simulation files compared byte for byte. The production-mode package contained no test-mode world inspector or seeded flight. [Digests](evidence/build.sha256) identify the five key files. The opt-in worker passed private-route bypass, offline recovery, in-play update deferral, activation and rollback on that package.
+
+## M01 and M02 · combined delay and gap
+
+Run `QA_3D=1 bash orbit/test/refinement.sh /absolute/path/to/SheeT latency` from the web repository. The test uses a local authority and two Chromium contexts at the e1756025 flight revision. Each direction adds about 53–137 ms of variable delay to wing traffic. One pilot also experiences a deliberate interruption and both retry. A connection gap and dropped responses must leave each pilot active with both ships firing and the same stage.
+
+| Pilot | Snapshots | p95 arrival interval | Longest gap | End tick | Peer HP shown | Software render FPS |
+|---|---:|---:|---:|---:|---:|---:|
+| Desktop | 70 | 276 ms | 2746 ms | 1068 | 20 / 20 | 14.61 |
+| Touch | 84 | 278 ms | 285 ms | 1065 | 20 / 20 | 14.58 |
+
+Both pilots remained in active Stage 2 with WebGL and remote projectile snapshots. Their end ticks were sampled 42 ms apart. Both sessions ran on one software renderer host. The delivery and recovery assertions passed but dual-client pacing is well below target. The test cannot reproduce every cause of a public matchmaking failure. Independent devices and service health are still required.
