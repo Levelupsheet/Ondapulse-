@@ -1,3 +1,4 @@
+import {rotationGuide} from './orientation'
 import {returnClock} from './return-clock.js'
 import {survey} from './survey'
 import {Budget,makeRenderer} from './renderer'
@@ -15,6 +16,7 @@ const params=new URLSearchParams(location.search),runId=params.get('run'),stage=
 const timing=frameMeter()
 const practice=!runId,quality=new Budget(),stick=inputs()
 const automatic=hosted&&params.get('return')==='4'
+const orientation=rotationGuide(hosted&&params.get('rotate')==='1')
 const sector=Number.isSafeInteger(stage)&&stage>0?String(stage).padStart(2,'0'):'04'
 let shipNumber=Number(params.get('hull')||(hosted?0:1)),paint=params.get('paint')||(hosted?'':'blue')
 let cancelReturn=()=>{}
@@ -51,7 +53,7 @@ function inOrbit(){
  return mode==='film'&&(outbound?1-cinema:cinema)<.475&&quality.preset!=='0'
 }
 function resize(){
- if(!graphics)return
+ if(!graphics||mode==='result'||mode==='leaving')return
  const ratio=relief ? Math.min(.67,devicePixelRatio) : quality.pixelRatio()
  // Bound fill cost on large screens and keep a separate budget for combat.
  const limit=inOrbit()?1400000:780000
@@ -118,6 +120,7 @@ function cargo(){
 function stop(){cancelAnimationFrame(raf);clearTimeout(netTimer);stick.reset();prev=0;acc=0}
 function fail(message:string){
  if(disposed||mode==='error')return
+ orientation(false)
  stop();mode='error';id('ui').hidden=id('letter').hidden=true
  dialog('Link interrupted',message,'Retry','Return to space to restore the ship checkpoint. Unsecured cargo will be lost.')
  start.disabled=false;id('back').hidden=false;busy=false
@@ -250,6 +253,7 @@ function frame(now:number){
  raf=requestAnimationFrame(frame)
 }
 function film(exit:boolean){
+ orientation(!exit)
  stop();mode='film';outbound=exit;cinema=box('calm')||!world?.hasFilm?1:0
  misses=cinemaStep=0
  resize()
@@ -309,6 +313,7 @@ function prepareFlight(){
  tell('k9-prepare',{ticket})
 }
 function result(){
+ orientation(false)
  stop();mode='result';id('letter').hidden=id('ui').hidden=true
  const success=state.phase==='extracted'
  if(success&&!practice&&!receipt){fail('Awaiting a cargo receipt. Retry to check the flight record.');return}
@@ -462,7 +467,7 @@ window.addEventListener('gamepaddisconnected',()=>void pause())
 document.addEventListener('visibilitychange',()=>{if(document.hidden)void pause()})
 function releaseWorld(){
  if(disposed)return
- disposed=true
+ disposed=true;orientation(false)
  cancelReturn();stop()
  world?.dispose()
  graphics?.dispose()

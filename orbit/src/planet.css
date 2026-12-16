@@ -166,3 +166,11 @@ dialog.secured{width:min(394px,93vw);padding:clamp(16px,4.7vw,26px);border:1px s
  .secured #desc,.secured #status,.secured #departure{margin-block:6px}
  .secured h1{font-size:22px;margin:5px 0}
 }
+
+#turn,#turn-lock{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+ background:#031023c9;border:1px solid #bbe6fc47;border-radius:30px;color:#d5f3ff;
+ padding:9px 17px;font:600 13px/1.35 system-ui;white-space:nowrap;letter-spacing:.01em}
+#turn{pointer-events:none}
+#turn-lock{pointer-events:auto;min-height:44px}
+/* The last ascent frame is frozen by the time a pilot can turn upright. */
+body:has(dialog.secured[open]) > canvas{object-fit:cover}

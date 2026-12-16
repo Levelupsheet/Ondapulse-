@@ -64,7 +64,7 @@ def build(root):
         text = selector.read_text()
         assert "const ship=getRandomShip();" in text
         selector.write_text(text.replace("const ship=getRandomShip();","const ship=ships.find(s=>s.shipNum===2&&s.color==='orange');"))
-    env = dict(os.environ, VITE_ABYSS_HULL_V4="1", VITE_ABYSS_RETURN_V4="1", VITE_ABYSS_PLANET="1", VITE_ABYSS_ENCOUNTERS="1",
+    env = dict(os.environ, VITE_ABYSS_PWA="1", VITE_ABYSS_HULL_V4="1", VITE_ABYSS_RETURN_V4="1", VITE_ABYSS_PLANET="1", VITE_ABYSS_ENCOUNTERS="1",
                SHEETY_ORBIT_DIST=str(orbit))
     subprocess.run(["npm", "run", "build"], cwd=root, env=env, check=True)
 
@@ -226,7 +226,11 @@ def returns(page,boundary,errors):
         boundary(i+1)
         page.wait_for_selector('iframe',state='attached')
         frame=page.frames[1]
+        if not i:
+            frame.locator('#turn').wait_for()
+            capture('orientation')
         wait(frame,"window.__k9?.mode==='play'")
+        assert frame.evaluate('__k9.identity.flightMesh&&__k9.identity.visible')
         assert frame.evaluate("[__k9.shipNumber,__k9.paint]")==[2,'orange']
         if not i:
             capture('ground')
