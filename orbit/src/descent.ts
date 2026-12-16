@@ -3,6 +3,7 @@ import {float, vec2, vec3, positionLocal, positionView, normalView, texture, uv,
 import crust from '../assets/planet-kestrel.webp'
 import vapor from '../assets/planet-vapor.webp'
 import {downwash} from './downwash'
+import type {Mounts} from './selected-hull'
 import {Forge} from './forge'
 
 const tau=2*Math.PI
@@ -78,10 +79,11 @@ function orbit(sky:T.Group,albedo:T.Texture){
 
 // Recessed baffles and individual ion streams sit on the actual engine axes
 // of the three Blender hulls. Each stream narrows and fades away from its throat.
-export function drives(ship:T.Group,frame:number,halo:T.Texture,compact=false){
+export function drives(ship:T.Group,frame:number,halo:T.Texture,compact=false,mounts?:Mounts){
  const root=new T.Group()
  ship.add(root)
- const span=[1.14,1.95,2.48][frame-1]
+ const span=mounts?.span??[1.14,1.95,2.48][frame-1]
+ if(mounts)root.position.z=mounts.aft-3.36
  const fittings=new Forge(compact)
  const metal=new T.MeshStandardMaterial({vertexColors:true,metalness:.46,roughness:.32})
  const plasma=new T.MeshBasicNodeMaterial({...additive,side:T.DoubleSide})
@@ -98,7 +100,11 @@ export function drives(ship:T.Group,frame:number,halo:T.Texture,compact=false){
  }
  for(const side of [-1,1]){
   const x=span*side
-  if(frame!==1){
+  if(mounts){
+   // Socket the nozzles into the underside at the measured aft stations.
+   fittings.link(0x283441,[x,.03,2.12],[x,.06,3.35],.49,1.02)
+   fittings.link(0x536171,[x*.64,-.18,1.5],[x,-.09,2.98],.19,1.6)
+  }else if(frame!==1){
    // Bridge the long engine pylons with armoured spars on the wide hulls.
    for(let j=0;j<4;j++){
     const z=.38+j*.26
@@ -113,7 +119,7 @@ export function drives(ship:T.Group,frame:number,halo:T.Texture,compact=false){
    const a=j*tau/24,dx=Math.sin(a),dy=Math.cos(a)
    fittings.link(j%2?0x636f7d:0xb4bbbd,[x+dx*.514,.08+dy*.514,3.24],[x+dx*.436,.08+dy*.436,3.49],.044,.92)
   }
-  for(let j=0;j<7;j++){
+  if(!mounts)for(let j=0;j<7;j++){
    const z=1.04+j*.196
    fittings.link(0xb7c6ce,[x-.14,.76,z],[x+.14,.76,z],.024,1)
   }
@@ -124,7 +130,7 @@ export function drives(ship:T.Group,frame:number,halo:T.Texture,compact=false){
   }
   const core=glow(x,.08,3.55,0x87f9ff),flare=glow(x,.08,3.6,0x51baff)
   flares.push(core,flare)
-  const nav=glow(side*(frame===2?4.1:3.65),frame===2?.64:.24,3.3,side===1?0x72fff6:0xff5039)
+  const nav=glow(side*(mounts?span+.42:frame===2?4.1:3.65),mounts?.29:frame===2?.64:.24,3.3,side===1?0x72fff6:0xff5039)
   nav.scale.set(.42,.42,1)
   fittings.oval(0xe1faff,[nav.position.x,nav.position.y,nav.position.z],[.055,.045,.09],0,0,true)
  }
@@ -167,12 +173,12 @@ function cloudDeck(camera:T.PerspectiveCamera,noise:T.Texture){
  }
 }
 
-export async function descent(sky:T.Group,detail:T.Group,camera:T.PerspectiveCamera,frame:number,halo:T.Texture){
+export async function descent(sky:T.Group,detail:T.Group,camera:T.PerspectiveCamera,span:number,halo:T.Texture){
  const ship=detail.parent!
  const loader=new T.TextureLoader()
  const [terrain,smoke]=await Promise.all([loader.loadAsync(crust),loader.loadAsync(vapor)])
  terrain.colorSpace=T.SRGBColorSpace;terrain.anisotropy=4
- const landing=downwash(sky,detail,camera,frame,smoke,halo)
+ const landing=downwash(sky,detail,camera,span,smoke,halo)
  const space=orbit(sky,terrain),cloud=cloudDeck(camera,smoke)
  return (k:number,t:number,aspect:number)=>{
   sky.visible=k<.475

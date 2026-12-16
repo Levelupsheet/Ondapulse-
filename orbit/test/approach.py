@@ -64,7 +64,7 @@ def build(root):
         text = selector.read_text()
         assert "const ship=getRandomShip();" in text
         selector.write_text(text.replace("const ship=getRandomShip();","const ship=ships.find(s=>s.shipNum===2&&s.color==='orange');"))
-    env = dict(os.environ, VITE_ABYSS_RETURN_V4="1", VITE_ABYSS_PLANET="1", VITE_ABYSS_ENCOUNTERS="1",
+    env = dict(os.environ, VITE_ABYSS_HULL_V4="1", VITE_ABYSS_RETURN_V4="1", VITE_ABYSS_PLANET="1", VITE_ABYSS_ENCOUNTERS="1",
                SHEETY_ORBIT_DIST=str(orbit))
     subprocess.run(["npm", "run", "build"], cwd=root, env=env, check=True)
 

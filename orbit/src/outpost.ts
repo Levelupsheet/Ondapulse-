@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {selectedHull} from './selected-hull'
 import {undercarriage} from './downwash'
 import {descent as createDescent,drives} from './descent'
 import {padMarkings,polish} from './airframe'
@@ -364,22 +365,25 @@ export function buildOutpost(shadows=false,compact=false){
   prepareTerrain()
   if(!Object.hasOwn(colors,tint))throw Error('Missing hull finish')
   const paint=colors[tint]
-  // Both exported LODs use the same original model and atlas coordinates.
-  // Fall back only to a different resolution of this exact hull.
-  model=await hull(n,paint,low).catch(()=>hull(n,paint,!low))
+  // Never substitute a generic ship when one of the 15 flight meshes is missing.
+  // A failed load uses the recoverable error path and keeps the pilot's checkpoint.
+  const selected=await selectedHull(n,tint,low)
+  model=selected?.group??await hull(n,paint,low).catch(()=>hull(n,paint,!low))
   model.name='Hull '+n+' / '+tint
-  ship.add(model);cast(model);polish(model,n)
-  gear=undercarriage(dock,n)
-  burn=drives(dock,n,glowTex,low)
-  const spread=[1.14,1.95,2.48][n-1]*.87*.72
+  ship.add(model);cast(model)
+  if(!selected)polish(model,n)
+  const axis=selected?.mounts.span??[1.14,1.95,2.48][n-1]
+  gear=undercarriage(dock,axis)
+  burn=drives(dock,n,glowTex,low,selected?.mounts)
+  const spread=axis*.87*.72
   for(const side of [-1,1])shade(contacts,side*spread,1.44,1.2,1.44)
   shade(contacts,0,-1.06,1.12,1.36)
   if(cinematic){
    // A missing optional art asset must not strand an active expedition.
-   const hero=low?await hull(n,paint).catch(()=>null):model
+   const hero=low&&!selected?await hull(n,paint).catch(()=>null):model
    if(!hero)return
-   if(low){closeModel=hero;detail.add(hero);polish(hero,n)}
-   const rig=await createDescent(sky,detail,camera,n,glowTex).catch(()=>null)
+   if(hero!==model){closeModel=hero;detail.add(hero);polish(hero,n)}
+   const rig=await createDescent(sky,detail,camera,axis,glowTex).catch(()=>null)
    if(!rig)return
    shot=rig
   }
@@ -532,7 +536,10 @@ export function buildOutpost(shadows=false,compact=false){
   }
   flux.update(g.events,g.tick,motion)
  }
- return {scene,camera,draw,preload,get hasFilm(){return !!shot},dispose:()=>{
+ return {scene,camera,draw,preload,get identity(){
+  return {name:model?.name,visible:!!model?.visible&&ship.visible,gear:!!gear?.visible,
+   flightMesh:!!model?.getObjectByName('Flight plating')}
+ },get hasFilm(){return !!shot},dispose:()=>{
   terrainTier(false)
   for(const m of new Set(variants.map(v=>v.baked)))m.dispose()
   variants.length=0

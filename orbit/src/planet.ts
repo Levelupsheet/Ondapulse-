@@ -472,7 +472,7 @@ window.addEventListener('pagehide',releaseWorld)
 // A back-forward cache restore may revive the document after GPU teardown.
 // Restore from the authority checkpoint rather than showing an inert canvas.
 window.addEventListener('pageshow',e=>{if(e.persisted&&disposed)location.reload()})
-if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,shipNumber,paint,draws:graphics?.renderer.info.render.drawCalls,
+if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,shipNumber,paint,identity:world?.identity,draws:graphics?.renderer.info.render.drawCalls,
  resources:graphics&&{...graphics.renderer.info.memory,backend:graphics.backend,tier:quality.tier,
   pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length}})})
 if(params.get('loadout')==='warden')id<HTMLSelectElement>('kit').value='warden'

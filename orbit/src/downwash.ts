@@ -21,8 +21,7 @@ function dustMask(noise:T.Texture){
 }
 // Running gear belongs to the hull. It remains extended on the ground even
 // when a pilot disables cinematics or optional cloud textures cannot load.
-export function undercarriage(ship:T.Group,frame:number){
- const span=[1.14,1.95,2.48][frame-1]
+export function undercarriage(ship:T.Group,span:number){
  const gear=new Forge(true)
  for(const side of [-1,1]){
   const x=side*span
@@ -38,10 +37,9 @@ export function undercarriage(ship:T.Group,frame:number){
  strut.name='Landing gear'
  return strut
 }
-export function downwash(sky:T.Group,detail:T.Group,camera:T.Camera,frame:number,noise:T.Texture,halo:T.Texture){
+export function downwash(sky:T.Group,detail:T.Group,camera:T.Camera,span:number,noise:T.Texture,halo:T.Texture){
  const deck=new T.Group()
  deck.visible=false;sky.parent!.add(deck)
- const span=[1.14,1.95,2.48][frame-1]
  const jets:T.Sprite[]=[],spots:T.Mesh[]=[]
  const additive={map:halo,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,toneMapped:false}
  const beam=new T.SpriteMaterial({...additive,color:0x56d8ff})
