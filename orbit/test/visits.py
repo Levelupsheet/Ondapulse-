@@ -56,7 +56,9 @@ with sync_playwright() as pw:
             print('before departure',resources,flush=True)
             assert resources['canvases']==1 and resources['geometries']>0 and resources['textures']>0
             assert a.locator('#back').is_hidden()
-            a.locator('#main').click()
+            assert a.locator('#main').is_hidden()
+            assert p.frames[1].evaluate('[__k9.shipNumber,__k9.paint]')==[1,'blue']
+            a.locator('#countdown').wait_for()
         p.wait_for_selector('iframe',state='detached')
         assert len(p.frames)==1 and not p.locator('canvas').count()
         data=p.evaluate('window.restored')

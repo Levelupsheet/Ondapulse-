@@ -23,7 +23,12 @@ export function operatePlanet(run,body,now,inventory){
  // live reservation. The same row lock serializes landing with matchmaking.
  if(run.match&&!run.match.next&&(!run.match.other||now>run.match.until||now-run.match.seen>9000))run.match=null
  if(run.partner||run.match||run.loaner||!e||e.version!==1||s.status!=='active'||run.runId!==body.runId)return reject()
- if(!run.visit&&run.lastPlanet?.stage===stage)return op==='space'||op==='abort'?space(run):reject()
+ if(!run.visit&&run.lastPlanet?.stage===stage){
+  // A reload may have lost the successful departure response. Only replay
+  // this checkpoint until the first space input arrives. Never rewind a run.
+  const pending=run.lastPlanet.pending===run.sequence&&now>=run.lastAt&&now-run.lastAt<=PLANET_GRACE
+  return op==='space'||op==='abort'||(op==='resume'&&pending)?space(run):reject()
+ }
  // Rejoin one already safe, solo checkpoint. No combat frame, alternate
  // stage, queued extraction or second expedition can be rolled back here.
  if(op==='offer'){
@@ -81,7 +86,7 @@ export function operatePlanet(run,body,now,inventory){
  if(op==='pause'){visit.paused=true;visit.held={...REST}}
  if(op==='space'&&!['extracted','failed'].includes(g.phase))return reject()
  if(op==='space'||op==='abort'){
-  run.lastPlanet={stage,receipt:visit.receipt??null}
+  run.lastPlanet={stage,receipt:visit.receipt??null,...(visit.receipt?{pending:run.sequence}:{})}
   delete run.visit
   run.startedAt=now-Math.ceil(s.tick*1000/TICK_HZ);run.lastAt=now;run.input={...NEUTRAL_INPUT}
   leaveOrbit(s)

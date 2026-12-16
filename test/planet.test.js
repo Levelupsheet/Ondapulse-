@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {startAuthority} from '../server/abyss-authority.js'
+import {startAuthority,advanceAuthority} from '../server/abyss-authority.js'
 import {enableEncounters} from '../server/abyss-simulation.js'
 import {parseExpedition,operatePlanet} from '../server/expedition.js'
 import {recoverySite,validateManifest,OUTPOST,expedition,stepExpedition} from '../server/expedition-sim.js'
@@ -53,6 +53,20 @@ test('serialized checkpoint, pause, duplicate input, receipt, idempotent return 
  assert.deepEqual(cmd('space',t+5),cmd('space',t+8))
  assert.equal(cmd('land',t+50).status,409);assert.equal(run.simulation.player.hp,checkpoint.player.hp)
  assert.equal(run.simulation.loot,checkpoint.loot)
+ const returned=cmd('resume',t+4000)
+ assert.equal(returned.status,200)
+ assert.equal(returned.data.space.stage,2)
+ const stale=structuredClone(run)
+ const next={action:'input',runId:run.runId,sequence:run.sequence+1,input:{dx:0,dy:0,fire:false}}
+ const first=advanceAuthority(run,next,t+4700)
+ assert.equal(first.state.status,'active')
+ assert.equal(first.state.tick,checkpoint.tick)
+ assert.equal(first.state.enemies.length,0)
+ assert.equal(cmd('resume',t+4750).status,409)
+ assert.deepEqual(advanceAuthority(run,next,t+4800).state,first.state)
+ assert.equal(advanceAuthority(run,{...next,sequence:next.sequence+1},t+7800).state.status,'abandoned')
+ assert.equal(advanceAuthority(stale,next,t+91000).state.status,'abandoned')
+ assert.equal(inv.shards,102)
 })
 test('local boarding under edge, wall and obstructed final hits, including a serialized resume',()=>{
  for(const [x,z] of [[0,0],[12,-19],[-13,-20],[-4,-7],[7,11],[-8,2],[12,19],[5,-8],[0,-15]]){

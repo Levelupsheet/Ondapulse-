@@ -1,3 +1,4 @@
+import {returnClock} from './return-clock.js'
 import {survey} from './survey'
 import {Budget,makeRenderer} from './renderer'
 import {frameMeter} from './frame-meter.js'
@@ -13,7 +14,12 @@ const prefs=['auto','left','size','opacity','tier','calm']
 const params=new URLSearchParams(location.search),runId=params.get('run'),stage=Number(params.get('stage')),hosted=window.parent!==window
 const timing=frameMeter()
 const practice=!runId,quality=new Budget(),stick=inputs()
-const shipNumber=Number(params.get('hull')||1),paint=params.get('paint')||'blue'
+const automatic=hosted&&params.get('return')==='4'
+const sector=Number.isSafeInteger(stage)&&stage>0?String(stage).padStart(2,'0'):'04'
+let shipNumber=Number(params.get('hull')||(hosted?0:1)),paint=params.get('paint')||(hosted?'':'blue')
+let cancelReturn=()=>{}
+const tag=(label:string)=>{id('tag').textContent='Sector '+sector+'　 /　 '+label}
+tag('Planetary descent')
 const tell=(type:string,data:object={})=>{if(hosted)parent.postMessage({type,...data},location.origin)}
 const saved=(k:string)=>{try{return localStorage.getItem('k9.'+k)}catch{return null}}
 const save=(k:string,v:string)=>{try{localStorage.setItem('k9.'+k,v)}catch{}}
@@ -87,7 +93,11 @@ for(const name of prefs){
 configure();window.addEventListener('resize',resize)
 function syncBack(){id('back').hidden=hosted&&mode==='result'}
 function dialog(title:string,desc:string,button:string,status:string){
- panel.classList.remove("loading")
+ cancelReturn()
+ panel.classList.remove('loading','secured')
+ tag('Planetary descent')
+ start.hidden=false;id('departure').hidden=true
+ panel.querySelector<HTMLElement>('.buttons')!.hidden=false
  id('title').textContent=title;id('desc').textContent=desc;start.textContent=button;id('status').textContent=status
  const rate=id('surface-rate')
  rate.textContent=mode==='paused'&&graphics?timing.read(graphics.backend,canvas.width+'×'+canvas.height+' · '+quality.preset):''
@@ -101,7 +111,7 @@ function cargo(){
  for(const i of state.loot){
   const [name,rarity,value]=map.loot[i]
   const row=document.createElement('div'),title=document.createElement('b'),label=document.createElement('span')
-  title.textContent=String(name);label.textContent=rarity+' · '+value+' power';if(rarity==='Epic')title.className='epic'
+  title.textContent=String(name);label.textContent=rarity+' · '+value+' power';row.dataset.rarity=String(rarity);if(rarity==='Epic')title.className='epic'
   row.append(title,label);host.append(row)
  }
 }
@@ -253,16 +263,69 @@ function finish(){
  if(state.phase==='extracted')film(true)
  else result()
 }
+function prepareFlight(){
+ const ticket=String(performance.timeOrigin)+'-'+String(performance.now())
+ const output=id('countdown'),track=id('departure'),tick=returnClock()
+ let frame=0,last=-1,ready=false
+ panel.classList.add('secured')
+ tag('Kestrel IX')
+ start.hidden=true;panel.querySelector<HTMLElement>('.buttons')!.hidden=true
+ track.hidden=false;output.textContent='Preparing flight…'
+ track.style.setProperty('--charge','0')
+ function pulse(){
+  const reading=tick(performance.now(),!document.hidden)
+  if(!reading)return
+  if(reading.depart){
+   cancelReturn()
+   void leave()
+   return
+  }
+  if(reading.seconds!==last){
+   last=reading.seconds
+   output.textContent='Resuming flight in T-minus '+last
+   track.style.setProperty('--charge',String((4-last)/4))
+  }
+  frame=requestAnimationFrame(pulse)
+ }
+ function visibility(){
+  cancelAnimationFrame(frame)
+  if(ready)pulse()
+ }
+ function prepared(e:MessageEvent){
+  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-prepared'||e.data.ticket!==ticket||ready)return
+  clearTimeout(deadline)
+  if(!e.data.ok){fail('Flight preparation failed. Retry to restore your ship.');return}
+  ready=true;visibility()
+ }
+ const deadline=window.setTimeout(()=>fail('Flight preparation timed out. Retry to reconnect.'),12000)
+ cancelReturn=()=>{
+  clearTimeout(deadline);cancelAnimationFrame(frame)
+  window.removeEventListener('message',prepared)
+  document.removeEventListener('visibilitychange',visibility)
+  cancelReturn=()=>{}
+ }
+ document.addEventListener('visibilitychange',visibility)
+ window.addEventListener('message',prepared)
+ tell('k9-prepare',{ticket})
+}
 function result(){
  stop();mode='result';id('letter').hidden=id('ui').hidden=true
  const success=state.phase==='extracted'
+ if(success&&!practice&&!receipt){fail('Awaiting a cargo receipt. Retry to check the flight record.');return}
  cargo()
- dialog(success?'Extraction complete':'Signal lost',success?(practice?'Guest flight complete. Cargo stays local.':receipt?receipt.shards?'Cargo and 1 Sheet Shard banked.':'Cargo confirmed by flight control.':'Waiting for confirmation.'):'Unsecured cargo lost. Banked inventory is safe.',hosted?'Resume flight':'Fly again',practice?'Guest · No account rewards':receipt?receipt.items.length+' components banked':'Ship checkpoint retained')
+ const banked=practice?Number(Boolean(state.shardTaken)):receipt?.shards||0
+ const count=practice?state.loot.length:receipt?.items.length||0
+ const desc=count+' component'+(count===1?'':'s')+'　·　'+banked+' Sheet Shard'+(banked===1?'':'s')
+ dialog(success?'Extraction complete':'Signal lost',success?desc:'Unsecured cargo lost. Banked inventory is safe.',
+  hosted?success&&automatic?'':'Return to flight':'Fly again',
+  practice?'Guest · Local cargo only · No account rewards':success?'Account · Cargo banked':'Ship checkpoint retained')
+ if(success&&automatic)prepareFlight()
 }
 async function handoff(){
  if(mode==='loading')return
- mode='loading';stop();resize();id('letter').hidden=true
+ mode='loading';stop();id('letter').hidden=true
  if(outbound){result();return}
+ resize()
  save('seen','1')
  if(practice)state.phase='active'
  else try{
@@ -288,7 +351,7 @@ async function pause(){
  if(!practice)try{await request('pause')}catch{fail('Could not confirm pause.')}
 }
 async function enter(){
- if(busy||disposed)return
+ if(busy||disposed||mode==='result'&&start.hidden)return
  const generation=++loadGeneration
  busy=true;start.disabled=true
  const timeout=window.setTimeout(()=>{
@@ -308,6 +371,15 @@ async function enter(){
   mode='loading';id('back').hidden=true;
   if(hosted){panel.classList.add('loading');id('gear').hidden=id('options').hidden=true;id('title').textContent='Kestrel IX';id('desc').textContent='Preparing the landing zone…'}
   id('status').textContent='Loading renderer and flight model…'
+  // The authenticated checkpoint wins over stale URL hints, including on reload.
+  if(!practice){
+   const checkpoint=await request('resume')
+   if(disposed||mode!=='loading'||generation!==loadGeneration)return
+   if(checkpoint.space?.runId===runId){releaseWorld();tell('k9-space',checkpoint);return}
+   if(checkpoint.state.planet!==map.id)throw Error('Unexpected planet')
+   shipNumber=checkpoint.ship.shipNum;paint=checkpoint.ship.color
+  }
+  if(!Number.isInteger(shipNumber)||shipNumber<1||shipNumber>3||!['red','green','blue','orange','purple'].includes(paint))throw Error('Unknown ship')
   if(!graphics){
    const acquired=await makeRenderer(canvas,message=>{
     // On device loss a fresh canvas/context is required. A verified reload
@@ -359,7 +431,6 @@ async function enter(){
    world=temp
   }
   if(practice)state=expedition(val('kit')) as Frame
-  else await request('resume')
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
   panel.classList.remove('loading');panel.close()
   if(state.phase==='landing')film(false)
@@ -374,7 +445,7 @@ async function enter(){
 async function leave(){
  if(disposed||mode==='leaving')return
  if(!hosted){location.assign('https://abyss.sheethole.net/');return}
- stop()
+ cancelReturn();stop()
  const op=mode==='result'?'space':'abort';mode='leaving';loadGeneration++
  try{
   const data=practice?{}:await request(op)
@@ -392,7 +463,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)void pause(
 function releaseWorld(){
  if(disposed)return
  disposed=true
- stop()
+ cancelReturn();stop()
  world?.dispose()
  graphics?.dispose()
  world=null;graphics=null
@@ -401,7 +472,7 @@ window.addEventListener('pagehide',releaseWorld)
 // A back-forward cache restore may revive the document after GPU teardown.
 // Restore from the authority checkpoint rather than showing an inert canvas.
 window.addEventListener('pageshow',e=>{if(e.persisted&&disposed)location.reload()})
-if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,draws:graphics?.renderer.info.render.drawCalls,
+if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,shipNumber,paint,draws:graphics?.renderer.info.render.drawCalls,
  resources:graphics&&{...graphics.renderer.info.memory,backend:graphics.backend,tier:quality.tier,
   pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length}})})
 if(params.get('loadout')==='warden')id<HTMLSelectElement>('kit').value='warden'

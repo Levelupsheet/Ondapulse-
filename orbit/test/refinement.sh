@@ -11,7 +11,7 @@ mkdir flight
 git -C "$origin" archive HEAD src public tests ':(top,glob)*.js' ':(top,glob)*.json' style.css SheeTyGame.html | tar -xf - -C flight
 cmp flight/src/abyss-simulation.js "$tests/../../server/abyss-simulation.js"
 (cd "$tests/.." && npm run build && npx --no-install vite build --mode test --outDir dist-test)
-export SHEETY_ORBIT_DIST="$tests/../dist-test" VITE_ABYSS_ENCOUNTERS=1 VITE_ABYSS_PLANET=1
+export VITE_ABYSS_RETURN_V4=1 SHEETY_ORBIT_DIST="$tests/../dist-test" VITE_ABYSS_ENCOUNTERS=1 VITE_ABYSS_PLANET=1
 (cd flight && npm ci --ignore-scripts --no-fund --no-audit && npm run build)
 (cd flight && exec node server.js) >server.log 2>&1 & server=$!
 relay=

@@ -50,7 +50,8 @@ with sync_playwright() as pw:
    if mode=='result':
     assert p.frames[1].evaluate('__k9.state.phase')=='extracted'
     p.screenshot(path=out/'secured.jpg')
-    frame.locator('#main').click()
+    assert frame.locator('#main').is_hidden()
+    frame.locator('#countdown').wait_for()
     break
   p.locator('iframe').wait_for(state='detached')
   p.wait_for_selector('body.playing.verified-flight:not(.planet-active)')

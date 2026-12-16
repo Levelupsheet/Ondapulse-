@@ -35,8 +35,11 @@ const server=http.createServer(async(req,res)=>{
    if(land.status!==200)return reply(land.status,land.data)
    res.writeHead(200,{...noStore,'Content-Type':'text/html'})
    return res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:#091023">
-    <iframe style="border:none;width:100vw;height:100dvh" src="/orbit/planet.html?run=${run.runId}&stage=1&hull=1&paint=blue&backend=webgl"></iframe>
-    <script>onmessage=e=>{if(e.origin===location.origin&&e.data?.type==='k9-space'){window.restored=e.data;document.querySelector('iframe').remove()}}</script>`)
+    <iframe style="border:none;width:100vw;height:100dvh" src="/orbit/planet.html?run=${run.runId}&stage=1&hull=3&paint=red&return=4&backend=webgl"></iframe>
+    <script>onmessage=e=>{
+      if(e.origin!==location.origin||e.source!==document.querySelector('iframe')?.contentWindow)return
+      if(e.data?.type==='k9-prepare')e.source.postMessage({type:'k9-prepared',ticket:e.data.ticket,ok:true},location.origin)
+      if(e.origin===location.origin&&e.data?.type==='k9-space'){window.restored=e.data;document.querySelector('iframe').remove()}}</script>`)
   }
   if(path==='/api/sheet/authority'&&req.method==='POST'&&req.headers.origin==='http://127.0.0.1:8083'){
    let body=''

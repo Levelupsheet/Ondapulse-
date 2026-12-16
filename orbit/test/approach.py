@@ -18,6 +18,7 @@ parser.add_argument("flight", type=Path)
 parser.add_argument("--out", type=Path, default=Path("/tmp/approach"))
 parser.add_argument("--mission", action="store_true", help="Play stage four from the first wave with deterministic input")
 parser.add_argument("--stage", type=int, choices=(4,8), default=4, help="Starting stage for a full mission")
+parser.add_argument("--cycles", type=int, default=0, help="Repeat a DPR 3 return on the same flight and WebGL context")
 parser.add_argument("--webkit" , action="store_true")
 parser.add_argument("--recovery", action="store_true", help="Run the WebGL 2 context-loss case only")
 args = parser.parse_args()
@@ -58,7 +59,12 @@ def build(root):
 """
         module.write_text(module.read_text().replace('createSimulation(seed,ship.color)', f"createSimulation(123,ship.color,{args.stage},18,3)"))
     module.write_text(module.read_text().replace(needle, fixture + needle))
-    env = dict(os.environ, VITE_ABYSS_PLANET="1", VITE_ABYSS_ENCOUNTERS="1",
+    if args.cycles:
+        selector = root / "src/shipSelector.js"
+        text = selector.read_text()
+        assert "const ship=getRandomShip();" in text
+        selector.write_text(text.replace("const ship=getRandomShip();","const ship=ships.find(s=>s.shipNum===2&&s.color==='orange');"))
+    env = dict(os.environ, VITE_ABYSS_RETURN_V4="1", VITE_ABYSS_PLANET="1", VITE_ABYSS_ENCOUNTERS="1",
                SHEETY_ORBIT_DIST=str(orbit))
     subprocess.run(["npm", "run", "build"], cwd=root, env=env, check=True)
 
@@ -172,17 +178,100 @@ def mission(browser):
     until(frame,"window.__k9?.mode==='result'")
     assert frame.evaluate("()=>__k9.state.phase==='extracted'&&__k9.state.shardTaken")
     assert tick==page.evaluate('sim.tick')
-    page.frame_locator('iframe').locator('#main').click()
+    assert frame.locator('#main').is_hidden()
     until(page,f"sim.stage==={args.stage+1} && sim.encounter.phase==='wave' && sim.enemies.length>0")
     assert page.evaluate('sim.loot')>=cargo
     snap('resume')
     print(f'stage {args.stage} to {args.stage+1}, two kills, one landing, space paused, Keeper shard and boarding',cargo,errors,flush=True)
     assert not errors
 
+def returns(page,boundary,errors):
+    page.add_init_script("""if(parent===window){
+      window.counts=[];window.preps=0;
+      window.addEventListener('message',e=>{
+       if(e.data?.type==='k9-prepare')window.preps++
+      })
+      window.addEventListener('message',e=>{
+       if(e.data?.type==='return-sample')counts.push([e.data.text,performance.now()])
+      })
+    }else{
+      addEventListener('DOMContentLoaded',()=>{
+       const label=document.querySelector('#countdown')
+       new MutationObserver(()=>parent.postMessage({type:'return-sample',text:label.textContent},location.origin)).observe(label,{childList:true})
+      })
+    }""")
+    page.goto(origin+'/?backend=webgl')
+    page.locator('#open-settings').click()
+    page.locator('[data-setting=suit]').select_option('warden')
+    page.locator('#settingsSheet [data-close]').click()
+    page.locator('#spin-button').click()
+    page.locator('#startButton').click()
+    page.wait_for_selector('body.playing.stage-3d')
+    page.evaluate("window.glCanvas=document.querySelector('#gameCanvas3d')")
+    def wait(target,condition,timeout=75):
+        # The guest CSP blocks Playwright's eval-based wait_for_function.
+        until=time.monotonic()+timeout
+        while time.monotonic()<until:
+            if target.evaluate(condition):return
+            page.wait_for_timeout(80)
+        raise AssertionError((condition,errors))
+    def capture(name):
+        page.screenshot(path=args.out/(name+'.jpg'),quality=91)
+    def buffer():
+        return page.evaluate("""()=>[glCanvas.width,glCanvas.height,glCanvas.offsetWidth,glCanvas.offsetHeight,
+          document.querySelectorAll('#gameCanvas3d').length,document.body.classList.contains('stage-3d'),
+          performance.memory?.usedJSHeapSize]""")
+    for i in range(args.cycles):
+        page.evaluate("counts=[]")
+        boundary(1)
+        page.wait_for_selector('iframe',state='attached')
+        frame=page.frames[1]
+        wait(frame,"window.__k9?.mode==='play'")
+        assert frame.evaluate("[__k9.shipNumber,__k9.paint]")==[2,'orange']
+        if not i:
+            capture('ground')
+        tick=page.evaluate('sim.tick')
+        wait(frame,"__k9.mode==='result'||__k9.mode==='error'",timeout=140)
+        assert frame.evaluate("__k9.state.phase==='extracted'&&__k9.state.shardTaken")
+        assert frame.locator('#main').is_hidden()
+        wait(frame,"document.querySelector('#countdown').textContent.endsWith('4')")
+        if not i:
+            # Deliberate visibility edge, while the animation clock is still active.
+            frame.evaluate("""Object.defineProperty(document,'hidden',{value:true,configurable:true});
+               document.dispatchEvent(new Event('visibilitychange'))""")
+            frozen=frame.locator('#countdown').text_content()
+            capture('summary')
+            page.wait_for_timeout(1400)
+            assert frame.locator('#countdown').text_content()==frozen,page.evaluate('counts')
+            frame.evaluate("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))")
+        if i%2:
+            page.set_viewport_size({'width':790,'height':390})
+            page.wait_for_timeout(600)
+            if i==1:capture('landscape')
+            page.set_viewport_size({'width':390,'height':790})
+        assert tick==page.evaluate('sim.tick')
+        page.wait_for_selector('iframe',state='detached',timeout=9500)
+        first=buffer()
+        samples=page.evaluate('counts')
+        assert [t for t,_ in samples if t.startswith('Resuming')]==['Resuming flight in T-minus '+str(n) for n in range(4,-1,-1)],samples
+        elapsed=samples[-1][1]-samples[-5][1]
+        assert 3870+(1300 if not i else 0)<=elapsed<9200,elapsed
+        wait(page,"sim.stage===2&&sim.encounter.phase==='wave'&&sim.enemies.length>0")
+        assert page.evaluate("sim.loot===104 && glCanvas===document.querySelector('#gameCanvas3d')")
+        assert page.evaluate('preps')==i+1 and len(page.frames)==1
+        page.wait_for_timeout(4500)
+        if i in (0,args.cycles-1):capture('orbit-'+str(i))
+        later=buffer()
+        print('visit',i+1,'elapsed',round(elapsed),'buffers',first,later,'errors',errors,flush=True)
+        assert first[0:3]==[487,877,390] and first[4:6]==[1,True],first
+        assert not errors and later[4]==1
+        page.evaluate("localStorage.setItem('k9.calm','1')")
+    page.close()
+
 def exercise(browser):
     print(browser.version, flush=True)
     page = browser.new_page(viewport={"width": 740, "height": 374} if args.webkit
-                            else {"width": 412, "height": 790},
+                            else {"width": 390 if args.cycles else 412, "height": 790}, device_scale_factor=3 if args.cycles else 1,
                             is_mobile=True, has_touch=True)
     page.set_default_timeout(75000)
     errors = []
@@ -225,6 +314,9 @@ def exercise(browser):
         page.locator("#startButton").click()
         page.wait_for_selector("body.playing")
 
+    if args.cycles:
+        returns(page,boundary,errors)
+        return
     # An unavailable scene must not start a countdown or invite a broken landing.
     page.route('**/orbit/planet.html',lambda r:r.fulfill(status=404,body='Unavailable'))
     start()
@@ -310,7 +402,7 @@ def exercise(browser):
         if mode in ("error", "result"):
             break
     assert (mode, phase) == ("result", "extracted"), (mode, phase, errors)
-    frame.locator("#main").tap()
+    assert frame.locator("#main").is_hidden()
     page.wait_for_selector("iframe", state="detached")
     page.wait_for_timeout(6800)
     assert not page.locator("iframe").count()

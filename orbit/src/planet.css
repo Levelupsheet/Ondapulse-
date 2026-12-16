@@ -144,3 +144,25 @@ header small{color:#eed09b}
 @media(min-width:960px) and (min-height:555px) and (pointer:fine){
  #ui:not([hidden]) :is(#actions,#survey,header>div,#bag){will-change:transform}
 }
+
+/* Compact debrief. Retain the last atmospheric frame under the glass. */
+dialog.secured{width:min(394px,93vw);padding:clamp(16px,4.7vw,26px);border:1px solid #91d5ff61;border-radius:15px;
+ background:linear-gradient(134deg,#143350f5,#081326fa 60%,#0c1934f9);box-shadow:inset 0 1px #9edaff47,0 22px 72px #02081470}
+.secured::backdrop{background:linear-gradient(#040b1b2b,#07162730 55%,#01061388)}
+.secured #tag{font-size:10px;color:#89eaff}
+.secured h1{font-size:clamp(22px,6.9vw,29px);line-height:1.14;margin:.42em 0 .28em}
+.secured #desc{font-size:14px;margin:0 0 14px;color:#cadcf0}
+.secured #cargo>div{padding:8px 0;font-variant-numeric:tabular-nums;color:#becde4}
+.secured #cargo b{display:flex;align-items:center;gap:8px}
+.secured #cargo b:before{content:'';width:6px;height:6px;background:currentColor;transform:rotate(45deg);box-shadow:0 0 8px currentColor}
+.secured [data-rarity=Uncommon] b{color:#82eccc!important}
+#departure{margin-top:12px;padding:12px 12px 0;position:relative;background:#6ecfff12;border-radius:6px;overflow:hidden;
+ color:#baf7ff;font-weight:700;text-align:center;font-size:clamp(13px,3.9vw,16px);font-variant-numeric:tabular-nums}
+#departure i{display:block;margin:11px -12px 0;height:3px;background:linear-gradient(90deg,#429dff,#83ffff);transform:scaleX(var(--charge));transform-origin:left}
+.secured #status{font-size:9px;letter-spacing:.105em;text-align:center;margin:12px 0 0}
+@media(max-height:440px){
+ dialog.secured{padding:12px 18px;max-height:95dvh}
+ .secured #cargo>div{padding:4px 0}
+ .secured #desc,.secured #status,.secured #departure{margin-block:6px}
+ .secured h1{font-size:22px;margin:5px 0}
+}

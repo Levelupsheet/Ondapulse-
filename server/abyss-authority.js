@@ -29,6 +29,15 @@ export function advanceAuthority(run,raw,now){
  if(action.sequence===run.sequence)return {status:200,state:inspectAuthority(run)}; // duplicate: no replay, no alteration
  if(action.sequence!==run.sequence+1)return {status:409,error:'Input sequence mismatch'};
  if(!Number.isSafeInteger(now)||now<run.lastAt)return {status:503,error:'Server clock unavailable'};
+ // A lost departure response may outlast the ordinary two-second input
+ // lease. Arm the next wave at the first valid input, once, at a safe stage
+ // boundary. Retries never extend the original 90-second recovery window.
+ if(run.lastPlanet?.pending===run.sequence&&!run.visit&&!run.partner&&
+    run.simulation.encounter?.phase==='wave'&&run.simulation.stageTick===run.simulation.tick&&now-run.lastAt<=90000){
+  delete run.lastPlanet.pending;
+  run.startedAt=now-Math.ceil(run.simulation.tick*1000/TICK_HZ);
+  run.lastAt=now;
+ }
  const target=Math.floor((now-run.startedAt)*TICK_HZ/1000),steps=target-run.simulation.tick;
  if(now-run.lastAt>MAX_INPUT_GAP_MS||steps>MAX_STEPS){
   run.simulation.status='abandoned';return {status:200,state:inspectAuthority(run)};
