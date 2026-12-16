@@ -1,0 +1,7 @@
+www.sheethole.net/ 200 text/html; charset=utf-8
+abyss.sheethole.net/ 200 text/html
+abyss.sheethole.net/healthz 200 text/plain
+onda.sheethole.net/api/health 200 application/json; charset=utf-8
+abyss.sheethole.net/orbit/planet.html 200 text/html
+abyss-staging.sheethole.net/healthz 503 text/plain
+onda-staging.sheethole.net/api/health 503 text/plain

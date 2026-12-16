@@ -1,0 +1,20 @@
+surface 1 {'geometries': 128, 'textures': 14, 'backend': 'WebGL2', 'tier': 0, 'pixels': 138069, 'relief': True, 'canvases': 1}
+visit 1 elapsed 7521 buffers [487, 877, 390, 702, 1, True, 35100000] [390, 702, 390, 702, 1, True, 35100000] errors []
+surface 2 {'geometries': 113, 'textures': 10, 'backend': 'WebGL2', 'tier': 0, 'pixels': 138069, 'relief': True, 'canvases': 1}
+visit 2 elapsed 4010 buffers [487, 877, 390, 702, 1, True, 35100000] [390, 702, 390, 702, 1, True, 35100000] errors []
+surface 3 {'geometries': 113, 'textures': 10, 'backend': 'WebGL2', 'tier': 0, 'pixels': 138069, 'relief': True, 'canvases': 1}
+visit 3 elapsed 4011 buffers [487, 877, 390, 702, 1, True, 35100000] [390, 702, 390, 702, 1, True, 35100000] errors []
+surface 4 {'geometries': 113, 'textures': 10, 'backend': 'WebGL2', 'tier': 0, 'pixels': 138069, 'relief': True, 'canvases': 1}
+visit 4 elapsed 3973 buffers [487, 877, 390, 702, 1, True, 35100000] [390, 702, 390, 702, 1, True, 35100000] errors []
+surface 5 {'geometries': 113, 'textures': 10, 'backend': 'WebGL2', 'tier': 0, 'pixels': 138069, 'relief': True, 'canvases': 1}
+visit 5 elapsed 4002 buffers [487, 877, 390, 702, 1, True, 35100000] [390, 702, 390, 702, 1, True, 35100000] errors []
+surface 6 {'geometries': 113, 'textures': 10, 'backend': 'WebGL2', 'tier': 0, 'pixels': 138069, 'relief': True, 'canvases': 1}
+visit 6 elapsed 4013 buffers [487, 877, 390, 702, 1, True, 35100000] [390, 702, 390, 702, 1, True, 35100000] errors []
+surface 7 {'geometries': 113, 'textures': 10, 'backend': 'WebGL2', 'tier': 0, 'pixels': 1053381, 'relief': False, 'canvases': 1}
+visit 7 elapsed 4008 buffers [487, 877, 390, 702, 1, True, 35100000] [390, 702, 390, 702, 1, True, 35100000] errors []
+surface 8 {'geometries': 113, 'textures': 10, 'backend': 'WebGL2', 'tier': 0, 'pixels': 1053381, 'relief': False, 'canvases': 1}
+visit 8 elapsed 4003 buffers [487, 877, 390, 702, 1, True, 35100000] [390, 702, 390, 702, 1, True, 35100000] errors []
+surface 9 {'geometries': 113, 'textures': 10, 'backend': 'WebGL2', 'tier': 0, 'pixels': 1053381, 'relief': False, 'canvases': 1}
+visit 9 elapsed 4034 buffers [487, 877, 390, 702, 1, True, 35100000] [390, 702, 390, 702, 1, True, 35100000] errors []
+surface 10 {'geometries': 113, 'textures': 10, 'backend': 'WebGL2', 'tier': 0, 'pixels': 1053381, 'relief': False, 'canvases': 1}
+visit 10 elapsed 4019 buffers [487, 877, 390, 702, 1, True, 35100000] [390, 702, 390, 702, 1, True, 35100000] errors []

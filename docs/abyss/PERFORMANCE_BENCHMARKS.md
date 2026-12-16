@@ -1,0 +1,31 @@
+# Performance record
+
+## A03–A07 and E03 · 16 December 2026
+
+The [original record](refinement/EVIDENCE/PERFORMANCE.md) includes full duration baselines and traces. These new figures cover a short first wave only. No physical GPU is exposed. The desktop target remains sustained 60 FPS, with at least 30 on supported midrange phones and 60 on capable phones. Both physical gates remain open.
+
+One machine ran Chromium 141.0.7390.0 headless on Linux with SwiftShader, software Canvas, precise JS allocation counts and a shared CPU. Desktop uses 1366 × 768. Touch emulation uses 390 × 800. Both use DPR 1 for pacing. Replay seed 501, stage 1, blue level 8, fire held, same encounter rules. Allow 2.3 seconds after the introduction and measure 11 seconds of animation frame callbacks. The spread variant starts with level 3 spread. Timing includes the browser compositor. Draw count is the peak observed WebGL2 calls per frame. Capture timing and browser scheduling vary. These data cannot establish causality or predict the owner's GPU.
+
+| Auto quality | Baseline FPS | Candidate FPS | Baseline p50 / p95 / p99 ms | Candidate p50 / p95 / p99 ms | Candidate peak draws | Candidate long tasks |
+|---|---:|---:|---|---|---:|---:|
+| Desktop 3D | 43.18 | 52.03 | 16.7 / 50 / 83.3 | 16.7 / 33.4 / 50 | 36 | 0 |
+| Desktop spread | 46.37 | 49.15 | 16.7 / 33.4 / 50 | 16.7 / 33.4 / 50 | 61 | 0 |
+| Desktop Canvas | 44.41 | 48.09 | 16.7 / 50 / 83.3 | 16.7 / 50 / 66.7 | 0 | 0 |
+| Touch 3D | 46.00 | 43.77 | 16.7 / 50 / 83.4 | 16.7 / 66.6 / 100 | 38 | 0 |
+| Touch Canvas | 59.55 | 59.64 | 16.7 / 16.7 / 16.8 | 16.7 / 16.7 / 16.8 | 0 | 0 |
+
+[Raw samples](evidence/flight.json) include allocation estimates, transferred bytes, active simulation tick, CSS and buffer sizes. Baseline SheeT 99a04329, candidate be9b586d. The intermediate floor-only run fell to 28.91 FPS on touch, with p99 of 149.9 ms. Concurrent work affected at least part of that run. Protecting hull resolution increased fill cost. In response, the lower tier shades visible warp streaks and omits the last dust layer under severe strain. Normal quality retains procedural effects. The revised mobile tail still exceeds baseline. Keep testing and compare multiple same-host traces in alternating order. Briefly hiding the HUD in a diagnostic sample improved cadence a little. Removing layer hints made it worse. Keep instruments visible.
+
+## Returning to flight
+
+The separate return fixture uses Auto, touch DPR 3, 390 × 790 viewport, 390 × 702 play area. The old active 3D buffer could remain 243 × 438. Resetting once produced 487 × 877 but rapidly degraded to the previous size. The second fix protects a 1× floor on small touch screens while limiting the area of the floor on tablets. Suspended time no longer enters frame pacing.
+
+[Ten consecutive visits](evidence/returns.log) at the intermediate 22ea9ae4 flight and 80dd4846 Orbit checkpoint used one guest page, seeded eligible boundaries, playable surface missions and automatic boarding. Each pair of arrays records initial then 4.5-second buffer width and height, CSS width and height, flight canvas count, WebGL active and approximate JS heap. The first visit included a deliberate hidden interval. Nine uninterrupted countdowns reached zero in 4002–4031 ms. Each returned at 487 × 877, then 390 × 702 with the same WebGL canvas, exactly one prepare and an active next wave. The JS heap stayed in the same coarse 33.1 MB reporting bucket. This does not rule out a native or GPU leak.
+
+[Comparison](evidence/sharpness.jpg) shows baseline, first and tenth returns. Images have been reduced for review. Use the numeric buffers and original viewport captures for sampling decisions. Repeat with the packaged selected ship on real devices, preserving cold and warm traces, GPU memory and power observations for 20–30 minutes.
+
+## C03 selected-model repetition
+
+The [second full ten-visit run](evidence/selected-returns.log) used the e1756025 and a5916499 source pair with the selected 2-orange ship, world binding and rotation prompts on. Each stage boundary was seeded on one ongoing guest session. Actual descent, gamepad-driven combat, shard collection, boarding and the next wave ran each time. The full film played on the first visit. Reduced motion was enabled on subsequent visits. Half the summaries included landscape and portrait changes. There were no recorded browser errors. The first sample with visibility interruption took 7521 ms including hidden time and screenshot overhead. The visible-only samples took 3973–4034 ms from observed T-minus 4 to 0. The observer timestamps include message delivery jitter.
+
+The initial WebGL2 world reported 128 geometries and 14 textures. Each later visit reported 113 and 10, one planetary canvas per visit. The flight buffer again started at 487 × 877 and settled at 390 × 702, with one original canvas and the same 35.1 MB JS heap bucket in all ten samples. No progressively shrinking buffer was observed. These figures measure live resources within each frame and are insufficient to rule out driver memory growth after disposal.

@@ -1,0 +1,27 @@
+# Next task · A06 and A07, then M01
+
+Start from [the handoff](SESSION_HANDOFF.md) and compare the current GitHub trees with the source pair recorded there. Preserve new work. The immediate issue is the mobile Auto frame-time tail at the 1× resolution floor. Match the rendered hull, stage, seed and graphics mode across control and candidate. Run sequentially on an idle machine. Record startup separately from the first wave, spread, video sector and post-planet transition. Do not attribute frame changes on a shared CPU to a single shader without evidence.
+
+## Rebuild the two isolated checkouts
+
+Use disposable sibling copies of Levelupsheet/Ondapulse- and Levelupsheet/SheeT named web and flight, both on the V4 branch. Use Node 24 and a Python environment with Playwright and Chromium. Install dependencies only in these disposable copies because SheeT tracks historical build products. Run these commands from their parent directory.
+
+```bash
+set -e
+ROOT="$PWD"
+(cd web && npm ci --ignore-scripts && node --test test/*.test.js && npm run build)
+(cd web/orbit && npm ci --ignore-scripts && npm test && npm run build && npx --no-install vite build --mode test --outDir dist-test)
+(cd flight && npm ci --ignore-scripts && npm test)
+cmp flight/src/abyss-simulation.js web/server/abyss-simulation.js
+export VITE_ABYSS_PLANET=1 VITE_ABYSS_ENCOUNTERS=1 VITE_ABYSS_HULL_V4=1 VITE_ABYSS_RETURN_V4=1 VITE_ABYSS_PWA=1
+(cd flight && SHEETY_ORBIT_DIST="$ROOT/web/orbit/dist-test" npm run build)
+(cd web/deploy/universe && python3 -m unittest test_release)
+node web/orbit/test/account-flow.mjs
+```
+
+## Repeat and refine
+
+1. Run the matching pacing experiment with `bash web/orbit/test/flight-pacing.sh flight 99a04329195a7f4e96eefa5ba995b1244674e52c HEAD`. Repeat with revisions reversed. Set QA_SOFTWARE=1 for the software control only. Capture WebGL frame cost, long tasks and buffer changes at the switch to reduced layers. Avoid concurrent GL tests. Use QA_PROFILE=1 for the desktop trace. Compare medians and the worst percentile. Keep high-tier appearance and the current touch floor.
+2. Test one measured change in the most expensive stage. Include shader warmup in the test. Discard an apparent gain if the normal desktop and capable-phone render loses its current material, contrast or clarity. Replay `python3 web/orbit/test/approach.py flight --cycles 10 --out /tmp/abyss-visits`. Run again with `--mission --stage 4`, `--mission --stage 8`, no mode, then `--recovery` into separate output folders. Use CHROMIUM_BIN if Chromium is outside the Playwright cache.
+3. Run `python3 web/orbit/test/ship-identity.py flight`, `python3 web/orbit/test/ship-retry.py flight`, `python3 flight/tests/home-screen.py` and `QA_BOSS=1 bash web/orbit/test/broker-pair.sh flight`. Keep staging-only accounts isolated. Check the first input after a dropped return, replay, two real pilot networks, shield and spectator HUD. If staging remains unavailable, continue the isolated packet-loss and cross-device input work. Keep M01 open.
+4. For production-mode verification rebuild the client with `(cd flight && SHEETY_ORBIT_DIST="$ROOT/web/orbit/dist" npm run build)`. Check the artifact contains no test hooks and compare the manifest pins. Complete the real hardware, accessibility, staging and rollback gates before main or EC2. Continue with P04, P06 and a single flagged G01 camera slice when the loop is stable. Do not change pending repair prices or live progression to speed up tests.

@@ -1,0 +1,13 @@
+# Abyss Web asset register
+
+| Use | Source and rights record | Runtime treatment | Verification still needed |
+|---|---|---|---|
+| 15 hull and paint keys | SheeT public/Sprites/playerShip{1,2,3}_{blue,green,orange,purple,red}.png with 1 green stored as JPEG. See [owner confirmation](https://github.com/Levelupsheet/SheeT/blob/99a04329195a7f4e96eefa5ba995b1244674e52c/LICENSING.md) | Flight sculptHull, content-hashed airframe module, one selected texture, aspect-preserving surface geometry. JPEG edge removal is shared. Compact uses a 640 px atlas cap and 76 grid. Standard uses 1024 px and 116. | Compare edge masks and underside at hero scale. Review similar liveries with source art. No independent receipt audit. |
+| Surface hardware | Original procedural geometry in orbit/src/selected-hull.ts and outpost.ts | Mounts, drive lighting, articulated struts, pad, contacts and environment light | Check clearance over uneven terrain and every extraction angle |
+| Compatibility hulls | Existing orbit/art/interceptors.py and six orbit/assets/hull-*.glb files | Prior three families at two detail levels in standalone and flag-off builds. The selected renderer reports failed art loads for recovery. | Keep available during rollback. Check missing-art recovery on packaged branch. |
+| Kestrel IX | Existing orbit/art/kestrel.py and planet-kestrel, planet-refinery and planet-vapor WebP layers | Preserve planet, depot and moving atmosphere in the existing realtime scene. No ship baked into a new film. | Link to one authoritative world record before adding planets |
+| Flight, menus and sound | Existing authorized SheeT public/Sprites, Levels, Sounds and icons | Original flight library, system fonts, existing four PNG icons, small public offline notice | Review installed masking, per-device mix and any future vendor terms |
+| Runtime | Three.js r160 in flight and r180 on the surface, Vite and lockfiles in both repositories | Keep license notices with builds. Load surface on demand. | Check release artifact notices and decoded footprint |
+| Visual evidence | Local browser runs with test accounts or guest data under docs/abyss/evidence | JPEG reductions and contact sheets for QA only | Retain raw measurements alongside them |
+
+No external asset acquisition, Higgsfield job, new paid service, Unreal files or owner screenshots were added. The existing atmospheric plate supports live ship compositing. No external generation is justified in this checkpoint. Before commissioning a future plate, document the destination, camera path, duration, aspect crops, lighting, ship reference, transparent holdout, continuity, fallback, license and quoted credits. Obtain owner approval first.
