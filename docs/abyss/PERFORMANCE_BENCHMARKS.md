@@ -41,3 +41,7 @@ The earlier benchmark fixed the simulation color but still let the hangar choose
 | Touch | 43.25 / 45.82 | 45.27 / 41.00 | 44.53 | 43.14 | 100–116.6 ms |
 
 All p50 samples were 16.7 ms. Desktop at the adaptive floor used 683 × 384 in both versions. The touch backing buffer increased from 234 × 427 to 390 × 712, a factor of 2.78 in shaded pixels. The small desktop difference is within same-host variation. A06 remains open and the touch tail warrants investigation. Collect on-device timings before selecting a default. The V4 high-tier procedural warp field remains available.
+
+## Follow-up on e0e31f9b
+
+The [low-tier art pass](evidence/warp.json) replaces the solid floor of the streak field with an interpolated warm center. It uses the same background draw, no additional texture and a precomputed grid of 825 vertices. Higher tiers retain the procedural sky. The same 2-blue single run recorded desktop 47.55 FPS at 16.7 / 33.4 / 66.8 ms, desktop spread 47.46 at 16.7 / 33.4 / 50.1 ms, touch 41.57 at 16.7 / 66.6 / 100 ms. The art improvement is visible in [matched captures](evidence/warp.jpg). No steady frame-rate gain is established. Check upload cost and shader compilation at the tier boundary and compare longer controlled runs before enabling a release.

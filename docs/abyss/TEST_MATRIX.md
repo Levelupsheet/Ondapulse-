@@ -35,3 +35,9 @@ Run `QA_3D=1 bash orbit/test/refinement.sh /absolute/path/to/SheeT latency` from
 | Touch | 84 | 278 ms | 285 ms | 1065 | 20 / 20 | 14.58 |
 
 Both pilots remained in active Stage 2 with WebGL and remote projectile snapshots. Their end ticks were sampled 42 ms apart. Both sessions ran on one software renderer host. The delivery and recovery assertions passed but dual-client pacing is well below target. The test cannot reproduce every cause of a public matchmaking failure. Independent devices and service health are still required.
+
+## Last build check · e0e31f9b
+
+Rebuilt the [production-mode artifacts](evidence/latest.sha256) and verified all five checksums. The flight suite now has 86 passing tests including a check of the darker background and warm center bounds. The server suite passed 156, Orbit passed 12 and deployment rollback passed 9. Total 263. The ledger and worker replays passed again. A distinct flag-off package retained encounters and planet access with the V4 worker, mesh and auto-return flags disabled. It packaged a retirement worker, omitted the airframe injection, and successfully rolled, launched, fired and paused in a guest Canvas browser with no worker registered.
+
+The post-shader browser check passed context loss, recovery, steering, pause and one further 2-orange trip. The latter included the deliberate visibility interruption, 6582 ms observed wall time, one canvas, initial 487 × 877 and later 390 × 702, a fresh wave and no browser errors. This separate process reported a 60.3 MB JS heap bucket. Compare repeated post-GC samples on the same process before attributing an allocation delta to the shader. The complete ten-visit series and combined latency pair above predate only the final low-tier background change. Repeat both on the release build before accepting the candidate.

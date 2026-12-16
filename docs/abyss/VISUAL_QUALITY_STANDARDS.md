@@ -16,3 +16,9 @@ Five owner views guided this pass. They show the Kestrel landing site, portrait 
 | P01–P03 | [Connection and update screens](evidence/install.jpg) separate offline and update state from gameplay. | Check signed and guest launch, lock denied, landscape-only, screen reader, notch, home indicator and safe update on installed iOS and Android. |
 
 Record defects against the feature ID with reproducible steps and a comparison. Keep source art, score and collision rules out of purely visual fixes. Screen shake, flash, haptics, sound and motion reduction need direct inspection. For G01–G08 require an unobstructed third-person camera, planted movement, readable threats behind the character and a useful field of view at arm's length before producing additional content.
+
+## Reduced tier comparison
+
+[Three matched frame captures](evidence/warp.jpg) show the previous Auto floor, first sharper build and final amber treatment from left to right. These are different frames of the same seeded wave with the same 2-blue hull. The center image lost some warm haze and the near stars looked disconnected. The right image restores the warm vanishing point using interpolated vertex colors and keeps visible separation between cyan fire and meteors. Check motion, color banding and the transition between tiers on devices before acceptance.
+
+[Selected ship and return](evidence/visit.jpg) shows entry, landed 2-orange, cargo and the tenth return on one guest session. Boarding interaction and engine clearance remain review items. In portrait the touch pad overlaps part of the lower ship at touchdown. Preserve thumb access and check a wider camera offset during disembarkation before accepting C02.

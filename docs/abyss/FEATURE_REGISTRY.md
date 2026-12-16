@@ -66,6 +66,6 @@ Each ID links to its full [acceptance criteria](ACCEPTANCE_CRITERIA.md). Cross-r
 | [M03](ACCEPTANCE_CRITERIA.md#m03) | Ground co-op | P2 | blocked | G01 G04 E03 M02 | W server/expedition.js | Solo-only by design | Pass solo mission gate before synchronization |
 | [M04](ACCEPTANCE_CRITERIA.md#m04) | Trust boundaries | P0 | testing | A01 | F sheet-auth.js, W server/abyss-authority-store.js | Session and SQL isolation | Retest staging SSO and origin policy |
 | [V01](ACCEPTANCE_CRITERIA.md#v01) | Art direction | P2 | refining | C01 | VISUAL_QUALITY_STANDARDS.md | Existing cinematic benchmark | Review backgrounds at full brightness |
-| [V02](ACCEPTANCE_CRITERIA.md#v02) | Effects | P2 | specified | G04 | W flux.ts, F flight-art.js | Pooled impact effects | Bound peak effect density |
+| [V02](ACCEPTANCE_CRITERIA.md#v02) | Effects | P2 | refining | G04 | W flux.ts, F warp-lanes.js | Vertex-colored adaptive sky and pooled impacts | Profile depth, shader switch and peak density |
 | [V03](ACCEPTANCE_CRITERIA.md#v03) | Sound | P2 | specified | A02 | F audio.js | Existing cues | Measure overlaps at exit and interruption |
 | [V04](ACCEPTANCE_CRITERIA.md#v04) | Accessibility | P1 | refining | P04 E01 | W planet.css, F instruments.css | Adaptive UI and reduced motion | Check contrast, screen readers and safe areas |

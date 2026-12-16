@@ -20,6 +20,7 @@ Both projects use branch `codex/abyss-web-v4`. The checkpoints below refer to Gi
 | C01–02 | 9dcca852 | 0696c9dd | Shared flight mesh on all 15 arrivals and touchdowns |
 | P02–03, A04–06 | be9b586d | 29139503 | Entry and ascent cues, frame preparation and lower fill cost. See [captures](evidence/) at b34a390a |
 | C03 | e17560254df3bc65c076e54788d2fb994c7cee6e | a59164991613a48d1621bd78bc2850ab145c0994 | Server world ID and content revision drive terrain, vapor, color, arrival and result. Replayed signed resume. |
+| A04, A06, V01–02 | e0e31f9b38eec151431cb8d55496604a1c1be3da | Runtime unchanged. Test harness cf274ca1 | Warm vanishing point and [three-way comparison](evidence/warp.jpg). Preserve the existing higher detail shader. |
 
 ### Findings
 
