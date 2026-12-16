@@ -1,9 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>__WORLD__ • SheeTy Abyss</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="/src/planet.css"></head><body>
+<link rel="stylesheet" href="/src/planet.css"><link rel="stylesheet" href="/src/telemetry.css"></head><body>
 <canvas aria-label="Planetary expedition"></canvas>
 <div id="shade"></div>
 <section id="ui" hidden>
+ <i id="port" hidden aria-hidden="true"></i><i id="starboard" hidden aria-hidden="true"></i>
  <button id="skip-impact" hidden>Skip camera</button>
  <header><div><small id="sector">__WORLD__</small><span id="suit"></span><strong id="vital"></strong><meter id="life" min="0" max="1" value="1"></meter></div>
  <div id="task"><small>__SITE__</small><strong id="goal"></strong><meter hidden id="boss" min="0" max="1" value="1"></meter></div>
@@ -30,6 +31,8 @@
 <p class="frame-result" id="surface-rate" hidden></p>
 <div id="cargo"></div>
 <details id="options"><summary>Controls &amp; graphics</summary>
+<label>Camera<select id="view"><option value="follow">Third person</option><option value="tactical">Overhead</option></select></label>
+<p>Look around with a swipe, right mouse drag or right stick. J and L turn the view. R faces north. Red arrows mark nearby enemies outside your view.</p>
 <label>Graphics<select id="tier"><option value="auto">Automatic</option><option value="0">Low</option><option value="1">Balanced</option><option value="2">High</option></select></label>
 <label>Automatic strike<input type="checkbox" id="auto"></label>
 <label>Reduced motion<input type="checkbox" id="calm"></label>

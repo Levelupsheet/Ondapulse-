@@ -1,4 +1,6 @@
 import * as T from 'three/webgpu'
+import {followPilot,type View} from './chase'
+import {relaySky} from './relay-sky'
 import {selectedHull} from './selected-hull'
 import {undercarriage} from './downwash'
 import {descent as createDescent,drives} from './descent'
@@ -24,6 +26,7 @@ export function buildOutpost(shadows=false,compact=false){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,140)
  const terrain=new T.Group(),sky=new T.Group(),pilot=new T.Group(),ship=new T.Group()
  scene.add(terrain,sky,pilot,ship,camera)
+ const follow=followPilot(),backdrop=relaySky(scene)
  const mist=new T.Color(skyArt.mist)
  const fog=new T.FogExp2(skyArt.fog,skyArt.density)
  scene.background=new T.Color(skyArt.sky);scene.fog=fog
@@ -311,12 +314,20 @@ export function buildOutpost(shadows=false,compact=false){
  detail.visible=sky.visible=false
  ship.add(detail)
  let shot:Awaited<ReturnType<typeof createDescent>>|undefined
- let model:T.Group|undefined,showing=false,obscured=false,keeperBlend=0,previousTime=0
+ let model:T.Group|undefined,showing=false,obscured=false,keeperBlend=0,previousTime=0,settled=1
  const fadeHull=(value:boolean)=>{
   if(obscured===value||!model)return
   obscured=value
   model.traverse(o=>{if(o instanceof T.Mesh){
-   o.material.transparent=value;o.material.opacity=value?.21:1;o.material.depthWrite=!value;o.material.needsUpdate=true
+   // The cutout hull discards alpha below .45. Scale its mask with
+   // opacity so an obstructing hull becomes translucent, never invisible.
+   const material=o.material
+   const cutoff=material.userData.solidCutoff??=material.alphaTest
+   material.transparent=value
+   material.opacity=value?.21:1
+   material.alphaTest=cutoff*material.opacity
+   material.depthWrite=!value
+   material.needsUpdate=true
   }})
  }
  // Auto can cross into the compact tier AFTER the desktop world loads.
@@ -388,14 +399,18 @@ export function buildOutpost(shadows=false,compact=false){
    shot=rig
   }
  }
- function draw(g:Frame,aspect:number,t:number,motion:boolean,cinema:number|null,outbound:boolean,tier:number,skip=false){
+ function draw(g:Frame,aspect:number,t:number,motion:boolean,cinema:number|null,outbound:boolean,tier:number,skip=false,view?:View){
   const p=g.player,film=cinema!==null&&!!shot
   terrainTier(tier===0&&!film)
   const k=film?(outbound?1-cinema!:cinema!):1
   const entry=smooth((k-.46)/.36),descent=smooth((k-.46)/.43)
-  if(camera.aspect!==aspect||camera.fov===42||camera.far!==(film?900:140)){
+  const chase=!!view&&!film
+  const dt=Math.min(.15,Math.max(0,t-previousTime));previousTime=t
+  settled=film&&!outbound&&motion?0:Math.min(1,settled+dt*1.25)
+  const fov=(aspect<.9?46:39)+(chase?smooth(settled)*(aspect<.9?18:16):0)
+  if(camera.aspect!==aspect||camera.fov!==fov||camera.far!==(film?900:140)){
    camera.far=film?900:140
-   camera.aspect=aspect;camera.fov=aspect<.9?46:39
+   camera.aspect=aspect;camera.fov=fov
    camera.updateProjectionMatrix()
   }
   pilot.position.set(p.x,0,p.z);pilot.rotation.y=p.yaw
@@ -405,7 +420,6 @@ export function buildOutpost(shadows=false,compact=false){
   pilot.visible=k>.91&&(!film||!outbound);pilot.scale.setScalar(1.09)
   const dist=aspect<.9?Math.min(1.52,.86/aspect):1
   const keeper=g.enemies.find(o=>o.type==='keeper')
-  const dt=Math.min(.15,Math.max(0,t-previousTime));previousTime=t
   keeperBlend+=((keeper?1:0)-keeperBlend)*(motion?1-Math.exp(-dt*3.4):1)
   // Keep the Keeper in the safe band under the title as it approaches.
   // When it is far north of the pilot, widen the view along the lane.
@@ -413,6 +427,12 @@ export function buildOutpost(shadows=false,compact=false){
   const aim=V(p.x*.92,0,p.z-1.85-keeperBlend*(1.04+.98*ahead))
   const pos=aim.clone().add(V(2.4*dist,13.68*dist,10.6*dist).multiplyScalar(1+keeperBlend*(.116+.09*ahead)))
   const d=g.defeat,age=d?g.tick-d.tick:Infinity,site=g.pad||pad
+  if(view&&chase){
+   const overhead=!d?1-smooth(settled):motion?smooth((age-41)/36):1
+   const tacticalAim=aim.clone(),tacticalPos=pos.clone()
+   follow(aim,pos,g,view,aspect,dt,keeperBlend,motion)
+   aim.lerp(tacticalAim,overhead);pos.lerp(tacticalPos,overhead)
+  }
   const focus=d&&motion&&!skip&&!film?smooth(age/13)*(1-smooth((age-38)/22)):0
   const arrived=motion&&!skip?smooth((age-51)/45):1
   if(d&&focus){
@@ -449,7 +469,11 @@ export function buildOutpost(shadows=false,compact=false){
   }
   shadowShip.visible=ship.visible&&k>.6
   shadowShip.position.set(ship.position.x,.084,ship.position.z)
-  fadeHull(!film&&Math.abs(p.x-site.x)<3.45&&p.z>site.z-3.75&&p.z<site.z+2.75)
+  const vx=pos.x-p.x,vz=pos.z-p.z
+  const u=Math.max(0,Math.min(1,((site.x-p.x)*vx+(site.z-p.z)*vz)/Math.max(.1,vx*vx+vz*vz)))
+  const behind=chase&&!d&&Math.hypot(site.x-p.x-u*vx,site.z-p.z-u*vz)<3.6
+  const walkingUnder=!film&&Math.abs(p.x-site.x)<3.45&&p.z>site.z-3.75&&p.z<site.z+2.75
+  fadeHull(!g.progress&&(behind||walkingUnder))
   detail.visible=(film||arrived<1&&age>=51)&&!!shot
   if(model)model.visible=!closeModel||!detail.visible
   dock.visible=!obscured
@@ -464,7 +488,7 @@ export function buildOutpost(shadows=false,compact=false){
   sun.color.setHex(k<.475?0xffcea0:0xffe3c5)
   sun.intensity=k<.475?5.4:3.25
   rim.intensity=k<.475?2.55:1.65
-  skyline.visible=shelf.visible=film||Math.abs(p.x)>5||p.z< -9||aspect>2.25
+  skyline.visible=shelf.visible=chase||film||Math.abs(p.x)>5||p.z< -9||aspect>2.25
   if(shadows){
    // Move the sun and its target together. The lighting direction stays fixed.
    sun.target.position.set(0,0,Math.round(p.z*4)/4)
@@ -478,10 +502,16 @@ export function buildOutpost(shadows=false,compact=false){
    pos.lerp(close,1-settle)
    aim.lerp(ship.position.clone().add(V(0,-1.2*(1-track),-.65)),1-settle)
   }
+  backdrop(chase,pos)
+  if(chase){
+   fog.color.setHex(0x716480);fog.density=.018
+   sun.color.setHex(0xffcb98);rim.color.setHex(0x73cdff)
+   rim.intensity=2.38
+  }else rim.color.setHex(skyArt.rim)
   camera.position.copy(pos);camera.lookAt(aim)
   if(shot&&(film||showing||d&&age>=51&&age<=100))shot(film?k:.57+.43*arrived,t,aspect)
   showing=film
-  for(const [z,group] of sectors)group.visible=Math.abs(z-p.z)<(film?65:tier===0&&aspect>=.9?13:17)
+  for(const [z,group] of sectors)group.visible=chase||Math.abs(z-p.z)<(film?65:tier===0&&aspect>=.9?13:17)
   haze.visible=tier>0&&motion;haze.position.x=Math.sin(t*.31)*1.7
   cache.visible=beacon.visible=!g.cache;cache.rotation.y=t;cache.position.y=.86+.074*Math.sin(t*2)
   if(embers){
@@ -522,7 +552,8 @@ export function buildOutpost(shadows=false,compact=false){
    u.body.rotation.z=e.hit>g.tick?.11:0;u.walk?.(t,e.warn?0:1)
    u.creature?.(t,e.phase,!!e.warn)
    u.lens.material.opacity=e.warn?1:.67
-   u.bar.scale.x=1.55*e.hp/e.max;u.bar.material=neon(e.phase===2?amber:pink)
+   const proximity=chase?Math.min(1,Math.hypot(e.x-p.x,e.z-p.z)/5):1
+   u.bar.scale.x=(.92+.63*proximity)*e.hp/e.max;u.bar.material=neon(e.phase===2?amber:pink)
    u.marks.forEach((m,i)=>{const a=e.warn?.areas[i];m.visible=!!a;if(a){m.position.set(a.x-e.x,.13,a.z-e.z);m.scale.setScalar(a.r*2);m.material.color.setHex(e.warn!.at-g.tick<9?0xff223a:amber)}})
   }
   if(d&&age<46&&!skip){

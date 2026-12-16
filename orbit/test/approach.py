@@ -71,7 +71,7 @@ def build(root):
         text = selector.read_text()
         assert "const ship=getRandomShip();" in text
         selector.write_text(text.replace("const ship=getRandomShip();",f"const ship=ships.find(s=>s.shipNum===2&&s.color==='{paint}');"))
-    env = dict(os.environ, VITE_ABYSS_PWA="1", VITE_ABYSS_HULL_V4="1", VITE_ABYSS_RETURN_V4="1", VITE_ABYSS_PLANET="1", VITE_ABYSS_ENCOUNTERS="1",
+    env = dict(os.environ, VITE_ABYSS_PWA="1", VITE_ABYSS_PLANET="1", VITE_ABYSS_ENCOUNTERS="1",
                SHEETY_ORBIT_DIST=str(orbit))
     subprocess.run(["npm", "run", "build"], cwd=root, env=env, check=True)
 
@@ -165,7 +165,7 @@ def mission(browser):
         if phase=='choice' and age>130:break
     assert seq==2 and {'impact1','impact2','drop1','drop2'}.issubset(seen)
     page.wait_for_selector('body.approaching')
-    page.wait_for_timeout(3800)
+    page.wait_for_timeout(2400)
     snap('planet')
     cargo=page.evaluate('sim.loot')
     assert page.evaluate('sim.sheetPickup>0 && !sim.bossShard')
@@ -243,6 +243,10 @@ def returns(page,boundary,errors):
         if not i:
             capture('ground')
         tick=page.evaluate('sim.tick')
+        if not i:
+            wait(frame,"__k9.state.progress>10",timeout=140)
+            assert frame.evaluate('__k9.identity.visible && __k9.identity.flightMesh')
+            capture('boarding')
         wait(frame,"__k9.mode==='result'||__k9.mode==='error'",timeout=140)
         assert frame.evaluate("__k9.state.phase==='extracted'&&__k9.state.shardTaken")
         assert frame.locator('#main').is_hidden()
@@ -312,7 +316,7 @@ def exercise(browser):
         assert not page.locator(".planet-route select:visible").count()
         assert page.locator(".planet-route h2").text_content() == "Kestrel IX"
         assert "Keeper core" in page.locator(".planet-route small").text_content()
-        assert page.locator(".planet-route strong").text_content() == "T−06"
+        assert page.locator(".planet-route strong").text_content() == "T−04"
         assert page.locator("#hud-stage-name").text_content() == f"Stage {stage} secured"
 
     def continued():
@@ -399,8 +403,8 @@ def exercise(browser):
     page.wait_for_selector("iframe", state="attached")
     delay, labels = page.evaluate("()=>[descent-appeared,labels]")
     print("Descent after", round(delay), "ms", labels, flush=True)
-    assert 5950 <= delay < 7500
-    assert labels == ["T−0" + str(i) for i in range(6, 0, -1)]
+    assert 3950 <= delay < 5350
+    assert labels == ["T−0" + str(i) for i in range(4, 0, -1)]
     frame = page.frame_locator("iframe")
     frame.locator("#letter").wait_for()
     frame.locator("#ui").wait_for()

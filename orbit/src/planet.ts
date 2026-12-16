@@ -1,3 +1,4 @@
+import {flankSignals} from './chase'
 import {destination} from './destination.js'
 import {rotationGuide} from './orientation'
 import {returnClock} from './return-clock.js'
@@ -12,7 +13,7 @@ const id=<T extends HTMLElement=HTMLElement>(name:string)=>document.getElementBy
 const val=(key:string)=>id<HTMLInputElement>(key).value
 const box=(key:string)=>id<HTMLInputElement>(key).checked
 const panel=id<HTMLDialogElement>('panel'),start=id<HTMLButtonElement>('main'),canvas=document.querySelector('canvas')!
-const prefs=['auto','left','size','opacity','tier','calm']
+const prefs=['view','auto','left','size','opacity','tier','calm']
 const params=new URLSearchParams(location.search),runId=params.get('run'),stage=Number(params.get('stage')),hosted=window.parent!==window
 const timing=frameMeter()
 const practice=!runId,quality=new Budget(),stick=inputs()
@@ -70,6 +71,7 @@ function resize(){
 function configure(graphicsChanged=true){
  document.body.classList.toggle('left',box('left'));document.body.style.setProperty('--alpha',String(+val('opacity')/100))
  document.body.style.setProperty('--key',val('size')+'px')
+ stick.setFollow(val('view')==='follow'&&params.get('ground')!=='classic')
  if(!graphicsChanged)return
  if(id('hint').dataset.warn){
   slow=0;delete id('hint').dataset.warn
@@ -160,7 +162,7 @@ function put(name:string,value:string){
  const slot=id(name)
  if(slot.textContent!==value)slot.textContent=value
 }
-const plot=survey()
+const plot=survey(),flanks=flankSignals()
 const noCamera=id<HTMLButtonElement>('skip-impact')
 let skipHit=false,played='',inbound=false,taken=false
 noCamera.onclick=()=>{skipHit=true;noCamera.hidden=true}
@@ -219,8 +221,10 @@ function presentFrame(ms:number){
 type Point2={x:number,z:number}
 function draw(ms=16){
  if(!world||!graphics)return
- world.draw(presentFrame(ms),innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier,skipHit)
+ const view=stick.camera(mode==='play'?ms:0,state.phase==='return'&&(!state.defeat||state.tick-state.defeat.tick>=41))
+ world.draw(presentFrame(ms),innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier,skipHit,view)
  graphics.renderer.render(world.scene,world.camera)
+ flanks(state,world.camera,!!view&&mode==='play'&&state.phase!=='return')
 }
 function frame(now:number){
  if(disposed||!['film','play'].includes(mode))return
@@ -478,7 +482,7 @@ window.addEventListener('pagehide',releaseWorld)
 // A back-forward cache restore may revive the document after GPU teardown.
 // Restore from the authority checkpoint rather than showing an inert canvas.
 window.addEventListener('pageshow',e=>{if(e.persisted&&disposed)location.reload()})
-if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,shipNumber,paint,identity:world?.identity,draws:graphics?.renderer.info.render.drawCalls,
+if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,look:stick.look,shipNumber,paint,identity:world?.identity,draws:graphics?.renderer.info.render.drawCalls,
  resources:graphics&&{...graphics.renderer.info.memory,backend:graphics.backend,tier:quality.tier,
   pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length}})})
 if(params.get('loadout')==='warden')id<HTMLSelectElement>('kit').value='warden'

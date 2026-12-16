@@ -27,6 +27,15 @@ function tube(sides: number, taper: number) {
   return shapes.get(key)!
 }
 
+// Chamfered armor die, reused by all suits. Flat normals catch the rim light.
+const die=new T.ExtrudeGeometry(new T.Shape([
+  [-.61,-.85],[.61,-.85],[.85,-.5],[.85,.55],[.51,.85],
+  [-.51,.85],[-.85,.55],[-.85,-.5]
+].map(([x,y])=>new T.Vector2(x,y))),{
+  depth:1.48, bevelThickness:.26, bevelSize:.15, bevelSegments:1
+}).translate(0,0,-.74)
+die.setIndex(Array.from({length:die.attributes.position.count},(_,i)=>i))
+
 export class Forge {
   constructor(private compact=false){}
   private xyz: number[] = []
@@ -54,6 +63,11 @@ export class Forge {
       this.colors.push(paint.r * light, paint.g * light, paint.b * light)
     }
     for (const index of geometry.index!.array) this.indices.push(start + index)
+  }
+
+  plate(c:number, center:Coord, radius:Coord, roll=0, pitch=0, lit=false) {
+    this.stamp(die,c,v(center),v(radius),
+      new T.Quaternion().setFromEuler(new T.Euler(pitch,0,roll)),lit)
   }
 
   oval(c: number, center: Coord, radius: Coord, roll = 0, pitch = 0, lit = false) {
@@ -129,11 +143,16 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite', compact
     body.oval(i===0?trim:iron,[0,1.02+.095*i,0],[.28,.067,.197])
   }
   body.oval(graphite,[0,1.72,0],[.36,.12,.27])
-  body.oval(enamel,[0,1.91,.054],[.225,.266,.236])
+  body.plate(enamel,[0,1.925,.05],[.217,.237,.223],0,.15)
+  body.plate(graphite,[0,1.938,-.15],[.166,.115,.062])
+  body.plate(energy,[0,1.978,-.218],[.103,.011,.008],0,0,true)
   body.oval(0x071722,[0,1.93,.167],[.22,.153,.178])
   body.oval(energy,[0,1.956,.32],[.159,.026,.032],0,0,true)
   body.link(graphite,[0,1.15,-.198],[0,1.73,-.22],.176,1.16,.75)
-  body.link(energy,[0,1.23,-.339],[0,1.67,-.368],.034,1.25,1,true)
+  body.plate(iron,[0,1.405,-.294],[.197,.308,.117],0,-.1)
+  body.plate(graphite,[0,1.43,-.405],[.129,.238,.04],0,-.1)
+  for(let j=0;j<6;j++)
+    body.plate(energy,[0,1.29+j*.056,-.444-j*.006],[.066,.014,.012],0,-.1,true)
   for (const s of [-1,1]) {
     body.oval(enamel,[s*.181,1.54,.15],[.197,.231,.11],-s*.42)
     body.oval(trim,[s*.217,1.91,.045],[.048,.125,.135])
@@ -144,8 +163,13 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite', compact
     const elbow: Coord = [s*.485,1.2,.183]
     const fist: Coord = [s*.216,1.43,.566]
     body.link(graphite,shoulder,elbow,.145)
-    body.oval(enamel,shoulder,[.212,.237,.26],s*.42)
-    body.oval(trim,[s*.422,1.698,.028],[.19,.119,.253],s*.36)
+    body.plate(iron,shoulder,[.185,.195,.222],s*.42)
+    body.plate(enamel,[s*.454,1.644,.02],[.191,.152,.261],-s*.39)
+    body.plate(graphite,[s*.458,1.63,-.234],[.124,.071,.016],-s*.39)
+    body.plate(energy,[s*.458,1.63,-.251],[.083,.012,.008],-s*.39,0,true)
+    body.plate(enamel,[s*.225,1.53,-.31],[.068,.226,.087],-s*.22)
+    body.plate(iron,[s*.22,1.06,-.184],[.103,.096,.086],-s*.14)
+    body.plate(trim,[s*.495,1.604,.014],[.19,.031,.272],-s*.39)
     body.link(iron,elbow,fist,.139)
     body.oval(graphite,fist,[.125,.122,.14])
     body.link(enamel,elbow,[s*.33,1.35,.394],.159)
@@ -164,7 +188,9 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite', compact
     upper.link(iron,[0,-.12,.02],[side*.05,-.391,.068],.168,.81)
     lower.oval(trim,[0,0,.059],[.131,.135,.125])
     lower.link(enamel,[0,-.07,0],[0,-.39,-.085],.151,.64)
-    lower.oval(graphite,[0,-.424,.006],[.135,.115,.233])
+    lower.plate(graphite,[0,-.424,.006],[.125,.108,.215])
+    lower.plate(iron,[0,-.188,-.129],[.09,.154,.054],0,.22)
+    lower.plate(trim,[0,-.36,-.094],[.125,.034,.122])
     const hip = upper.build(root,material)
     hip.position.set(side*.157,.976,0)
     const knee = lower.build(hip,material)
