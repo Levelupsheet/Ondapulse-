@@ -10,9 +10,23 @@ export const OUTPOST=Object.freeze({
  obstacles:[[-8,12,1.7],[7,11,1.6],[-8,2,1.4],[8,3,1.9],[-4,-7,1.4],[8,-10,1.8],[-10,-15,1.4],[11,-17,1.6]],
  assets:['hull','refinery','rig'],cache:[-11,5],capacity:4
 })
+const worlds=[OUTPOST,{
+ ...OUTPOST,id:'rime-3',seed:9031,biome:'Iceworks',boss:'Frost Marshal',
+ hazards:[[-10,-4],[8,6],[3,-15]],cache:[16,-10],
+ obstacles:[[-11,13,2],[10,9,2],[1,3,2.2],[-6,-4,2],[11,-6,2.8],[-12,-14,2],[6,-11,1.7]],
+ groups:[[['sentry',5,6],['sentry',-5,6],['guard',0,8]],[['elite',-10,0],['guard',7,-6],['sentry',-4,-9],['sentry',4,-8]],[['keeper',-6,-16]]],
+ loot:[['Cryo lens','Uncommon',4],['Glacier prism','Rare',7],['Marshal seal','Epic',12],['Ice vault','Rare',8]]
+},{
+ ...OUTPOST,id:'cinder-7',seed:317,biome:'Smelter',boss:'Pyre Matriarch',
+ hazards:[[-8,8],[0,-8],[14,0],[-11,-11]],cache:[-16,-6],
+ obstacles:[[5,7,2.4],[-6,3,2.6],[11,13,2],[-12,0,1.7],[3,-4,2],[9,-13,2],[-6,-14,2.5]],
+ groups:[[['guard',-9,11],['elite',1,6],['guard',10,5]],[['elite',10,-4],['elite',-9,-4],['sentry',0,-11]],[['keeper',3,-16]]],
+ loot:[['Ember glass','Uncommon',4],['Furnace coil','Rare',8],['Pyre heart','Epic',13],['Alloy vault','Rare',9]]
+}]
+export function worldFor(stage=1){return worlds[(stage-1)%worlds.length]||OUTPOST}
 export const HZ=30
 export function validateManifest(m){
- if(!m||m.id!=='kestrel-9'||m.version!==1||!Number.isSafeInteger(m.seed)||!m.chunks?.every(Number.isFinite)||
+ if(!m||!worlds.some(w=>w.id===m.id)||m.version!==1||!Number.isSafeInteger(m.seed)||!m.chunks?.every(Number.isFinite)||
    !m.groups?.length||!m.groups.every(g=>g.length&&g.every(([type,x,z])=>Object.hasOwn(stats,type)&&Number.isFinite(x)&&Number.isFinite(z)))||
    !m.loot?.length||!m.extraction?.hold||!m.assets?.includes('hull'))throw Error('Unknown expedition content')
  return m
@@ -26,10 +40,11 @@ export function controls(value){
   Math.abs(value.x)>1||Math.abs(value.z)>1||!Number.isInteger(value.buttons)||value.buttons<0||value.buttons>15)return null
  return {x:value.x,z:value.z,buttons:value.buttons}
 }
-export function expedition(loadout='scout'){
+export function expedition(loadout='scout',stage=1,upgrades={}){
+ const map=worldFor(stage),hp=(loadout==='warden'?155:120)+12*(upgrades.suit||0)
  const heavy=loadout==='warden'
- return {version:validateManifest(OUTPOST).version,planet:OUTPOST.id,phase:'landing',tick:0,wave:0,spawnAt:1,progress:0,
-  player:{x:0,z:12.7,yaw:Math.PI,hp:heavy?155:120,max:heavy?155:120,heavy,ready:[0,0,0,0],inv:0,hurt:0,move:0},
+ return {stage,upgrades,version:validateManifest(map).version,planet:map.id,phase:'landing',tick:0,wave:0,spawnAt:1,progress:0,
+  player:{stage,x:0,z:12.7,yaw:Math.PI,hp,max:hp,heavy,ready:[0,0,0,0],inv:0,hurt:0,move:0},
   enemies:[],events:[],loot:[],cache:false,serial:0}
 }
 function event(s,kind,x,z,radius=1,duration=10,from=null){
@@ -37,8 +52,8 @@ function event(s,kind,x,z,radius=1,duration=10,from=null){
 }
 function move(o,dx,dz,r=.49){
  const before=[o.x,o.z]
- o.x=clamp(o.x+dx,-13,13);o.z=clamp(o.z+dz,-20,20)
- for(const [x,z,size] of OUTPOST.obstacles){
+ o.x=clamp(o.x+dx,-18,18);o.z=clamp(o.z+dz,-20,20)
+ for(const [x,z,size] of worldFor(o.stage).obstacles){
   const d=Math.hypot(o.x-x,o.z-z)
   if(d<size+r){
    if(d<.00001){[o.x,o.z]=before;continue}
@@ -65,8 +80,10 @@ function attack(s,e,n){
  }
 }
 function spawn(s,type,x,z){
- const [hp]=stats[type]
- const unit={id:++s.serial,type,x,z,hp,max:hp,phase:1,next:s.tick+24,hit:0,warn:null}
+ const zone=worldFor(s.stage),variant=worlds.indexOf(zone)
+ const hp=Math.round(stats[type][0]*(type==='keeper'?1+Math.min(.8,((s.stage||1)-1)*.09):1))
+
+ const unit={stage:s.stage,variant,id:++s.serial,type,x,z,hp,max:hp,phase:1,next:s.tick+24,hit:0,warn:null}
  // A second-phase reinforcement can be called beside any column.
  if(!walkable(unit,unit)){
   for(let i=0;i<16;i++){
@@ -79,10 +96,14 @@ function spawn(s,type,x,z){
 }
 function enemyTurn(s,e){
  const p=s.player,d=dist(p,e),boss=e.type==='keeper'
- const [,speed,range,dmg]=stats[e.type]
+ const [,base,reach,dmg]=stats[e.type]
+ const speed=base+(e.variant===2?.85:0),range=reach+(e.variant===1?2:0)
  if(e.warn){
   const w=e.warn
   if(s.tick>=w.at){
+   if(e.variant===2&&e.type!=='sentry'){
+    for(let i=0;i<10;i++)move(e,(w.areas[0].x-e.x)*.16,(w.areas[0].z-e.z)*.16,boss?1:.49)
+   }
    if(w.areas.some(a=>dist(a,p)<=a.r))hurt(s,dmg)
    for(const a of w.areas)event(s,'impact',a.x,a.z,a.r,12)
    e.next=s.tick+(boss?(e.phase===2?14:27):42);e.warn=null
@@ -100,16 +121,25 @@ function enemyTurn(s,e){
  }else if(s.tick>=e.next){
   const r=boss?2.6:e.type==='elite'?2.1:1.52
   const areas=[{x:p.x,z:p.z,r}]
+  if(e.variant===1){
+   // Frost barrages cut across the current heading.
+   const a=p.yaw,span=boss?3.6:2.4
+   for(const side of [-1,1])areas.push({x:p.x+side*span*Math.cos(a),z:p.z-side*span*Math.sin(a),r:r*.87})
+   if(boss&&e.phase===2)areas.push({x:p.x+4*Math.sin(a),z:p.z+4*Math.cos(a),r})
+  }else if(e.variant===2){
+   for(const f of (boss?[.25,.5,.75]:[.5]))areas.push({x:e.x+f*(p.x-e.x),z:e.z+f*(p.z-e.z),r})
+  }else{
   if(boss&&e.phase===2&&Math.hypot(p.x-e.x,p.z-e.z)>3.5)areas.push({x:e.x,z:e.z,r:3.2})
   if(e.phase===2)for(const offset of [-3.7,3.7])areas.push({x:p.x+offset,z:p.z-1,r:2.25})
-  e.warn={at:s.tick+(boss?31:24),areas}
+  }
+  e.warn={at:s.tick+(e.variant===1?29:boss?31:24),areas}
  }
 }
 // The floor is convex except for the authored circular obstacles. Test the
 // swept suit radius along each segment, including both endpoints.
-function walkable(a,b,radius=.4899){
+function walkable(a,b,radius=.4899,map=worldFor(a.stage||b.stage)){
  const dx=b.x-a.x,dz=b.z-a.z
- return OUTPOST.obstacles.every(([x,z,r])=>{
+ return map.obstacles.every(([x,z,r])=>{
   const k=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1)
   return Math.hypot(a.x+k*dx-x,a.z+k*dz-z)>=r+radius
  })
@@ -122,18 +152,21 @@ const lanes=[[0,-18],[0,-12],[0,-4],[0,1],[0,8],[0,14],[0,19],
  [13,-19.85],[8,-19.85],[13,-14],[5,-17],[5,-12],[4,-6],[5,0],[4,7],[4,14],
  [-12.7,-18],[-12.7,-11],[-12,-2],[-12,7],[-12,16],
  [12.7,-13],[12,-5],[12,0],[12,8],[12,16]].map(([x,z])=>({x,z}))
-let paths
-export function walkingRoute(a,b){
- if(walkable(a,b))return {next:b,length:dist(a,b)}
+const graphs=new WeakMap()
+export function walkingRoute(a,b,map=worldFor(a.stage||b.stage)){
+ let paths=graphs.get(map)
+ const clear=(u,v)=>walkable(u,v,.4899,map)
+ if(clear(a,b))return {next:b,length:dist(a,b)}
  if(!paths){
-  paths=lanes.map(u=>lanes.map(v=>walkable(u,v)?dist(u,v):Infinity))
+  paths=lanes.map(u=>lanes.map(v=>clear(u,v)?dist(u,v):Infinity))
+  graphs.set(map,paths)
   for(let k=0;k<lanes.length;k++)for(const row of paths)for(let j=0;j<row.length;j++)
    row[j]=Math.min(row[j],row[k]+paths[k][j])
  }
  let length=Infinity,next=b
- const tails=lanes.map(v=>walkable(v,b)?dist(v,b):Infinity)
+ const tails=lanes.map(v=>clear(v,b)?dist(v,b):Infinity)
  for(let i=0;i<lanes.length;i++){
-  if(dist(a,lanes[i])<.12||!walkable(a,lanes[i]))continue
+  if(dist(a,lanes[i])<.12||!clear(a,lanes[i]))continue
   const first=dist(a,lanes[i])
   for(let j=0;j<lanes.length;j++){
    const total=first+paths[i][j]+tails[j]
@@ -143,15 +176,17 @@ export function walkingRoute(a,b){
  return {length,next}
 }
 export function recoverySite(boss,player){
+ const map=worldFor(player.stage)
+ const visible=(a,b)=>walkable(a,b,.4899,map)
  const clear=(p,r)=>Math.abs(p.x)<=13-r&&Math.abs(p.z)<=20-r&&
-  OUTPOST.obstacles.every(([x,z,w])=>Math.hypot(x-p.x,z-p.z)>r+w)&&
-  OUTPOST.hazards.every(([x,z])=>Math.hypot(x-p.x,z-p.z)>r+1.6)
+  map.obstacles.every(([x,z,w])=>Math.hypot(x-p.x,z-p.z)>r+w)&&
+  map.hazards.every(([x,z])=>Math.hypot(x-p.x,z-p.z)>r+1.6)
  const sample=(c,d,i,n)=>({x:c.x+d*Math.cos(i*2*Math.PI/n),z:c.z+d*Math.sin(i*2*Math.PI/n)})
  let shard
  for(const d of [0,1.3,2.6,3.9,5.2,6.5,8,9.5]){
   for(let i=0;i<24;i++){
    const q=sample(boss,d,i,24)
-   if(clear(q,.6)&&walkable(player,q)){shard=q;break}
+   if(clear(q,.6)&&visible(player,q)){shard=q;break}
   }
   if(shard)break
  }
@@ -162,11 +197,11 @@ export function recoverySite(boss,player){
  let pad,best=Infinity
  const alternatives=[]
  function candidate(q){
-  if(dist(q,boss)>20.001||!clear(q,3.1)||dist(q,player)<4.2||dist(q,shard)<5||dist(q,OUTPOST.extraction)<6||
-     Math.hypot(q.x-OUTPOST.cache[0],q.z-OUTPOST.cache[1])<4.1)return
-  if(!walkable(shard,q)){alternatives.push(q);return}
+  if(dist(q,boss)>20.001||!clear(q,3.1)||dist(q,player)<4.2||dist(q,shard)<5||dist(q,map.extraction)<6||
+     Math.hypot(q.x-map.cache[0],q.z-map.cache[1])<4.1)return
+  if(!visible(shard,q)){alternatives.push(q);return}
   const run=dist(shard,q)
-  const score=Math.abs(run-desired)+(walkable(player,q)?0:2)+.08*dist(q,player)
+  const score=Math.abs(run-desired)+(visible(player,q)?0:2)+.08*dist(q,player)
   if(score<best){pad=q;best=score}
  }
  for(const [x,z] of [[0,-15],[2,-3],[-1,8],[-6,-13],[5,5]])candidate({x,z})
@@ -174,7 +209,7 @@ export function recoverySite(boss,player){
  // Prefer direct pickup-to-boarding routes. In a pocket behind an obstacle,
  // keep the nearest reachable alternative by actual navigable path length.
  if(!pad)for(const q of alternatives){
-  const run=walkingRoute(shard,q).length
+  const run=walkingRoute(shard,q,map).length
   if(run<best){pad=q;best=run}
  }
  return {shard,pad}
@@ -199,7 +234,7 @@ export function stepExpedition(s,input){
   if(age<60)return
  }
  if(s.phase==='active'&&s.spawnAt&&s.spawnAt<=t){
-  for(const group of OUTPOST.groups[s.wave])spawn(s,...group)
+  for(const group of worldFor(s.stage).groups[s.wave])spawn(s,...group)
   s.spawnAt=0
  }
  const mag=Math.max(1,Math.hypot(input.x,input.z)),dx=input.x/mag,dz=input.z/mag
@@ -222,17 +257,17 @@ export function stepExpedition(s,input){
    move(p,Math.sin(a)*(r-d),Math.cos(a)*(r-d))
   }
  }
- if(!s.cache&&Math.hypot(p.x-OUTPOST.cache[0],p.z-OUTPOST.cache[1])<1.8){s.cache=true;pickup(s,3)}
+ if(!s.cache&&Math.hypot(p.x-worldFor(s.stage).cache[0],p.z-worldFor(s.stage).cache[1])<1.8){s.cache=true;pickup(s,3)}
  if(p.hp>0&&p.hp<p.max&&t>=p.regenAt){p.hp=Math.min(p.max,p.hp+2);p.regenAt=t+12}
- if(!s.defeat)for(const [x,z] of OUTPOST.hazards)if(t%135>=111&&Math.hypot(p.x-x,p.z-z)<1.6)hurt(s,7)
+ if(!s.defeat)for(const [x,z] of worldFor(s.stage).hazards)if(t%135>=111&&Math.hypot(p.x-x,p.z-z)<1.6)hurt(s,7)
  if(!p.hp)return
  if(s.phase==='return'){
   if(s.shard&&dist(p,s.shard)<1.85){
    s.shardTaken=true;event(s,'salvage',s.shard.x,s.shard.z,1.8,18);s.shard=null
   }
   if(s.defeat&&t-s.defeat.tick<96)return
-  s.progress=dist(p,s.pad||OUTPOST.extraction)<=OUTPOST.extraction.radius?s.progress+1:0
-  if(s.progress>=OUTPOST.extraction.hold)s.phase='extracted'
+  s.progress=dist(p,s.pad||worldFor(s.stage).extraction)<=worldFor(s.stage).extraction.radius?s.progress+1:0
+  if(s.progress>=worldFor(s.stage).extraction.hold)s.phase='extracted'
   return
  }
  let foe=null,near=Infinity
@@ -240,11 +275,11 @@ export function stepExpedition(s,input){
  if(foe&&near<=9){
   p.yaw=Math.atan2(foe.x-p.x,foe.z-p.z)
   if(input.buttons&1&&t>=p.ready[0]){
-   p.ready[0]=t+9;attack(s,foe,p.heavy?9:11);event(s,'arc',foe.x,foe.z,.25,5,[p.x,p.z])
+   p.ready[0]=t+9;attack(s,foe,(p.heavy?9:11)+2*(s.upgrades?.rifle||0));event(s,'arc',foe.x,foe.z,.25,5,[p.x,p.z])
   }
   if(input.buttons&4&&t>=p.ready[2]){
-   p.ready[2]=t+102;event(s,'pulse',p.x,p.z,5,16)
-   for(const e of s.enemies)if(dist(p,e)<5)attack(s,e,41)
+   p.ready[2]=t+102-6*(s.upgrades?.pulse||0);event(s,'pulse',p.x,p.z,5,16)
+   for(const e of s.enemies)if(dist(p,e)<5)attack(s,e,41+8*(s.upgrades?.pulse||0))
   }
   if(input.buttons&8&&t>=p.ready[3]){
    p.ready[3]=t+180;event(s,'surge',foe.x,foe.z,3.4,20)
@@ -258,7 +293,7 @@ export function stepExpedition(s,input){
  for(const e of s.enemies){enemyTurn(s,e);if(!p.hp)return}
  if(!s.spawnAt&&!s.enemies.length){
   pickup(s,s.wave);s.wave++
-  if(s.wave===OUTPOST.groups.length)s.phase='return'
+  if(s.wave===worldFor(s.stage).groups.length)s.phase='return'
   else s.spawnAt=t+42
  }
 }

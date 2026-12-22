@@ -1,5 +1,6 @@
+import {map as site} from './destination.js'
 import type {Frame} from './outpost'
-import {OUTPOST as site} from '../../server/expedition-sim.js'
+
 
 // North-up plot in simulation units. Reuse markers rather than re-parsing SVG
 // while enemies are moving. Touch layouts pay no map drawing cost.

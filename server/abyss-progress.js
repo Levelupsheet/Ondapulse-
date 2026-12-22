@@ -43,7 +43,7 @@ export function launch(progress,ship,fresh=false){
   record.saved=false;
  }
  return h.disabled?{ship:{shipNum:1,color:'red'},...supplies,loaner:true,stage:1,level:1,gear:0,warp}
-                  :{ship,...(h.chrono?{chrono:true}:{}),...supplies,...(wearTicks?{wearTicks}:{}),damage:h.damage,loaner:false,gear:h.gear,stage:fresh?1:h.stage,level:h.level,warp};
+                  :{ship,...(progress?.upgrades?{blaster:progress.upgrades.blaster||0}:{}),...(h.chrono?{chrono:true}:{}),...supplies,...(wearTicks?{wearTicks}:{}),damage:h.damage,loaner:false,gear:h.gear,stage:fresh?1:h.stage,level:h.level,warp};
 }
 export function settle(progress,{ship,loaner,boughtWarps=0,simulation:s}){
  if(s.status!=='death')progress.shards+=s.loot;
@@ -82,6 +82,7 @@ export function buyWarp(progress){
 }
 // Load the warps launch() took from the hangar into a fresh flight.
 export function loadWarps(run,flight){
+ if(flight.blaster)run.simulation.blaster=flight.blaster;
  if(flight.chrono)run.chronoSaved=run.simulation.chrono=true;
  run.simulation.combatTicks=flight.wearTicks||0;
  run.simulation.wear=flight.damage||0;
@@ -128,5 +129,39 @@ export async function buyWarpSelected(pool,subject,charger=false){
   if(ok)await saveProgress(db,subject,row.progression);
   await db.query('COMMIT');
   return ok?{shards:row.progression.shards,warps:ownedWarps(row.progression),chargers:ownedChargers(row.progression)}:null;
+ }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
+}
+
+// Parts from any world work with all four systems. Use common drops first
+// so the pilot retains cache and boss trophies for as long as possible.
+const systems=['blaster','suit','rifle','pulse'];
+export function workshop(p){
+ const parts=Object.values(p?.artifacts||{}).reduce((a,b)=>a+b,0);
+ const offers=systems.map(system=>{
+  const rank=p?.upgrades?.[system]||0;
+  return {system,rank,price:25*(rank+1),parts:rank+1};
+ });
+ return {parts,offers,flights:p?.guestFlights||0,best:p?.guestBest||0};
+}
+export async function upgradeSelected(pool,subject,system,rank){
+ if(!systems.includes(system)||!Number.isInteger(rank)||rank<0||rank>=5)return null;
+ const db=await pool.connect();
+ try{
+  await db.query('BEGIN');
+  const p=(await db.query('SELECT progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0]?.progression;
+  const menu=workshop(p),offer=menu.offers.find(o=>o.system===system);
+  if(!p||offer.rank!==rank||menu.parts<offer.parts||p.shards<offer.price||
+    (await db.query("SELECT id FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND status='active' LIMIT 1",[subject])).rows.length){
+   await db.query('ROLLBACK');return null;
+  }
+  let need=offer.parts;
+  for(const id of Object.keys(p.artifacts).sort((a,b)=>Number(a.at(-1))-Number(b.at(-1)))){
+   const use=Math.min(need,p.artifacts[id]);p.artifacts[id]-=use;need-=use;
+   if(!need)break;
+  }
+  p.shards-=offer.price;p.upgrades??={};p.upgrades[system]=rank+1;
+  await saveProgress(db,subject,p);
+  await db.query('COMMIT');
+  return {shards:p.shards,workshop:workshop(p)};
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
 }

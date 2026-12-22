@@ -237,7 +237,16 @@ function hurt(s){
 // renderers consume this same center, including entry, exit and quiet periods.
 export function gravityCore(s){
  const stage=stageAt(s.stage);
- if(s.encounter&&s.encounter.phase!=='wave'||stage.hazard!=='core')return null;
+ if(s.encounter&&s.encounter.phase!=='wave'||wormholeOpen(s))return null;
+ if(s.encounter&&!s.paired&&s.stage>=2&&stage.hazard!=='core'){
+  const elapsed=(s.tick-(s.stageTick||0))/S,phase=elapsed%35-14;
+  if(phase<0||phase>11)return null;
+  const side=(s.stage+Math.floor(elapsed/35))%2?1:-1;
+  const u=Math.max(0,(phase-2.5)/8.5);
+  return {sweep:true,side,warning:phase<2.5,x:WIDTH/2+side*(WIDTH+270)*(.5-u),
+   y:HEIGHT*(.75+.11*Math.sin(u*Math.PI*2)),radius:92};
+ }
+ if(stage.hazard!=='core')return null;
  const radius=stage.radius;
  if(s.stage===3)return {x:WIDTH/2,y:HEIGHT/2,radius};
  const duration=Math.min(13,5+(s.stage-8)*.45);
@@ -252,9 +261,9 @@ export function gravityCore(s){
 function gravity(s){
  const p=s.player,stage=stageAt(s.stage),core=gravityCore(s);
  let burning=false,rate=S;
- if(core){
+ if(core&&!core.warning){
   const dx=core.x-(p.x+p.width/2),dy=core.y-(p.y+p.height/2),dist=Math.hypot(dx,dy);
-  const strength=Math.min(4.6,1.65+stage.pull*2000+2.2*Math.exp(-dist/310));
+  const strength=core.sweep?5.6*Math.exp(-dist/330):Math.min(4.6,1.65+stage.pull*2000+2.2*Math.exp(-dist/310));
   const k=strength/Math.max(24,dist);
   p.vx=.86*p.vx+.14*dx*k;p.vy=.86*p.vy+.14*dy*k;
   p.x+=p.vx;p.y+=p.vy;burning=dist<core.radius;rate=48;
@@ -263,7 +272,11 @@ function gravity(s){
   p.x+=p.vx;if(p.x>WIDTH-p.width)p.vx=0;
   burning=p.x+p.width/2>=WIDTH*.82;rate=3*S;
  }else{p.vx=p.vy=0;}
- if(burning){if(p.burnSince===null)p.burnSince=s.tick;if(s.tick-p.burnSince>=rate){hurt(s);p.burnSince=s.tick;}}else p.burnSince=null;
+ if(burning){if(p.burnSince===null)p.burnSince=s.tick;if(s.tick-p.burnSince>=rate){
+  if(core?.sweep&&s.tick>=s.invincible&&!live(s,s.buffs.shield)){
+   p.hp=0;s.status='death';s.lootLost=s.loot;delete s.chrono;return;
+  }
+  hurt(s);p.burnSince=s.tick;}}else p.burnSince=null;
  p.x=clamp(p.x,0,WIDTH-p.width);p.y=clamp(p.y,0,HEIGHT-p.height-FLOOR);
 }
 function fireDelay(s){
@@ -292,7 +305,7 @@ function shoot(s,input){
  let angles=[0],cost=1,kind='blaster';
  if(w.kind==='spread'){angles=w.level===1?[-.16,0,.16]:[-.3,-.15,0,.15,.3];cost=w.level===1?2:3;kind='spread';}
  if(s.ammo<cost){angles=[0];cost=1;kind='blaster';}
- for(const a of angles)append(s,s.bullets,{kind,level:kind==='blaster'?1:w.level,x:cx-5+Math.sin(a)*14,y:p.y-6,width:10,height:22,vx:Math.sin(a)*11,vy:-Math.cos(a)*11,damage:1,pierce:0});
+ for(const a of angles)append(s,s.bullets,{kind,level:kind==='blaster'?1:w.level,x:cx-5+Math.sin(a)*14,y:p.y-6,width:10,height:22,vx:Math.sin(a)*11,vy:-Math.cos(a)*11,damage:kind==='blaster'?1+(s.blaster||0)*.18:1,pierce:0});
  s.ammo-=cost;s.shots+=angles.length;s.nextFire=s.tick+fireDelay(s);
 }
 function launchMissiles(s,input){
@@ -342,9 +355,19 @@ export const extractionOpen=s=>!s.encounter||
 export function wormholeOpen(s){
  return s.status==='active'&&!s.paired&&s.encounter?.phase==='wave'&&s.encounter.wormholeUntil>s.tick&&s.extract===null;
 }
+export function wormholeGate(s){
+ const e=s.encounter;
+ return {x:e.gateSide===1?575:145,y:e.gateY,radius:102};
+}
+export function touchingGate(s){
+ if(!wormholeOpen(s))return false;
+ const g=wormholeGate(s),p=s.player;
+ return Math.hypot(p.x+p.width/2-g.x,p.y+p.height/2-g.y)<=g.radius||s.encounter.contactUntil>=s.tick;
+}
 export function endRace(s,finished){
  if(!wormholeOpen(s))return false;
- delete s.encounter.wormholeUntil;
+ delete s.encounter.wormholeUntil;delete s.encounter.contactUntil;
+ s.stageTick=s.tick;s.nextSpawn=s.tick+S;
  // Advance the quota only. Flight score, XP and inventory never increase here.
  if(finished)s.stageStart=Math.min(s.stageStart,s.score-Math.floor(.90*quotaFor(s)));
  s.player.hurtUntil=Math.max(s.player.hurtUntil,s.tick+S);
@@ -355,7 +378,11 @@ export function leaveOrbit(s){
  if(e?.phase!=='choice')return;
  if(e.nextStage===s.stage+1)advance(s);
  delete e.nextStage;delete e.finishUntil;
- if(!s.paired)e.wormholeUntil=s.tick+16*S;
+ if(!s.paired){
+  e.wormholeUntil=s.tick+7*S;e.origin=s.player.x+s.player.width/2;
+  e.gateSide=e.origin>WIDTH/2?-1:1;e.gateY=clamp(s.player.y+s.player.height/2,380,1080);
+  s.bullets=[];s.enemyBullets=[];s.enemies=[];s.missiles=[];s.beam=null;
+ }
  e.phase='wave';s.stageTick=s.tick;s.nextSpawn=s.tick+S;s.stageStart=s.score;
 }
 // One private drop per living pilot. The pickup travels from the defeat
@@ -837,7 +864,7 @@ export function stepSimulation(s,rawInput,follow=false,pace=s.chrono ? .72 : 1){
  if(s.version!==RULES_VERSION)throw Error('Rules version mismatch');
  if(s.status!=='active')return s;
  s.tick++;
- const hold=s.encounter&&['intro','recovery','choice'].includes(s.encounter.phase);
+ const hold=wormholeOpen(s)||s.encounter&&['intro','recovery','choice'].includes(s.encounter.phase);
  if(!hold&&(!s.chrono||s.tick%5!==0))s.remaining--;
  if(s.remaining<=0||s.tick>=MAX_TICKS){s.remaining=Math.max(0,s.remaining);timeExpired(s);return s;}
  collectBossDrop(s);
@@ -869,11 +896,21 @@ export function stepSimulation(s,rawInput,follow=false,pace=s.chrono ? .72 : 1){
  // overrides drift, then a stationary ship is pulled off its aim point again.
  const t=input.target;
  if(!t||!s.aim||Math.hypot(t.x-s.aim.x,t.y-s.aim.y)>3)s.aim=t?{...t,at:s.tick}:null;
- const drifting=t&&stageAt(s.stage).hazard==='core'&&s.tick-s.aim.at>12&&gravityCore(s);
+ const drifting=t&&s.tick-s.aim.at>12&&gravityCore(s)&&!gravityCore(s).warning;
  const dx=t?(drifting?0:clamp(t.x-p.width/2-p.x,-10,10)):input.dx*10;
  const dy=t?(drifting?0:clamp(t.y-p.height/2-p.y,-10,10)):input.dy*10;
  p.x=clamp(p.x+dx,0,WIDTH-p.width);p.y=clamp(p.y+dy,0,HEIGHT-p.height-FLOOR);
  expire(s);
+ if(s.encounter?.wormholeUntil){
+  const e=s.encounter;
+  if(!wormholeOpen(s)||(p.x+p.width/2-e.origin)*e.gateSide < -105){
+   delete e.wormholeUntil;delete e.contactUntil;s.nextSpawn=s.tick+15;s.stageTick=s.tick;
+  }else{
+   const g=wormholeGate(s);
+   if(Math.hypot(p.x+p.width/2-g.x,p.y+p.height/2-g.y)<=g.radius)e.contactUntil=s.tick+15;
+   return s;
+  }
+ }
  if(s.encounter&&['intro','recovery','choice'].includes(s.encounter.phase)){
   s.beam=null;
   if(s.extract!==null&&s.tick-s.extract>=EXTRACT_TICKS){leaveOrbit(s);s.status='extracted';}

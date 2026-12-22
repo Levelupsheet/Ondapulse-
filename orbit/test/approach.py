@@ -314,8 +314,9 @@ def exercise(browser):
         page.wait_for_selector("body.approaching .planet-route")
         assert page.locator(".planet-route button:visible").count() == 1
         assert not page.locator(".planet-route select:visible").count()
-        assert page.locator(".planet-route h2").text_content() == "Kestrel IX"
-        assert "Keeper core" in page.locator(".planet-route small").text_content()
+        region=(stage-1)%3
+        assert page.locator(".planet-route h2").text_content() == ("Kestrel IX","Rime III","Cinder VII")[region]
+        assert ("Keeper core","Marshal seal","Pyre heart")[region] in page.locator(".planet-route small").text_content()
         assert page.locator(".planet-route strong").text_content() == "T−04"
         assert page.locator("#hud-stage-name").text_content() == f"Stage {stage} secured"
 

@@ -1,5 +1,6 @@
+import {Vector3} from 'three/webgpu'
 import {flankSignals} from './chase'
-import {destination} from './destination.js'
+import {map,destination} from './destination.js'
 import {rotationGuide} from './orientation'
 import {returnClock} from './return-clock.js'
 import {survey} from './survey'
@@ -7,7 +8,7 @@ import {Budget,makeRenderer} from './renderer'
 import {frameMeter} from './frame-meter.js'
 import {buildOutpost,type Frame} from './outpost'
 import {inputs} from './input'
-import {walkingRoute,OUTPOST as map,expedition,stepExpedition} from '../../server/expedition-sim.js'
+import {walkingRoute,expedition,stepExpedition} from '../../server/expedition-sim.js'
 
 const id=<T extends HTMLElement=HTMLElement>(name:string)=>document.getElementById(name) as T
 const val=(key:string)=>id<HTMLInputElement>(key).value
@@ -24,6 +25,10 @@ let shipNumber=Number(params.get('hull')||(hosted?0:1)),paint=params.get('paint'
 let cancelReturn=()=>{}
 const tag=(label:string)=>{id('tag').textContent='Sector '+sector+'　 /　 '+label}
 tag('Planetary descent')
+document.title=destination.title+' • SheeTy Abyss'
+id('sector').textContent=destination.title
+id('task').querySelector('small')!.textContent=destination.site.toUpperCase()+'  /  '+sector
+id('title').textContent=destination.title
 const tell=(type:string,data:object={})=>{if(hosted)parent.postMessage({type,...data},location.origin)}
 const saved=(k:string)=>{try{return localStorage.getItem('k9.'+k)}catch{return null}}
 const save=(k:string,v:string)=>{try{localStorage.setItem('k9.'+k,v)}catch{}}
@@ -62,7 +67,7 @@ function resize(){
  const filmRatio=Math.min(devicePixelRatio,inOrbit()?1.85:1.42,Math.sqrt(limit/(innerWidth*innerHeight)))
  let target=ratio
  if(mode==='film'&&quality.preset!=='0'&&!relief){
-  target=filmRatio
+  target=quality.preset==='3'?ratio:quality.preset==='2'?Math.max(filmRatio,ratio*.86):filmRatio
   if(quality.preset==='auto'&&cinemaStep>0)target=Math.min(target,cinemaStep===1?1:.72)
  }
  if(quality.preset==='auto'&&!inOrbit())target=Math.min(target,Math.sqrt((relief?470000:1180000)/(innerWidth*innerHeight)))
@@ -83,11 +88,12 @@ function configure(graphicsChanged=true){
  quality.tier=quality.preset==='auto'?1:+quality.preset
  resize()
 }
-// Use the pilot's flight preset for first descent. A specific ground
-// preference always wins, including a deliberate return to Automatic.
-if(hosted&&saved('tier')===null){
- const preset=params.get('graphics')
- if(preset==='high'||preset==='saver')id<HTMLSelectElement>('tier').value=preset==='high'?'2':'0'
+// Honor per-planet preferences until the parent flight preset changes.
+const flightPreset=hosted?params.get('graphics'):null
+const tiers:Record<string,string>={auto:'auto',saver:'0',balanced:'1',high:'2',ultra:'3'}
+if(flightPreset&&Object.prototype.hasOwnProperty.call(tiers,flightPreset)&&saved('flightPreset')!==flightPreset){
+ id<HTMLSelectElement>('tier').value=tiers[flightPreset]
+ save('tier',tiers[flightPreset]);save('flightPreset',flightPreset)
 }
 for(const name of prefs){
  const el=id<HTMLInputElement>(name),v=saved(name)
@@ -164,12 +170,19 @@ function put(name:string,value:string){
 }
 const lifePanel=id('life').parentElement!
 const plot=survey(),flanks=flankSignals()
-const noCamera=id<HTMLButtonElement>('skip-impact')
 let skipHit=false,played='',inbound=false,taken=false
-noCamera.onclick=()=>{skipHit=true;noCamera.hidden=true}
 function hud(){
  plot(state)
  const p=state.player,enemy=state.enemies.find(o=>o.type==='keeper')
+ id('crown').hidden=!enemy
+ id('task').classList.toggle('engaged',!!enemy)
+ if(enemy){
+  const fraction=enemy.hp/enemy.max
+  put('foe',map.boss);put('percent','Phase '+enemy.phase+' · '+Math.ceil(100*fraction)+'%')
+  const width=480*fraction
+  id('integrity').setAttribute('x',String((480-width)/2))
+  id('integrity').setAttribute('width',String(width))
+ }
  const healing=p.hp<p.max&&(p.regenAt??Infinity)-state.tick<=12
  lifePanel.classList.toggle('recovering',healing)
  put('vital',p.hp+' / '+p.max+' HP');const life=id<HTMLMeterElement>('life');if(life.value!==p.hp/p.max||!life.parentElement!.style.getPropertyValue('--hp')){
@@ -183,15 +196,14 @@ function hud(){
  }
  if(kill&&age>=51&&!inbound){inbound=true;if(age<96)tell('k9-inbound')}
  if(state.shardTaken&&!taken){taken=true;tell('k9-shard')}
- noCamera.hidden=age>=60||skipHit||box('calm')
  put('bag',state.loot.length+' / '+map.capacity+(state.shardTaken?'  +1 ◆':''))
  document.body.classList.toggle('hurt',p.hurt>state.tick&&!box('calm'))
  const dest=state.shard||state.pad||map.extraction
  const meters=state.phase==='return'?walkingRoute(p,dest).length:0
  const range=Number.isFinite(meters)?Math.ceil(meters)+' m':'Follow beacon'
- const goal=state.phase==='return'?age<46?'Keeper defeated':state.progress?'Boarding · '+((90-state.progress)/30).toFixed(1)+' s':
+ const goal=state.phase==='return'?age<46?map.boss+' defeated':state.progress?'Boarding · '+((90-state.progress)/30).toFixed(1)+' s':
    state.shard?'Sheet Shard · '+range:age<96?'Ship inbound':'Board ship · '+range:
-  enemy?'Relay Keeper · Phase '+enemy.phase:state.wave===0?'Clear the landing zone':state.wave===1?'Clear the refinery':'Reach the north relay'
+  enemy?map.boss+' · Phase '+enemy.phase:state.wave===0?'Clear the landing zone':state.wave===1?'Clear the '+map.biome:'Reach the north relay'
  put('goal',goal)
  const bar=id<HTMLMeterElement>('boss');if(bar.hidden!==!enemy)bar.hidden=!enemy;if(enemy&&bar.value!==enemy.hp/enemy.max)bar.value=enemy.hp/enemy.max
  stick.update(state)
@@ -222,11 +234,22 @@ function presentFrame(ms:number){
  return {...state,player:follow(-1,p,x*velocity,z*velocity),enemies:state.enemies.map(e=>follow(e.id,e))}
 }
 type Point2={x:number,z:number}
+const targetPoint=new Vector3()
 function draw(ms=16){
  if(!world||!graphics)return
- const view=stick.camera(mode==='play'?ms:0,state.phase==='return'&&(!state.defeat||state.tick-state.defeat.tick>=41))
+ const view=stick.camera(mode==='play'?ms:0,state.phase==='return'&&(!state.defeat||state.tick-state.defeat.tick>=41),state)
  world.draw(presentFrame(ms),innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier,skipHit,view)
  graphics.renderer.render(world.scene,world.camera)
+ const enemy=state.enemies.find(e=>e.type==='keeper'),lock=id('lock')
+ lock.hidden=true
+ if(enemy&&mode==='play'&&view){
+  targetPoint.set(enemy.x,1.65,enemy.z).project(world.camera)
+  if(Math.abs(targetPoint.x)<.8&&Math.abs(targetPoint.y)<.64&&Math.abs(targetPoint.z)<1){
+   lock.hidden=false
+   lock.style.left=(targetPoint.x+1)*50+'%';lock.style.top=(1-targetPoint.y)*50+'%'
+   lock.classList.toggle('danger',!!enemy.warn)
+  }
+ }
  flanks(state,world.camera,!!view&&mode==='play'&&state.phase!=='return')
 }
 function frame(now:number){
@@ -271,7 +294,6 @@ function film(exit:boolean){
  resize()
  id('ui').hidden=true;id('letter').hidden=false
  id('caption').textContent=(exit?'Leaving ':'')+destination.title
- id('skip').textContent=saved('seen')||exit?'Skip':'Reduce motion'
  tell(exit?'k9-ascent':'k9-entry')
  raf=requestAnimationFrame(frame)
 }
@@ -333,7 +355,7 @@ function result(){
  const banked=practice?Number(Boolean(state.shardTaken)):receipt?.shards||0
  const count=practice?state.loot.length:receipt?.items.length||0
  const desc=count+' component'+(count===1?'':'s')+'　·　'+banked+' Sheet Shard'+(banked===1?'':'s')
- dialog(success?'Extraction complete':'Signal lost',success?desc:'Unsecured cargo lost. Banked inventory is safe.',
+ dialog(success?'Back aboard':'Signal lost',success?desc:'Unsecured cargo lost. Banked inventory is safe.',
   hosted?success&&automatic?'':'Return to flight':'Fly again',
   practice?'Guest · Local cargo only · No account rewards':success?'Account · Cargo banked':'Ship checkpoint retained')
  if(success&&automatic)prepareFlight()
@@ -377,7 +399,7 @@ async function enter(){
  try{
   if(mode==='result'){
    if(hosted){await leave();return}
-   state=expedition(val('kit')) as Frame;id('cargo').replaceChildren();mode='briefing'
+   state=expedition(val('kit'),stage||1) as Frame;id('cargo').replaceChildren();mode='briefing'
   }
   if(mode==='paused'||mode==='film-pause'){
    if(!practice&&mode==='paused')await request('activate')
@@ -407,16 +429,16 @@ async function enter(){
      location.replace(path.href);return
     }
     fail(message)
-   },quality.preset==='2'||quality.preset==='1')
+   },quality.preset==='3'||quality.preset==='2'||quality.preset==='1')
    if(disposed||mode!=='loading'||generation!==loadGeneration){acquired.dispose();return}
    graphics=acquired;resize()
   }
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
   if(world&&!world.hasFilm&&!box('calm')){world.dispose();world=null}
   if(!world){
-   const shadows=quality.tier===2
+   const shadows=quality.tier>=2
    graphics.renderer.shadowMap.enabled=shadows
-   const temp=buildOutpost(shadows,quality.tier===0)
+   const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3)
    try{
     await temp.preload(shipNumber,paint,quality.tier===0,!box('calm'))
     if(temp.hasFilm&&!disposed&&mode==='loading'&&generation===loadGeneration){
@@ -447,7 +469,7 @@ async function enter(){
    if(disposed||mode!=='loading'||generation!==loadGeneration){temp.dispose();return}
    world=temp
   }
-  if(practice)state=expedition(val('kit')) as Frame
+  if(practice)state=expedition(val('kit'),stage||1) as Frame
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
   panel.classList.remove('loading');panel.close()
   if(state.phase==='landing')film(false)
@@ -469,7 +491,6 @@ async function leave(){
   releaseWorld();tell('k9-space',data)
  }catch{fail('Could not restore the flight. Retry before leaving.')}
 }
-id('skip').onclick=()=>{if(!saved('seen')&&!outbound){id<HTMLInputElement>('calm').checked=true;save('calm','1')}cinema=1}
 id('pause').onclick=id('bag').onclick=()=>void pause()
 id('back').onclick=()=>void leave()
 start.onclick=()=>void enter()

@@ -14,15 +14,15 @@ export function followPilot(){
    crowd=Math.max(crowd,Math.min(1,(16-r)/12))
   }
   pressure+=((motion?crowd:.38)-pressure)*(motion?1-Math.exp(-dt*4):1)
-  const distance=pressure*1.4+(portrait?6.15:5.05)+boss*2.3
+  const distance=pressure*1.4+(portrait?7.35:5.85)+boss*2.95
   const side=portrait?.32:.65
   const cx=p.x+x*distance+z*side,cz=p.z+z*distance-x*side
   // Lift the boom over the boundary ridges. The projected player remains
   // in the lower third, even when backed up against the perimeter.
-  const overlap=Math.max(Math.abs(cx)-11.2,Math.abs(cz)-19,0)
+  const overlap=Math.max(Math.abs(cx)-16.2,Math.abs(cz)-19,0)
   const lift=Math.min(6,overlap*1.75)
   elevation=motion?Math.max(lift,elevation*Math.exp(-dt*4)):lift
-  const height=(portrait?3.95:3.32)+pressure*2.3+elevation+boss*1.4+view.pitch
+  const height=(portrait?5.5:4)+pressure*2.9+elevation+boss*3.2+view.pitch
   pos.set(cx,height,cz)
   const pitch=Math.atan2(height-1.05,distance)-(portrait?.204:.168)
   aim.set(cx-x*distance,height-Math.tan(pitch)*distance,cz-z*distance)

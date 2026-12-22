@@ -129,7 +129,20 @@ function roadSurface(id){
     }
    }
   }
-  for(let i=0;i<(id===0?18500:53000);i++){rect(r()*1024,r()*1024,1+r()*3,1+r()*62,r()<.5?'#ffffff09':'#0000000f')}
+  // Bake a brushed finish and coloured rail reflections into the deck.
+  if(platform?.wormhole){
+   for(const edge of [0,1024]){
+    const wash=d.createLinearGradient(edge,0,edge?780:244,0)
+    wash.addColorStop(0,edge?'#ff438a91':'#36faff91');wash.addColorStop(1,'transparent')
+    rect(0,0,1024,1024,wash)
+   }
+   for(let x of [247,777]){
+    const wear=d.createLinearGradient(x-60,0,x+60,0)
+    wear.addColorStop(0,'transparent');wear.addColorStop(.5,'#060c2866');wear.addColorStop(1,'transparent')
+    rect(x-60,0,120,1024,wear)
+   }
+  }
+  for(let i=0;i<(platform?.wormhole?10500:id===0?18500:53000);i++){rect(r()*1024,r()*1024,1+r()*3,1+r()*62,r()<.5?'#ffffff09':'#0000000f')}
   for(let x of [31,993]){
    rect(x-14,0,28,1024,'#202b3e')
    for(let y=0;y<1024;y+=64)rect(x-9,y,18,50,y%128?'#cadcec':'#f69728')

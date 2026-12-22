@@ -1,3 +1,4 @@
+import {map} from './destination.js'
 import * as T from 'three/webgpu'
 import {Forge} from './forge'
 
@@ -45,6 +46,21 @@ function evening(){
   const x=random()*2048,y=421+random()*86
   ctx.fillStyle=i%3?'#ffd9b516':'#52477a12'
   ctx.beginPath();ctx.ellipse(x,y,random()*91,random()*1.7,-.018,0,Math.PI*2);ctx.fill()
+ }
+ if(map.id==='rime-3'){
+  ctx.fillStyle='#0719519a';ctx.fillRect(0,0,2048,1024)
+  ctx.globalCompositeOperation='screen'
+  for(let x=0;x<2048;x++){
+   const t=x*Math.PI/1024,y=429+22*Math.sin(t*9)+6*Math.sin(t*29)
+   const curtain=ctx.createLinearGradient(0,y-126-random()*34,0,y+10)
+   curtain.addColorStop(0,'#751aed00');curtain.addColorStop(.5,'#674af846')
+   curtain.addColorStop(.89,'#29ffceac');curtain.addColorStop(1,'#14dbff00')
+   ctx.globalAlpha=(.55+.38*Math.sin(t*5))*(.6+.4*random())
+   ctx.fillStyle=curtain;ctx.fillRect(x,210,1,260)
+  }
+ }else if(map.id==='cinder-7'){
+  ctx.globalCompositeOperation='overlay'
+  ctx.fillStyle='#ff5325af';ctx.fillRect(0,0,2048,1024)
  }
  const texture=new T.CanvasTexture(sheet);texture.colorSpace=T.SRGBColorSpace
  return texture

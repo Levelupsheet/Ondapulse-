@@ -129,11 +129,11 @@ export class Forge {
   }
 }
 
-export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite', compact=false) {
+export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal', compact=false) {
   const hero = role === 'pilot'
-  const trim = hero ? gold : 0xc46227
-  const enamel = hero ? ivory : role === 'guard' ? 0x982819 : 0xce4623
-  const energy = hero ? frost : hot
+  const trim = role === "marshal" ? 0x9aebff : hero ? gold : 0xc46227
+  const enamel = role === "marshal" ? 0x4263ab : hero ? ivory : role === 'guard' ? 0x982819 : 0xce4623
+  const energy = hero || role === "marshal" ? frost : hot
   const material = new T.MeshStandardMaterial({vertexColors:true, metalness:.36, roughness:.37})
   const body = new Forge(compact)
   // Flexible seals under a segmented breastplate, cowl and split spinal reactor.

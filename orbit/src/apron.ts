@@ -1,5 +1,6 @@
+import {map as OUTPOST} from './destination.js'
 import * as T from 'three/webgpu'
-import {OUTPOST} from '../../server/expedition-sim.js'
+
 
 // Bake the refinery's work lights, rail markings and scorch into the existing
 // deck UVs. No additional texture sampling or per-frame passes on phones.
@@ -9,7 +10,7 @@ export function serviceDeck(base:T.Texture){
  sheet.width=src.width;sheet.height=src.height
  const ctx=sheet.getContext('2d')!
  ctx.drawImage(src,0,0)
- ctx.setTransform(sheet.width/30,0,0,sheet.height/50,sheet.width/2,sheet.height/2)
+ ctx.setTransform(sheet.width/40,0,0,sheet.height/50,sheet.width/2,sheet.height/2)
  function pool(x:number,z:number,r:number,core:string,rim:string){
   const light=ctx.createRadialGradient(x,z,0,x,z,r)
   light.addColorStop(0,core);light.addColorStop(.48,rim);light.addColorStop(1,'transparent')
@@ -52,10 +53,32 @@ export function serviceDeck(base:T.Texture){
  }
  ctx.save();ctx.translate(0,10.35);ctx.scale(1.5,1)
  ctx.textAlign='center';ctx.font='900 2px sans-serif';ctx.fillStyle='#e5eddeb5'
- ctx.fillText('09',0,0)
+ ctx.fillText(OUTPOST.id==='rime-3'?'03':OUTPOST.id==='cinder-7'?'07':'09',0,0)
  ctx.restore()
  ctx.globalCompositeOperation='soft-light'
- ctx.drawImage(src,-15,-25,30,50)
+ ctx.drawImage(src,-20,-25,40,50)
+ // Wind scours the central lane and piles frost against the berms.
+ if(OUTPOST.id==='rime-3'){
+  ctx.globalCompositeOperation='screen'
+  for(let i=0;i<110;i++){
+   const x=Math.sin(i*4.26)*17,z=Math.sin(i*7.015)*24
+   pool(x,z,2.3+Math.abs(x)*.18,'#d6f6ff86','#94c7de4d')
+  }
+  ctx.globalCompositeOperation='overlay'
+  ctx.drawImage(src,-20,-25,40,50)
+ }else if(OUTPOST.id==='cinder-7'){
+  ctx.globalCompositeOperation='screen'
+  for(const side of [-1,1]){
+   ctx.beginPath()
+   for(let i=0;i<=200;i++){
+    const z=i/4-25,x=side*(11+Math.sin(z*.47)*3+Math.cos(i*7.3)*.7)
+    ctx.lineTo(x,z)
+    if(i%5===0)pool(x,z,2.3,'#ff540386','#ff320022')
+   }
+   ctx.lineWidth=.074;ctx.strokeStyle='#ff8839dc';ctx.stroke()
+   ctx.lineWidth=.026;ctx.strokeStyle='#ffed99';ctx.stroke()
+  }
+ }
  const deck=new T.CanvasTexture(sheet)
  deck.colorSpace=T.SRGBColorSpace;deck.anisotropy=4
  deck.wrapS=deck.wrapT=T.MirroredRepeatWrapping

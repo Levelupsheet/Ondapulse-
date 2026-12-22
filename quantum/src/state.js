@@ -1,6 +1,7 @@
 let previewUntil=0
 const $=s=>document.getElementById(s),read=(k,d)=>{try{return JSON.parse(localStorage.getItem('qs1'+k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem('qs1'+k,JSON.stringify(v))}catch{}}
 let cfg={ui:.7,volume:.48,music:.24,fx:.6,auto:false,calm:false,perf:false,dead:.14,quality:4,...read('options',{})}
+if(platform?.wormhole)cfg.quality=platform.wormhole.quality??4
 const autoQuality=()=>matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<5?1:2
 let quality=cfg.quality===4?autoQuality():cfg.quality,selected=read('ship',[1,'blue']),track=0,laps=3,difficulty=1,mode='Quick Race',game,me=0,watch=0,cam=0,count=3,paused=false,playback,record=[],cup=null,account=null,online=false,roster=[],db=read('records',{}),lastInput=[],time=0,screen='home'
 const modes=['Quick Race','Online Race','Grand Prix','Time Trial','Survival','Practice'],levels=['Rookie','Pilot','Elite','Quantum','Ascendant'],names=['You','Kestrel','Sora','Vanta','Flux','Nyx'],rating=['Beginner','Intermediate','Advanced','Intermediate','Advanced','Intermediate','Expert','Legendary']

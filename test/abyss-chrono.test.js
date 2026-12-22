@@ -1,3 +1,4 @@
+import {endRace} from '../server/abyss-simulation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {NEUTRAL_INPUT as idle,enableEncounters,createSimulation,stepSimulation,stepWing,singularityField} from '../server/abyss-simulation.js'
@@ -45,6 +46,7 @@ test('winning slows world motion and the equipped clock without slowing player i
  assert.ok(s.chrono);assert.equal(s.stage,4)
  for(let i=0;i<120;i++)stepSimulation(s,idle)
  stepSimulation(s,{...idle,use:'continue'})
+ endRace(s,false)
  s.nextSpawn=9999
  const start=s.remaining
  s.enemyBullets.push({x:0,y:0,width:2,height:2,vx:0,vy:10})

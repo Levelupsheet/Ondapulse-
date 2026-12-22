@@ -1,3 +1,4 @@
+import {course} from './sim.mjs'
 // A single rolling lap using Quantum's fixed step. Three characters per tick
 // fit 240 ticks in one existing flight request, including its session fields.
 const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
@@ -12,8 +13,18 @@ export function unpackDrive(word){
  if(a<0||a>62||b<0||b>62||c<0)throw Error('Invalid race controls')
  return [(a-31)/31,(c&15)?0:1,(c&15)/15,(c>>4)&1,(b-31)/31,c>>5]
 }
-export function rollingGrid(game){
- for(const car of game.cars)car.v=168
+export function rollingGrid(game,stage=2){
+ game.wormhole=true
+ game.level=Math.min(4,.65+(stage-2)*.42)
+ const c=game.c=course(game.c.id,619+game.c.id,true)
+ c.items=Array.from({length:18},(_,i)=>({
+  s:c.length*(i+1)/19,x:((i*5+c.id+1)%3-1)*c.w*.52,
+  kind:['Hyperdrive','EMP','Aegis'][(i+Math.floor(i/3)+c.id)%3]
+ }))
+ c.mapScale=96/Math.max(...c.points.map(p=>Math.max(Math.abs(p.z),Math.abs(p.x)*.78)))
+ for(const car of game.cars){
+  car.v=168;car.s=car.grid=-Math.floor((5-car.i)/2)*32
+ }
  return game
 }
 export const circuitFor=stage=>(stage-2)%8

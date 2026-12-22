@@ -86,15 +86,21 @@ export function fluxPool(scene: T.Group, glow: T.Texture) {
     // World-space bolt keeps its width even on GPUs restricted to 1px lines.
     const bolt=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({
       color:0x64f8ff,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}))
-    group.add(trace,flash,shower,bolt)
+    const arcs=new T.BufferGeometry()
+    const forks=new T.BufferAttribute(new Float32Array(6*10*2*3),3).setUsage(T.DynamicDrawUsage)
+    arcs.setAttribute('position',forks)
+    const lightning=new T.LineSegments(arcs,new T.LineBasicMaterial({color:0xd5bbff,
+      depthWrite:false,blending:T.AdditiveBlending,transparent:true,toneMapped:false}))
+    lightning.frustumCulled=false
+    group.add(trace,flash,shower,bolt,lightning)
     scene.add(group)
-    return {group,ring,trace,bolt,coords,shower,ends,flash}
+    return {group,ring,trace,bolt,coords,shower,ends,flash,lightning,forks}
   }
   const pool: ReturnType<typeof makeSlot>[]=[]
   function update(events:Burst[],tick:number,motion:boolean){
     for(let i=events.length;i<pool.length;i++)pool[i].group.visible=false
     for(let i=0;i<events.length;i++){
-      const {group,ring,trace,bolt,coords,shower,ends,flash}=pool[i]??(pool[i]=makeSlot())
+      const {group,ring,trace,bolt,coords,shower,ends,flash,lightning,forks}=pool[i]??(pool[i]=makeSlot())
       const e=events[i], u=(tick-e.start)/(e.end-e.start)
       group.visible=true
       group.position.set(e.x,0,e.z)
@@ -123,6 +129,24 @@ export function fluxPool(scene: T.Group, glow: T.Texture) {
         ring.scale.setScalar(travel*2.13)
         ring.material.color.setHex(tint)
         ring.material.opacity=(motion?.98:.5)*(1-u*u)
+      }
+      lightning.visible=motion&&['pulse','surge','shift'].includes(e.kind)
+      if(lightning.visible){
+       lightning.material.opacity=1-u*u
+       for(let i=0;i<6;i++){
+        const angle=i*Math.PI/3+e.start
+        let x=0,y=1.6,z=0
+        for(let j=0;j<10;j++){
+         const k=2*(10*i+j),a=(j+1)/10
+         forks.setXYZ(k,x,y,z)
+         const bend=.35*Math.sin(k*13.3+Math.floor(tick/2)*7)*Math.sin(a*Math.PI)
+         x=Math.cos(angle)*a*travel+bend
+         y=.25+(1-a)*1.35+Math.abs(bend)*1.9
+         z=Math.sin(angle)*a*travel-bend
+         forks.setXYZ(k+1,x,y,z)
+        }
+       }
+       forks.needsUpdate=true
       }
       shower.visible=motion
       if(!motion)continue

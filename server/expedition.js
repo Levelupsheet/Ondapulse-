@@ -1,5 +1,5 @@
 import {raceOperation} from './wormhole.js'
-import {OUTPOST,HZ,expedition,controls,REST,stepExpedition} from './expedition-sim.js'
+import {worldFor,HZ,expedition,controls,REST,stepExpedition} from './expedition-sim.js'
 import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
 import {extractionOpen,leaveOrbit,NEUTRAL_INPUT,RULES_VERSION,TICK_HZ} from './abyss-simulation.js'
 import {saveProgress} from './abyss-progress.js'
@@ -54,10 +54,10 @@ export function operatePlanet(run,body,now,inventory){
   // The untouched private simulation is the checkpoint. No client-supplied ship or inventory values.
   visit=run.visit={version:1,stage,ship:{...run.ship},hp:s.player.hp,hullDamage:s.wear??s.player.maxHP-s.player.hp,
    onboard:s.loot,bankedAtEntry:inventory.shards,itemsAtEntry:{...inventory.artifacts},started:now,last:now,
-   state:expedition(body.loadout),sequence:0,carry:0,held:{...REST},paused:false}
+   state:expedition(body.loadout,stage,inventory.upgrades),sequence:0,carry:0,held:{...REST},paused:false}
  }
  const g=visit.state
- if(visit.stage!==stage||g.planet!==OUTPOST.id||g.version!==OUTPOST.version||now<visit.last||now-visit.last>PLANET_GRACE)return reject()
+ if(visit.stage!==stage||g.planet!==worldFor(stage).id||g.version!==worldFor(stage).version||now<visit.last||now-visit.last>PLANET_GRACE)return reject()
  const view=()=>ok({state:g,ship:run.ship,sequence:visit.sequence,paused:visit.paused,receipt:visit.receipt})
  if(op==='input'){
   if(body.seq===visit.sequence)return view()
@@ -75,7 +75,7 @@ export function operatePlanet(run,body,now,inventory){
   if(g.phase==='extracted'&&!visit.receipt){
    inventory.artifacts??={}
    for(const id of g.loot){
-    const key=OUTPOST.id+'-v'+OUTPOST.version+'-'+id
+    const key=worldFor(stage).id+'-v'+worldFor(stage).version+'-'+id
     inventory.artifacts[key]=(inventory.artifacts[key]||0)+1
    }
    const shards=g.shardTaken?1:0

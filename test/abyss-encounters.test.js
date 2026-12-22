@@ -1,3 +1,4 @@
+import {endRace} from '../server/abyss-simulation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {enableEncounters,createSimulation,publicState,stepSimulation,stepWing,continueAlone,encounterAt,NEUTRAL_INPUT as idle} from '../server/abyss-simulation.js'
@@ -99,6 +100,7 @@ test('timing out keeps legacy cargo but never banks an unextracted boss pickup',
  for(let i=0;i<185;i++)stepSimulation(s,idle)
  assert.equal(s.bossCargo,1);assert.equal(s.loot,ordinary+1)
  stepSimulation(s,{...idle,use:'continue'})
+ endRace(s,false)
  s.remaining=1;stepSimulation(s,idle);stepSimulation(s,idle)
  assert.equal(s.status,'timeout');assert.equal(s.loot,ordinary);assert.equal(s.lootLost,1)
 })

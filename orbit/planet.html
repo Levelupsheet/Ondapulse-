@@ -4,15 +4,31 @@
 <canvas aria-label="Planetary expedition"></canvas>
 <div id="shade"></div>
 <section id="ui" hidden>
+ <div id="lock" hidden aria-hidden="true"></div>
+ <div id="crown" hidden>
+  <svg viewBox="0 0 480 50" aria-hidden="true">
+   <defs>
+    <linearGradient id="plasma"><stop stop-color="#ff426b"/><stop offset=".56" stop-color="#cf55fe"/><stop offset="1" stop-color="#71faff"/></linearGradient>
+    <path id="wing" d="M222 24H95L15 5 54 22 22 18 83 33H222Z"/>
+    <clipPath id="health"><rect id="integrity" x="0" y="0" width="480" height="50"/></clipPath>
+   </defs>
+   <g fill="#121932" stroke="#94b2d7" stroke-width=".8"><use href="#wing"/><use href="#wing" transform="translate(480 0) scale(-1 1)"/></g>
+   <g fill="url(#plasma)" clip-path="url(#health)"><use href="#wing"/><use href="#wing" transform="translate(480 0) scale(-1 1)"/></g>
+   <path fill="#0a1329" stroke="#88eeff" d="M240 3L263 19 255 36 240 47 225 36 217 19Z"/>
+   <path fill="#b5ffff" d="M240 10L254 22 245 34 240 39 235 34 226 22Z"/>
+   <path fill="#452388" d="M240 14L249 23 240 28 231 23Z"/>
+  </svg>
+  <strong id="foe"></strong><span id="percent"></span>
+ </div>
  <i id="port" hidden aria-hidden="true"></i><i id="starboard" hidden aria-hidden="true"></i>
- <button id="skip-impact" hidden>Skip camera</button>
+
  <header><div><small id="sector">__WORLD__</small><span id="suit"></span><strong id="vital"></strong><meter id="life" min="0" max="1" value="1"></meter></div>
  <div id="task"><small>__SITE__</small><strong id="goal"></strong><meter hidden id="boss" min="0" max="1" value="1"></meter></div>
  <button id="bag" aria-label="Cargo">0 / 4</button><button id="pause" aria-label="Pause and settings"></button></header>
  <aside id="survey">
   <small>North relay</small>
-  <svg viewBox="-18 -25 36 50" role="img" aria-label="North-up refinery map. Amber vents, red hostiles, cyan pilot and green landing pad.">
-   <path d="M-14 -21H14V21H-14Z M0 -22V22 M-14 0H14 M-14 -10H14 M-14 10H14 M-2 -22L0 -24L2 -22 M-3 -16L0 -19L3 -16L0 -13Z"/>
+  <svg viewBox="-22 -25 44 50" role="img" aria-label="North-up outpost map. Amber vents, red hostiles, cyan pilot and green landing pad.">
+   <path d="M-19 -21H19V21H-19Z M0 -22V22 M-19 0H19 M-19 -10H19 M-19 10H19 M-2 -22L0 -24L2 -22 M-3 -16L0 -19L3 -16L0 -13Z"/>
   </svg>
   <output id="contacts"></output>
  </aside>
@@ -24,7 +40,7 @@
  </div>
  <p id="hint">WASD move　•　Click or Space strike　•　Shift dodge　•　Q pulse　•　E surge</p>
 </section>
-<div id="letter" hidden><span id="turn" hidden></span><button id="turn-lock" hidden>Use landscape</button><div><small id="act">01　 /　 APPROACH</small><strong id="caption">__WORLD__</strong></div><button id="skip">Reduce motion</button></div>
+<div id="letter" hidden><span id="turn" hidden></span><button id="turn-lock" hidden>Use landscape</button><div><small id="act">01　 /　 APPROACH</small><strong id="caption">__WORLD__</strong></div></div>
 <dialog id="panel"><small id="tag">SECTOR 04　 /　 PLANETARY DESCENT</small><h1 id="title">__WORLD__</h1>
 <p id="desc">Disable the Relay Keeper, collect its core and get back to the landing pad. Avoid the amber vents.</p>
 <div id="gear"><label>Suit<select id="kit"><option value="scout">Scout · fast · 120 HP</option><option value="warden">Warden · plated · 155 HP</option></select></label></div>
@@ -33,7 +49,7 @@
 <details id="options"><summary>Controls &amp; graphics</summary>
 <label>Camera<select id="view"><option value="follow">Third person</option><option value="tactical">Overhead</option></select></label>
 <p>Look around with a swipe, right mouse drag or right stick. J and L turn the view. R faces north. Red arrows mark nearby enemies outside your view.</p>
-<label>Graphics<select id="tier"><option value="auto">Automatic</option><option value="0">Low</option><option value="1">Balanced</option><option value="2">High</option></select></label>
+<label>Graphics<select id="tier"><option value="auto">Automatic</option><option value="0">Low</option><option value="1">Balanced</option><option value="2">High</option><option value="3">Ultra</option></select></label>
 <label>Automatic strike<input type="checkbox" id="auto"></label>
 <label>Reduced motion<input type="checkbox" id="calm"></label>
 <label>Left handed<input type="checkbox" id="left"></label>

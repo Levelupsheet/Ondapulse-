@@ -1,3 +1,5 @@
+import {weather} from './weather'
+import {map} from './destination.js'
 import {serviceDeck} from './apron'
 import * as T from 'three/webgpu'
 import {followPilot,type View} from './chase'
@@ -11,7 +13,7 @@ import {createSuit,createKeeper,Forge} from './forge'
 import {environment as skyArt} from './environment'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {hull,disposeTree,ion} from './renderer'
-import {walkingRoute,OUTPOST as map} from '../../server/expedition-sim.js'
+import {walkingRoute} from '../../server/expedition-sim.js'
 
 type Point={x:number,z:number}
 type Body=Point&{id:number,type:string,hp:number,max:number,hit:number,phase:number,warn:{at:number,areas:(Point&{r:number})[]}|null}
@@ -23,7 +25,7 @@ const pi=Math.PI,cyan=0x48eaff,amber=0xff9249,pink=0xff3d74
 const colors:Record<string,number>={blue:0x258aff,orange:0xfe692d,purple:0xa559ff,red:0xef3550,green:0x12d898}
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const smooth=(a:number)=>{a=Math.max(0,Math.min(1,a));return a*a*(3-2*a)}
-export function buildOutpost(shadows=false,compact=false){
+export function buildOutpost(shadows=false,compact=false,ultra=false){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,140)
  const terrain=new T.Group(),sky=new T.Group(),pilot=new T.Group(),ship=new T.Group()
  scene.add(terrain,sky,pilot,ship,camera)
@@ -36,7 +38,7 @@ export function buildOutpost(shadows=false,compact=false){
  sun.position.set(-9,10,-8);rim.position.set(4,3,8);scene.add(sun,rim)
  if(shadows){
   sun.castShadow=true
-  sun.shadow.mapSize.set(1024,1024)
+  sun.shadow.mapSize.setScalar(ultra?2048:1024)
   Object.assign(sun.shadow.camera,{near:.5,far:65,left:-15,right:15,bottom:-14,top:14})
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias=.035;sun.shadow.bias=-.00025
@@ -71,10 +73,11 @@ export function buildOutpost(shadows=false,compact=false){
   const o=part(parent,new T.PlaneGeometry(),shadow,x,.063,z,w,h,1);o.rotation.x=-pi/2;return o
  }
  // The north end of one continuous UV layout lines up with the buried relay.
- const floor=compact?new T.MeshBasicMaterial({color:0xd5d4cb}):new T.MeshStandardMaterial({metalness:.17,roughness:.68})
+ const deckTint=map.id==='rime-3'?0x8acffe:map.id==='cinder-7'?0xff9461:0xd5d4cb
+ const floor=compact?new T.MeshBasicMaterial({color:deckTint}):new T.MeshStandardMaterial({color:map.id==='kestrel-9'?0xffffff:deckTint,metalness:.17,roughness:.68})
  // Extend the apron toward the tracking camera without changing the seeded
  // arena, its UV scale or the sequence used to place the surrounding rocks.
- const bed=new T.PlaneGeometry(30,74,compact?30:60,compact?74:148).translate(0,-12,0)
+ const bed=new T.PlaneGeometry(40,74,compact?30:60,compact?74:148).translate(0,-12,0)
  const ground=bed.getAttribute('position')
  for(let i=0;i<ground.count;i++){
   const x=ground.getX(i),z=ground.getY(i)
@@ -82,9 +85,9 @@ export function buildOutpost(shadows=false,compact=false){
   if(z< -25){
    const spread=x*(1+(-25-z)*.052)
    ground.setX(i,spread)
-   bed.attributes.uv.setX(i,.5+spread/30)
+   bed.attributes.uv.setX(i,.5+spread/40)
   }
-  const ridge=Math.max(0,Math.abs(x)-11.5)
+  const ridge=Math.max(0,Math.abs(x)-17.5)
   ground.setZ(i,-.043+.035*Math.sin(x*2.9+z)*Math.cos(z*2.5)+ridge*ridge*(.031+(z< -25?.5:rnd())*.06))
  }
  bed.computeVertexNormals()
@@ -116,11 +119,11 @@ export function buildOutpost(shadows=false,compact=false){
   const rockfall=new Forge(compact)
   for(const side of [-1,1]){
    for(let j=0;j<28;j++){
-    const x=side*(13.5+rnd()*4),r=.22+rnd()*1.12
+    const x=side*(18.7+rnd()*4),r=.22+rnd()*1.12
     rockfall.shard(j%2?0x343335:0x20252a,[x,.06,z+rnd()*10-5],[r,r*(.36+rnd()*.65),r*.78],rnd()*2)
    }
    for(let j=0;j<20;j++){
-    const x=side*(10.7+rnd()*3),v=z+rnd()*10-5
+    const x=side*(16.7+rnd()*3),v=z+rnd()*10-5
     for(let k=0;k<6;k++){
      rockfall.link(k%2?0x9a7443:0x665232,[x,.02,v],[x+rnd()*.48-.24,.06+rnd()*.54,v+rnd()*.36-.18],.023,0)
     }
@@ -136,7 +139,7 @@ export function buildOutpost(shadows=false,compact=false){
  const ridge=new Forge(compact)
  for(let j=0;j<84;j++){
   const side=j%2?1:-1,wall=j<52
-  const x=wall?side*(14.85+rnd()):rnd()*32-16
+  const x=wall?side*(20.35+rnd()):rnd()*32-16
   const z=wall?rnd()*48-24:-23-rnd()
   const h=.95+rnd()**2*3.8
   ridge.shard(j%3?0xb59887:0x9a9fac,[x,.14,z],[1.4+rnd(),h,1.45+rnd()],rnd()*pi)
@@ -155,7 +158,7 @@ export function buildOutpost(shadows=false,compact=false){
  let salt=679
  const cragRnd=()=>((salt=(Math.imul(salt,1664525)+1013904223)>>>0)/4294967296)
  for(let i=0;i<130;i++){
-  const side=i%2?1:-1,x=(i<86?20+cragRnd()*29:cragRnd()*42)*side
+  const side=i%2?1:-1,x=(i<86?24+cragRnd()*29:cragRnd()*42)*side
   const z=i<86?cragRnd()*66-40:-29-cragRnd()*31
   if(Math.abs(x)<18&&z>-27)continue
   const r=2.1+cragRnd()*4
@@ -249,6 +252,9 @@ export function buildOutpost(shadows=false,compact=false){
  prism.build(cache,new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.56}))
  const beacon=glow(terrain,map.cache[0],.75,map.cache[1],3,0x964bff)
  const flux=fluxPool(terrain,glowTex)
+ const atmosphere=weather(terrain,map.id,compact)
+ const impulse=new T.PointLight(0x61eaff,0,8,2)
+ terrain.add(impulse)
  const stride=createSuit(pilot,'pilot')
  const cast=(root:T.Object3D)=>{
   if(shadows)root.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true})
@@ -291,9 +297,31 @@ export function buildOutpost(shadows=false,compact=false){
   const group=new T.Group();terrain.add(group)
   const body=new T.Group();group.add(body)
   const boss=kind==='keeper',elite=kind==='elite'
-  const walk=kind==='guard'||elite?createSuit(body,elite?'elite':'guard',compact):null
+  const walk=kind==='guard'||elite||boss&&map.id==='rime-3'?createSuit(body,boss?'marshal':elite?'elite':'guard',compact):null
   const creature=walk?null:createKeeper(body,boss,compact&&!boss)
   body.scale.setScalar(boss?1.01:elite?1.34:walk?.94:.5)
+  if(map.id!=='kestrel-9'){
+   const ice=map.id==='rime-3',tint=ice?0x53eeff:0xff972f
+   const crest=new Forge(compact)
+   for(const side of [-1,1]){
+    if(boss&&ice){
+     const root:[number,number,number]=[side*.36,1.61,-.11]
+     crest.oval(0x435599,root,[.31,.26,.31])
+     for(let j=0;j<3;j++){
+      const x=side*(.75+j*.39),y=2.94-j*.33
+      crest.link(0x608cc9,root,[x,y,-.32],.18,.06,.78)
+      crest.link(tint,[root[0],1.7,.02],[x,y,-.32],.028,.1,1,true)
+     }
+     crest.hoop(tint,[side*.55,1.87,-.12],.24,.025,.5,true)
+     continue
+    }
+    const h=boss?1.6:walk?1.54:1.24
+    crest.link(ice?0x526daa:0x9e351d,[side*.4,h,0],[side*(boss?2.6:1),h+(ice?1.35:.34),-.45],.22,.08)
+    crest.hoop(tint,[side*(boss?2.6:1),h+(ice?1.35:.34),-.45],boss?.68:.22,.046,pi/2,true)
+   }
+   crest.build(body,basalt)
+   if(boss)body.scale.set(ice?1.7:1.13,ice?1.8:.85,1)
+  }
   cast(body)
   grounding(group,boss?2.75:elite?1.33:1)
   const lens=glow(body,0,walk?1.94:1.8,walk?.28:1.45,walk?.86:2.34,0xff5925)
@@ -303,7 +331,7 @@ export function buildOutpost(shadows=false,compact=false){
   part(bar,new T.PlaneGeometry(),backing,0,0,0,1.06,.106,1)
   const fill=part(bar,new T.PlaneGeometry(),neon(pink),0,0,.012,1,.049,1)
   bar.visible=!boss
-  const marks=Array.from({length:boss?4:1},()=>flux.warning(group))
+  const marks=Array.from({length:boss?4:map.id==='kestrel-9'?1:3},()=>flux.warning(group))
   return {group,body,bar,fill,marks,walk,creature,lens}
  }
  const dust=new T.BufferGeometry(),xyz=[]
@@ -352,7 +380,7 @@ export function buildOutpost(shadows=false,compact=false){
   const baked=new Map<T.Material,T.MeshBasicMaterial>()
   for(const material of [floor,stone,basalt,shelf.material]){
    if(!(material instanceof T.MeshStandardMaterial))continue
-   const flat=new T.MeshBasicMaterial({color:material===floor?0xd5d4cb:material.color,
+   const flat=new T.MeshBasicMaterial({color:material===floor?deckTint:material.color,
     map:material.map,vertexColors:material.vertexColors})
    baked.set(material,flat)
   }
@@ -446,7 +474,7 @@ export function buildOutpost(shadows=false,compact=false){
    aim.lerp(tacticalAim,overhead);pos.lerp(tacticalPos,overhead)
   }
   const focus=d&&motion&&!skip&&!film?smooth(age/13)*(1-smooth((age-38)/22)):0
-  const arrived=motion&&!skip?smooth((age-51)/45):1
+  const arrived=!film&&motion&&!skip?smooth((age-51)/45):1
   if(d&&focus){
    const center=V(d.x,1.1,d.z)
    pos.lerp(center.clone().add(V(4.4-age*.068,4.7,7.9).multiplyScalar(dist)),focus)
@@ -462,11 +490,15 @@ export function buildOutpost(shadows=false,compact=false){
    const approach=smooth(1-Math.hypot(p.x-site.x,p.z-site.z)/9)
    aim.z+=approach*2.35;pos.z+=approach*2.35
   }
-  const compression=film?.11*Math.exp(-(((k-.89)*45)**2)):0
-  const altitude=1.2+(1-descent)*8.6+.18*Math.sin(pi*descent*2)-compression
-  ship.position.set(site.x-1.65*(1-entry)-4.2*(1-arrived),altitude+12*(1-arrived),site.z+(1-descent)*8-5*(1-arrived))
-  ship.rotation.set(.16*(1-descent)+.12*Math.sin(pi*descent),-.31*(1-entry),-.34*(1-entry),'YXZ')
-  ship.rotation.z-=.36*(1-arrived);ship.scale.setScalar(.72)
+  const compression=film&&!outbound?.045*Math.exp(-(((k-.89)*45)**2)):0
+  const lift=1-descent,launch=outbound?lift*lift:0
+  const altitude=1.2+lift*(outbound?10:8.6)-compression
+  // Approach nose first, level off over the gear, then lift vertically
+  // before accelerating away from the actual recovery pad.
+  ship.position.set(site.x-.62*(1-entry)-1.3*(1-arrived),altitude+12*(1-arrived),
+    site.z+(outbound?-14*launch:9*lift*lift)+6*(1-arrived)**2)
+  ship.rotation.set(outbound?.38*launch:.09*Math.sin(pi*descent)-.12*lift,-.08*(1-entry),-.09*(1-entry)-.08*(1-arrived),'YXZ')
+  ship.scale.setScalar(.72)
   ship.visible=film||(d?age>=51:!keeper&&(p.z>1||aspect<.9))
   recovery.visible=!film&&!!d&&age>=51
   if(recovery.visible){
@@ -516,8 +548,8 @@ export function buildOutpost(shadows=false,compact=false){
   }
   backdrop(chase,pos)
   if(chase){
-   fog.color.setHex(0x716480);fog.density=.018
-   sun.color.setHex(0xffcb98);rim.color.setHex(0x73cdff)
+   fog.color.setHex(map.id==='kestrel-9'?0x716480:skyArt.fog);fog.density=.018
+   sun.color.setHex(map.id==='kestrel-9'?0xffcb98:skyArt.sun);rim.color.setHex(0x73cdff)
    rim.intensity=2.38
   }else rim.color.setHex(skyArt.rim)
   camera.position.copy(pos);camera.lookAt(aim)
@@ -581,6 +613,17 @@ export function buildOutpost(shadows=false,compact=false){
    u.body.position.y=.16-1.5*fall;u.body.scale.setScalar(1.01-.93*smooth((age-30)/16))
    u.creature?.(t,2,false);u.lens.material.opacity=1-fall
    u.bar.visible=false;u.marks.forEach(m=>m.visible=false)
+  }
+  atmosphere(t,!film,motion)
+  const hit=[...g.events].reverse().find(e=>e.kind==='impact'||e.kind==='arc'||e.kind==='pulse'||e.kind==='surge')
+  impulse.intensity=0
+  if(hit){
+   const power=1-(g.tick-hit.start)/(hit.end-hit.start)
+   impulse.position.set(hit.x,1.7,hit.z)
+   impulse.color.setHex(hit.kind==='impact'?0xff623e:hit.kind==='arc'?cyan:0x975aff)
+   impulse.intensity=(motion?power*power:0.14)*(hit.kind==='arc'?8:26)
+   if(motion&&hit.kind==='impact'&&Math.hypot(p.x-hit.x,p.z-hit.z)<3.5)
+    camera.rotateZ(.012*Math.sin(g.tick*2)*power)
   }
   flux.update(g.events,g.tick,motion)
  }

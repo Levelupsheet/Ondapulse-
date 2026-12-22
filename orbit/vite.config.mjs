@@ -13,7 +13,7 @@ for(const [id,bytes] of Object.entries(data)){
  paths[id]='/orbit/'+fileName;assets.push({fileName,source,type:'asset'})
 }
 export default defineConfig({
- base:'/orbit/',build:{target:'es2022',assetsInlineLimit:0,rollupOptions:{input:{quantum:resolve('quantum.html'),planet:resolve('planet.html')}}},
+ base:'/orbit/',build:{target:'es2022',assetsInlineLimit:0,rollupOptions:{output:{manualChunks:{renderer:[resolve('src/renderer.ts')]}},input:{quantum:resolve('quantum.html'),planet:resolve('planet.html')}}},
  plugins:[{
   name:'sheety-circuit',
   buildStart(){this.emitFile({type:'asset',fileName:'THREE-LICENSE.txt',source:readFileSync('node_modules/three/LICENSE')});for(const item of assets)this.emitFile(item)},

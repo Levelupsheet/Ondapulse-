@@ -193,7 +193,7 @@ export async function descent(sky:T.Group,detail:T.Group,camera:T.PerspectiveCam
   const depth=d*(1.12-.23*Math.sin(a*Math.PI)+a*.45)
   camera.position.set(0,0,0);camera.quaternion.identity()
   ship.position.set((a-.5)*depth*.12*Math.min(1,aspect),depth*((aspect<.9?-.063:-.012)*(1-a)+.018*a),-depth)
-  ship.rotation.set(.53+.22*Math.sin(a*Math.PI)-a*.42,.92-1.48*a,.31-.79*a,'YXZ')
+  ship.rotation.set(.28-.24*a+.08*Math.sin(a*Math.PI),.38*(1-a),.11*Math.sin(a*Math.PI*2),'YXZ')
   ship.scale.setScalar(1)
  }
 }

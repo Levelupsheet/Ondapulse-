@@ -1,7 +1,8 @@
+import {guestOperation} from './abyss-guest.js'
 import {recordCommunityActivity} from './community.js';
 import {stagingPayBridge} from './pay/staging-bridge.js';
 import {rewardCatalog,redeemReward,unlockedResearch} from './portal-rewards.js';
-import {repairSelected,hull,buyWarpSelected,ownedWarps,WARP_PRICE,ownedChargers,CHARGER_PRICE} from './abyss-progress.js';
+import {upgradeSelected,workshop,repairSelected,hull,buyWarpSelected,ownedWarps,WARP_PRICE,ownedChargers,CHARGER_PRICE} from './abyss-progress.js';
 import {RULES_VERSION} from './abyss-simulation.js';
 import {RESPIN_PRICE,replaceDestroyed,respinsEnabled,respinOperation,recoverRespin} from './abyss-respin.js';
 import {closeAbyssSession} from './abyss-lifecycle.js';
@@ -176,6 +177,12 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       await pool.query("INSERT INTO sheet_abyss_sessions(token_hash,subject,expires_at) VALUES($1,$2,now()+interval '8 hours')",[hash(session),subject]);
       return reply(res,200,{session});
     }
+    if(path==='/api/auth/sheet/abyss-guest'&&method==='POST'&&earn){
+      const bearer=req.headers.authorization?.slice(7)
+      if(!validToken(bearer))return reply(res,401,{error:'Guest ID required'})
+      const result=await guestOperation(pool,hash(bearer),await body(req),rollAbyssShip)
+      return reply(res,result.status,result.data)
+    }
     if(path==='/api/auth/sheet/abyss-authority'&&method==='POST'){
       if(!authorityEnabled(env)&&!earn)return reply(res,404,{error:'Unavailable'});
       const session=req.headers.authorization?.startsWith('Bearer ')?req.headers.authorization.slice(7):null;
@@ -207,10 +214,18 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const subject=rows[0].subject;
       if(method==='POST'){
         const input=await body(req);
+        if(earn&&input?.action==='linkGuest'&&validToken(input.guest)){
+          const result=await guestOperation(pool,hash(input.guest),null,null,subject)
+          return reply(res,result.status,result.data)
+        }
         if(input?.action==='sellShards'&&Object.keys(input).length===3){
           if(!earn)return reply(res,503,{error:'Exchange unavailable'});
           const sale=await sellShards(pool,ledger,subject,input.requestId,input.points);
           return reply(res,sale.status,sale.data);
+        }
+        if(earn&&input?.action==='upgrade'&&Object.keys(input).length===3){
+          const result=await upgradeSelected(pool,subject,input.system,input.rank);
+          return result?reply(res,200,result):reply(res,409,{error:'Check parts, rank and shard balance in the hangar.'});
         }
         if(input?.action==='repair'&&Object.keys(input).length===2&&validShip(input.ship)){
           if(!earn)return reply(res,503,{error:'Hangar unavailable'});
@@ -241,7 +256,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const ship=(await pool.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
       const pending=(await pool.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0];
       const profile=(await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[subject])).rows[0];
-      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,warps:ownedWarps(ship?.progression),warpPrice:WARP_PRICE,chargers:ownedChargers(ship?.progression),chargerPrice:CHARGER_PRICE,ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),...(process.env.ABYSS_ENCOUNTERS_V2==='1'?{encounters:true}:{}),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
+      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,warps:ownedWarps(ship?.progression),warpPrice:WARP_PRICE,chargers:ownedChargers(ship?.progression),chargerPrice:CHARGER_PRICE,...(earn&&ship?{workshop:workshop(ship.progression)}:{}),ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),...(process.env.ABYSS_ENCOUNTERS_V2==='1'?{encounters:true}:{}),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
     }
     return reply(res,404,{error:'Unavailable'});
   };

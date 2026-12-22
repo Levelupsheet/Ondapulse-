@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {startAuthority,advanceAuthority} from '../server/abyss-authority.js'
-import {enableEncounters,stepSimulation,leaveOrbit,publicState,NEUTRAL_INPUT,wormholeOpen,EXTRACT_TICKS} from '../server/abyss-simulation.js'
+import {enableEncounters,stepSimulation,leaveOrbit,endRace,publicState,NEUTRAL_INPUT,wormholeOpen,EXTRACT_TICKS} from '../server/abyss-simulation.js'
 import {parseExpedition,operatePlanet} from '../server/expedition.js'
 import {buyCharger,launch,loadWarps,settle,repair} from '../server/abyss-progress.js'
 import {packDrive,unpackDrive,rollingGrid} from '../quantum/src/wormhole.mjs'
@@ -16,6 +16,7 @@ function checkpoint(){
  run.lastAt=6000
  Object.assign(s.encounter,{phase:'choice',cleared:1,nextStage:2,until:950})
  leaveOrbit(s)
+ s.player.x=575-s.player.width/2
  return run
 }
 function send(run,op,now,fields={}){
@@ -95,6 +96,7 @@ test('shield charges cost banked shards, cap at three and cannot stack on an act
  assert.equal(p.shards,0)
  p.shards=100;assert.equal(buyCharger(p),false);assert.equal(p.shards,100)
  const run=checkpoint(),s=run.simulation
+ endRace(s,false)
  loadWarps(run,launch(p,ship));assert.equal(p.chargers,0)
  for(let i=0;i<5;i++)stepSimulation(s,{...NEUTRAL_INPUT,use:'charger'})
  assert.equal(s.chargers,2);assert.equal(s.shieldHits,2)
@@ -106,6 +108,8 @@ test('shield charges cost banked shards, cap at three and cannot stack on an act
 })
 test('new damage restarts the quiet interval before HP charges',()=>{
  const s=checkpoint().simulation
+ endRace(s,false)
+ s.player.hurtUntil=0
  s.nextSpawn=100000;s.nextSupply=100000
  const hit=()=>{s.enemyBullets.push({id:1,x:s.player.x,y:s.player.y,width:8,height:8,vx:0,vy:0});stepSimulation(s,NEUTRAL_INPUT)}
  hit()
@@ -123,6 +127,7 @@ test('short extractions carry partial wear to the same hull without reducing sta
  Object.assign(first.simulation,{combatTicks:3599,status:'extracted'})
  settle(p,first)
  loadWarps(second,launch(p,ship))
+ endRace(second.simulation,false)
  stepSimulation(second.simulation,NEUTRAL_INPUT)
  assert.equal(second.simulation.wear,1)
  assert.equal(second.simulation.player.hp,second.simulation.player.maxHP)

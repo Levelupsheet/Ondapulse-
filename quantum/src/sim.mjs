@@ -8,7 +8,7 @@ export const specs=[
 [269,78,56,1.7,5,30,86,26,.085,.96],
 [279,72,45,1.4,4.6,27,112,20,.075,1.14]]
 export function random(seed){return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)}
-export function course(id,seed=619+id){
+export function course(id,seed=619+id,extended=false){
  const rng=random(seed),phase=rng()*TAU,w=[32,25,24,28,21,26,25,23][id]
  const points=[],zones=[]
  let length=0
@@ -33,6 +33,12 @@ export function course(id,seed=619+id){
    y=y*blend+450*(1-cos(b))*(1-blend)
    z=z*blend+(12000*t+470*sin(b))*(1-blend)
   }
+  if(extended){
+   const scale=id<2?2.35:1.88
+   x*=scale;z*=scale;y*=scale
+   if(id<6)y+=125*sin(5*a)+42*sin(9*a)
+   if(id===0){x+=118*sin(6*a);z+=115*cos(4*a)}
+  }
   let p=points[j-1]
   if(p)length+=Math.hypot(x-p.x,y-p.y,z-p.z)
   points.push({x,y,z,s:length,u})
@@ -46,7 +52,7 @@ export function course(id,seed=619+id){
  for(let i=0;i<2048;i++){
   let p=points[i],turn=points[(i+14)%2048].heading-points[(i+2034)%2048].heading
   p.k=clamp(Math.atan2(sin(turn),cos(turn))*.79,-.95,.95)
-  p.bank=p.k+[.12,.24,1.02,.33,.55,.33,.65,.73][id]*sin(p.u*TAU*4)
+  p.bank=p.k+(extended?.36*sin(p.u*TAU*3):0)+[.12,.24,1.02,.33,.55,.33,.65,.73][id]*sin(p.u*TAU*4)
   if(id>=6)for(let start of [.1,.64]){
    let t=clamp((p.u-start)/.145,0,1);p.bank+=TAU*t*t*(3-2*t)
   }
@@ -134,6 +140,7 @@ export function tick(g,inputs=[]){
   p.fire=p.turbo>0||!!boost&&p.e>1&&gas>0&&brake<.1
   p.e=clamp(p.e+step*(p.fire&&p.turbo<=0?-cost:boost?0:3),0,100)
   let k=c.at(p.s).k
+  if(g.wormhole&&p.i)top*=.97+g.level*.032
   let cap=top*(p.fire?1.54:1)*(.46+.54*gas)-abs(slide)*24
   // Ease into the limiter, retaining momentum as the boost fades.
   const launch=1+.19*max(0,1-p.v/165)
@@ -148,6 +155,21 @@ export function tick(g,inputs=[]){
   p.x+=p.dx*step*min(1,p.v*.04)
   if(abs(p.x)>c.w-2.8){p.x=Math.sign(p.x)*(c.w-2.95);p.dx*=-.55;hit(g,p,14)}
   let before=p.s;p.s+=p.v*step
+  const item=c.items?.[p.itemIndex||0]
+  if(item&&before<item.s&&p.s>=item.s){
+   p.itemIndex=(p.itemIndex||0)+1
+   if(abs(p.x-item.x)<8){
+    p.pickup=item.kind;p.pickupAt=g.t
+    if(item.kind==='Aegis'){p.immune=4;p.h=min(shield,p.h+20)}
+    if(item.kind==='Hyperdrive'){p.turbo=2.7;p.e=100}
+    if(item.kind==='EMP'){
+     for(const rival of cars)if(rival!==p&&rival.immune<=0&&abs(rival.s-p.s)<280){
+      rival.v*=.62;rival.turbo=0;rival.immune=1
+     }
+     p.e=min(100,p.e+35)
+    }
+   }
+  }
   let z=c.zones[p.zone%20],gate=z.s+floor(p.zone/20)*c.length
   if(before<gate&&p.s>=gate){
    p.zone++

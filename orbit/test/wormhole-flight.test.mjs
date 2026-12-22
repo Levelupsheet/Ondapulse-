@@ -43,9 +43,11 @@ test('signed-in flight can decline landing, race, use a shield, then bank suppli
  await db.query('UPDATE sheet_abyss_authoritative_runs SET private_state=$1::jsonb WHERE id=$2',[JSON.stringify(run),runId])
  const input=(extra={})=>{now+=100;return send({action:'input',runId,sequence:++seq,input:{...NEUTRAL_INPUT,...extra}})}
  await input({use:'continue'})
- const before=await input()
+ let before=await input()
  assert.equal(before.stage,2)
  const planet=(op,data={})=>send({action:'planet',runId,op,stage:2,...data})
+ await send({action:'planet',runId,op:'raceStart',stage:2},409)
+ for(let i=0;i<4;i++)before=await input({dx:1})
  await planet('raceStart')
  await send({action:'input',runId,sequence:seq+1,input:NEUTRAL_INPUT},409)
  const game=rollingGrid(race(0,1,'Quick Race',1,[[2,'blue']]))

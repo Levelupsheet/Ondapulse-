@@ -22,6 +22,12 @@ const flare=texture(128,128,c=>{let g=c.createRadialGradient(64,64,0,64,64,64);[
 function ship([num,color],detail=true,legacy=false){
  let root=new T.Group(),paint=solid(colors[color],.39,.22),steel=solid(0xbed1e3),gold=solid(0xf4ab48),body=solid(dark),edge=lit(cyan),glass=solid(0x14446c,.77,.1)
  world.add(root);root.detailLevel=quality;root.jets=[];root.burn=[]
+ if(platform?.playerHull&&detail&&!legacy){
+  const {group,mounts}=platform.playerHull
+  root.flaps=[];root.hot=[];group.scale.setScalar(.83);root.add(group)
+  for(const sign of [-1,1])jet(root,sign*mounts.span*.83,mounts.aft*.83,null,num)
+  return root
+ }
  if(platform&&!legacy)return racingBody(root,num,color,detail)
  function loft(rows,m,side=1){
   let pos=[],idx=[],uv=[]
@@ -155,10 +161,77 @@ function hangar(){
  }
  rotor=bay()
 }
+// Crown district. Build the window atlas once and share it across the route.
+// Batch the glass towers and keep the guideway clear, including crossovers.
+function crownDistrict(c,w,inst,clear){
+ const rng=random(4301+c.id),towers=[]
+ const glass=texture(256,512,d=>{
+  const sky=d.createLinearGradient(0,0,0,512)
+  sky.addColorStop(0,'#465582');sky.addColorStop(.25,'#172341');sky.addColorStop(.78,'#070f23');sky.addColorStop(1,'#292455')
+  d.fillStyle=sky;d.fillRect(0,0,256,512)
+  for(let row=0;row<56;row++){
+   const y=row*9+3,lit=rng()
+   d.fillStyle='#010922aa';d.fillRect(0,y,256,2)
+   for(let x=2;x<256;x+=12){
+    d.fillStyle=rng()<lit*.45?(rng()<.25?'#ffd6a8':rng()<.55?'#86deff':'#5567a1'):'#031120a3'
+    d.fillRect(x,y+2,10,4)
+   }
+  }
+  for(let x=0;x<256;x+=48){d.fillStyle='#506489';d.fillRect(x,0,2,512)}
+  d.fillStyle='#59eeff';d.fillRect(2,0,3,510);d.fillRect(0,8,256,3)
+ })
+ for(let j=0;j<5;j++)for(let i=0;i<22;i++){
+  const f=frame(c.length*(.007+j*.2)+i*76)
+  for(const side of [-1,1]){
+   const x=side*(w+78+rng()*128),width=30+rng()*39,h=108+rng()*176
+   const center=f.point(x,h/2-104)
+   if(!clear(center,width*.72))continue
+   towers.push(new T.Matrix4().compose(center,f.q,V(width,h,55)))
+   const color=i%4?0x69f9ff:0xa774ff
+   inst(f,x,h-103,0,width+4,4,57,0x283148)
+   inst(f,x,h-100,0,width+2,1.25,56,color)
+   if(i%3===0){
+    inst(f,x,h-90,0,3,23,3,0x2f456a)
+    inst(f,x,h-77,0,2,3,2,0xff6347)
+   }
+   if(i%4===0){
+    inst(f,side*(w+6),6,0,4,22,4,0x303859)
+    inst(f,side*(w+2),15,0,12,1.6,3,color)
+   }
+  }
+ }
+ const block=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({map:glass}),towers.length)
+ towers.forEach((m,i)=>block.setMatrixAt(i,m));world.add(block)
+}
+
+// Twin engine reflections break up across the deck seams. Project in the
+// local bank frame so highlights stay on the road while the ship jumps.
+function slipLights(){
+ const map=texture(256,512,d=>{
+  const rng=random(93)
+  for(let y=0;y<512;y++){
+   const t=y/512,r=10+27*t+rng()*16
+   for(const x of [68,188]){
+    const g=d.createLinearGradient(x-r,0,x+r,0)
+    g.addColorStop(0,'transparent');g.addColorStop(.5,'#bcffff');g.addColorStop(1,'transparent')
+    d.fillStyle=g;d.globalAlpha=Math.sin(t*Math.PI)**2*(.4+rng()*.6);d.fillRect(x-r,y,r*2,1)
+   }
+  }
+ })
+ const light=mesh(world,new T.PlaneGeometry(7,15),new T.MeshBasicMaterial({map,color:cyan,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+ return (p,t)=>{
+  const pose=frame(p.s-5.2)
+  light.position.copy(pose.point(p.x,.17));light.quaternion.copy(pose.q);light.rotateX(-Math.PI/2)
+  light.scale.y=p.fire?1.65:1
+  light.material.opacity=(p.fire?.93:.6)*(1-.12*cos(t*17))/(1+lift(p))
+ }
+}
+
+let wash
 function circuit(g){
  dispose();let c=g.c,id=c.id,w=c.w,rng=random(id+74)
  cosmos(id)
- let n=Math.ceil(c.length/[15,10,8,6][quality]),frames=[],last=V(0,1,0)
+ let n=Math.ceil(c.length/(g.wormhole?[19,15,12,10]:[15,10,8,6])[quality]),frames=[],last=V(0,1,0)
  const vec=s=>{let p=c.at(s);return V(p.x,p.y,p.z)}
  for(let i=0;i<=n;i++){
   let s=i/n*c.length,f=vec(s+6).sub(vec(s-6)).normalize(),r=f.clone().cross(last).normalize()
@@ -172,7 +245,8 @@ function circuit(g){
   return {o,r,f,up,point:(x,y,z=0)=>o.clone().addScaledVector(r,x).addScaledVector(up,y).addScaledVector(f,z),q:new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(r,up,f.clone().negate()))}
  }
  let tex=roadSurface(id)
- let road=solid(id===0?0xa8c0df:0xffffff,.42,.36);road.map=tex
+ let road=solid(id===0?0xa8c0df:0xffffff,.42,g.wormhole?.23:.36);road.map=tex
+ if(g.wormhole&&quality<2)road.shininess=72
  if(quality>1){road.bumpMap=tex;road.bumpScale=.055;road.roughnessMap=tex}
  function strip(x,y,X,Y,m,from=0,to=n){
   const span=Math.ceil(n/8)
@@ -200,6 +274,28 @@ function circuit(g){
  function inst(f,x,y,z,width,height,depth,color,angle=0){
   let q=f.q.clone().multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),angle))
   instances.push([new T.Matrix4().compose(f.point(x,y,z),q,V(width,height,depth)),color])
+ }
+ if(c.items){
+  for(const item of c.items){
+   const f=frame(item.s),x=item.x,color={EMP:0xff61ce,Hyperdrive:0xffbf50,Aegis:0x56fff6}[item.kind]
+   inst(f,x,3,0,3.2,3.2,3.2,color,.785)
+   for(const sign of [-1,1]){
+    inst(f,x+sign*6,.12,0,.4,.24,19,color)
+    for(const y of [-1,1])inst(f,x+sign*2.15,3+y*2.15,0,6.2,.32,.42,0xffffff,-sign*y*.785)
+   }
+  }
+  // Ribbed transit galleries with recessed light strips and service panels.
+  for(let bay=0;bay<6;bay++)for(let row=0;row<18;row++){
+   const f=frame(c.length*(.065+bay*.16)+row*17),lit=row%3===0
+   const lamp=bay%2?0xff8061:0x65ebff
+   for(const side of [-1,1]){
+    inst(f,side*(w+3),10,0,4,23,16,0x344465)
+    inst(f,side*w,10,0,.7,lit?16:1,lit?2:17,lamp)
+    inst(f,side*(w-5),25,0,18,3,16,0x4b6075,side*-.75)
+    inst(f,side*(w-13),30,0,2,1,16,lamp)
+   }
+   if(lit)inst(f,0,32,0,2*w,3,4,0x597086)
+  }
  }
  for(let s=0;s<c.length;s+=42){
   let f=frame(s)
@@ -298,6 +394,12 @@ function circuit(g){
   rocks.setMatrixAt(i,new T.Matrix4().compose(pos,orientation,V(size,land?h:size,land?size*(.45+.55*rng()):size)))
  }
  world.add(rocks)
+ wash=null
+ if(g.wormhole){
+  if(!land)crownDistrict(c,w,inst,clear)
+  wash=slipLights()
+  scene.fog=new T.FogExp2(land?0x636ca2:0x252756,land?.0012:.00085)
+ }
  if([0,1,4,7].includes(id))architecture(id,w,c,inst,clear,rng)
  // Keep instance bounds local so distant districts and the rear half of the circuit can be culled.
  const blocks=new Map(),blockGeo=new T.BoxGeometry(),blockPaint=new T.MeshBasicMaterial()
@@ -346,14 +448,20 @@ function render(t){
    b.position.copy(pose.point(a.x,1.58+lift(a)+.085*sin(t*6+i)));b.quaternion.copy(pose.q);b.rotateZ(-a.dx*.009);b.rotateY(-a.dx*.002)
    thrustFX(b,a.v,a.fire,i===me?max(lastInput[2]||0,abs(lastInput[4]||0)):0,t)
   })
+  if(wash)wash(p,reduced?0:t)
   traffic(game.t);paths[0](p,-1);paths[1](p,1);sparks(p)
   if(ghost){let a=playback[floor(game.t*10)];ghost.visible=!!a;if(a){let b=frame(a[0]);ghost.position.copy(b.point(a[1],1.62));ghost.quaternion.copy(b.q)}}
   let [dist,y]=[[11.9,4.65],[10,4.2],[20,9],[0,2.5],[19,6]][cam]
   let intro=cfg.calm||online||cam!==0?0:clamp((count-.65)/2.35,0,1)
+  if(game.wormhole&&cam===0){
+   const speed=clamp((p.v-130)/220,0,1)
+   dist=12.6+speed*1.4;y=(camera.aspect<.9?4.1:3.28)-speed*.46
+  }
   dist+=intro*18;y+=intro*8
   let back=frame(p.s-dist),aim=frame(p.s+clamp(26+p.v*.058,26,51))
   camera.position.copy(back.point(clamp(p.x+intro*7+(cam===4?6:0)-clamp(p.dx*.046,-1.6,1.6),2-game.c.w,game.c.w-2),y+lift(p)*.63+(p.immune>.4&&!reduced?.1*sin(t*78):0)))
-  camera.up.copy(f.up);camera.lookAt(aim.point(p.x*.94+clamp(p.dx*.07,-2,2),cam===3?2.3:1.05))
+  camera.up.copy(f.up);camera.lookAt(aim.point(p.x*.94+clamp(p.dx*.07,-2,2),cam===3?2.3:game.wormhole&&cam===0?3.45:1.05))
+  if(game.wormhole&&!reduced&&cam===0)camera.rotateZ(clamp(p.dx*.0015,-.06,.06))
   camera.fov+=((cam===2?75:60)+max(0,.85-camera.aspect)*59+(reduced?0:p.v*.036+(p.fire?9:0))-camera.fov)*(1-Math.exp(-10*cameraDt))
   trail.visible=(p.fire||p.v>223)&&!reduced
   trail.material.opacity=clamp((p.v-190)/510,.05,.36);trail.quaternion.copy(camera.quaternion);trail.position.copy(camera.position);trail.translateZ((p.s*.52)%19)

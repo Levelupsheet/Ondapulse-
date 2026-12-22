@@ -1,6 +1,6 @@
 import {race,tick} from '../quantum/src/sim.mjs'
 import {circuitFor,rollingGrid,unpackDrive} from '../quantum/src/wormhole.mjs'
-import {wormholeOpen,endRace,NEUTRAL_INPUT,TICK_HZ} from './abyss-simulation.js'
+import {touchingGate,wormholeOpen,endRace,NEUTRAL_INPUT,TICK_HZ} from './abyss-simulation.js'
 import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
 
 const denied={status:409,data:{error:'Wormhole unavailable'}}
@@ -17,9 +17,9 @@ export function raceOperation(run,{stage,op,seq,drive},now){
  }
  if(!wormholeOpen(s))return denied
  if(!run.visit){
-  if(op!=='raceStart'||run.input.extract||run.input.use||now<run.lastAt||now-run.lastAt>MAX_INPUT_GAP_MS)return denied
+  if(op!=='raceStart'||!touchingGate(s)||run.input.extract||now<run.lastAt||now-run.lastAt>MAX_INPUT_GAP_MS)return denied
   const id=circuitFor(stage)
-  const {c,...game}=rollingGrid(race(id,1,'Quick Race',1,[[run.ship.shipNum,run.ship.color]]))
+  const {c,...game}=rollingGrid(race(id,1,'Quick Race',1,[[run.ship.shipNum,run.ship.color]]),stage)
   circuits.set(id,c)
   run.visit={race:true,stage,id,game,last:now,start:now,sequence:0,steps:0}
  }
@@ -29,7 +29,7 @@ export function raceOperation(run,{stage,op,seq,drive},now){
  if(op==='raceInput'){
   if(seq===v.sequence)return ok({sequence:seq})
   if(seq!==v.sequence+1||v.steps+drive.length/3>Math.floor((now-v.start)*TICK_HZ/1000)+6||now-v.start>600000)return denied
-  if(!circuits.has(v.id))circuits.set(v.id,race(v.id,1,'Quick Race',1,[]).c)
+  if(!circuits.has(v.id))circuits.set(v.id,rollingGrid(race(v.id,1,'Quick Race',1,[]),stage).c)
   const g={...v.game,c:circuits.get(v.id)}
   let inputs=[]
   try{for(let i=0;i<drive.length;i+=3)inputs.push(unpackDrive(drive.slice(i,i+3)))}catch{return denied}

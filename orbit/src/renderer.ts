@@ -112,6 +112,7 @@ export class Budget{
  }
  pixelRatio(){
   const mobile=matchMedia('(pointer:coarse)').matches
+  if(this.tier===3)return Math.min(Math.max(1.4,devicePixelRatio),mobile?3:2.5,Math.sqrt((mobile?3400000:8294400)/Math.max(1,innerWidth*innerHeight)))
   return Math.min(devicePixelRatio,(mobile?[1,1.52,1.95]:[.8,1.15,1.65])[this.tier])
  }
 }

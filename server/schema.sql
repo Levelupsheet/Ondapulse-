@@ -413,3 +413,11 @@ CREATE INDEX IF NOT EXISTS sheet_community_entry_network_observed ON sheet_commu
 
 -- A shared shard bank and per-hull progress, initialized on the first settled run.
 ALTER TABLE sheet_abyss_profiles ADD COLUMN IF NOT EXISTS progression jsonb;
+
+-- Anonymous solo flights are separate from identities, SP and public scores.
+CREATE TABLE IF NOT EXISTS sheet_abyss_guests (
+ token_hash text PRIMARY KEY,
+ state jsonb NOT NULL,
+ expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sheet_abyss_guest_expiry ON sheet_abyss_guests(expires_at);

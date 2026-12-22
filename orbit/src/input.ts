@@ -5,14 +5,16 @@ export function inputs(){
  const held=new Map<number,number>(),keys=new Set<string>(),pad=document.querySelector('canvas')!
  let dx=0,dz=0,stick:number|null=null,taps=0,mouse=false
  let enabled=false,locked=false,drag:number|null=null,px=0,py=0
+ let manualUntil=0
  const angles={angle:0,pitch:0}
  function center(){angles.angle=angles.pitch=0;drag=null}
  function setFollow(on:boolean){enabled=on;if(!on)center()}
  function rotate(dx:number,dy:number){
+  if(dx||dy)manualUntil=performance.now()+2200
   angles.angle-=dx
   angles.pitch=Math.max(-1.25,Math.min(3.1,angles.pitch+dy))
  }
- function camera(ms:number,returning:boolean){
+ function camera(ms:number,returning:boolean,state:Frame){
   locked=returning
   if(!enabled)return
   if(returning)center()
@@ -22,6 +24,11 @@ export function inputs(){
    const axis=(i:number)=>Math.abs(axes[i])>.19?axes[i]:0
    const dt=Math.min(ms,75)*.001
    rotate((axis(2)+Number(keys.has('KeyL'))-Number(keys.has('KeyJ')))*dt*2.75,axis(3)*dt*2.5)
+   const boss=state.enemies.find(e=>e.type==='keeper')
+   if(boss&&drag===null&&performance.now()>manualUntil){
+    const delta=Math.atan2(state.player.x-boss.x,state.player.z-boss.z)-angles.angle
+    angles.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*3))
+   }
   }
   return angles
  }
