@@ -1,3 +1,4 @@
+import {raceOperation} from './wormhole.js'
 import {OUTPOST,HZ,expedition,controls,REST,stepExpedition} from './expedition-sim.js'
 import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
 import {extractionOpen,leaveOrbit,NEUTRAL_INPUT,RULES_VERSION,TICK_HZ} from './abyss-simulation.js'
@@ -8,10 +9,11 @@ const ok=data=>({status:200,data}),reject=(status=409)=>({status,data:{error:'Ex
 export function parseExpedition(body){
  if(!body||body.action!=='planet'||typeof body.runId!=='string'||!(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(body.runId)))return null
  const {op,stage,seq}=body
- if(!['offer','land','resume','activate','input','pause','abort','space'].includes(op)||!Number.isSafeInteger(stage)||stage<1)return null
+ if(!['offer','land','resume','activate','input','pause','abort','space','raceStart','raceExit','raceInput','raceFinish'].includes(op)||!Number.isSafeInteger(stage)||stage<1)return null
  if(op==='land'&&!['warden','scout'].includes(body.loadout))return null
  if(op==='input'&&(!controls(body.input)||!Number.isSafeInteger(seq)||seq<1))return null
- const allowed=['action','runId','op','stage',...(op==='input'?['seq','input']:op==='land'?['loadout']:[])]
+ if(op==='raceInput'&&(!Number.isSafeInteger(seq)||seq<1||typeof body.drive!=='string'||body.drive.length>720||body.drive.length%3||!/^[a-zA-Z0-9_-]*$/.test(body.drive)))return null
+ const allowed=['action','runId','op','stage',...(op==='raceInput'?['seq','drive']:op==='input'?['seq','input']:op==='land'?['loadout']:[])]
  return Object.keys(body).every(k=>allowed.includes(k))?body:null
 }
 function space(run){
@@ -23,6 +25,8 @@ export function operatePlanet(run,body,now,inventory){
  // live reservation. The same row lock serializes landing with matchmaking.
  if(run.match&&!run.match.next&&(!run.match.other||now>run.match.until||now-run.match.seen>9000))run.match=null
  if(run.partner||run.match||run.loaner||!e||e.version!==1||s.status!=='active'||run.runId!==body.runId)return reject()
+ if(op.startsWith('race'))return raceOperation(run,body,now)
+ if(run.visit?.race)return reject()
  if(!run.visit&&run.lastPlanet?.stage===stage){
   // A reload may have lost the successful departure response. Only replay
   // this checkpoint until the first space input arrives. Never rewind a run.
@@ -48,7 +52,7 @@ export function operatePlanet(run,body,now,inventory){
   if(op!=='land'||!extractionOpen(s)||e.phase!=='choice'||stage!==e.cleared||s.extract!==null||
      now<run.lastAt||now-run.lastAt>MAX_INPUT_GAP_MS||s.tick+Math.ceil((now-run.lastAt)*TICK_HZ/1000)>=e.until)return reject()
   // The untouched private simulation is the checkpoint. No client-supplied ship or inventory values.
-  visit=run.visit={version:1,stage,ship:{...run.ship},hp:s.player.hp,hullDamage:s.player.maxHP-s.player.hp,
+  visit=run.visit={version:1,stage,ship:{...run.ship},hp:s.player.hp,hullDamage:s.wear??s.player.maxHP-s.player.hp,
    onboard:s.loot,bankedAtEntry:inventory.shards,itemsAtEntry:{...inventory.artifacts},started:now,last:now,
    state:expedition(body.loadout),sequence:0,carry:0,held:{...REST},paused:false}
  }
@@ -101,7 +105,7 @@ export async function planetOperation(db,subject,hash,body,now){
  if(!row)return reject(404)
  const run=row.private_state
  if(!run.visit&&process.env.ABYSS_PLANET_V1!=='1'&&!run.lastPlanet)return reject(403)
- if(!run.visit&&body.op==='land'&&process.env.ABYSS_PLANET_V1!=='1')return reject(403)
+ if(!run.visit&&['land','raceStart'].includes(body.op)&&process.env.ABYSS_PLANET_V1!=='1')return reject(403)
  const prior=run.visit?.receipt
  const profile=(await db.query('SELECT progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0]
  if(!profile)return reject(404)

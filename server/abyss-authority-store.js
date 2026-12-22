@@ -46,7 +46,7 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
    if(!await reserveStart(db,subject,'authority'))return await finish(429,{error:'Daily flight limit reached'});
    await abandonActive(db,subject);
    const flight=launch(ship.progression,{shipNum:ship.ship_number,color:ship.color},action.fresh);
-   if((action.fresh&&!flight.loaner||flight.warp)&&ship.progression)await saveProgress(db,subject,ship.progression);
+   if((action.fresh&&!flight.loaner||flight.warp||flight.chargers)&&ship.progression)await saveProgress(db,subject,ship.progression);
    const run=startAuthority(now,undefined,flight.ship.color,flight.stage,flight.level,flight.gear);
    loadWarps(run,flight);
    run.ship=flight.ship;run.loaner=flight.loaner;run.requestId=action.requestId;

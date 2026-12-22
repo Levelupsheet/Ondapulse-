@@ -108,7 +108,7 @@ export function parseInput(input){
   out.target={x:t.x,y:t.y};
  }
  if('use' in input){
-  if(input.use!=='immune'&&input.use!=='warp'&&input.use!=='continue')return null;
+  if(input.use!=='charger'&&input.use!=='immune'&&input.use!=='warp'&&input.use!=='continue')return null;
   out.use=input.use;
  }
  if(input.extract===true)out.extract=true;
@@ -205,7 +205,7 @@ function dropPowerup(s,kind,cx,cy){
 function chooseDrop(s,weaponsOnly=false){
  const p=s.player,ammoNeed=1-s.ammo/s.maxAmmo,hpNeed=1-p.hp/p.maxHP;
  const table=[['spread',3],['laser',s.stage>=2?2.6:1.2],['plasma',s.stage>=3?2.4:.8],['missiles',s.stage>=2?2.2:1]];
- if(!weaponsOnly)table.push(['overdrive',1.5],['shield',.85+hpNeed*.6],['magnet',1.3],['nova',s.stage>=3?1.1:.5],['ammo',.8+ammoNeed*12],['repair',hpNeed>0&&s.tick>=(s.nextPatch||0)?.16+hpNeed*.68:0]);
+ if(!weaponsOnly)table.push(['overdrive',1.5],['shield',1.17+hpNeed*.72],['magnet',1.3],['nova',s.stage>=3?1.1:.5],['ammo',.8+ammoNeed*12],['repair',hpNeed>0&&s.tick>=(s.nextPatch||0)?.16+hpNeed*.68:0]);
  return pick(s,table)[0];
 }
 function kill(s,e){
@@ -225,7 +225,10 @@ function hurt(s){
  if(s.tick<s.invincible||s.tick<p.hurtUntil)return false;
  if(live(s,s.buffs.shield)&&s.shieldHits>0){s.shieldHits--;if(!s.shieldHits)s.buffs.shield=0;p.hurtUntil=s.tick+12;return false;}
  const deficit=recommendedPower(s.stage)-s.stats.power;
- const incoming=deficit>=10?3:deficit>=5?2:1;
+ const finalPhase=s.boss&&bossPhase(s.boss)===3;
+ const incoming=(deficit>=10?3:deficit>=5?2:1)+(s.boss?.major||finalPhase?1:0)+
+  (s.boss?.major&&finalPhase&&s.stage>=8?1:0);
+ p.regenAt=s.tick+6*S;
  p.hp=Math.max(0,p.hp-incoming);p.hurtUntil=s.tick+45;
  if(p.hp===0){delete s.chrono;s.status='death';s.lootLost=s.loot;}
  return true;
@@ -320,7 +323,7 @@ export function encounterAt(stage,major=false){
  if(!role||!Number.isSafeInteger(stage)||stage<1)throw Error('Unavailable encounter');
  return {...role,kind,major,tier,thresholds:[.67,.34],warning:major?50:44,exposure:major?42:36,
   aux:tier?['fan','ring','swarm','lance'][(tier+stage)%4]:null,
-  hp:Math.round(role.hp*(1+.33*Math.log2(1+tier))+(major?0:Math.min(50,stage*2)))};
+  hp:Math.round((role.hp*(1+.33*Math.log2(1+tier))+(major?0:Math.min(50,stage*2)))*(major?1.53:1.82))};
 }
 export function enableEncounters(s){
  if(s.tick!==0||s.status!=='active'||s.boss)throw Error('Enable only before launch');
@@ -331,12 +334,28 @@ const quotaFor=s=>stageAt(s.stage).quota||Math.min(265,75+s.stage*10);
 // The next stage is a pending destination, not a live wave. Older saved
 // choices already contain the advanced stage and must never advance twice.
 export const destination=s=>s.encounter?.nextStage??s.stage;
-export const extractionOpen=s=>!s.encounter||(s.encounter.phase==='choice'&&!(s.encounter.finishUntil>s.tick));
+// A wave is extractable until the fight commits. The choice remains the
+// only safe window for planet entry and a paired matchmaking handoff.
+export const extractionOpen=s=>!s.encounter||
+ (s.encounter.phase==='wave'&&(s.teamProgress??s.score-s.stageStart)<quotaFor(s))||
+ (s.encounter.phase==='choice'&&!(s.encounter.finishUntil>s.tick));
+export function wormholeOpen(s){
+ return s.status==='active'&&!s.paired&&s.encounter?.phase==='wave'&&s.encounter.wormholeUntil>s.tick&&s.extract===null;
+}
+export function endRace(s,finished){
+ if(!wormholeOpen(s))return false;
+ delete s.encounter.wormholeUntil;
+ // Advance the quota only. Flight score, XP and inventory never increase here.
+ if(finished)s.stageStart=Math.min(s.stageStart,s.score-Math.floor(.90*quotaFor(s)));
+ s.player.hurtUntil=Math.max(s.player.hurtUntil,s.tick+S);
+ return true;
+}
 export function leaveOrbit(s){
  const e=s.encounter;
  if(e?.phase!=='choice')return;
  if(e.nextStage===s.stage+1)advance(s);
  delete e.nextStage;delete e.finishUntil;
+ if(!s.paired)e.wormholeUntil=s.tick+16*S;
  e.phase='wave';s.stageTick=s.tick;s.nextSpawn=s.tick+S;s.stageStart=s.score;
 }
 // One private drop per living pilot. The pickup travels from the defeat
@@ -363,7 +382,7 @@ function clearArena(s){
 }
 function spawnSentinel(s,major){
  clearArena(s);
- const spec=encounterAt(s.stage,major),hp=Math.round(spec.hp*(s.paired?1.46:1));
+ const spec=encounterAt(s.stage,major),hp=Math.round(spec.hp*(s.paired?1.7:1));
  const {kind,width,height,speed}=spec;
  s.encounter.phase=major?'major':'mini';
  s.boss={kind,major,width,height,hp,maxHP:hp,x:(WIDTH-width)/2,y:-height,dx:speed,entered:false,spin:0,attackIndex:0,
@@ -375,7 +394,7 @@ function spawnSentinel(s,major){
 function volley(s,b,mode,phase){
  const shot=(x,y,a,v)=>{if(s.enemyBullets.length<64)enemyShot(s,{x,y,width:0,height:0},Math.cos(a)*v,Math.sin(a)*v,14);};
  const x=b.x+b.width/2,y=b.y+b.height*.83;
- if(mode==='lance'||mode==='well'||mode==='solar'||mode==='void'){
+ if(b.warning.lanes.length){
   // Fire only along the marked columns. Both pilots see the same locked aim.
   for(const cx of b.warning.lanes)for(let i=0;i<6;i++){
    const sweep=mode==='well'?(b.attackIndex%2?1:-1)*i*6:0;
@@ -383,16 +402,16 @@ function volley(s,b,mode,phase){
   }
  }
  if(mode==='ring'||mode==='solar'||mode==='rift'||mode==='void'){
-  const n=7+phase*2;
-  for(let i=0;i<n;i++)shot(x,y,b.spin+i*Math.PI*2/n,3.5+phase*.24);
+  const n=8+phase*2;
+  for(let i=0;i<n;i++)shot(x,y,b.spin+i*Math.PI*2/n,4.25+phase*.35);
   b.spin+=.43;
  }
  if(mode==='swarm'||mode==='rift'&&phase>1){
   for(let i=-1;i<=1&&s.enemies.length<5;i+=2)enemy(s,'enemyRed1.png',2,'drone',x+i*58,y,45,i*1.1,1.85);
  }
- if(mode==='fan'||mode==='swarm'||mode==='well'&&phase===3){
+ if(mode==='fan'||mode==='swarm'||mode==='well'&&phase===3||phase>=2&&mode==='ring'||phase===3&&mode==='rift'){
   const aim=Math.atan2(b.warning.y-y,b.warning.x-x);
-  for(let i=-phase;i<=phase;i++)shot(x,y,aim+i*.23,4.5);
+  for(let i=-phase;i<=phase;i++)shot(x,y,aim+i*.19,5.65+phase*.36);
  }
 }
 // Accrue fractional clock ticks deterministically. Flight tick, input and
@@ -424,7 +443,7 @@ function sentinelStep(s,follow){
  const b=s.boss;if(!b||b.hp<=0)return;
  const spec=encounterAt(s.stage,b.major),p=s.player,phase=bossPhase(b);
  if(!follow){
-  if(!b.entered){b.y+=4;if(b.y>=245){b.entered=true;b.nextAttack=s.tick+50;}return;}
+  if(!b.entered){b.y+=4;if(b.y>=245){b.entered=true;b.nextAttack=s.tick+24;}return;}
   if(b.kind==='rift'){
    for(let i=b.segments.length-1;i>=0;i--){
     const seg=b.segments[i],prev=b.segments[i-1];
@@ -452,10 +471,17 @@ function sentinelStep(s,follow){
    const x=clamp(p.x+p.width/2,66,WIDTH-66),y=p.y+p.height/2;
    const axis=Math.sin(b.attackIndex*1.41)*116;
    const lanes=mode==='solar'?[184+axis,536-axis]:mode==='void'?[x,x<360?WIDTH-60*phase:60*phase]:['well','lance'].includes(mode)?[x]:[];
+   // Combine the original patterns with a locked barrage. Telegraph no more
+   // than two columns, leaving room to dodge on either side on a phone.
+   if(!lanes.length&&(b.major||phase===3||phase===2&&b.attackIndex%2))lanes.push(x);
+   if(lanes.length===1&&phase>1&&(b.major||phase===3)){
+    const flank=lanes[0]+(lanes[0]<WIDTH/2?1:-1)*176;
+    lanes.push(flank);
+   }
    b.warning={mode,x,y,lanes,at:s.tick+spec.warning};
   }else if(b.warning&&s.tick>=b.warning.at){
    volley(s,b,b.warning.mode,phase);
-   b.warning=null;b.openUntil=s.tick+spec.exposure;b.nextAttack=s.tick+spec.cool-10*phase;b.attackIndex++;
+   b.warning=null;b.openUntil=s.tick+spec.exposure;b.nextAttack=s.tick+Math.max(32,Math.round(spec.cool*.81)-12*phase);b.attackIndex++;
   }
  }
  if(!b.entered)return;
@@ -533,7 +559,7 @@ function bossHit(s,amount){
  const b=s.boss;if(!b||s.status!=='active')return;
  if(s.encounter){
   if(!b.entered||b.hp<=0)return;
-  if(s.tick<b.openUntil)amount*=1.6;
+  if(s.tick<b.openUntil)amount*=1.35;
   else if(b.kind==='solar'&&b.nodes.some(n=>n.hp>0))amount*=.54;
   else if(b.kind==='void'&&b.attackIndex%2)amount*=.57;
   else if(b.warning&&['veil','void','solar'].includes(b.kind))amount*=.36;
@@ -815,6 +841,19 @@ export function stepSimulation(s,rawInput,follow=false,pace=s.chrono ? .72 : 1){
  if(!hold&&(!s.chrono||s.tick%5!==0))s.remaining--;
  if(s.remaining<=0||s.tick>=MAX_TICKS){s.remaining=Math.max(0,s.remaining);timeExpired(s);return s;}
  collectBossDrop(s);
+ // Hull condition persists separately from recoverable pilot HP. Only
+ // active flight wears the hull. Menus, landings and races freeze this clock.
+ if(!hold){
+  s.combatTicks=(s.combatTicks||0)+1;
+  if(s.combatTicks%(60*S)===0)s.wear=Math.min(s.player.maxHP-1,(s.wear||0)+1);
+ }
+ if(s.player.hp<s.player.maxHP&&s.tick>=s.player.regenAt){
+  s.player.hp=Math.min(s.player.maxHP,s.player.hp+1);
+  s.player.regenAt=s.tick+2*S;
+ }
+ if(input.use==='charger'&&s.chargers>0&&!live(s,s.buffs.shield)&&s.tick>=s.invincible&&!hold&&s.extract===null){
+  s.chargers--;grant(s,'shield');
+ }
  if(input.use==='immune'&&s.immune>0&&s.tick>=s.invincible){
   s.immune--;s.invincible=s.tick+8*S;
  }
@@ -879,7 +918,7 @@ export function publicState(s){
  const stage=stageAt(s.stage),quota=s.encounter?quotaFor(s):stage.quota;
  const field=singularityField(s);
  const battle=s.encounter&&s.encounter.phase!=='wave';
- return {...(s.encounter?{encounter:{...s.encounter,quota}}:{}),power:s.stats.power,gear:s.gear,color:s.color,level:s.level,immune:s.immune,warp:s.warp,immuneSeconds:left(s.invincible),bonus:s.bonus,version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,core:battle?null:gravityCore(s),hazard:battle?null:stage.hazard||null,quota:quota&&!battle?{done:Math.min(quota,s.teamProgress??(s.score-s.stageStart)),of:quota}:null,
+ return {...(s.encounter?{encounter:{...s.encounter,quota}}:{}),warpReady:extractionOpen(s),wear:s.wear||0,chargers:s.chargers||0,power:s.stats.power,gear:s.gear,color:s.color,level:s.level,immune:s.immune,warp:s.warp,immuneSeconds:left(s.invincible),bonus:s.bonus,version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,core:battle?null:gravityCore(s),hazard:battle?null:stage.hazard||null,quota:quota&&!battle?{done:Math.min(quota,s.teamProgress??(s.score-s.stageStart)),of:quota}:null,
   ...(s.chrono&&s.status!=='death'?{chrono:true}:{}),
   ...(field?{drain:(s.chrono ? .8 : 1)+field.extra/100}:{}),
   score:s.score,ammo:s.ammo,maxAmmo:s.maxAmmo,rarity:s.rarity,seconds:Math.ceil(s.remaining/S),status:s.status,

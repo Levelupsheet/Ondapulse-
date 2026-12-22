@@ -26,7 +26,10 @@ async function setMatch(db,row,m){
 // Reserve pilots while they play. Only offer extraction after BOTH pilots
 // independently clear their stage. Legacy flights have no encounter gate.
 const FORM_MS=120000,OFFER_MS=30000;
-const atGate=row=>extractionOpen(row.private_state.simulation);
+const atGate=row=>{
+ const s=row.private_state.simulation;
+ return (!s.encounter||s.encounter.phase==='choice')&&extractionOpen(s);
+};
 function eligible(row){
  const s=row.private_state.simulation;
  return !row.private_state.visit&&row.status==='active'&&s.status==='active'&&s.loot>=SHARD_GATE&&s.tick>=EXTRACT_UNLOCK&&s.extract===null;
@@ -91,7 +94,7 @@ async function formWing(db,rows,now){
   if(!f||f.ship.shipNum!==old.ship.shipNum||f.ship.color!==old.ship.color||f.loaner!==old.loaner)return ended();
   if((await db.query(`SELECT id FROM ${runs} WHERE subject=$1 ORDER BY started_at DESC LIMIT 1`,[r.subject])).rows[0]?.id!==r.id)return ended();
   flights.push({...f,chrono:old.simulation.chrono||f.chrono,stage:old.simulation.stage});
-  if(f.warp)carried.push([r.subject,profile.progression]);
+  if(f.warp||f.chargers)carried.push([r.subject,profile.progression]);
  }
  await db.query('SAVEPOINT wing_limits');
  for(const r of rows)if(!await reserveStart(db,r.subject,'authority')){

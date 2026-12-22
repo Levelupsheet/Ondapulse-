@@ -97,7 +97,7 @@ test('extraction and new game retain damage, the price follows weight, level, ra
  for(const fresh of [false,true]){
   const f=launch(p,ship,fresh);
   const run=startAuthority(1000,1,f.ship.color,f.stage,f.level);
-  loadWarps(run,f);assert.equal(run.simulation.player.hp,13);
+  loadWarps(run,f);assert.equal(run.simulation.player.hp,20);assert.equal(run.simulation.wear,7);
   run.simulation.status='extracted';settle(p,{ship,simulation:run.simulation});
   assert.equal(hull(p,ship).damage,7);
  }

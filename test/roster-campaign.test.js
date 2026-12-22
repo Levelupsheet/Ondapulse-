@@ -16,7 +16,8 @@ test('three owned hulls keep independent gear, damage, XP and resume checkpoints
   const s=enableEncounters(createSimulation(123,ship.color,f.stage,f.level,f.gear))
   const run={ship,simulation:s}
   loadWarps(run,f)
-  assert.equal(s.player.hp,s.player.maxHP-before.damage)
+  assert.equal(s.player.hp,s.player.maxHP)
+  assert.equal(s.wear,before.damage)
   while(s.status==='active'&&s.tick<12000){
    const t=s.boss||s.enemies.find(e=>e.y<990)
    const x=t?t.x+t.width/2:360+200*Math.sin(s.tick/45)
@@ -32,7 +33,7 @@ test('three owned hulls keep independent gear, damage, XP and resume checkpoints
   assert.equal(after.stage,stage+1)
   assert.equal(after.gear,stage===4?1:0)
   assert.equal(after.xp,before.xp+rewardPoints(s))
-  assert.equal(after.damage,s.player.maxHP-s.player.hp)
+  assert.equal(after.damage,s.wear)
   assert.equal(account.shards,initial-WARP_PRICE+s.loot)
   if(stage>=2&&after.damage){
    assert(repair(account,ship))

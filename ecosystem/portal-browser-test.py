@@ -24,13 +24,14 @@ try:
    p.wait_for_selector('.space-3d')
    p.wait_for_selector('.pod-label')
    p.wait_for_timeout(750)
-   assert p.locator('.pod-label').count()==7 and p.locator('.card').count()==7
+   assert not p.locator('[href*="cheat.sheethole.net"]').count()
+   assert p.locator('.pod-label').count()==6 and p.locator('.card').count()==6
    p.screenshot(path='/tmp/'+name+'-station.jpg')
    p.evaluate("document.querySelector('#destination-quantum').scrollIntoView({block:'center',behavior:'instant'})")
    p.wait_for_timeout(600)
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
    p.screenshot(path='/tmp/'+name+'-destinations.jpg')
-   print(name,'seven destinations, no horizontal overflow')
+   print(name,'six destinations, no horizontal overflow')
    p.locator('#destination-'+dest+' .launch').evaluate('a=>a.click()')
    p.wait_for_selector('.warp-active',state='attached')
    print(name,'warp activated')

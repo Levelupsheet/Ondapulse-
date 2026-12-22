@@ -1,3 +1,4 @@
+import {serviceDeck} from './apron'
 import * as T from 'three/webgpu'
 import {followPilot,type View} from './chase'
 import {relaySky} from './relay-sky'
@@ -15,7 +16,7 @@ import {walkingRoute,OUTPOST as map} from '../../server/expedition-sim.js'
 type Point={x:number,z:number}
 type Body=Point&{id:number,type:string,hp:number,max:number,hit:number,phase:number,warn:{at:number,areas:(Point&{r:number})[]}|null}
 export type Frame={defeat?:Point&{tick:number,id:number},pad?:Point,shard?:Point|null,shardTaken?:boolean,phase:string,tick:number,wave:number,spawnAt:number,progress:number,cache:boolean,loot:number[],
- player:Point&{hp:number,max:number,heavy:boolean,yaw:number,move:number,ready:number[],inv:number,hurt:number},enemies:Body[],
+ player:Point&{hp:number,max:number,regenAt?:number,heavy:boolean,yaw:number,move:number,ready:number[],inv:number,hurt:number},enemies:Body[],
  events:(Point&{kind:string,radius:number,start:number,end:number,from:number[]|null})[]}
 
 const pi=Math.PI,cyan=0x48eaff,amber=0xff9249,pink=0xff3d74
@@ -229,7 +230,7 @@ export function buildOutpost(shadows=false,compact=false){
  })
  // Vent sparks share a single effect draw. Rise from the actual vents,
  // with a hotter burst as their warning changes to the active flare.
- const embers=compact?null:new T.Points(new T.BufferGeometry(),new T.PointsMaterial({
+ const embers=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({
   color:0xffa354,size:.125,map:glowTex,blending:T.AdditiveBlending,depthWrite:false,transparent:true
  }))
  const sparks=new T.BufferAttribute(new Float32Array(2*56*3),3).setUsage(T.DynamicDrawUsage)
@@ -255,7 +256,9 @@ export function buildOutpost(shadows=false,compact=false){
  cast(pilot)
  const aura=ring(pilot,0,.12,0,.83,.041,cyan)
  const lamp=glow(pilot,0,1.5,-.37,1.07,cyan)
- lamp.material.opacity=.61
+ lamp.material.opacity=.47
+ const flash=glow(pilot,.15,1.53,1.31,1.42,0x90fbff)
+ const trail=glow(pilot,0,.19,-.25,2.05,0x55dfff)
  const recovery=new T.Group(),crystal=new T.Group()
  terrain.add(recovery,crystal)
  ring(recovery,0,.12,0,3,.056,cyan)
@@ -294,15 +297,19 @@ export function buildOutpost(shadows=false,compact=false){
   cast(body)
   grounding(group,boss?2.75:elite?1.33:1)
   const lens=glow(body,0,walk?1.94:1.8,walk?.28:1.45,walk?.86:2.34,0xff5925)
-  const bar=part(group,box,neon(pink),0,elite?3.42:2.57,0,1.4,.073,.088)
+  const bar=new T.Group()
+  group.add(bar);bar.position.set(0,elite?3.42:2.57,0)
+  const backing=new T.MeshBasicMaterial({color:0x160d22,transparent:true,opacity:.88,depthWrite:false})
+  part(bar,new T.PlaneGeometry(),backing,0,0,0,1.06,.106,1)
+  const fill=part(bar,new T.PlaneGeometry(),neon(pink),0,0,.012,1,.049,1)
   bar.visible=!boss
-  const marks=Array.from({length:3},()=>flux.warning(group))
-  return {group,body,bar,marks,walk,creature,lens}
+  const marks=Array.from({length:boss?4:1},()=>flux.warning(group))
+  return {group,body,bar,fill,marks,walk,creature,lens}
  }
  const dust=new T.BufferGeometry(),xyz=[]
  for(let i=0;i<300;i++)xyz.push(rnd()*38-19,rnd()*6,rnd()*48-24)
  dust.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
- const haze=new T.Points(dust,new T.PointsMaterial({size:.06,color:0xbff5ff,transparent:true,opacity:.46}));terrain.add(haze)
+ const haze=new T.Points(dust,new T.PointsMaterial({size:.135,color:0xffdeb1,map:glowTex,depthWrite:false,transparent:true,opacity:.7,blending:T.AdditiveBlending}));terrain.add(haze)
  const dock=new T.Group()
  ship.add(dock)
  let gear:ReturnType<typeof undercarriage>|undefined,burn:ReturnType<typeof drives>|undefined
@@ -370,8 +377,9 @@ export function buildOutpost(shadows=false,compact=false){
   if(stone instanceof T.MeshStandardMaterial){stone.bumpMap=low?null:grain;stone.bumpScale=.15}
   stone.needsUpdate=true
   texture.wrapS=texture.wrapT=T.MirroredRepeatWrapping
-  floor.map=texture
-  if(floor instanceof T.MeshStandardMaterial){floor.bumpMap=low?null:texture;floor.bumpScale=.105}
+  floor.map=serviceDeck(texture)
+  if(floor instanceof T.MeshStandardMaterial){floor.bumpMap=low?null:texture;floor.bumpScale=.072}
+  if(low)texture.dispose()
   floor.needsUpdate=true
   prepareTerrain()
   if(!Object.hasOwn(colors,tint))throw Error('Missing hull finish')
@@ -415,6 +423,10 @@ export function buildOutpost(shadows=false,compact=false){
   }
   pilot.position.set(p.x,0,p.z);pilot.rotation.y=p.yaw
   stride(t,p.move,Math.max(0,(p.ready[0]-g.tick-4)/5),p.heavy)
+  flash.material.opacity=motion?Math.max(0,(p.ready[0]-g.tick-5)/4):0
+  flash.visible=flash.material.opacity>0
+  trail.visible=p.ready[1]-g.tick>39&&motion
+  if(trail.visible)trail.scale.set(1.1,2.7,1)
   underfoot.position.copy(pilot.position);underfoot.visible=!film
   aura.visible=g.tick<p.inv||!motion
   pilot.visible=k>.91&&(!film||!outbound);pilot.scale.setScalar(1.09)
@@ -548,12 +560,17 @@ export function buildOutpost(shadows=false,compact=false){
    counts[e.type]=(counts[e.type]||0)+1;const key=e.type+counts[e.type];if(!units.has(key))units.set(key,enemy(e.type))
    const u=units.get(key)!;u.group.visible=true;u.group.position.set(e.x,0,e.z)
    u.body.rotation.y=Math.atan2(p.x-e.x,p.z-e.z)
-   u.body.position.y=e.hit>g.tick?.21:u.walk?0:.16*Math.sin(t*3+e.id)
-   u.body.rotation.z=e.hit>g.tick?.11:0;u.walk?.(t,e.warn?0:1)
+   u.body.position.y=e.hit>g.tick?.04:u.walk?0:.16*Math.sin(t*3+e.id)
+   const impact=Math.max(0,(e.hit-g.tick)/4)
+   u.body.rotation.z=impact*.11;u.body.rotation.x=-impact*.14
+   u.walk?.(t+e.id*.42,e.warn?0:1,e.warn?1:0)
    u.creature?.(t,e.phase,!!e.warn)
    u.lens.material.opacity=e.warn?1:.67
    const proximity=chase?Math.min(1,Math.hypot(e.x-p.x,e.z-p.z)/5):1
-   u.bar.scale.x=(.92+.63*proximity)*e.hp/e.max;u.bar.material=neon(e.phase===2?amber:pink)
+   u.bar.quaternion.copy(camera.quaternion)
+   u.bar.scale.x=.92+.63*proximity
+   u.fill.scale.x=e.hp/e.max;u.fill.position.x=(u.fill.scale.x-1)/2
+   u.fill.material=neon(e.phase===2?amber:pink)
    u.marks.forEach((m,i)=>{const a=e.warn?.areas[i];m.visible=!!a;if(a){m.position.set(a.x-e.x,.13,a.z-e.z);m.scale.setScalar(a.r*2);m.material.color.setHex(e.warn!.at-g.tick<9?0xff223a:amber)}})
   }
   if(d&&age<46&&!skip){

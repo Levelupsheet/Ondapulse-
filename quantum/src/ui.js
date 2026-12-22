@@ -54,7 +54,12 @@ function records(){
  draw('<h2>Records</h2>'+select('Circuit',tracks,track,i=>{track=i;records()})+'<p>Local personal bests</p>'+Object.entries(db).filter(([k])=>k.startsWith(track+'|')).map(([k,v])=>'<section>'+esc(k.split('|').slice(1).join(' · '))+' laps <b>'+fmt(v.total)+' / '+fmt(v.best)+'</b></section>').join('')+'<hr><section>'+btn('Global wins',()=>board(-1))+btn('Track times',()=>board(track))+'</section><p id=leaders>Verified online records require a connection.</p>'+back())
  board(track)
 }
-function pausePanel(){actions=[];draw('<h2>'+(online?'Live race continues':'Paused')+'</h2><section>'+btn('Resume',pause,'main')+btn('Settings',settings)+(!online?btn('Restart',start):'')+btn('Exit race',home)+'</section>')}
+function pausePanel(){actions=[];
+ if(platform?.wormhole){
+  draw('<h2>Wormhole paused</h2><p>Finish the lap to advance the wave. Leaving early returns you to the same fight.</p><section>'+btn('Resume',pause,'main')+btn('Return to flight',()=>platform.wormhole.exit())+'</section>')
+  return
+ }
+ draw('<h2>'+(online?'Live race continues':'Paused')+'</h2><section>'+btn('Resume',pause,'main')+btn('Settings',settings)+(!online?btn('Restart',start):'')+btn('Exit race',home)+'</section>')}
 function pause(){if(!game||game.finished)return;if(paused){paused=false;menu.hidden=true}else{paused=true;pausePanel()}}
 const key=()=>[track,mode,laps].join('|')
 function start(){
@@ -64,6 +69,11 @@ function start(){
 function launch(){if(document.body)document.body.className=cfg.calm?"calm":"";score([0,1,2,0,1,2,1,2][track]);menu.hidden=true;hud.hidden=false;cam=0;accum=0;notice='';circuit(game);resize();instruments();camera.fov=62;render(performance.now()*.001);last=performance.now();tone(230,.22)}
 function results(){
  let p=game.cars[me],list=order(game),rank=list.indexOf(p)+1,win=rank===1&&!p.out
+ if(platform?.wormhole){
+  game.finished=true
+  platform.wormhole.finish(rank)
+  return
+ }
  game.finished=true;screen='results';hud.hidden=true;actions=[];let pb=false
  if(!online&&p.done){
   let a=db[key()]||{}

@@ -23,11 +23,6 @@ function paint(canvas){
       for(let x=-280;x<=280;x+=4)wave.push([x,16*Math.sin(x/41+i*.09)+22*Math.cos(x/100+i*.09)+i*2.3-28]);
       line(wave,'rgba(68,241,226,'+(.25+i*.016)+')');
     }
-  }else if(kind==='cheat'){
-    c.shadowColor='#ffab40';c.shadowBlur=12;
-    for(let i=0;i<80;i++)disk(rnd()*400-200,rnd()*155-78,rnd()*1.6,'#e39947');
-    c.rotate(.33);line([[0,-63],[5,22],[0,32],[-5,22],[0,-63]],'#ffde8b',2);
-    line([[-22,28],[0,21],[22,28]],'#ffc568',5);line([[0,25],[0,57]],'#e6a84c',6);disk(0,58,5,'#fee4a3');
   }else if(kind==='abyss'){
     const glow=c.createRadialGradient(-28,-14,2,0,0,56);glow.addColorStop(0,'#ccb6ff');glow.addColorStop(.58,'#574290');glow.addColorStop(1,'#100f22');
     disk(0,0,47,glow);c.rotate(-.24);

@@ -217,7 +217,7 @@ def build(app, out, work, config, local):
             if not tests: raise ValueError('Missing Onda server tests')
             step('node','--test',*tests)
             step('npm','prune','--omit=dev','--no-audit','--no-fund')
-            files=['server','dist','deploy/ec2/job.js','package.json','package-lock.json','node_modules']
+            files=['server','quantum/src/sim.mjs','quantum/src/wormhole.mjs','dist','deploy/ec2/job.js','package.json','package-lock.json','node_modules']
         elif app == 'abyss':
             step('npm','test')
             media_root=source/'dist-guest'

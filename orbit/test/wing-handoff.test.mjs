@@ -51,7 +51,9 @@ test('two signed-in flights with non-overlapping gates settle once and join the 
  for(let n=0;n<6;n++){
   const [a,b]=await step()
   assert.equal(a.extractReady,true)
-  assert.equal(b.extractReady,false)
+  // A pilot can extract solo during a wave. A paired handoff still needs both clearances.
+  assert.equal(b.extractReady,true)
+  assert.equal(b.encounter.phase,'wave')
   assert.equal((await call(n%2,'queue')).phase,'forming')
  }
  await checkpoint(1,false)

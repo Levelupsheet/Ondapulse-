@@ -396,7 +396,7 @@ if(intro){
       if(signout){signout.hidden=!signedIn;signout.action=origin+'api/auth/logout?return=universe';}
       const primary=login?.querySelector('.sheet-central-login');
       if(primary){primary.querySelector('span:nth-child(2)').textContent=signedIn?'Google · Connected':'Continue with Google';if(signedIn){primary.removeAttribute('href');primary.setAttribute('aria-disabled','true');}else{primary.href=origin+'api/auth/google?return=universe';primary.removeAttribute('aria-disabled');}}
-      const routes={onda:'',cheat:'api/auth/sheet/start',abyss:'api/sheet/login'};
+      const routes={onda:'',abyss:'api/sheet/login'};
       for(const [app,path] of Object.entries(routes)){
         const link=main.querySelector('.'+app+' .launch');
         if(link){link.dataset.guestHref ||= link.href;link.href=signedIn?new URL('/'+path,link.href).href:link.dataset.guestHref;}
@@ -544,6 +544,7 @@ if (flightSwitch) {
   import('./galaxy-map.js').then(({galaxyMap})=>galaxyMap()).catch(()=>document.body.classList.remove('space-3d'));
   import('./station-flight.js').then(({stationFlight})=>stationFlight(flightSwitch)).catch(()=>{
     flightSwitch.hidden=true;
+    flightSwitch.closest('.observatory').classList.add('static-view');
     document.querySelector('.flight-status').textContent='Explore destinations below.';
   });
   }

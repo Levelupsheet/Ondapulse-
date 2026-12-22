@@ -50,3 +50,11 @@
  clip-path:polygon(0 50%,100% 0,60% 50%,100% 100%)
 }
 #starboard{left:auto;right:var(--r);transform:rotate(180deg)}
+#ui .recovering #vital{color:#9dffe2}
+#ui .recovering #vital::after{content:" +";color:#4af0db}
+#ui .recovering #life{filter:drop-shadow(0 0 4px #42fbffa6)}
+#ui #task:has(#boss:not([hidden])){width:min(310px,34vw);max-width:calc(100vw - var(--l) - var(--r))}
+@media (max-width:460px){
+ #ui #task:has(#boss:not([hidden])){min-height:43px;width:70vw}
+ #ui #task #boss{height:7px;margin-top:4px}
+}

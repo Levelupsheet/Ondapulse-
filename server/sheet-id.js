@@ -1,7 +1,7 @@
 import {recordCommunityActivity} from './community.js';
 import {stagingPayBridge} from './pay/staging-bridge.js';
 import {rewardCatalog,redeemReward,unlockedResearch} from './portal-rewards.js';
-import {repairSelected,hull,buyWarpSelected,ownedWarps,WARP_PRICE} from './abyss-progress.js';
+import {repairSelected,hull,buyWarpSelected,ownedWarps,WARP_PRICE,ownedChargers,CHARGER_PRICE} from './abyss-progress.js';
 import {RULES_VERSION} from './abyss-simulation.js';
 import {RESPIN_PRICE,replaceDestroyed,respinsEnabled,respinOperation,recoverRespin} from './abyss-respin.js';
 import {closeAbyssSession} from './abyss-lifecycle.js';
@@ -216,10 +216,11 @@ export function sheetIdentity(pool,google,env,ledger=null) {
           if(!earn)return reply(res,503,{error:'Hangar unavailable'});
           return await repairSelected(pool,subject,input.ship)?reply(res,200,{repaired:true}):reply(res,409,{error:'Check the selected hull and shard balance.'});
         }
-        if(input?.action==='warp'&&Object.keys(input).length===1){
+        if(['warp','charger'].includes(input?.action)&&Object.keys(input).length===1){
           if(!earn)return reply(res,503,{error:'Hangar unavailable'});
-          const bought=await buyWarpSelected(pool,subject);
-          return bought?reply(res,200,bought):reply(res,409,{error:'Need '+WARP_PRICE+' shards and a free warp slot (max 3).'});
+          const charger=input.action==='charger';
+          const bought=await buyWarpSelected(pool,subject,charger);
+          return bought?reply(res,200,bought):reply(res,409,{error:charger?'Return to the hangar with '+CHARGER_PRICE+' shards and a free shield slot (max 3).':'Need '+WARP_PRICE+' shards and a free warp slot (max 3).'});
         }
         if(input?.action==='salvageHull'&&Object.keys(input).length===2&&validShip(input.ship)){
           if(!earn)return reply(res,503,{error:'Hangar unavailable'});
@@ -240,7 +241,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const ship=(await pool.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
       const pending=(await pool.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0];
       const profile=(await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[subject])).rows[0];
-      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,warps:ownedWarps(ship?.progression),warpPrice:WARP_PRICE,ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),...(process.env.ABYSS_ENCOUNTERS_V2==='1'?{encounters:true}:{}),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
+      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,warps:ownedWarps(ship?.progression),warpPrice:WARP_PRICE,chargers:ownedChargers(ship?.progression),chargerPrice:CHARGER_PRICE,ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),...(process.env.ABYSS_ENCOUNTERS_V2==='1'?{encounters:true}:{}),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
     }
     return reply(res,404,{error:'Unavailable'});
   };

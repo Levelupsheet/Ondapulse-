@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { educationLauncher, products, services } from '../ecosystem/registry.mjs';
-test('education launcher requires an approved origin distinct from the portal', () => {
-  assert.equal(educationLauncher('http://localhost:8080', 'https://www.sheethole.net'), 'https://www.sheethole.net/');
-  assert.throws(() => educationLauncher('https://www.sheethole.net/path', 'https://www.sheethole.net'));
-  assert.throws(() => educationLauncher('https://www.sheethole.net', 'https://unknown.example'));
+import { productLauncher, products, services } from '../ecosystem/registry.mjs';
+test('portal launchers only allow the matching active product origin', () => {
+  assert.equal(productLauncher('abyss', 'https://abyss.sheethole.net'), 'https://abyss.sheethole.net/');
+  assert.throws(() => productLauncher('cheat', 'https://cheat.sheethole.net'));
+  assert.throws(() => productLauncher('onda', 'https://abyss.sheethole.net'));
 });
-test('registry has four distinct products and three condensed service descriptions', () => {
-  assert.equal(new Set(products.map(product => product.id)).size, 4);
+test('registry has three distinct products and three condensed service descriptions', () => {
+  assert.equal(new Set(products.map(product => product.id)).size, 3);
   assert.equal(services.filter(([, text]) => text.length > 0).length, 3);
   assert.deepEqual(services.map(([name])=>name), ['SheeT Wallet & Rewards','SheeT Plus & AI','$SheeT']);
 });
 
-test('production portal generates visible login modal and direct dashboard launch plus configured creator Short', async () => {
+test('production portal generates visible login modal and current destinations plus configured creator Short', async () => {
   const {mkdtemp,cp,readFile,rm}=await import('node:fs/promises');
   const {tmpdir}=await import('node:os');const {join}=await import('node:path');
   const {execFileSync}=await import('node:child_process');
@@ -22,7 +22,7 @@ test('production portal generates visible login modal and direct dashboard launc
     execFileSync(process.execPath,['build.mjs'],{cwd:dir,env:{...process.env,PORTAL_ORIGIN:'https://www.sheethole.net',EDUCATION_ORIGIN:'https://cheat.sheethole.net',ONDA_LAUNCH_ORIGIN:'https://onda.sheethole.net',ABYSS_LAUNCH_ORIGIN:'https://abyss.sheethole.net',PORTAL_CREATOR_JSON:'{}',PORTAL_APPROVED_VIDEO:'',PORTAL_UNIVERSE_VIDEO:''}});
     const html=await readFile(join(dir,'index.html'),'utf8');
     const launchTargets={
-      onda:'https://onda.sheethole.net/', cheat:'https://cheat.sheethole.net/dashboard',
+      onda:'https://onda.sheethole.net/',
       abyss:'https://abyss.sheethole.net/', gaming:'/gaming.html',quantum:'/quantum',nexus:'/nexus'
     };
     for (const destination of [...Object.keys(launchTargets),'ascension']) {
@@ -41,19 +41,19 @@ test('production portal generates visible login modal and direct dashboard launc
     assert.match(html,/id="universe-quality"/);
     assert.match(html,/class="observatory"/);
     assert.doesNotMatch(html,/six-stage guest campaign|Guest play and Creator Corner/i);
-    assert.match(html,/Sign in to fly SheeTy Abyss/);
+    assert.match(html,/Fly solo as a guest/);
     assert.match(html,/id="project-preview"/);
     assert.doesNotMatch(html,/style="--slot:/);
     const gaming=await readFile(join(dir,'gaming.html'),'utf8');
     const rewards=await readFile(join(dir,'rewards.html'),'utf8');
     assert.match(rewards,/data-community-counter/);
-    assert.match(rewards,/Rewards Exchange/);assert.match(rewards,/buy-respin/);assert.match(rewards,/buy-bank/);assert.match(rewards,/sweepstakes.html/);assert.doesNotMatch(rewards,/buy-ticket|1,000 SP/);assert.match(html,/data-community-counter/);const giveaway=await readFile(join(dir,"sweepstakes.html"),"utf8");assert.match(giveaway,/NO PURCHASE NECESSARY/);assert.match(giveaway,/id="entry-form" hidden/);assert.match(giveaway,/<dialog class="community-dialog" id="rules"/);assert.equal((giveaway.match(/<option value="[A-Z]{2}">/g)||[]).length,100);assert.doesNotMatch(html,/class="community-link"/);assert.equal((html.match(/href="\/sweepstakes.html"/g)||[]).length,1);assert.match(rewards,/https:\/\/onda\.sheethole\.net\//);assert.match(html,/href="\/rewards.html"/);
+    assert.match(rewards,/Rewards Exchange/);assert.match(rewards,/buy-respin/);assert.doesNotMatch(rewards,/buy-bank/);assert.match(rewards,/sweepstakes.html/);assert.doesNotMatch(rewards,/buy-ticket|1,000 SP/);assert.match(html,/data-community-counter/);const giveaway=await readFile(join(dir,"sweepstakes.html"),"utf8");assert.match(giveaway,/NO PURCHASE NECESSARY/);assert.match(giveaway,/id="entry-form" hidden/);assert.match(giveaway,/<dialog class="community-dialog" id="rules"/);assert.equal((giveaway.match(/<option value="[A-Z]{2}">/g)||[]).length,100);assert.doesNotMatch(html,/class="community-link"/);assert.equal((html.match(/href="\/sweepstakes.html"/g)||[]).length,1);assert.match(rewards,/https:\/\/onda\.sheethole\.net\//);assert.match(html,/href="\/rewards.html"/);
     const paper=await readFile(join(dir,'whitepaper.html'),'utf8');
     assert.match(html,/<section class="universe-faq"/);
     assert.match(html,/<details class="faq-expand">/);
     assert.match(html,/id="rewards-dialog"/);
     assert.match(html,/Browse SP rewards/);
-    assert.match(rewards,/50 SP/);assert.match(rewards,/3,000 SP/);assert.doesNotMatch(rewards,/Open hangar|Open CheaTSheeT/);
+    assert.match(rewards,/50 SP/);assert.doesNotMatch(rewards,/Open hangar|Open CheaTSheeT/);
     assert.match(html,/href="\/whitepaper.html"/);
     assert.match(paper,/Whitepaper · SheeTy Universe/);
     assert.match(paper,/https:\/\/www\.sheethole\.net\/#return/);
@@ -86,7 +86,7 @@ test('production portal generates visible login modal and direct dashboard launc
     assert.match(modal,/Coming soon/);
     assert.doesNotMatch(modal,/class="product-login/);
     assert.match(html,/data-sheet-broker="https:\/\/onda\.sheethole\.net\/"/);
-    assert.match(html,/class="launch" href="https:\/\/cheat\.sheethole\.net\/dashboard"/);
+    assert.doesNotMatch(html+rewards+paper,/cheatsheet|destination-cheat|cheat[.]sheethole/i);
     assert.match(html,/Continue with Google/);
     assert.match(gaming,/Arc Raiders · SheeT Gaming/);
     assert.equal((gaming.match(/youtube-nocookie\.com\/embed\/6FOUe6u3dUA/g)||[]).length,1);

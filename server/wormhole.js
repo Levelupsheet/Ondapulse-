@@ -1,0 +1,48 @@
+import {race,tick} from '../quantum/src/sim.mjs'
+import {circuitFor,rollingGrid,unpackDrive} from '../quantum/src/wormhole.mjs'
+import {wormholeOpen,endRace,NEUTRAL_INPUT,TICK_HZ} from './abyss-simulation.js'
+import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
+
+const denied={status:409,data:{error:'Wormhole unavailable'}}
+const ok=data=>({status:200,data})
+const circuits=new Map()
+const view=run=>ok({space:{...inspectAuthority(run),ship:run.ship,loaner:false},finished:run.lastRace.finished})
+// Called under the flight row lock. Only a lap completed by the server
+// simulation grants the shortcut. Neither rank nor progress is a client input.
+export function raceOperation(run,{stage,op,seq,drive},now){
+ const s=run.simulation
+ if(stage!==s.stage||run.partner||run.loaner||run.match||s.status!=='active')return denied
+ if(!run.visit&&run.lastRace?.stage===stage){
+  return ['raceExit','raceFinish'].includes(op)&&run.sequence===run.lastRace.sequence?view(run):denied
+ }
+ if(!wormholeOpen(s))return denied
+ if(!run.visit){
+  if(op!=='raceStart'||run.input.extract||run.input.use||now<run.lastAt||now-run.lastAt>MAX_INPUT_GAP_MS)return denied
+  const id=circuitFor(stage)
+  const {c,...game}=rollingGrid(race(id,1,'Quick Race',1,[[run.ship.shipNum,run.ship.color]]))
+  circuits.set(id,c)
+  run.visit={race:true,stage,id,game,last:now,start:now,sequence:0,steps:0}
+ }
+ const v=run.visit
+ if(!v.race||v.stage!==stage||now<v.last||now-v.last>90000)return denied
+ if(op==='raceStart')return ok({sequence:v.sequence})
+ if(op==='raceInput'){
+  if(seq===v.sequence)return ok({sequence:seq})
+  if(seq!==v.sequence+1||v.steps+drive.length/3>Math.floor((now-v.start)*TICK_HZ/1000)+6||now-v.start>600000)return denied
+  if(!circuits.has(v.id))circuits.set(v.id,race(v.id,1,'Quick Race',1,[]).c)
+  const g={...v.game,c:circuits.get(v.id)}
+  let inputs=[]
+  try{for(let i=0;i<drive.length;i+=3)inputs.push(unpackDrive(drive.slice(i,i+3)))}catch{return denied}
+  for(const input of inputs)if(!g.cars[0].done)tick(g,[input])
+  v.game.t=g.t;v.steps+=inputs.length;v.sequence=seq;v.last=now
+  return ok({sequence:seq})
+ }
+ if(op!=='raceExit'&&op!=='raceFinish')return denied
+ const finished=op==='raceFinish'&&Boolean(v.game.cars[0].done)
+ endRace(s,finished)
+ delete run.visit
+ run.lastRace={stage,sequence:run.sequence,finished}
+ run.lastAt=now;run.startedAt=now-Math.ceil(s.tick*1000/TICK_HZ)
+ run.input={...NEUTRAL_INPUT}
+ return view(run)
+}

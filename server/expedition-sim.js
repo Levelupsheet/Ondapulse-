@@ -17,7 +17,7 @@ export function validateManifest(m){
    !m.loot?.length||!m.extraction?.hold||!m.assets?.includes('hull'))throw Error('Unknown expedition content')
  return m
 }
-const stats={guard:[44,2.35,1.9,9],sentry:[35,1.33,8,8],elite:[118,2.2,2.9,15],keeper:[345,1.8,5,18]}
+const stats={guard:[44,2.35,1.9,9],sentry:[35,1.33,8,8],elite:[118,2.2,2.9,15],keeper:[550,2.45,6.4,24]}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 export const REST={x:0,z:0,buttons:0}
@@ -49,7 +49,7 @@ function move(o,dx,dz,r=.49){
 function hurt(s,n){
  const p=s.player
  if(p.inv>s.tick)return
- p.hp=Math.max(0,p.hp-n);p.inv=s.tick+13;p.hurt=s.tick+8
+ p.regenAt=s.tick+5*HZ;p.hp=Math.max(0,p.hp-n);p.inv=s.tick+13;p.hurt=s.tick+8
  if(!p.hp){s.phase='failed';s.loot=[];s.progress=0}
 }
 function pickup(s,i){
@@ -85,7 +85,7 @@ function enemyTurn(s,e){
   if(s.tick>=w.at){
    if(w.areas.some(a=>dist(a,p)<=a.r))hurt(s,dmg)
    for(const a of w.areas)event(s,'impact',a.x,a.z,a.r,12)
-   e.next=s.tick+(e.phase===2?23:42);e.warn=null
+   e.next=s.tick+(boss?(e.phase===2?14:27):42);e.warn=null
   }
  }else if(d>range*.83||!walkable(e,p,0)){
   // Move around the column before winding up. Once telegraphed, the ground
@@ -100,6 +100,7 @@ function enemyTurn(s,e){
  }else if(s.tick>=e.next){
   const r=boss?2.6:e.type==='elite'?2.1:1.52
   const areas=[{x:p.x,z:p.z,r}]
+  if(boss&&e.phase===2&&Math.hypot(p.x-e.x,p.z-e.z)>3.5)areas.push({x:e.x,z:e.z,r:3.2})
   if(e.phase===2)for(const offset of [-3.7,3.7])areas.push({x:p.x+offset,z:p.z-1,r:2.25})
   e.warn={at:s.tick+(boss?31:24),areas}
  }
@@ -222,6 +223,7 @@ export function stepExpedition(s,input){
   }
  }
  if(!s.cache&&Math.hypot(p.x-OUTPOST.cache[0],p.z-OUTPOST.cache[1])<1.8){s.cache=true;pickup(s,3)}
+ if(p.hp>0&&p.hp<p.max&&t>=p.regenAt){p.hp=Math.min(p.max,p.hp+2);p.regenAt=t+12}
  if(!s.defeat)for(const [x,z] of OUTPOST.hazards)if(t%135>=111&&Math.hypot(p.x-x,p.z-z)<1.6)hurt(s,7)
  if(!p.hp)return
  if(s.phase==='return'){

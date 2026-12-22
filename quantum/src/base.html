@@ -76,7 +76,12 @@ button,a,select{touch-action:manipulation}#hud,#hud *,canvas{touch-action:none}
 #menu{padding-left:max(5vw,env(safe-area-inset-left))}
 #menu button:focus-visible{outline:3px solid #93fcff}
 .stat-gauge{width:48%}
+@media(max-width:560px){
+ #buttons{top:var(--top)}
+ #clock{left:auto;right:var(--left);transform:none;top:calc(var(--top) + 50px);min-width:120px}
+ #map{top:calc(var(--top) + 106px)}
+}
 </style>
-<div id=view></div><div id=hud hidden><div id=place></div><div id=clock></div><div id=buttons><button id=cam>◉</button> <button id=pause>Ⅱ</button></div><canvas id=map width=280 height=220></canvas><div id=power><small id=shieldText>Shield</small><meter id=shield></meter><small id=boostStatus>Overdrive</small><meter id=energy></meter></div><div id=speed></div><progress id=raceLine max=1 value=0></progress><div id=nextTurn></div><div id=notice></div><div id=joy><i></i></div><div id=touch><button id=left>◀︎ AIR</button><button id=right>AIR ▶︎</button><button id=brake>BRAKE</button><button id=gas>GAS</button><button id=reset>RESET</button><button id=boost>BOOST</button></div></div>
+<div id=view></div><div id=hud hidden><div id=place></div><div id=clock></div><div id=buttons><button id=cam aria-label="Change camera"><svg aria-hidden="true" width="16" height="14" viewBox="0 0 16 14"><path stroke="currentColor" fill="none" stroke-width="1.5" d="M1 4h3l2-2h4l2 2h3v9H1z"/><circle cx="8" cy="8" r="2.5" fill="currentColor"/></svg></button> <button id=pause aria-label="Pause race"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path fill="currentColor" d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z"/></svg></button></div><canvas id=map width=280 height=220></canvas><div id=power><small id=shieldText>Shield</small><meter id=shield></meter><small id=boostStatus>Overdrive</small><meter id=energy></meter></div><div id=speed></div><progress id=raceLine max=1 value=0></progress><div id=nextTurn></div><div id=notice></div><div id=joy><i></i></div><div id=touch><button id=left>◀︎ AIR</button><button id=right>AIR ▶︎</button><button id=brake>BRAKE</button><button id=gas>GAS</button><button id=reset>RESET</button><button id=boost>BOOST</button></div></div>
 <div id=menu><article><h2>Quantum SheeT</h2>Preparing hangar… <progress></progress></article></div><button id=queue hidden></button><div id=perf></div>
 <script>if(!document.createElement('canvas').getContext('webgl2'))document.querySelector('article').textContent='WebGL 2 unavailable. Enable hardware acceleration and reopen this file in a supported browser.'</script>

@@ -56,7 +56,7 @@ function inOrbit(){
 }
 function resize(){
  if(!graphics||mode==='result'||mode==='leaving')return
- const ratio=relief ? Math.min(.67,devicePixelRatio) : quality.pixelRatio()
+ const ratio=relief ? Math.min(matchMedia('(pointer:coarse)').matches?.85:.67,devicePixelRatio) : quality.pixelRatio()
  // Bound fill cost on large screens and keep a separate budget for combat.
  const limit=inOrbit()?1400000:780000
  const filmRatio=Math.min(devicePixelRatio,inOrbit()?1.85:1.42,Math.sqrt(limit/(innerWidth*innerHeight)))
@@ -80,7 +80,7 @@ function configure(graphicsChanged=true){
  }
  relief=false;pressure=headroom=0
  quality.preset=val('tier')
- quality.tier=quality.preset==='auto'?(matchMedia('(pointer:coarse)').matches?0:1):+quality.preset
+ quality.tier=quality.preset==='auto'?1:+quality.preset
  resize()
 }
 // Use the pilot's flight preset for first descent. A specific ground
@@ -162,6 +162,7 @@ function put(name:string,value:string){
  const slot=id(name)
  if(slot.textContent!==value)slot.textContent=value
 }
+const lifePanel=id('life').parentElement!
 const plot=survey(),flanks=flankSignals()
 const noCamera=id<HTMLButtonElement>('skip-impact')
 let skipHit=false,played='',inbound=false,taken=false
@@ -169,6 +170,8 @@ noCamera.onclick=()=>{skipHit=true;noCamera.hidden=true}
 function hud(){
  plot(state)
  const p=state.player,enemy=state.enemies.find(o=>o.type==='keeper')
+ const healing=p.hp<p.max&&(p.regenAt??Infinity)-state.tick<=12
+ lifePanel.classList.toggle('recovering',healing)
  put('vital',p.hp+' / '+p.max+' HP');const life=id<HTMLMeterElement>('life');if(life.value!==p.hp/p.max||!life.parentElement!.style.getPropertyValue('--hp')){
   life.value=p.hp/p.max
   life.parentElement!.style.setProperty('--hp',100*life.value+'%')
@@ -249,8 +252,12 @@ function frame(now:number){
   }
   slow=raw>42?slow+Math.min(raw,250):Math.max(0,slow-2*raw)
   if(slow>5200&&!id('hint').dataset.warn){
-   id('hint').dataset.warn='1';id('hint').textContent=quality.tier>0?'Slow frames · Pause to reduce graphics':hosted?'Slow frames · Pause to return to space':'Slow frames · Pause for options'
+   id('hint').dataset.warn='1';id('hint').textContent=quality.preset==='auto'?'Adapting graphics to frame rate':'Low frame rate · Try Auto in settings'
    id('hint').classList.add('warning')
+   setTimeout(()=>{
+    id('hint').classList.remove('warning')
+    id('hint').textContent='WASD move  •  Space strike  •  Shift dodge  •  Q pulse  •  E surge'
+   },3000)
   }
   hud()
  }

@@ -9,7 +9,6 @@ function showShip(preview,ship,label){
 }
 function rememberPending(value){pending=value;try{if(value)sessionStorage.setItem('sheet-pending-reward',JSON.stringify(value));else sessionStorage.removeItem('sheet-pending-reward');}catch{}}
 const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString()+' SP':'— SP';
-const buttons=['buy-respin','buy-bank','buy-alpha'];
 function render(){
  const balance=catalog?.balance;
  $('recover-reward').hidden=!pending;$('recover-reward').disabled=busy||!catalog;
@@ -17,13 +16,6 @@ function render(){
  $('earned-balance').textContent=Number.isSafeInteger(catalog?.earned)?'Earned: '+fmt(catalog.earned):'';
  $('ship-status').textContent=catalog?catalog.ownedShipCount+' / 3 ships in hangar':'';
  $('buy-respin').disabled=busy||!catalog?.respinEnabled||catalog.respinPrice!==50||balance<50;
- const bank=$('bank'),selected=bank.value;bank.replaceChildren(new Option('Select published bank',''));
- for(const item of catalog?.banks||[]){const unlocked=catalog.unlockedBanks?.includes(item.key);bank.append(new Option(item.label+' · '+item.questionCount+' questions'+(unlocked?' · Unlocked':''),item.key));}
- if([...bank.options].some(o=>o.value===selected))bank.value=selected;
- bank.disabled=busy||!catalog?.banks?.length;
- $('bank-price').textContent=fmt(catalog?.bankCost??3000);
- $('buy-bank').disabled=busy||!catalog?.bankEnabled||!bank.value||catalog.unlockedBanks?.includes(bank.value)||balance<catalog?.bankCost;
- $('buy-bank').textContent=catalog?.unlockedBanks?.includes(bank.value)?'Already unlocked':'Unlock test bank';
  const pass=catalog?.alphaExpiresAt;
  $('alpha-price').textContent=fmt(catalog?.alphaCost??30);
  $('buy-alpha').disabled=busy||!catalog?.alphaEnabled||!!pass||balance<catalog?.alphaCost;
@@ -46,9 +38,7 @@ function ask(action,selection,title,cost){
 }
 $('replacement-ship').addEventListener('change',()=>{$('confirm-purchase').disabled=$('replacement-ship').value==='';});
 $('confirm-reward').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
-$('bank').addEventListener('change',render);
 $('buy-respin').addEventListener('click',()=>ask('respin','','Boosted ship roll',50));
-$('buy-bank').addEventListener('click',()=>ask('cheat',$('bank').value,'Unlock '+($('bank').selectedOptions[0]?.textContent||'test bank'),catalog.bankCost));
 $('buy-alpha').addEventListener('click',()=>ask('alpha','','24-hour research pass',catalog.alphaCost));
 $('confirm-purchase').addEventListener('click',async()=>{
  if(busy||!lastAction)return;

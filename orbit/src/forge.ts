@@ -181,6 +181,21 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite', compact
   body.link(iron,[.19,1.5,.26],[.145,1.53,1.21],.148,.66)
   body.link(trim,[.152,1.53,.93],[.145,1.53,1.18],.125,1)
   body.link(energy,[.145,1.53,1.18],[.145,1.53,1.28],.079,1,1,true)
+  if(hero){
+    // Distinct silhouette from the follow camera. All panels share the torso draw.
+    for(const s of [-1,1]){
+      body.plate(enamel,[s*.183,1.47,-.403],[.047,.246,.052],-s*.12)
+      body.plate(trim,[s*.184,1.55,-.461],[.032,.085,.016],-s*.12)
+      body.link(iron,[s*.265,1.64,-.25],[s*.244,1.1,-.27],.036)
+      for(let j=0;j<3;j++)
+        body.plate(graphite,[s*(.396+.049*j),1.713,-.113],[.013,.036,.116],-s*.42)
+      body.plate(energy,[s*.188,1.94,-.135],[.02,.052,.02],0,0,true)
+    }
+    body.plate(iron,[0,2.142,.01],[.089,.025,.169])
+    body.plate(trim,[0,1.71,-.266],[.174,.035,.035])
+    body.link(graphite,[-.27,1.56,-.253],[-.31,2.04,-.32],.022)
+    body.oval(energy,[-.31,2.04,-.32],[.022,.025,.022],0,0,true)
+  }
   const torso=body.build(root,material)
   const limbs = [-1,1].map(side => {
     const upper = new Forge(compact), lower = new Forge(compact)
@@ -215,7 +230,7 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite', compact
     }
     cloak.rotation.x=.07*Math.sin(seconds*6)-.22*blend
     torso.position.y=.021*Math.sin(seconds*3)+.05*blend*Math.abs(Math.sin(phase))
-    torso.rotation.x=.087*blend-.06*recoil
+    torso.rotation.x=.087*blend-.095*recoil
     torso.rotation.y=.048*blend*Math.sin(phase)
     torso.scale.x=heavy?1.24:1
   }

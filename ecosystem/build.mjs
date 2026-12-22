@@ -2,18 +2,17 @@ import {readFile,writeFile,copyFile,rm} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createHash} from "node:crypto";
-import {games,products,futureExperiences,services,educationLauncher,productLauncher} from './registry.mjs';
+import {games,products,futureExperiences,services,productLauncher} from './registry.mjs';
 import {creatorPage} from './creator.mjs';
 import {faqSection,whitepaperPage} from './whitepaper.mjs';
 const file = name => new URL(name,import.meta.url);
 const env = process.env;
 const links = {
   onda:productLauncher('onda',env.ONDA_LAUNCH_ORIGIN),
-  cheat:educationLauncher(env.PORTAL_ORIGIN || 'http://localhost',env.EDUCATION_ORIGIN || 'https://www.sheethole.net'),
   abyss:productLauncher('abyss',env.ABYSS_LAUNCH_ORIGIN),gaming:'/gaming.html',quantum:'/quantum',nexus:'/nexus'
 };
 const destinations = [...products, ...futureExperiences, ...games];
-const cards = destinations.map(p=>`<article id="destination-${p.id}" class="card ${p.id}"><div class="scene" aria-hidden="true"><canvas data-scene="${p.id}"></canvas></div><div class="copy"><p class="kicker">${p.role}</p><h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="${p.preview}">${p.name}</button></h3><p>${p.tagline}</p>${links[p.id]?`<a class="launch" href="${p.id==='cheat' ? links[p.id]+'dashboard' : links[p.id]}">${p.action} <span>↗</span></a>`:`<small>${p.status}</small>`}</div></article>`).join('');
+const cards = destinations.map(p=>`<article id="destination-${p.id}" class="card ${p.id}"><div class="scene" aria-hidden="true"><canvas data-scene="${p.id}"></canvas></div><div class="copy"><p class="kicker">${p.role}</p><h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="${p.preview}">${p.name}</button></h3><p>${p.tagline}</p>${links[p.id]?`<a class="launch" href="${links[p.id]}">${p.action} <span>↗</span></a>`:`<small>${p.status}</small>`}</div></article>`).join('');
 let video='';
 if (env.PORTAL_APPROVED_VIDEO) {
   if(env.PORTAL_VIDEO_RIGHTS_VERIFIED!=='true') throw Error('Video rights verification required');
@@ -61,7 +60,7 @@ await writeFile(file('gaming.html'),creatorPage(creatorConfig));
 await writeFile(file('whitepaper.html'),whitepaperPage(env.PORTAL_ORIGIN || 'https://www.sheethole.net'));
 
 const rewards=await readFile(file('rewards-template.html'),'utf8');
-await writeFile(file('rewards.html'),rewards.replace('<!--page-backdrop-->',pageBackdrop).replaceAll('<!--broker-->',links.onda||'').replaceAll('<!--abyss-->',links.abyss||'').replaceAll('<!--cheat-->',links.cheat||''));
+await writeFile(file('rewards.html'),rewards.replace('<!--page-backdrop-->',pageBackdrop).replaceAll('<!--broker-->',links.onda||'').replaceAll('<!--abyss-->',links.abyss||''));
 
 
 const payTemplate=await readFile(file('pay.html'),'utf8');

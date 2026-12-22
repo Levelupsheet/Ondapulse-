@@ -5,7 +5,6 @@ import * as THREE from './three.module.min.js';
 // destination's briefing when tapped. The DOM cards stay the accessible source.
 const STYLES = {
   onda:      {inner:0xd8fffb, outer:0x2fd8c8, arms:2, twist:3.2, bar:.0,  thick:.05},
-  cheat:     {inner:0xfff1c6, outer:0xe39a3c, arms:4, twist:2.4, bar:.0,  thick:.06},
   abyss:     {inner:0xf0e4ff, outer:0x8a62e8, arms:3, twist:4.2, bar:.0,  thick:.05},
   gaming:    {inner:0xffe2c4, outer:0xff6a24, arms:5, twist:1.6, bar:.0,  thick:.07},
   ascension: {inner:0xe2eeff, outer:0x5d7fe0, arms:0, twist:0,   bar:.0,  thick:.32},

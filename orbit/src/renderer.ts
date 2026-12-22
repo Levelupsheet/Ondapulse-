@@ -96,7 +96,7 @@ export async function makeRenderer(canvas:HTMLCanvasElement,loss:(message:string
  return {renderer:r,backend,dispose(){disposed=true;canvas.removeEventListener('webglcontextlost',lost);r.dispose()}}
 }
 export class Budget{
- tier=matchMedia('(pointer:coarse)').matches?0:1
+ tier=1
  preset='auto'
  private slow=0
  private fast=0
@@ -110,5 +110,8 @@ export class Budget{
   if(prev===this.tier)return false
   this.fast=this.slow=0;return true
  }
- pixelRatio(){return Math.min(devicePixelRatio,[.8,1.15,1.65][this.tier])}
+ pixelRatio(){
+  const mobile=matchMedia('(pointer:coarse)').matches
+  return Math.min(devicePixelRatio,(mobile?[1,1.52,1.95]:[.8,1.15,1.65])[this.tier])
+ }
 }

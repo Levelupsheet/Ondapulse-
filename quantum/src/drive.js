@@ -119,7 +119,7 @@ function loop(now){
   else{
    accum+=dt
    while(accum>=step&&!p.done&&!p.out){
-    tick(game,[lastInput]);accum-=step
+    tick(game,[platform?.wormhole?platform.wormhole.sample(lastInput):lastInput]);accum-=step
     if(mode==='Time Trial'&&record.length<=game.t*10)record.push([+p.s.toFixed(2),+p.x.toFixed(2)])
    }
   }
@@ -154,4 +154,12 @@ function loop(now){
 }
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();window.onblur()})
 renderer.domElement.addEventListener('webglcontextrestored',()=>{if(show){show.detailLevel=-1;hangar()}else circuit(game);resize();render(performance.now()*.001)})
-resize();home();refresh();requestAnimationFrame(loop)
+resize()
+if(platform?.wormhole){
+ const route=platform.wormhole
+ selected=route.ship;track=route.track;laps=1;difficulty=1
+ mode='Quick Race';screen='race';roster=names;count=0;cfg.auto=true
+ game=route.grid(race(track,laps,mode,difficulty,[selected]))
+ launch();say('Rolling start · 1 lap',1.6);route.ready()
+}else{home();refresh()}
+requestAnimationFrame(loop)

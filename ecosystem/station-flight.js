@@ -252,7 +252,7 @@ export function stationFlight(button) {
   const quality=document.querySelector('#universe-quality');
   const preview=document.querySelector('#project-preview');
 
-  const colors=[0x64eee1,0xfac775,0xb6a2ff,0x8cd8ff,0xf3a3dc,0x5fe3f2,0xb684ff];
+  const colors=[0x64eee1,0xb6a2ff,0x8cd8ff,0xf3a3dc,0x5fe3f2,0xb684ff];
   const hitTargets=[];
   const focus={index:-1,amount:0};
   const pulseGeometry=new THREE.TorusGeometry(4.5,.09,6,48);
@@ -376,6 +376,7 @@ export function stationFlight(button) {
     shuttle.position.set(24*Math.sin(angle*2),7,24*Math.cos(angle*2));
     shuttle.rotation.z=-angle*2;
     renderer.render(scene,camera);
+    if(!hero.classList.contains('in-flight'))hero.classList.add('in-flight');
     const reach=camera.position.length();
     markers.forEach((m,i)=>{
       const {anchor,label}=m;
@@ -399,18 +400,19 @@ export function stationFlight(button) {
     if(!paused&&!document.hidden&&visible)frame=requestAnimationFrame(draw);
   }
   // iOS can drop WebGL contexts under memory pressure; resume once it is restored.
-  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;cancelAnimationFrame(frame);frame=0;});
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;sync();});
   canvas.addEventListener('webglcontextrestored',()=>{lost=false;bufferWidth=bufferHeight=0;sync();});
   function sync(){
     cancelAnimationFrame(frame);previous=0;
-    const low=quality?.value==='low';
+    const low=lost||quality?.value==='low';
     host=hero;
     if(canvas.parentElement!==host)host.prepend(canvas);
     // With the page-wide space backdrop running, draw over it rather than a second sky.
     shared=document.body.classList.contains('space-3d');
     scene.background=shared?null:new THREE.Color(0x03050b);
     renderer.setClearColor(0x03050b,shared?0:1);
-    canvas.hidden=low;hero.classList.toggle('in-flight',!low);
+    canvas.hidden=low;hero.classList.toggle('static-view',low);
+    if(low)hero.classList.remove('in-flight');
     button.hidden=true;
     if(low)markers.forEach(m=>m.label.hidden=true);
     const bounds=host.getBoundingClientRect();visible=!main.hidden&&bounds.bottom>0&&bounds.top<innerHeight&&!document.body.classList.contains("warp-active");
