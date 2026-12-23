@@ -54,7 +54,14 @@ const line=(parent,value)=>{const p=document.createElement('p');p.textContent=va
 const button=(parent,label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;parent.append(b);return b;};
 if($('giveaway-status')){
  let campaign=null,busy=false,returning=false,selected=null,page=0,opened=new Set(),requestId=null;
- const openDialog=id=>{const dialog=$(id);if(dialog&&!dialog.open)dialog.showModal();};
+ function openDialog(id) {
+   const dialog = $(id);
+   if (!dialog || dialog.open) return;
+   const trigger = document.activeElement === document.body ?
+     document.querySelector('[data-dialog="'+id+'"]') : document.activeElement;
+   dialog.addEventListener('close',()=>trigger?.focus(),{once:true});
+   dialog.showModal();
+ }
  for(const b of document.querySelectorAll('[data-dialog]'))b.addEventListener('click',()=>openDialog(b.dataset.dialog));
  function openBookmark(){
    if(['#my-entries','#rules'].includes(location.hash))openDialog(location.hash.slice(1));
@@ -69,20 +76,68 @@ if($('giveaway-status')){
  function registration(mode){returning=mode;$('registration-fields').hidden=mode;$('registration-fields').disabled=mode;$('returning-entry').hidden=!mode;stateStatus();}
  async function directory(){
   const root=$('directory-items');root.replaceChildren();$('directory-prev').disabled=true;$('directory-next').disabled=true;if(!campaign){line(root,'No active participant directory.');return;}
-  try{const r=await fetch(broker+'api/community/directory?campaign='+encodeURIComponent(campaign.id)+'&page='+page,{credentials:'include'});if(!r.ok)throw Error();const d=await r.json();line(root,d.participants+' eligible participants · '+d.visible+' opted in');for(const v of d.items)line(root,v.label+' · '+v.entries+' verified entry');$('directory-prev').disabled=page===0;$('directory-next').disabled=(page+1)*25>=d.visible;}catch{line(root,'Directory unavailable.');}
+  try{const r=await fetch(broker+'api/community/directory?campaign='+encodeURIComponent(campaign.id)+'&page='+page,{credentials:'include'});if(r.status!==200)throw Error();const d=await r.json();if(!whole(d?.participants)||!whole(d.visible)||!Array.isArray(d.items)||!d.items.every(v=>typeof v?.label==='string'&&whole(v.entries)))throw Error();line(root,d.participants+' eligible participants · '+d.visible+' opted in');for(const v of d.items)line(root,v.label+' · '+v.entries+' verified entry');$('directory-prev').disabled=page===0;$('directory-next').disabled=(page+1)*25>=d.visible;}catch{line(root,'Directory unavailable.');}
  }
  function showWinner(w){selected=w;$('winner-details').textContent=w.prizeTitle+' · '+money(w.prizeCents)+' · Campaign '+w.campaignId+' · Drawn '+date(w.drawnAt)+' · Claim by '+date(w.claimDeadline);$('winner-support').textContent='Support: '+w.support;$('shipping-fields').hidden=!w.shippingRequired;$('shipping-fields').disabled=!w.shippingRequired;$('claim-form').reset();$('claim-result').textContent='';if(!$('winner-dialog').open)$('winner-dialog').showModal();}
+ function setOverviewVisible(visible) {
+   for (const item of document.querySelectorAll('#overview :is(.prize-hero,.giveaway-grid,#giveaway-goal,#progress,#remaining,#valid-entries,#dates)')) {
+     item.hidden = !visible;
+   }
+ }
+ function unavailable() {
+   campaign = null;
+   setOverviewVisible(false);
+   $('giveaway-status').textContent = 'Giveaway unavailable. Try again later.';
+   $('profile-summary').textContent = 'Participation records unavailable.';
+   $('rules-text').textContent = 'Campaign rules unavailable.';
+   for (const id of ['signin','entry-form','wait-form','wait-section','preferences-form','entries-login']) $(id).hidden = true;
+   for (const id of ['history','winner-history','wins','my-entry-list','notifications','wait-count','entry-email','directory-items']) $(id).replaceChildren();
+   for (const id of ['history','winner-history','directory-items']) line($(id),'Unavailable. Try again later.');
+ }
+ setOverviewVisible(false);
  async function load(){
-  try{const r=await fetch(api,{credentials:'include',cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();if(campaign?.id!==d.campaign?.id){page=0;requestId=null;}campaign=d.campaign;
-   $('giveaway-status').textContent=d.available?(campaign?'Campaign '+(campaign.accepting?'open':'awaiting review'):'The next SheeTy Universe giveaway is coming.'):'Giveaway is awaiting setup and approval.';
-   $('giveaway-prize').textContent=campaign?money(campaign.prizeCents):'$25';$('prize-description').textContent=campaign?.prize?.title?campaign.prize.title+' · '+campaign.prize.description:'Proposed cash giveaway · not yet open';
-   $('giveaway-goal').textContent=(campaign?.target||50)+' Participant Community Goal';$('participants').textContent=campaign?.participants??'—';$('remaining').textContent=campaign?Math.max(0,campaign.target-campaign.participants)+' participants remaining':'No active campaign';
-   $('progress').max=campaign?.target||50;$('progress').value=campaign?.participants||0;$('valid-entries').textContent=campaign?campaign.validEntries+' valid entries':'';
-   $('entry-count').textContent=campaign&&d.signedIn?(campaign.entries??0)+' / 1':'—';$('dates').textContent=campaign?'Opens '+date(campaign.startsAt)+' · Review '+date(campaign.reviewAt)+' · Final deadline '+date(campaign.deadline):'Dates will be published with approved rules.';
-   $('rules-text').textContent=campaign?.rulesText||'Official Rules are pending legal and owner approval. No drawing is open.';
-   $('signin').hidden=d.signedIn;$('entry-form').hidden=!d.signedIn||!campaign?.accepting||campaign.entries>0;registration(Boolean(campaign?.canReturn));$('entry-email').textContent=d.verifiedEmail?'Verified email: '+d.verifiedEmail:'';
+  try {
+   const d = await read('community/giveaway');
+   const c = d?.campaign;
+   if (d?.available !== true || typeof d.signedIn !== 'boolean' ||
+       typeof d.enabled !== 'boolean' || typeof d.paused !== 'boolean' ||
+       (d.signedIn && (!Array.isArray(d.myEntries) || !d.myEntries.every(validEntry))) ||
+       (c !== null && (!c?.id || typeof c.accepting !== 'boolean' || !positive(c.target) ||
+          !whole(c.participants) || !whole(c.validEntries) || !whole(c.prizeCents) ||
+          (d.signedIn && !whole(c.entries)) || !Array.isArray(c.jurisdictions) ||
+          typeof c.rulesText !== 'string' || !c.rulesText.trim()))) throw Error();
+   if (campaign?.id !== c?.id) { page = 0; requestId = null; }
+   campaign = c;
+   setOverviewVisible(Boolean(c));
+   const entered = d.signedIn && c?.entries > 0;
+   const open = d.enabled && !d.paused && c?.accepting === true;
+   $('giveaway-status').textContent = entered ? 'Your entry is confirmed' :
+     d.paused ? 'Giveaway paused' : !c ? 'No active giveaway' :
+     !d.enabled ? 'Entries are closed' : open ? 'Campaign open' : 'Entry is currently closed';
+   if (c) {
+     $('giveaway-prize').textContent = money(c.prizeCents);
+     $('prize-description').textContent = [c.prize?.title,c.prize?.description].filter(Boolean).join(' · ');
+     $('giveaway-goal').textContent = format(c.target)+' participant goal';
+     $('participants').textContent = format(c.participants);
+     $('remaining').textContent = format(Math.max(0,c.target-c.participants))+' participants remaining';
+     $('progress').max = c.target;
+     $('progress').value = c.participants;
+     $('valid-entries').textContent = format(c.validEntries)+' valid entries';
+     $('entry-count').textContent = d.signedIn ? c.entries+' / 1' : '—';
+     $('dates').textContent = 'Opens '+date(c.startsAt)+' · Review '+date(c.reviewAt)+' · Final deadline '+date(c.deadline);
+   }
+   $('rules-text').textContent = c?.rulesText ?? 'Official Rules are pending legal and owner approval. No drawing is open.';
+   $('signin').hidden = d.signedIn || !(open || (!c && whole(d.waitlist) && !d.paused));
+   $('signin').textContent = c ? 'Log in with Google to participate' : 'Log in for the free waitlist';
+   $('entries-login').hidden = d.signedIn;
+   $('entry-form').hidden = !d.signedIn || !open || entered;
+   registration(Boolean(c?.canReturn));
+   $('entry-email').textContent = d.verifiedEmail ? 'Verified email: '+d.verifiedEmail : '';
    if(d.profile){$('entry-state').value=d.profile.state;$('entry-directory').checked=d.profile.anonymousDirectory;$('entry-email-notices').checked=d.profile.emailNotices;$('pref-directory').checked=d.profile.anonymousDirectory;$('pref-email').checked=d.profile.emailNotices;}
-   stateStatus();$('wait-form').hidden=!d.signedIn||!d.available||!!campaign||d.waitlisted;$('wait-section').hidden=$('wait-form').hidden;$('wait-count').textContent=d.waitlist==null?'Waitlist unavailable':d.waitlist+' registered expressions of interest';
+   stateStatus();
+   $('wait-section').hidden = $('wait-form').hidden = !d.signedIn || !!campaign || d.waitlisted || !whole(d.waitlist) || d.paused;
+   $('wait-count').textContent = campaign ? '' : d.waitlisted ? 'You’re on the waitlist. This records interest only.' :
+      d.paused || !whole(d.waitlist) ? 'Waitlist unavailable.' : format(d.waitlist)+' expressions of interest. Joining the waitlist does not enter a drawing.';
    $('profile-summary').textContent=d.signedIn?(d.profile?'Registered · '+d.profile.state+', United States':'No sweepstakes profile yet.'):'Sign in to view your own participation.';$('preferences-form').hidden=!d.profile;
    const entries=$('my-entry-list');entries.replaceChildren();for(const item of d.myEntries||[])line(entries,item.title+' · '+date(item.enteredAt)+' · '+(item.eligible?'Eligible entry':'Excluded')+' · Confirmation '+item.confirmationId);if(!entries.children.length)line(entries,'No entries to display.');
    const history=$('history'),winners=$('winner-history');history.replaceChildren();winners.replaceChildren();for(const item of d.history||[]){const card=document.createElement('article');card.id='history-'+item.campaignId;line(card,item.title+' · '+money(item.prizeCents)+' · '+item.status);line(card,'Campaign '+item.campaignId+' · Opened '+date(item.startsAt)+' · Closed '+date(item.closedAt)+' · Drawn '+date(item.drawnAt));line(card,item.participants+' eligible participants · '+item.validEntries+' entries · Rules '+item.rulesVersion);const detail=document.createElement('details'),summary=document.createElement('summary'),rules=document.createElement('pre');summary.textContent='Official Rules '+item.rulesVersion;rules.textContent=item.rulesText;detail.append(summary,rules);card.append(detail);history.append(card);if(item.winner)line(winners,item.winner+' · '+money(item.prizeCents)+' · '+date(item.drawnAt)+' · '+item.claimStatus+' · '+item.fulfillmentStatus);}
@@ -90,8 +145,10 @@ if($('giveaway-status')){
    const notices=$('notifications');notices.replaceChildren();for(const n of d.notices||[]){const p=line(notices,(n.readAt?'Read':'Unread')+' · '+({entry:'Entry confirmed',winner:'Winner alert',claim:'Claim submitted',deadline:'Claim deadline approaching',fulfilled:'Fulfillment updated'}[n.kind]||n.kind)+' · '+date(n.createdAt));if(!n.readAt)button(p,'Mark read',()=>submit({action:'read_notice',noticeId:n.id}));}
    $('wins').replaceChildren();for(const w of d.wins||[]){const p=line($('wins'),w.prizeTitle+' · '+w.claimStatus+' · Claim deadline '+date(w.claimDeadline));if(w.tracking)line(p,w.carrier+' · '+w.tracking+' · Shipped '+date(w.shippedAt));if(w.claimStatus==='pending'){button(p,'Claim prize',()=>showWinner(w));if(!opened.has(w.campaignId)){opened.add(w.campaignId);showWinner(w);}}}
    void directory();
-  }catch{$('giveaway-status').textContent='Service temporarily unavailable; no participation assumed.';$('entry-form').hidden=true;$('wait-form').hidden=true;$('wait-section').hidden=true;}
+  } catch { unavailable(); }
  }
+ window.addEventListener('pageshow',event => { if (event.persisted) void load(); });
+ window.addEventListener('pagehide',unavailable);
  async function submit(data,output=$('form-result')){if(busy)return;busy=true;output.textContent='Submitting…';try{const r=await fetch(api,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await r.json();output.textContent=d.ok?(d.confirmationId?'Entry confirmed · '+d.confirmationId:'Saved.'):d.error||'Not available';await load();return d.ok;}catch{output.textContent='Connection unavailable. Please retry.';}finally{busy=false;}}
  $('edit-registration').onclick=()=>registration(false);
  $('entry-form').addEventListener('submit',e=>{e.preventDefault();if(!campaign)return;requestId??=crypto.randomUUID();void submit({action:'enter',campaignId:campaign.id,requestId,fingerprint:campaign.fingerprint,mode:returning?'returning':'register',networkDisclosureAccepted:$('network-disclosure').checked,...(!returning?{country:'US',state:$('entry-state').value,ageConfirmed:$('entry-age').checked,rulesAccepted:$('entry-rules').checked,privacyAccepted:$('entry-privacy').checked,anonymousDirectory:$('entry-directory').checked,emailNotices:$('entry-email-notices').checked}:{})});});
@@ -101,7 +158,7 @@ if($('giveaway-status')){
  $('winner-rules').onclick=()=>{ $('winner-dialog').close();openDialog('drawings');const card=$('history-'+selected?.campaignId);card?.querySelector('details')?.setAttribute('open','');card?.scrollIntoView({block:'nearest'});};$('directory-prev').onclick=()=>{page=Math.max(0,page-1);void directory();};$('directory-next').onclick=()=>{page++;void directory();};
  void load();
 }else if(broker&&$('ecosystem-winner-alert')){
- async function winnerAlert(){try{const r=await fetch(api,{credentials:'include',cache:'no-store'});const d=await r.json();const show=r.ok&&d.signedIn&&d.wins?.some(x=>x.claimStatus==='pending');for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=!show;}catch{for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=true;}}
+ async function winnerAlert(){try{const d=await read('community/giveaway');const show=d?.available===true&&d.signedIn===true&&d.wins?.some(x=>x.claimStatus==='pending');for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=!show;}catch{for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=true;}}
  void winnerAlert();window.addEventListener('focus',winnerAlert);$('login-open')?.addEventListener('click',winnerAlert);
 }
 
