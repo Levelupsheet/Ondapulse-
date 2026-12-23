@@ -174,3 +174,134 @@ for (const button of document.querySelectorAll('.clip-play')) {
     player.focus();
   },{once:true});
 }
+
+// SITE_CONTRACT §7. Scores and attendance are independent. Never rank on the client.
+function validBoard(data) {
+  if (!data || !Array.isArray(data.awards) || data.awards.length !== 3) return false;
+  const {me, awards} = data;
+  if (me !== null && (!me || !whole(me.days) || !whole(me.score) ||
+      !(me.days ? positive(me.dayRank) : me.dayRank === null) ||
+      !(me.score ? positive(me.scoreRank) : me.scoreRank === null))) return false;
+  if (!awards.every((a,i) => a?.days === [1,3,7][i] && typeof a.name === 'string' && a.name.trim() &&
+      a.earned === Boolean(me && me.days >= a.days))) return false;
+  return [data.days, data.scores].every(rows => Array.isArray(rows) && rows.length <= 10 &&
+    rows.every((r,i) => positive(r?.value) && typeof r.pilot === 'string' && /^Pilot [0-9]{3,}$/.test(r.pilot) &&
+      typeof r.mine === 'boolean' && (!r.mine || me) && (!i || r.value <= rows[i-1].value) &&
+      r.rank === (i ? rows[i-1].rank + Number(r.value !== rows[i-1].value) : 1)));
+}
+function element(tag, text) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function renderRanks(key, rows, me, rank, value) {
+  const root = $(key+'-board');
+  const unit = key === 'days' ? 'Days' : 'Score';
+  if (me) {
+    const summary = line(root,rank ? 'Your rank #'+format(rank)+' · '+unit+' '+format(value) : 'You’re unranked');
+    summary.className = 'mine';
+  }
+  if (!rows.length) return line(root, key === 'days' ? 'No activity days yet.' : 'No finished scores yet.');
+  const table = element('table');
+  table.setAttribute('aria-labelledby',key+'-title');
+  const header = table.createTHead().insertRow();
+  for (const label of ['Rank','Pilot',unit]) {
+    const th = element('th',label);
+    th.scope = 'col';
+    header.append(th);
+  }
+  const body = table.createTBody();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    const tie = rows.some(other => row !== other && row.rank === other.rank);
+    if (row.mine) tr.className = 'mine';
+    tr.insertCell().textContent = (tie ? 'Tie ' : '') + row.rank;
+    tr.insertCell().textContent = row.pilot + (row.mine ? ' (you)' : '');
+    tr.insertCell().textContent = format(row.value);
+  }
+  root.append(table);
+}
+
+function typeLabel(n) {
+  if (n > 39) return 'Type ' + n;
+  return 'Type ' + 'X'.repeat(Math.floor(n/10)) +
+    ['','I','II','III','IV','V','VI','VII','VIII','IX'][n%10];
+}
+function renderFactions(data) {
+  const rows = data?.standings;
+  if (data?.rules !== 1 || !Array.isArray(rows) || rows.length !== 2 ||
+      !Array.isArray(data.factions) || data.factions.length !== 2 ||
+      !rows.every(r => r?.rules === 1 && whole(r.total) && positive(r.level) &&
+        whole(r.levelInto) && positive(r.levelNeed) && r.levelInto < r.levelNeed &&
+        r.nextTypeLevel === 5*(1+Math.floor(r.level/5)) &&
+        ['concord','dominion'].includes(r.id) && typeof r.name === 'string' && r.name.trim() &&
+        data.factions.some(f => f.id === r.id && f.name === r.name)) ||
+      rows[0].id === rows[1].id || rows[0].total < rows[1].total || rows[0].rank !== 1 ||
+      rows[1].rank !== (rows[0].total === rows[1].total ? 1 : 2)) throw Error();
+  const tie = rows[1].rank === 1;
+  $('faction-state').textContent = !rows[0].total ? 'No contributions yet' :
+    (tie ? 'Tied · ' : '') + 'Lifetime faction XP from successful extractions';
+  for (const row of rows) {
+    const card = element('article');
+    const type = Math.floor(row.level/5);
+    card.append(element('h4',(tie ? '' : '#'+row.rank+' · ') + row.name));
+    card.append(element('strong',format(row.total)+' FXP'));
+    line(card,'Level '+row.level+(type ? ' · '+typeLabel(type) : '')+' · '+typeLabel(type+1)+' at level '+row.nextTypeLevel);
+    const bar = element('progress');
+    bar.max = row.levelNeed;
+    bar.value = row.levelInto;
+    bar.setAttribute('aria-label',row.name+' progress to level '+(row.level+1));
+    card.append(bar,element('small',format(row.levelInto)+' / '+format(row.levelNeed)+' FXP this level'));
+    $('faction-rows').append(card);
+  }
+}
+
+// Refresh on return without letting a previous session's delayed result win.
+function watchPanel(panel, reset, load) {
+  if (!panel) return;
+  let version = 0, active = false;
+  function clear() {
+    version++;
+    active = false;
+    reset();
+  }
+  function refresh() {
+    if (panel.hidden || document.hidden) return clear();
+    if (active) return;
+    active = true;
+    const request = ++version;
+    load(() => request === version);
+  }
+  new MutationObserver(refresh).observe(panel,{attributes:true, attributeFilter:['hidden']});
+  window.addEventListener('pagehide',clear);
+  window.addEventListener('pageshow',refresh);
+  document.addEventListener('visibilitychange',refresh);
+  refresh();
+}
+watchPanel($('universe'), () => {
+  $('board-state').textContent = 'Loading standings…';
+  $('days-board').replaceChildren();
+  $('scores-board').replaceChildren();
+  $('factions').hidden = true;
+  $('faction-rows').replaceChildren();
+}, current => {
+  read('community/leaderboard').then(data => {
+    if (!current()) return;
+    if (!validBoard(data)) throw Error();
+    const {days,scores,me} = data;
+    $('board-state').textContent = days.length || scores.length ? 'Top ten · Equal results share a rank.' : 'No standings yet';
+    renderRanks('days',days,me,me?.dayRank,me?.days);
+    renderRanks('scores',scores,me,me?.scoreRank,me?.score);
+  }).catch(() => {
+    if (current()) $('board-state').textContent = 'Standings unavailable. Try again later.';
+  });
+  read('auth/sheet/abyss-factions','omit').then(data => {
+    if (!current()) return;
+    renderFactions(data);
+    $('factions').hidden = false;
+  }).catch(error => {
+    if (!current() || error.message === '404') return;
+    $('factions').hidden = false;
+    $('faction-state').textContent = 'Faction standings unavailable.';
+  });
+});

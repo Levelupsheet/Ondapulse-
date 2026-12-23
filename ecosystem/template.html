@@ -25,12 +25,25 @@
   <section id="standings" class="panel" tabindex="-1">
     <p class="kicker"><strong data-community-counter>—</strong> <span data-member-label>registered members</span></p>
     <h2>Community standings</h2>
-    <!-- Contract placeholder. Never infer rank or attendance from member count. -->
-    <ul class="standings-list">
-      <li>Participation <span>Unavailable</span></li>
-      <li>Best Abyss scores <span>Unavailable</span></li>
-      <li>Faction standings <span>Unavailable</span></li>
-    </ul>
+    <p id="board-state" role="status">Loading standings…</p>
+    <div class="leaderboards">
+      <section aria-labelledby="days-title">
+        <h3 id="days-title">Participation</h3>
+        <p>All-time activity days. Open the hub or start an Abyss flight while signed in. Each UTC day counts once.</p>
+        <div id="days-board"></div>
+      </section>
+      <section aria-labelledby="scores-title">
+        <h3 id="scores-title">Abyss · recent best</h3>
+        <p>Your highest server-confirmed score from your last ten finished flights.</p>
+        <div id="scores-board"></div>
+      </section>
+    </div>
+    <a class="badge-link" href="/rewards.html">Explore participation badges →</a>
+    <section id="factions" aria-labelledby="factions-title" hidden>
+      <h3 id="factions-title">Faction standings</h3>
+      <p id="faction-state" role="status"></p>
+      <div id="faction-rows" class="leaderboards"></div>
+    </section>
   </section>
   <details class="display-options"><summary>Display preferences</summary><label><input type="checkbox" id="remember"> Skip entrance on return</label><div class="graphics-controls"><label for="universe-quality">Graphics quality</label><select id="universe-quality"><option value="auto">Automatic</option><option value="low">Low · static</option><option value="high">High · dynamic</option></select></div></details>
 

@@ -704,9 +704,6 @@ body.inside #universe .observatory.in-flight {min-height:38rem}
 #universe :is(.map-toggle,.display-options,.faq-list details)[open]>summary::after {content:'−'}
 body.inside #universe .display-options {width:100%;margin:1rem auto;padding:0}
 #universe .display-options label {display:inline-flex;gap:.5rem;align-items:center}
-#universe .standings-list {list-style:none;display:grid;gap:.8rem;padding:0}
-.standings-list li {display:flex;flex-wrap:wrap;gap:.4rem;justify-content:space-between;padding-top:.8rem;border-top:1px solid var(--rim)}
-.standings-list span {color:var(--subtle)}
 body.inside #universe :is(.token-disclaimer,.universe-faq) {margin:1.5rem 0 0;border:1px solid var(--rim);border-radius:var(--radius);background:var(--surface);padding:clamp(1rem,3vw,2rem)}
 body.inside #universe .token-disclaimer :is(p,h2) {color:var(--subtle);font-size:.9rem;line-height:1.6}
 body.inside #universe .faq-heading {display:flex;flex-wrap:wrap;gap:.65rem;align-items:center;justify-content:space-between}
@@ -890,3 +887,21 @@ body.inside.portal.privacy main {max-width:56rem}
 .privacy .notice h3 {border-top:1px solid var(--rim);padding-top:1.3rem;margin:1.75rem 0 .5rem;color:var(--ink)}
 .privacy main p:not(.kicker) {line-height:1.74;color:var(--subtle)}
 .privacy-text p {margin:0}
+
+/* Standings */
+#standings {scroll-margin-top:1rem}
+#standings :is(p,small,th) {color:var(--subtle);font-size:.94rem;line-height:1.5;margin:.5rem 0}
+#standings h3,#standings h4 {font-size:1.16rem;letter-spacing:-.02em;color:var(--ink);margin:.3rem 0}
+.leaderboards {display:grid;gap:1rem;grid-template-columns:minmax(0,1fr);margin:1rem 0}
+.leaderboards > * {min-width:0;border-top:1px solid var(--rim);padding-block:.9rem;overflow-wrap:anywhere}
+#standings table {width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse;font-size:clamp(.82rem,2vw,1rem)}
+#standings :is(td,th) {text-align:left;padding:.6rem .2rem;border-bottom:1px solid var(--rim)}
+#standings :is(td,th):last-child {text-align:right}
+#standings .mine,#standings strong,.badge-link {color:var(--space-ice);font-weight:650}
+.badge-link {display:inline-flex;align-items:center;margin-bottom:.8rem}
+#factions progress,#badges progress {display:block;width:100%;height:.8rem;accent-color:var(--space-ice)}
+#factions article + article progress {accent-color:var(--space-violet)}
+@media(min-width:48rem) {
+  .leaderboards {grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem}
+  .leaderboards section {display:grid;grid-template-rows:auto 1fr auto;align-items:start}
+}
