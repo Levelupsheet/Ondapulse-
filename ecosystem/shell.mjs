@@ -7,7 +7,7 @@ export function renderPage(page, html, {origin, links}) {
     ? `<a class="play-link" data-play href="${links.abyss}">Play Abyss</a>`
     : '<span aria-disabled="true">Abyss unavailable</span>';
   const header = `<header class="site-header">
-  <a class="brand" href="${root}/#universe"><img class="universe-emblem" src="/universe-icon.svg" alt="" width="44" height="44"> SheeTy <b>Universe</b></a>
+  <a class="brand" href="${root}/#${root ? 'return' : 'universe'}"><img class="universe-emblem" src="/universe-icon.svg" alt="" width="44" height="44"> SheeTy <b>Universe</b></a>
   <nav class="site-nav" aria-label="Main">
     ${play}
     <a href="${root}/gaming.html"${current('gaming')}>Creator Corner</a>
