@@ -91,8 +91,8 @@ async function inFlight(db,subject) {
 
 // Every new hull starts fresh. Archive the last record under each of the 15
 // catalog keys without carrying a retired hull's reward onto a fresh roll.
-// `checkpoint` is the stage a destroyed hull had secured by extraction: its free
-// replacement continues there. A bought respin passes none and starts at stage 1.
+// `checkpoint` is the level a destroyed hull was on when it was lost: its free
+// replacement may continue there or start a new game. A bought respin passes none and starts at stage 1.
 async function installShip(db,subject,ship,removed,checkpoint=1) {
  const row=(await db.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0];
  const progress=row.progression;

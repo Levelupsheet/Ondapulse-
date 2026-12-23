@@ -47,7 +47,8 @@ export function launch(progress,ship,fresh=false){
 }
 // A ship pulled into a singularity is gone for good (owner rule, 23 December 2026):
 // the hull and everything held are lost, whatever status the flight then ends with.
-// The pilot rolls a free replacement that keeps the lost hull's checkpoint stage.
+// The wreck records the level the ship was on, and the free replacement offers that
+// level or a new game at level 1. This is the one case where a loss moves the saved level.
 export const shipLost=s=>s.status!=='extracted'&&(!!s.collapse||!!s.encounter&&!s.encounter.repairable&&s.status==='death');
 export function settle(progress,{ship,loaner,boughtWarps=0,simulation:s}){
  const lost=shipLost(s);
@@ -65,8 +66,8 @@ export function settle(progress,{ship,loaner,boughtWarps=0,simulation:s}){
   damage:s.wear??(s.player?Math.max(0,s.player.maxHP-s.player.hp):h.damage),
   gear:s.status==='extracted'?Math.min(MODULES.length,h.gear+(s.bossesDown||0)):h.gear,
   disabled:s.status==='death',
-  saved:s.status==='extracted'||h.saved,
-  stage:s.status==='extracted'?s.stage:h.stage
+  saved:s.status==='extracted'||lost||h.saved,
+  stage:s.status==='extracted'||lost?s.stage:h.stage
  };
 }
 export function repair(progress,ship){

@@ -36,14 +36,14 @@ test('Continue starts at the extracted stage; New Game starts at 1 and replaces 
  assert.equal(again.level,hull(p,ship).level,'and the hull keeps its level')
 })
 // Owner rule, 23 December 2026: a singularity takes the ship and everything held.
-test('a ship pulled into a singularity is destroyed with its unbanked loot; the checkpoint stays on the wreck',()=>{
+test('a ship pulled into a singularity is destroyed with its unbanked loot; the wreck records the level it was on',()=>{
  const p=fresh()
  settle(p,ended('extracted',6))
  const caught=ended('death',9,40);caught.simulation.collapse={x:1,y:1,start:1}
  assert.equal(shipLost(caught.simulation),true)
  settle(p,caught)
  const h=hull(p,ship)
- assert.equal(h.destroyed,true);assert.equal(h.stage,6);assert.equal(p.shards,30)
+ assert.equal(h.destroyed,true);assert.equal(h.stage,9);assert.equal(h.saved,true);assert.equal(p.shards,30)
  assert.equal(launch(p,ship),null,'a wreck cannot launch, not even as a loaner')
  assert.equal(repair(p,ship),false,'and cannot be repaired')
 })
@@ -51,13 +51,13 @@ test('leaving the flight while the singularity has the ship does not save the hu
  for(const status of ['abandoned','expired','timeout']){
   const p=fresh(),run=ended(status,4,25);run.simulation.collapse={x:1,y:1,start:1}
   settle(p,run)
-  assert.equal(hull(p,ship).destroyed,true,status);assert.equal(p.shards,0,status)
+  assert.equal(hull(p,ship).destroyed,true,status);assert.equal(p.shards,0,status);assert.equal(hull(p,ship).stage,4,status)
  }
  const safe=ended('death',4);assert.equal(shipLost(safe.simulation),false,'an ordinary death is a repair, not a loss')
  const loan=fresh(),run=ended('death',4);run.simulation.collapse={x:1,y:1,start:1}
  settle(loan,{...run,loaner:true});assert.deepEqual(loan.hulls,{},'a loaner is never the pilot\'s hull to lose')
 })
-test('the free replacement continues at the lost hull\'s checkpoint with a fresh hull',async()=>{
+test('the free replacement offers the level the lost hull was on, or a new game, with a fresh hull',async()=>{
  const progression={shards:30,hulls:{'2-blue':{xp:900,gear:2,stage:6,saved:true,destroyed:true,disabled:true}}}
  let active={ship_number:2,color:'blue'},saved=null
  const ships=[{ship_number:2,color:'blue'}]
@@ -79,6 +79,7 @@ test('the free replacement continues at the lost hull\'s checkpoint with a fresh
  const h=hull(saved,next)
  assert.deepEqual([h.stage,h.saved,h.xp,h.gear,h.level,h.disabled],[6,true,0,0,1,false])
  assert.equal(h.destroyed,undefined);assert.equal(launch(saved,next).stage,6)
+ assert.equal(launch(structuredClone(saved),next,true).stage,1,'New game starts at level 1')
  assert.equal(saved.hulls['2-blue'],undefined);assert.equal(saved.retired['2-blue'].xp,900)
  assert.equal(saved.shards,30,'the bank is untouched')
 })
