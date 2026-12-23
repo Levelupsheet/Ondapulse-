@@ -7,15 +7,24 @@ const limit=4*1024*1024
 /** @param {ArrayBuffer} bytes */
 export function decode(bytes){
  const header=new DataView(bytes)
- if(header.getUint32(0,true)!==0x46546c67||header.getUint32(8,true)!==bytes.byteLength)throw Error('Bad relay GLB')
+ if(bytes.byteLength<28||bytes.byteLength>limit||header.getUint32(0,true)!==0x46546c67||
+    header.getUint32(4,true)!==2||header.getUint32(8,true)!==bytes.byteLength||
+    header.getUint32(16,true)!==0x4e4f534a)throw Error('Bad relay GLB')
  const length=header.getUint32(12,true)
+ const payload=bytes.byteLength-length-28
+ if(payload<=0||length%4||header.getUint32(20+length,true)!==payload||
+    header.getUint32(24+length,true)!==0x004e4942)throw Error('Bad relay chunk')
  const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,length)))
  const decoded=doc.buffers[1].byteLength
  if(!Number.isSafeInteger(decoded)||decoded<=0||decoded>limit||doc.bufferViews.length>32)throw Error('Unexpected relay size')
  const bin=new Uint8Array(decoded)
  for(const view of doc.bufferViews){
   const c=view.extensions[ext]
-  if(view.byteLength!==c.count*c.byteStride||c.buffer!==0)throw Error('Unexpected relay layout')
+  if(![view.byteLength,view.byteOffset,c.count,c.byteStride,c.byteOffset,c.byteLength].every(n=>Number.isSafeInteger(n)&&n>=0)
+    ||!c.count||!c.byteLength||c.byteOffset+c.byteLength>payload||c.buffer!==0||view.buffer!==1
+    ||view.byteLength!==c.count*c.byteStride||c.filter
+    ||!(c.mode==='TRIANGLES'?c.byteStride===2&&c.count%3===0:
+          c.mode==='ATTRIBUTES'&&[4,8,12,16,64].includes(c.byteStride)))throw Error('Unexpected relay layout')
   // The reference index decoder creates Uint16Array(target.buffer)
   // without carrying target.byteOffset. Always decode into an isolated view.
   if(view.byteLength+view.byteOffset>decoded)throw Error('Relay buffer overrun')

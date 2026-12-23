@@ -403,8 +403,9 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
  async function preload(n:number,tint:string,low:boolean,cinematic=true){
   // Stream concurrently with the deck. A late transfer must never stall
   // the first wave or replace a visible boss during an attack.
+  let pending:Promise<void>|undefined
   if(map.id==='kestrel-9'){
-   void loadKeeper(low||matchMedia('(pointer:coarse)').matches).then(asset=>{
+   pending=loadKeeper(low||matchMedia('(pointer:coarse)').matches).then(asset=>{
     if(closed||units.has('keeper1')){
      asset.dispose();disposeTree(asset.root)
      return
@@ -451,6 +452,11 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   const spread=axis*.87*.72
   for(const side of [-1,1])shade(contacts,side*spread,1.44,1.2,1.44)
   shade(contacts,0,-1.06,1.12,1.36)
+  // With no approach pass, even a local worker can lose the race against
+  // the first prepare(). Never make a slow optional asset a loading gate.
+  if(!cinematic&&pending&&!keeper){
+   await Promise.race([pending,new Promise<void>(resolve=>setTimeout(resolve,350))])
+  }
   if(cinematic){
    // A missing optional art asset must not strand an active expedition.
    const hero=low&&!selected?await hull(n,paint).catch(()=>null):model

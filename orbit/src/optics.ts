@@ -157,7 +157,7 @@ export function optics(renderer:T.WebGPURenderer){
    lastScene=scene;key=next
   }
  }
- async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,phase:string){
+ async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,phase:string,still=false){
   // Three r180 updates its frustum in render(), but compileAsync can
   // still see the previous shot's frustum. Compile the visible groups
   // without spatial culling, then restore every object's original flag.
@@ -170,7 +170,7 @@ export function optics(renderer:T.WebGPURenderer){
   })
   try{
    scene.updateMatrixWorld()
-   configure(scene,camera,tier,false,phase)
+   configure(scene,camera,tier,still,phase)
    if(active)await active.compile()
    else await renderer.compileAsync(scene,camera)
   }catch(error){

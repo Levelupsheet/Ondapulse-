@@ -80,3 +80,21 @@ for(const name of ['relay','relay-lite'])test(name+' decodes as one complete 18-
  }
  assert.equal(used.size,18)
 })
+
+test('malformed or out-of-range compressed data is rejected before decoding',async()=>{
+ const src=await readFile(new URL('../src/keeper-relay-lite.glb',import.meta.url))
+ function altered(edit){
+  const copy=Uint8Array.from(src)
+  edit(new DataView(copy.buffer))
+  return copy.buffer
+ }
+ assert.throws(()=>decode(new ArrayBuffer(3)),/Bad relay GLB/)
+ assert.throws(()=>decode(altered(header=>header.setUint32(4,3,true))),/Bad relay GLB/)
+ assert.throws(()=>decode(altered(header=>header.setUint32(12,src.length,true))),/Bad relay chunk/)
+ const end=20+src.readUInt32LE(12)
+ const broken=Uint8Array.from(src)
+ const data=JSON.parse(src.subarray(20,end))
+ data.bufferViews[0].extensions.EXT_meshopt_compression.buffer=9
+ broken.set(Buffer.from(JSON.stringify(data)),20)
+ assert.throws(()=>decode(broken.buffer),/Unexpected relay layout/)
+})
