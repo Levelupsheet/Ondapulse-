@@ -882,3 +882,10 @@ body.inside.portal .paper-contents h2 {font-size:1.3rem;margin:0}
   .whitepaper :is(header,footer,.paper-contents,.paper-button) {display:none!important}
   .reader {display:block}
 }
+
+/* Privacy */
+body.inside.portal.privacy main {max-width:56rem}
+.privacy .notice {margin:2rem auto}
+.privacy .notice h3 {border-top:1px solid var(--rim);padding-top:1.3rem;margin:1.75rem 0 .5rem;color:var(--ink)}
+.privacy main p:not(.kicker) {line-height:1.74;color:var(--subtle)}
+.privacy-text p {margin:0}
