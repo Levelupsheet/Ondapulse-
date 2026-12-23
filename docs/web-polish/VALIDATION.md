@@ -72,3 +72,10 @@ Preparing visible groups with spatial culling suspended avoids using the previou
 Repeated the [integrated High replay](evidence/codex/transition-final-profile.json) through return to stage 2 and the gate. Maximum observed intervals were 384 ms in loading, 75 ms inbound, 134 ms in combat and 75 ms outbound. First loading sample was 2,128 ms in the original profile. A 420 ms long task remains during startup. One run per revision cannot establish the distribution or pass the ten-cycle criterion. The authority, full guest race/extraction and touch race tests above predate this final shader change.
 
 Rebuilt Orbit and the integrated guest using the production commands above, checked for test hooks and reran orbit/test/presentation.py, including hands-off death, resize and retry. All passed. Orbit TypeScript passed and npm test now passes 19/19 on Node 26.15.
+
+### Cross-branch check with Claude's W-02 snapshot
+
+Local SheeT at 8f2302f plus Claude's edits to src/flight-budget.js, src/render3d.js and tests/render3d.test.mjs, then SheeT-integration.patch. No change to either agent's source branch. The first fresh-checkout test run lacked dist-guest/SheeTyGame.html. Built first and reran the full suite. TypeScript, integrated Vite build and 94/94 tests passed. Same fixed seed and hull flight replay as above, followed by a production rebuild.
+
+- [Desktop](evidence/codex/merge-replay-wide.json) Auto now draws 2149×1209 at 2560×1440, up from 1517×853, 115.8 fps with p99 8.5 ms. Two long frames remain, 117 and 175 ms. The output is still below native resolution at this size.
+- [Touch emulation](evidence/codex/merge-replay-phone.json) held 390×712, 119.8 fps, p99 8.6 ms. This does not establish thermal performance on a real phone.

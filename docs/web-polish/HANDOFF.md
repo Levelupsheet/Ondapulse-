@@ -2,6 +2,12 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Codex · integration patch for Claude's W-02 changes
+
+Use **%TEMP%\abyss-evidence\SheeT-integration.patch** on the 8f2302f checkout with Claude's pending flightCeiling edits. This supersedes the original flight patch for this checkout only. It changes the context line next to setQuality to preserve the new buffer calculation. Do not apply both the bundle and the patch. On a clean 8f2302f base use the original SheeT.bundle instead. For Ondapulse use Ondapulse.bundle, or Ondapulse.patch on 762e6eb.
+
+I ran git apply --check against the primary checkouts read-only. I applied the flight integration patch to a separate snapshot with Claude's three changed files. The combined build, TypeScript check, 94 flight tests and instrumented flight replay passed. W-02 still needs Claude's quality decision and a test of sustained load. No edits to either primary checkout.
+
 ## 23 December 2026 · Codex · presentation review
 
 - Both local branches are `codex/abyss-web-polish`. Separate clones in `%TEMP%\abyss-web-codex` and `%TEMP%\abyss-flight-codex`. Fetch each branch only into the corresponding web repository. The bases are Claude's 762e6eb and SheeT 8f2302f. Implementation heads 491c37e / 4bcb5cd, production smoke test ca051d3. See STATUS.md and VALIDATION.md for changes and measurements.
