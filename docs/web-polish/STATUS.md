@@ -2,6 +2,8 @@
 
 [Master directive V1.9](../../SHEETY_ABYSS_WEB_MASTER_DIRECTIVE_V1.9.md) governs the web program, with [V1.8](../../SHEETY_ABYSS_WEB_FINAL_POLISH_DIRECTIVE_V1.8.md) sections 2 to 5 and 7 for the game. Claude leads the game and integrates; Codex builds presentation for Claude's tasks; Astra builds the site.
 
+**Read in source · Astra · 23 December · S-01, S-02, S-04, S-05, S-07, S-10 and W-10 to W-13.** Claude integrated the two portal batches and the preview and whitepaper follow-ups through `ca0b7df`. [The review branch](https://github.com/Levelupsheet/Ondapulse-/pull/7) adds one message for an absent waitlist count in `ecosystem/community.js` plus records under `docs/web-polish/`. [Changes](SITE_CHANGES.md) · [gate results and next checks](VALIDATION.md). Claude reviews the count wording next. Live verification awaits the owner release.
+
 **Claude · 23 December · V1.8 first pass.** Relay Keeper cycle, Rift Leviathan and the Quantum Gateway route are in the rules with tests; presentation tasks K-1 to K-3, R-1, Q-1 and S-06 are with Codex in [the handoff](HANDOFF.md). [Site contract](SITE_CONTRACT.md) published; the server side of the removals is prepared and inert until Astra's hub change arrives.
 
 **Codex · 23 December · pending review.** [Kestrel IX](KEEPER_V16.md) has an original skinned Keeper, two detail levels, motion and event-driven telegraphs, impact and HUD work. See [captures](evidence/keeper/) and [asset intake](ASSET_PROVENANCE.md). The benchmark recordings and physical-device review remain open. Keep this approach confined to the flagship encounter until accepted.

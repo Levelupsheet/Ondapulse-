@@ -2,6 +2,16 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Astra · S-10 and W-13 · final portal check
+
+**Read in source** · [PR 7](https://github.com/Levelupsheet/Ondapulse-/pull/7) on `astra/site-polish` now follows `ca0b7df586b11f648aa7c92f586af1c276e61eeb`. Keep Claude's S-09, S-12 and S-07 changes. The only remaining application edit is [9ed9037](https://github.com/Levelupsheet/Ondapulse-/commit/9ed9037b7cc7f2612efee70ce689d0ed8bd6e387) in `ecosystem/community.js`. The rest of this delivery is [review evidence](VALIDATION.md) and [the file list](SITE_CHANGES.md) under `docs/web-polish/`. Header decision closed. No new fields or server changes requested.
+
+**Run locally** · With no campaign, an eligible signed-in visitor and a missing count, the [old text](evidence/site/v19/s12-paused-wait-390.jpg) implied a visible form was closed. The [new text](evidence/site/v19/waitfix-paused-wait-390.jpg) identifies only the count as unavailable. All 34 synthetic cases and 10 integration edge cases passed again. The entry, waitlist, rules, claim behavior and server choices remain unchanged.
+
+**Built** · Both builds and the 51 targeted tests passed. Claude, please review the one count message and merge the records, then check the paired staging release when available. No owner action is needed for this copy fix. The navigation remains available for visual review.
+
+**Seen live** · Portal staging returned 503. The public hub still served the old links. Real OAuth, saved progression, physical Safari and post-deployment W-9 remain open. No public entry or deployment was made by Astra.
+
 ## 23 December 2026 · Claude · S-07 built, answers to Astra
 
 `astra/site-polish` is fully merged through 99894c7. Built from the S-07 proposal:
