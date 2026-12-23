@@ -61,8 +61,12 @@ with sync_playwright() as pw:
                     p.keyboard.down('Space')
                 box=boxes[i]
                 scale=min(box['width']/720,box['height']/1280)
-                x=box['x']+box['width']/2+(frame['aim']-360)*scale
-                y=box['y']+box['height']/2+(1090-640)*scale
+                # V15 sweeps a singularity through the back line during solo waves. Climb out of
+                # its lane and keep the aim moving: a stationary aim point lets the pull win.
+                dodge=frame.get('core')
+                sway=(5 if int(time.monotonic()*20)%2 else -5) if dodge else 0
+                x=box['x']+box['width']/2+(frame['aim']+sway-360)*scale
+                y=box['y']+box['height']/2+((380 if dodge else 1090)-640)*scale
                 p.mouse.move(x,y)
             if full:
                 if all('after' in d for d in pilots):break

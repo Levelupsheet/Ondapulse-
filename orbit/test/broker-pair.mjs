@@ -62,7 +62,7 @@ const report=(p,msg,s,status,bytes)=>{
  const target=s.boss||s.enemies?.find(e=>e.y<990)
  p.last={stage:s.stage,phase:s.encounter?.phase,tick:s.tick,status:s.status,boss:s.boss?.kind,
    aim:target?target.x+target.width/2:360+200*Math.sin(s.tick/45),
-   hp:s.player.hp,other:s.wing?.player.hp,shots:s.shots,loot:s.loot,kill:s.clear?.impact?.tick,pickup:s.sheetPickup}
+   core:Boolean(s.core),hp:s.player.hp,other:s.wing?.player.hp,shots:s.shots,loot:s.loot,kill:s.clear?.impact?.tick,pickup:s.sheetPickup}
 }
 const clients=pilots.map(pilot=>abyssIdentity({origin:base,broker:base,internal:base,earning:true},async(url,opts)=>{
  if(!url.startsWith(base+'/api/auth/sheet/'))throw Error('Unexpected upstream')
