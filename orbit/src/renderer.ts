@@ -1,3 +1,4 @@
+import {optics} from './optics'
 import {finish} from './finish'
 import * as T from 'three/webgpu'
 import {color,normalView,pow,positionLocal,sin,vec3,float,uniform,uv,time} from 'three/tsl'
@@ -93,7 +94,8 @@ export async function makeRenderer(canvas:HTMLCanvasElement,loss:(message:string
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.27
  const lost=(e:Event)=>{e.preventDefault();if(!disposed)loss('Graphics context lost')}
  canvas.addEventListener('webglcontextlost',lost)
- return {renderer:r,backend,dispose(){disposed=true;canvas.removeEventListener('webglcontextlost',lost);r.dispose()}}
+ const lens=optics(r)
+ return {renderer:r,backend,lens,dispose(){disposed=true;lens.reset();canvas.removeEventListener('webglcontextlost',lost);r.dispose()}}
 }
 export class Budget{
  tier=1

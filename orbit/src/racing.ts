@@ -1,3 +1,4 @@
+import {radiance,finishMaps} from './optics'
 import {skyline,mirrorDeck} from './afterglow'
 import {selectedHull} from './selected-hull'
 import {circuitFor,packDrive,rollingGrid,unpackDrive} from '../../quantum/src/wormhole.mjs'
@@ -32,7 +33,7 @@ import {atmosphere,disk,hull,makeRenderer,disposeTree} from './renderer'
 async function launch(){
  const root=document.createElement('canvas')
  const wormhole=embeddedRace()
- const {renderer}=await makeRenderer(root,message=>{
+ const {renderer,lens}=await makeRenderer(root,message=>{
   window.onblur?.(new FocusEvent('blur'))
   const p=document.createElement('p')
   p.textContent=message+' · Reload to restore the hangar.'
@@ -40,6 +41,7 @@ async function launch(){
  },!wormhole||wormhole.quality===3)
  // @ts-expect-error virtual module assembled from the same sources as the offline build
  const {mount}=await import('virtual:quantum')
- mount(THREE,{skyline,mirrorDeck,wormhole,playerHull:await wormhole?.model,renderer,atmosphere,disk,hull,disposeTree})
+ window.addEventListener('pagehide',lens.reset)
+ mount(THREE,{radiance,finishMaps,lens,skyline,mirrorDeck,wormhole,playerHull:await wormhole?.model,renderer,atmosphere,disk,hull,disposeTree})
 }
 launch().catch(e=>{console.error(e);if(parent!==window)parent.postMessage({type:'quantum-flight',event:'exit'},location.origin);document.querySelector('article')!.textContent='Unable to load the circuit. Check graphics acceleration and reload.'})

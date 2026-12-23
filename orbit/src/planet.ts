@@ -239,7 +239,7 @@ function draw(ms=16){
  if(!world||!graphics)return
  const view=stick.camera(mode==='play'?ms:0,state.phase==='return'&&(!state.defeat||state.tick-state.defeat.tick>=41),state)
  world.draw(presentFrame(ms),innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier,skipHit,view)
- graphics.renderer.render(world.scene,world.camera)
+ graphics.lens.draw(world.scene,world.camera,quality.tier,box('calm'),mode==='film'?(inOrbit()?'orbit':'descent'):'ground')
  const enemy=state.enemies.find(e=>e.type==='keeper'),lock=id('lock')
  lock.hidden=true
  if(enemy&&mode==='play'&&view){
@@ -438,7 +438,7 @@ async function enter(){
   if(!world){
    const shadows=quality.tier>=2
    graphics.renderer.shadowMap.enabled=shadows
-   const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3)
+   const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable)
    try{
     await temp.preload(shipNumber,paint,quality.tier===0,!box('calm'))
     if(temp.hasFilm&&!disposed&&mode==='loading'&&generation===loadGeneration){

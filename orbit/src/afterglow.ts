@@ -77,7 +77,7 @@ export function mirrorDeck(map:T.Texture,panorama:T.Texture,detail:number,id:num
   }
  }
  m.colorNode=texture(map).rgb.mul(float(.77).sub(occlusion.mul(.52)))
- m.roughnessNode=float(.38).add(occlusion.mul(.41))
+ m.roughnessNode=float(.39).add(occlusion.mul(.41)).add(grain.mul(.15))
  m.emissiveNode=city.mul(.52).mul(float(1).sub(occlusion.mul(.7))).add(banks).mul(fresnel).mul(grain.mul(2).add(grooves.mul(2)).add(.26))
  if(detail>1){m.bumpMap=map;m.bumpScale=.022}
  return m

@@ -1,3 +1,4 @@
+import {finishMaps} from './optics'
 import * as T from 'three/webgpu'
 import {normalView,positionView,vec3,float,mix} from 'three/tsl'
 
@@ -48,7 +49,10 @@ export async function selectedHull(n:number,paint:string,compact:boolean){
  coating.colorSpace=T.SRGBColorSpace;coating.anisotropy=compact?2:4
  const metal=new T.MeshStandardNodeMaterial({name:'Flight plating',map:coating,
   alphaTest:.45,metalness:.34,roughness:.41,side:T.DoubleSide})
- if(!compact){metal.bumpMap=coating;metal.bumpScale=.024}
+ if(!compact){
+  Object.assign(metal,finishMaps(1))
+  metal.normalScale.setScalar(.38);metal.roughness=.56
+ }
  // Maintain a cool edge against the dark ground without recolouring the
  // source. Moving specular bands pick up the horizon as the camera banks.
  const view=positionView.normalize(),r=view.reflect(normalView)

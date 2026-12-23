@@ -92,8 +92,9 @@ function cosmos(id){
  scene.fog=new T.FogExp2(land?id===3?0xe6a880:0x93bfea:0x101738,land?.00118:.00046)
  let sun=new T.DirectionalLight(0xffeedc,3.1);sun.position.set(70,110,-38);world.add(sun,new T.HemisphereLight(0xdaeeff,0x7782c9,1.65))
  let rim=new T.DirectionalLight(0x6adfff,3);rim.position.set(-4,1,2);world.add(rim)
- let env=envMap??=texture(512,256,c=>{let g=c.createLinearGradient(0,0,0,256);['#354579','#d8edff','#577394','#051330','#a0dfff','#0f1f37','#151831'].forEach((a,i)=>g.addColorStop(i/6,a));c.fillStyle=g;c.fillRect(0,0,512,256)})
- env.mapping=T.EquirectangularReflectionMapping;scene.environment=quality>=2?env:null
+ let env=envMap??=platform?.radiance(0xffdeb0)??texture(512,256,c=>{let g=c.createLinearGradient(0,0,0,256);['#354579','#d8edff','#577394','#051330','#a0dfff','#0f1f37','#151831'].forEach((a,i)=>g.addColorStop(i/6,a));c.fillStyle=g;c.fillRect(0,0,512,256)})
+ env.mapping=T.EquirectangularReflectionMapping;scene.environment=quality>=2&&platform?.lens?.capable!==false?env:null
+ if(platform)scene.environmentIntensity=.64
  sky=mesh(world,new T.SphereGeometry(7800,36,22),platform?new T.MeshBasicMaterial({side:T.BackSide,color:0x061333}):new T.ShaderMaterial({side:T.BackSide,uniforms:{tint:{value:new T.Color(tone)},land:{value:+land},time:{value:0}},vertexShader:`varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
  varying vec3 d;uniform vec3 tint;uniform float land,time;
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
@@ -141,6 +142,8 @@ function retire(group){
   const m=o.material
   if(!m)return
   owned.add(m)
+  if(m.normalMap)owned.add(m.normalMap)
+  if(m.roughnessMap)owned.add(m.roughnessMap)
   if(m.map&&m.map!==flare&&m.map!==plumeMap)owned.add(m.map)
  })
  for(const resource of owned)resource.dispose()
@@ -287,6 +290,10 @@ function circuit(g){
  if(g.wormhole&&quality<2)road.shininess=72
  if(quality>1&&!platform?.wormhole){road.bumpMap=tex;road.bumpScale=.055;road.roughnessMap=tex}
  if(platform?.wormhole&&quality>0)road=platform.mirrorDeck(tex,sky.material.map,quality,id,c.length)
+ if(platform&&quality>1){
+  Object.assign(road,platform.finishMaps(3))
+  road.normalScale.setScalar(.22)
+ }
  function strip(x,y,X,Y,m,from=0,to=n){
   const span=Math.ceil(n/8)
   if(to-from>span){
@@ -483,7 +490,8 @@ function render(t){
    let b=craft[i],pose=frame(a.s)
    let shadow=shadows[i];shadow.visible=!a.out
    shadow.position.copy(pose.point(a.x,.115));shadow.quaternion.copy(pose.q);shadow.rotateX(-Math.PI/2)
-   shadow.material.opacity=.9-.1*lift(a)
+   shadow.material.opacity=.92/(1+lift(a)*.47)
+   shadow.scale.setScalar(.79+lift(a)*.12)
    b.visible=!a.out&&!(cam===3&&watch===i)&&(i===watch||pose.o.distanceToSquared(f.o)<900**2)
    b.position.copy(pose.point(a.x,1.58+lift(a)+.085*sin(t*6+i)));b.quaternion.copy(pose.q);b.rotateZ(-a.dx*.009);b.rotateY(-a.dx*.002)
    thrustFX(b,a.v,a.fire,i===me?max(lastInput[2]||0,abs(lastInput[4]||0)):0,t)
@@ -521,5 +529,7 @@ function render(t){
  }
  sky.position.copy(camera.position);stars.position.copy(camera.position)
  if(ring?.material.uniforms)ring.material.uniforms.time.value=t
- camera.updateProjectionMatrix();renderer.render(scene,camera)
+ camera.updateProjectionMatrix()
+ if(platform?.lens)platform.lens.draw(scene,camera,quality,cfg.calm,show?'bay':'race'+game.c.id+'-'+cam)
+ else renderer.render(scene,camera)
 }

@@ -2,6 +2,7 @@
 // buffer per joint keeps material changes out of the render loop.
 import * as T from 'three/webgpu'
 
+type Coating=Pick<T.MeshStandardMaterial,'normalMap'|'roughnessMap'>
 type Coord = [number, number, number]
 const v = (xyz: Coord) => new T.Vector3(...xyz)
 const graphite = 0x11151b
@@ -122,6 +123,16 @@ export class Forge {
     geometry.setAttribute('position', new T.Float32BufferAttribute(this.xyz, 3))
     geometry.setAttribute('normal', new T.Float32BufferAttribute(this.normals, 3))
     geometry.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
+    // Project brushed metal in joint space. Using a continuous oblique
+    // projection avoids UV jumps on the rounded edges of the armour.
+    if(material instanceof T.MeshStandardMaterial&&material.normalMap){
+      const uv=new Float32Array(this.xyz.length*2/3)
+      for(let i=0,j=0;i<this.xyz.length;i+=3){
+        uv[j++]=this.xyz[i]+this.xyz[i+2]*.53
+        uv[j++]=this.xyz[i+1]-this.xyz[i+2]*.67
+      }
+      geometry.setAttribute('uv',new T.BufferAttribute(uv,2))
+    }
     geometry.setIndex(this.indices)
     const mesh = new T.Mesh(geometry, material)
     parent.add(mesh)
@@ -129,12 +140,13 @@ export class Forge {
   }
 }
 
-export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal', compact=false) {
+export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal', compact=false, coat?:Coating) {
   const hero = role === 'pilot'
   const trim = role === "marshal" ? 0x9aebff : hero ? gold : 0xc46227
   const enamel = role === "marshal" ? 0x4263ab : hero ? ivory : role === 'guard' ? 0x982819 : 0xce4623
   const energy = hero || role === "marshal" ? frost : hot
   const material = new T.MeshStandardMaterial({vertexColors:true, metalness:.48, roughness:.29})
+  if(coat){Object.assign(material,coat);material.roughness*=1.34;material.normalScale.setScalar(.24)}
   const body = new Forge(compact)
   // Flexible seals under a segmented breastplate, cowl and split spinal reactor.
   body.oval(graphite,[0,1.29,0],[.31,.5,.22])
@@ -252,8 +264,9 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal
   }
 }
 
-export function createKeeper(root: T.Group, major: boolean, compact=false) {
+export function createKeeper(root: T.Group, major: boolean, compact=false, coat?:Coating) {
   const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.37,metalness:.49})
+  if(coat){Object.assign(metal,coat);metal.roughness*=1.34;metal.normalScale.setScalar(.24)}
   const head=new Forge(compact)
   head.oval(graphite,[0,1.53,-.15],[1.12,1.06,1.26])
   for(let i=0;i<6;i++){

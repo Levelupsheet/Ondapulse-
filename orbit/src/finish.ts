@@ -1,3 +1,4 @@
+import {finishMaps} from './optics'
 // UVs are reconstructed in hull space so all six exports can share a small
 // finish atlas without downloading images. Painted metal and glass stay separate.
 import * as T from 'three/webgpu'
@@ -62,7 +63,7 @@ export function finish(model:T.Group,frame:number,tint:number,low:boolean){
    }
    geo.setAttribute('uv',new T.BufferAttribute(uv,2));m.map=atlas;m.color.setHex(0xffffff)
    m.roughness=.32;m.metalness=.46
-   if(!low){m.bumpMap=atlas;m.bumpScale=.013}
+   if(!low){Object.assign(m,finishMaps(2));m.normalScale.setScalar(.36);m.roughness=.46}
   }
   if(m.name==='Canopy'){m.emissive.setHex(0x032345);m.roughness=.16}
  })

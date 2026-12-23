@@ -1,3 +1,4 @@
+import {radiance,finishMaps} from './optics'
 import {caldera} from './caldera'
 import {weather} from './weather'
 import {map} from './destination.js'
@@ -26,8 +27,9 @@ const pi=Math.PI,cyan=0x48eaff,amber=0xff9249,pink=0xff3d74
 const colors:Record<string,number>={blue:0x258aff,orange:0xfe692d,purple:0xa559ff,red:0xef3550,green:0x12d898}
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const smooth=(a:number)=>{a=Math.max(0,Math.min(1,a));return a*a*(3-2*a)}
-export function buildOutpost(shadows=false,compact=false,ultra=false){
+export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,140)
+ if(hdr&&!compact){scene.environment=radiance(skyArt.sun);scene.environmentIntensity=.46}
  const terrain=new T.Group(),sky=new T.Group(),pilot=new T.Group(),ship=new T.Group()
  scene.add(terrain,sky,pilot,ship,camera)
  const follow=followPilot(),backdrop=relaySky(scene)
@@ -244,7 +246,8 @@ export function buildOutpost(shadows=false,compact=false,ultra=false){
  const atmosphere=weather(terrain,map.id,compact)
  const impulse=new T.PointLight(0x61eaff,0,8,2)
  terrain.add(impulse)
- const stride=createSuit(pilot,'pilot')
+ const armour=shadows?finishMaps(.84):undefined
+ const stride=createSuit(pilot,'pilot',false,armour)
  const cast=(root:T.Object3D)=>{
   if(shadows)root.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true})
  }
@@ -274,6 +277,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false){
  // Soft contact plus a projected silhouette under the same directional key.
  function grounding(parent:T.Group,radius:number) {
   shade(parent,0,0,2.5*radius,1.85*radius)
+  if(!compact)for(const side of [-1,1])shade(parent,side*.19*radius,.02,.69*radius,1.05*radius)
   const cast=shade(parent,.67*radius,.6*radius,3.65*radius,1.55*radius)
   cast.rotation.order='YXZ'
   cast.rotation.y=-.73
@@ -286,8 +290,8 @@ export function buildOutpost(shadows=false,compact=false,ultra=false){
   const group=new T.Group();terrain.add(group)
   const body=new T.Group();group.add(body)
   const boss=kind==='keeper',elite=kind==='elite'
-  const walk=kind==='guard'||elite||boss&&map.id==='rime-3'?createSuit(body,boss?'marshal':elite?'elite':'guard',compact):null
-  const creature=walk?null:createKeeper(body,boss,compact&&!boss)
+  const walk=kind==='guard'||elite||boss&&map.id==='rime-3'?createSuit(body,boss?'marshal':elite?'elite':'guard',compact,armour):null
+  const creature=walk?null:createKeeper(body,boss,compact&&!boss,armour)
   body.scale.setScalar(boss?1.01:elite?1.34:walk?.94:.5)
   if(map.id!=='kestrel-9'){
    const ice=map.id==='rime-3',tint=ice?0x53eeff:0xff972f
@@ -334,6 +338,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false){
  const contacts=new T.Group()
  terrain.add(contacts)
  const shadowShip=shade(terrain,0,17,10,9)
+ shadowShip.material=shadow.clone()
  const detail=new T.Group()
  detail.visible=sky.visible=false
  ship.add(detail)
@@ -395,8 +400,9 @@ export function buildOutpost(shadows=false,compact=false,ultra=false){
   stone.needsUpdate=true
   texture.wrapS=texture.wrapT=T.MirroredRepeatWrapping
   floor.map=serviceDeck(texture)
-  if(floor instanceof T.MeshStandardMaterial){floor.bumpMap=low?null:texture;floor.bumpScale=.105;floor.roughness=map.id==='rime-3'?.37:.57;floor.metalness=.24}
-  if(low)texture.dispose()
+  if(floor instanceof T.MeshStandardMaterial){Object.assign(floor,finishMaps(6));floor.normalScale.setScalar(.28)
+   floor.roughness=map.id==='rime-3'?.54:.81;floor.metalness=.24}
+  texture.dispose()
   floor.needsUpdate=true
   prepareTerrain()
   if(!Object.hasOwn(colors,tint))throw Error('Missing hull finish')
@@ -502,6 +508,9 @@ export function buildOutpost(shadows=false,compact=false,ultra=false){
   }
   shadowShip.visible=ship.visible&&k>.6
   shadowShip.position.set(ship.position.x,.084,ship.position.z)
+  const separation=Math.max(0,ship.position.y-.65)
+  shadowShip.scale.set(10+separation*.45,9+separation*.38,1)
+  ;(shadowShip.material as T.MeshBasicMaterial).opacity=.91/(1+.24*separation)
   const vx=pos.x-p.x,vz=pos.z-p.z
   const u=Math.max(0,Math.min(1,((site.x-p.x)*vx+(site.z-p.z)*vz)/Math.max(.1,vx*vx+vz*vz)))
   const behind=chase&&!d&&Math.hypot(site.x-p.x-u*vx,site.z-p.z-u*vz)<3.6
@@ -623,6 +632,6 @@ export function buildOutpost(shadows=false,compact=false,ultra=false){
   terrainTier(false)
   for(const m of new Set(variants.map(v=>v.baked)))m.dispose()
   variants.length=0
-  disposeTree(scene);sun.shadow.dispose();flux.dispose();paints.forEach(m=>m.dispose())
+  scene.environment?.dispose();disposeTree(scene);sun.shadow.dispose();flux.dispose();paints.forEach(m=>m.dispose())
  }}
 }

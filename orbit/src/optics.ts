@@ -1,0 +1,161 @@
+import * as T from 'three/webgpu'
+import {Fn,mrt,output,velocity,vec2,vec4,uv,screenSize,float,texture,uniform,mix} from 'three/tsl'
+
+// Linear radiance in a half-float equirectangular image. The renderer prefilters
+// this into the roughness levels of its GGX environment map once per scene.
+export function radiance(tint:number){
+ const w=256,h=128,pixels=new Uint16Array(w*h*4),key=new T.Color(tint)
+ const half=T.DataUtils.toHalfFloat
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const u=(i+.5)/w,v=(j+.5)/h
+  const strip=Math.exp(-Math.abs(v-.52-.033*Math.sin(u*19))*32)
+  const sun=26*Math.exp(-((u-.33)**2+(v-.72)**2)*1480)
+  const cool=6*Math.exp(-((u-.79)**2*420+(v-.64)**2*65))
+  const base=v<.5?.048:.16+.25*(1-v)
+  const offset=4*(i+w*j)
+  pixels[offset]=half(base*.68+sun*key.r+strip*.63+cool*.18)
+  pixels[offset+1]=half(base*.83+sun*key.g+strip*.86+cool*.66)
+  pixels[offset+2]=half(base*1.35+sun*key.b+strip*1.26+cool)
+  pixels[offset+3]=half(1)
+ }
+ const image=new T.DataTexture(pixels,w,h,T.RGBAFormat,T.HalfFloatType)
+ image.mapping=T.EquirectangularReflectionMapping;image.needsUpdate=true
+ return image
+}
+
+// Packed tangent-space gradients plus a separate linear roughness texture.
+// Repeating bevels and fine abrasion share a seed for all panels on one hull.
+export function finishMaps(scale:number){
+ const size=256,n=new Uint8Array(size*size*4),r=new Uint8Array(n.length)
+ let seed=83
+ const grain=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+ const bevel=(x:number)=>x%64===0?58:x%64===2?-58:0
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=4*(y*size+x),seam=x%64<3||y%64<3
+  const rough=(seam?225:146)+grain()*27+18*Math.sin(y*.42)
+  n[i]=128+bevel(x)+grain()*8-4;n[i+1]=128+bevel(y)+grain()*15-7
+  n[i+2]=255;n[i+3]=255
+  r[i]=r[i+1]=r[i+2]=rough;r[i+3]=255
+ }
+ function make(data:Uint8Array){
+  const t=new T.DataTexture(data,size,size)
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(scale,scale)
+  t.generateMipmaps=true;t.minFilter=T.LinearMipMapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true
+  return t
+ }
+ return {normalMap:make(n),roughnessMap:make(r)}
+}
+
+function compose(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.PerspectiveCamera,temporal:boolean,still:boolean){
+ const hdr=new T.RenderTarget(1,1,{type:T.HalfFloatType,count:temporal?2:1})
+ hdr.texture.name='output'
+ const targets=temporal?mrt({output,velocity}):null
+ if(temporal)hdr.textures[1].name='velocity'
+ const beauty=texture(hdr.texture)
+ const vectors=temporal?texture(hdr.textures[1]):null
+ const projection=new T.Matrix4()
+ const jitter=[[-.25,.17],[.25,-.39],[-.375,-.055],[.125,.28],[-.125,-.28],[.375,.055],[-.437,.39],[.062,-.17]]
+ const makeHistory=()=>new T.RenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
+ let front=temporal?makeHistory():null,back=temporal?makeHistory():null,index=0
+ const past=front?texture(front.texture):null
+ const trust=uniform(0),shutter=uniform(0)
+ let stamp=0
+ const resolve=new T.NodeMaterial()
+ if(vectors&&past){
+  resolve.fragmentNode=Fn(()=>{
+   const coord=uv(),delta=vectors.xy.mul(vec2(.5,-.5)),pixel=float(1).div(screenSize)
+   const center=beauty.rgb
+   const previous=past.sample(coord.sub(delta)).rgb
+   const lo=center.toVar(),hi=center.toVar()
+   for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const n=beauty.sample(coord.add(pixel.mul(vec2(x,y)))).rgb
+    lo.assign(lo.min(n));hi.assign(hi.max(n))
+   }
+   // Reject disocclusions. Keep emissive bolts and HUD reticles crisp.
+   const weight=trust.mul(float(1).sub(previous.sub(center).length().mul(2.8).clamp()))
+   return vec4(mix(center,previous.clamp(lo,hi),weight),1)
+  })()
+ }
+ const source=back?texture(back.texture):beauty
+ const screen=new T.NodeMaterial()
+ screen.fragmentNode=Fn(()=>{
+  const coord=uv(),pixel=float(1).div(screenSize)
+  const color=source.rgb.toVar()
+  if(vectors&&!still){
+   const step=vectors.xy.mul(vec2(.075,-.075)).mul(shutter).clamp(pixel.mul(-2.5),pixel.mul(2.5))
+   for(const shift of [-1,-.5,.5,1])color.addAssign(source.sample(coord.add(step.mul(shift))).rgb)
+   color.mulAssign(.2)
+  }
+  for(const [x,y] of [[2,0],[0,2],[-2,0],[0,-2],[5,5],[-5,5],[-5,-5],[5,-5]]){
+   const tap=beauty.sample(coord.add(pixel.mul(vec2(x,y)))).rgb
+   color.addAssign(tap.sub(.84).max(0).min(4).mul(.017))
+  }
+  return vec4(color,1)
+ })()
+ const quad=new T.QuadMesh(screen)
+ function draw(){
+  // Limit HDR attachment memory independently from the output and HTML HUD.
+  const {width,height}=renderer.domElement
+  const ratio=Math.min(1,Math.sqrt((temporal?3600000:4200000)/Math.max(1,width*height)))
+  const w=Math.max(1,Math.floor(width*ratio)),h=Math.max(1,Math.floor(height*ratio))
+  if(hdr.width!==w||hdr.height!==h){
+   hdr.setSize(w,h);front?.setSize(w,h);back?.setSize(w,h);index=0
+  }
+  if(temporal){
+   const [x,y]=jitter[index%jitter.length]
+   projection.copy(camera.projectionMatrix);velocity.setProjectionMatrix(projection)
+   camera.projectionMatrix.elements[8]+=2*x/w;camera.projectionMatrix.elements[9]+=2*y/h
+   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+  }
+  try{
+   renderer.setRenderTarget(hdr);renderer.setMRT(targets);renderer.render(scene,camera)
+  }finally{
+   renderer.setMRT(null);renderer.setRenderTarget(null)
+   if(temporal){
+    velocity.setProjectionMatrix(null);camera.projectionMatrix.copy(projection)
+    camera.projectionMatrixInverse.copy(projection).invert()
+   }
+  }
+  if(front&&back&&past){
+   // Shorten the shutter on a slow frame. A stall or a tab switch
+   // invalidates the history, even if the camera is still in the same mode.
+   const now=performance.now(),ms=now-stamp;stamp=now
+   trust.value=index&&ms<200 ? .78 : 0
+   shutter.value=index ? Math.min(1,16.67/Math.max(1,ms)) : 0
+   past.value=front.texture
+   renderer.setRenderTarget(back);quad.material=resolve;quad.render(renderer)
+   renderer.setRenderTarget(null);source.value=back.texture
+   const tmp=back;back=front;front=tmp;index++
+  }
+  quad.material=screen;quad.render(renderer)
+ }
+ return {draw,dispose(){resolve.dispose();screen.dispose();hdr.dispose();front?.dispose();back?.dispose()}}
+}
+
+export function optics(renderer:T.WebGPURenderer){
+ const gl=(renderer.backend as {gl?:WebGL2RenderingContext}).gl
+ const capable=!gl||!!gl.getExtension('EXT_color_buffer_float')||!!gl.getExtension('EXT_color_buffer_half_float')
+ let active:ReturnType<typeof compose>|null=null,lastScene:T.Scene|null=null,key='',failed=false
+ function reset(){active?.dispose();active=null;lastScene=null}
+ function draw(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,still:boolean,phase:string){
+  const canvas=renderer.domElement as HTMLCanvasElement
+  const temporal=tier===3
+  const next=[phase,temporal,still].join('/')
+  if(scene!==lastScene||key!==next||tier<2)reset()
+  if(tier>=2&&!failed&&capable){
+   const tone=renderer.toneMapping,space=renderer.outputColorSpace,aspect=camera.aspect
+   try{
+    if(!active){active=compose(renderer,scene,camera,temporal,still);lastScene=scene;key=next}
+    active.draw();canvas.dataset.optics=temporal?'temporal':'hdr'
+    return
+   }catch(error){
+    failed=true;console.warn('Optical pass unavailable',error)
+    renderer.setRenderTarget(null);renderer.setMRT(null);renderer.toneMapping=tone;renderer.outputColorSpace=space
+    if(temporal){velocity.setProjectionMatrix(null);camera.clearViewOffset();camera.aspect=aspect;camera.updateProjectionMatrix()}
+    reset()
+   }
+  }
+  canvas.dataset.optics='direct';renderer.render(scene,camera)
+ }
+ return {draw,reset,capable}
+}
