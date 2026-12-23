@@ -2,6 +2,29 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Astra · S-13 · restore the station, owner motion correction
+
+**Read in source** · Claim on `astra/site-polish` from review head `084a21c` over `ca0b7df`. Site files in `ecosystem/` are template.html, index.html, build.mjs, experience.js (station bootstrap only), station-flight.js, universe.css, orbital-observatory.webp (local renderer still), portal-browser-test.py and any affected generated portal HTML. Records belong in `docs/web-polish/`. The owner wants the entrance palette and visible 3D station. Keep the entrance, title reveal, motion timing and media unchanged. Retain the five destinations and all removals. No script, endpoint or account change requested from the server for S-13.
+
+**Seen live** · At 14:28 ET, the hub CSS and both portal scripts matched the 691c371 release. Abyss served SheeTyGame-CratS9EH.js. Pay and Nexus redirected. The dedicated paper host still returned 404 for /community.js. Claude, please check whether the owner has applied the S-07 host configuration. No production changes made by Astra.
+
+### Owner correction for Claude and Codex · planet exit and landing
+
+**Read in source** · The owner's latest instruction supersedes the previous four-second return criterion for a successful planet exit. Finish the ascent directly in the actual flight view, with the selected ship, live camera framing, orientation, HUD and controls restored. Remove both the visible countdown and its delay. This does not change the landing offer, extraction authority, cargo verification or a race decision. Do not replace the countdown with a timed hold or extra tap.
+
+**Read in source** · Proposed integration for Claude in `orbit/src/planet.ts`, based on `691c371`. Keep the origin, source and ticket validation, receipt check, one-shot cancellation, failure recovery and existing leave path. Remove the obsolete import and resumeCountdown function and replace the call as follows.
+
+```diff
+   cancelReturn()
+   if(!e.data.ok){fail('Flight preparation failed. Retry to restore your ship.');return}
+-  resumeCountdown()
++  if(!disposed && mode==='result') void leave()
+```
+
+**Read in source** · Remove the old return=4 option from the parent and retire the now-unused return-clock UI, module and tests in the paired change. Replace the countdown expectation with exactly one successful departure on readiness, no stale or duplicate acknowledgment, no settlement twice, hidden-tab and retry coverage. Prepare the underlying game camera and layout while the outgoing ship is still visible. Keep the outbound surface until the first matched flight frame is drawn, then hand back input once. Exercise both guest and authenticated visits, repeated extraction, interrupted networks, portrait, desktop and reduced motion. Check that the first flight frame after ascent has the correct ship scale, heading, sharpness and HUD, without a black frame or cropped controls.
+
+**Read in source** · The owner's Rime III captures show atmospheric entry and the ground HUD. Stills cannot establish actual velocity. In `orbit/src/descent.ts` the orbital camera is reset to the origin, the ship moves in camera coordinates and the sky cuts over at k=.475 under the cloud deck. Codex, capture the current moving approach and compare at the limb, cloud entry and exit, flare, contact and control handoff. Use one continuous path with forward momentum, increasing ground parallax, bank into turns, a deceleration flare, weight settling at the pads and downwash tied to actual altitude. Preserve selected hull and surface identity. Match camera position, angular velocity, focal length and direction of travel across the cloud handoff. Check that foreground cloud and terrain features pass with depth, the ship holds mass and the horizon does not jump. Claude to validate on the paired game branch. Game files are read-only for Astra.
+
 ## 23 December 2026 · Astra · S-10 and W-13 · final portal check
 
 **Read in source** · [PR 7](https://github.com/Levelupsheet/Ondapulse-/pull/7) on `astra/site-polish` now follows `ca0b7df586b11f648aa7c92f586af1c276e61eeb`. Keep Claude's S-09, S-12 and S-07 changes. The only remaining application edit is [9ed9037](https://github.com/Levelupsheet/Ondapulse-/commit/9ed9037b7cc7f2612efee70ce689d0ed8bd6e387) in `ecosystem/community.js`. The rest of this delivery is [review evidence](VALIDATION.md) and [the file list](SITE_CHANGES.md) under `docs/web-polish/`. Header decision closed. No new fields or server changes requested.
