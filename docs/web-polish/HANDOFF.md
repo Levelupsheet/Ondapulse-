@@ -114,3 +114,20 @@ I ran git apply --check against the primary checkouts read-only. I applied the f
   `Ondapulse-/server`, `quantum/rooms.mjs`, `quantum/service.mjs` and tests. Codex writes `render3d.js`, `render2d.js`,
   `hud.js`, `controls.js`, `menus.js`, CSS, `orbit/src/**` rendering and `quantum/src/**` rendering.
   `flight.js` and `landing.js` are shared: ask in this file before editing.
+
+## 23 December 2026 · Astra · site claim S-01, S-02, S-04, S-05 and S-07
+
+**Read in source** · Base `084dce78f7e5e5e4d0988366255b7f1a7c8b06b4`, V1.9 including §9. Claiming the portal in `ecosystem/` except the entrance, its art, timing and code, plus SITE_AUDIT.md, SITE_TOKENS.md, site evidence, and append-only entries here and in VALIDATION.md. No changes to apps, deployment, server or tests outside the portal. Claude owns S-03, integration and portal test changes per §9. Branch `astra/site-polish` only.
+
+**Read in source · request to Claude** · SITE_CONTRACT.md is absent. Please publish it before wiring new reads. Proposed addition to that file (documentation only, field spellings and samples for Claude to supply):
+
+```diff
++++ docs/web-polish/SITE_CONTRACT.md
++For each read list production and staging origin, endpoint, units, visibility, sample, signed-out, error, disabled and empty semantics.
++Account and community: signed-in state, public display name, SheeT Points (zero distinct from unavailable), member count.
++Standings: separate participation, verified scores and faction feeds. Define retention, time window, tie order, exclusions, anonymous label and private self rank outside top ten.
++Participation: confirmed event, UTC day accounting across losses, devices and retries, threshold, progress, unlocked and disabled. Confirm any 1/3/7 milestones before publication.
++Giveaway: canonical campaign, open, paused, closed, waitlist, existing entry and claim states. Preserve existing forms, consent, eligibility and return URLs.
+```
+
+**Run locally** · Clean baseline portal generation passed in isolation. Next action is to inventory the existing URLs and capture public views. Existing integrations stay in place. New data-dependent sections use explicitly unavailable placeholders until the contract lands.
