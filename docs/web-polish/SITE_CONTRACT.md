@@ -141,7 +141,35 @@ host configuration and list each one here when it is built, so no removed addres
 
 Fragments such as `/#account` never reach the server: Astra maps those in the browser.
 
-## Not verified yet (V1.9 section 9)
+## 7 · Standings and participation badges (W-11, W-12)
 
-- **W-11 leaderboard.** No source is confirmed for best Abyss scores or participation. Until this file lists one, show the block as unavailable and never fill it with sample players.
-- **W-12 activity days.** No qualifying-event feed is confirmed. Do not promise a badge unlock yet.
+`GET {broker}api/community/leaderboard` · cookie optional · `Cache-Control: no-store` · `server/pilot-board.js`.
+Taken from the earlier portal candidate (PR #5) and checked on a real PostgreSQL engine with the production
+schema (`orbit/test/pilot-board.test.mjs`). Not yet run against staging or production data.
+
+```json
+{"days":[{"rank":1,"value":7,"pilot":"Pilot 004","mine":false}],
+ "scores":[{"rank":1,"value":900,"pilot":"Pilot 011","mine":true}],
+ "awards":[{"days":1,"name":"First light","earned":true},{"days":3,"name":"Pathfinder","earned":false},
+           {"days":7,"name":"Starfarer","earned":false}],
+ "me":{"days":2,"dayRank":14,"score":900,"scoreRank":1}}
+```
+
+| Part | Source | Rules |
+|---|---|---|
+| `days` (participation) | Distinct UTC days on which the signed-in player opened the hub or started an Abyss flight | All time. A day counts once however many apps, devices or retries. A loss counts the same as a win. Top ten. |
+| `scores` (best Abyss score) | Server-confirmed flights only | Best score among each pilot's **ten most recent** finished flights; older flights are not kept. Label it "recent best", not "all-time". Top ten. |
+| `rank` | | Equal values share a rank (1, 1, 2). Show ties as ties. |
+| `pilot` | | Anonymous label. Never show a name, email or picture beside it. The number can change as members join: do not treat it as an identity. |
+| `mine` | | `true` on the signed-in player's own row when it is in the top ten. |
+| `me` | | `null` signed out. Signed in: own figures and ranks even outside the top ten; a rank is `null` when the value is 0. |
+| `awards` | | Three badges at 1, 3 and 7 participation days. `earned` is always `false` signed out. Cosmetic: no SheeT Points, no giveaway entry, no change to odds. |
+
+Excluded from both tables: accounts marked as test, service, fraud, duplicate or deleted, and non-player accounts.
+The signed-out board is rebuilt at most every 30 s.
+
+States: loading; empty (`days` and `scores` both `[]`: "No standings yet"); signed out (tables without `me`);
+unavailable (`503 {"error":"Standings unavailable"}`, 403 from another origin, or no answer). Never fill an empty
+or unavailable board with sample players. Faction standings are a separate block (section 5).
+
+After log-in from the rewards page, `api/auth/google?return=rewards` returns the player to `/rewards.html`.

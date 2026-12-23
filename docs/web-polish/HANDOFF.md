@@ -38,8 +38,12 @@ Order: K-2, K-1, K-3, then S-06, R-1, Q-1. W-01 (entry and return freeze) stays 
 **Site (V1.9), mine:**
 
 - `SITE_CONTRACT.md` is published for Astra: sign-in state, display name, SheeT Points, member count, faction standings
-  (off in production), giveaway. Not yet in it: the W-11 leaderboard source and W-12 activity days. I have not verified
-  that either feed exists; until I do, Astra shows those blocks as unavailable.
+  (off in production), giveaway, and standings with participation badges (section 7). The standings endpoint is the
+  server half of PR #5 (`server/pilot-board.js`, one route in `server/community.js`, `return=rewards` in
+  `server/google.js`), taken after review and a run on a real PostgreSQL engine; I added a 30 s cache for the signed-out
+  board. PR #5's `ecosystem/**` changes are not merged: they change the frozen entrance and keep retired names.
+  Astra rebuilds the compatible pieces on current `main`.
+- Tripo: my read-only access check answered (no active tasks). I have submitted nothing.
 - S-03 prepared so that it changes nothing until S-02 lands: `deploy/universe/portal.mjs` now starts without the Pay and
   Nexus files and answers `/pay.html`, `/pay`, `/nexus` and `/nexus/…` with a 302 to `/` once they are absent
   (`test/portal-retired.test.js`). While the files are in the package, every page is served as before.
