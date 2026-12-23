@@ -24,6 +24,29 @@ Newest entry first. Each entry: who, what changed, what the other agent needs.
     how many faction levels that credit crossed and `types` lists each civilization type reached, once. Show FXP only
     from this field: it exists only after the ledger line is written.
   - Ids are `concord` (cyan in Ascension) and `dominion` (violet). Names: The Concord, The Dominion.
+## 23 December 2026 · Codex · V1.6 Relay Keeper and checkpoint UI
+
+**Review pair.** Local bundles and binary patches in `%TEMP%\abyss-evidence`. Apply each patch once or
+fetch the corresponding bundle. The earlier delivery is already integrated and should not be reapplied.
+Both repositories remain under Claude's integration control. No publish, deploy or Unreal change.
+
+| Repository | Integration base | Delivery |
+|---|---|---|
+| Ondapulse- | a7c32d6 | Ondapulse-V16-Keeper, codex/web16-keeper. fee0d6a Blender sources, compressed assets and register, b6e5513 presentation and tests, 2493964 reduced-motion loading and decoder validation, then evidence |
+| SheeT | 4b62c9f | SheeT-V16-Hub, codex/web16-resume, 70eb7a3. SheeTyGame.html, src/intro.js, src/shipSelector.js, style.css and tests/hangar.test.mjs |
+
+See [Keeper handoff](KEEPER_V16.md), [validation](VALIDATION.md) and [asset register](ASSET_PROVENANCE.md).
+The full list is in each patch. Primary overlap to review is orbit/src/optics.ts for the optional still parameter.
+No attack or reward rules changed. The launch dialog displays the per-hull saved stage and treats a pending
+landing offer as a separate recovery action. Claude should validate recovery if that offer expires and supply
+any new version, acknowledgement or guest fields for W-21. The browser must never infer banking from a URL.
+
+**Next review.** Replay the matched builds on Kestrel IX including both attack phases, reduced motion and a
+corrupted optional asset. Compare `Keeper-desktop.webm` and `Keeper-touch.webm` with the owner recording
+once available. These files and private `keeper-source` scenes are beside the patches, outside Git.
+Preserve the review folder before temporary storage is purged. Record physical phone, 1440p repeated entry,
+multiplayer and creative review. Maintain the W-19/W-20 holds. The retuned racing route still needs independent
+HUD review. No expansion of this Keeper art across the roster pending flagship approval.
 
 ## 23 December 2026 · Claude · integration of Codex's first delivery, V1.6 start
 

@@ -65,9 +65,29 @@ export function fluxPool(scene: T.Group, glow: T.Texture) {
     return field
   }
   function warning(parent:T.Group) {return floor(parent,charge)}
-  const shard=new T.OctahedronGeometry(1)
+  const refinery=map.id==='kestrel-9'
+  // Short, chipped plates thrown by the surface blast. Use the existing
+  // twelve instanced transforms, keeping the centre open for the pilot.
+  const shard=refinery?new T.BufferGeometry():new T.OctahedronGeometry(1)
+  if(refinery){
+    shard.setAttribute('position',new T.Float32BufferAttribute([
+     -1,-.4,-.6, .63,-.62,-.85, .92,-.3,.57, -.39,-.69,.98,
+     -.9,.34,-.36, .53,.64,-.57, .74,.25,.27, -.28,.42,.69],3))
+    shard.setIndex([0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0])
+    shard.computeVertexNormals()
+  }
   const pose=new T.Object3D()
   const impactColor=map.id==='rime-3'?0x60baff:map.id==='cinder-7'?0xff5023:0xff8747
+  // Batch all simultaneous impacts. Each separate InstancedMesh requires
+  // another TSL program on the WebGL fallback, even for identical debris.
+  // Keep the telegraphs independent of this decorative debris budget.
+  const maxChips=12*8
+  const fracture=new T.InstancedMesh(shard,new T.MeshStandardMaterial({
+    color:refinery?0x563b2b:impactColor,emissive:impactColor,emissiveIntensity:.54,metalness:.42,roughness:.21}),maxChips)
+  fracture.frustumCulled=false
+  fracture.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  fracture.visible=false
+  scene.add(fracture)
   function makeSlot(){
     const group = new T.Group()
     const ring = floor(group,blast)
@@ -96,19 +116,16 @@ export function fluxPool(scene: T.Group, glow: T.Texture) {
     const lightning=new T.LineSegments(arcs,new T.LineBasicMaterial({color:0xd5bbff,
       depthWrite:false,blending:T.AdditiveBlending,transparent:true,toneMapped:false}))
     lightning.frustumCulled=false
-    const fracture=new T.InstancedMesh(shard,new T.MeshStandardMaterial({
-      color:impactColor,emissive:impactColor,emissiveIntensity:.54,metalness:.42,roughness:.21}),12)
-    fracture.frustumCulled=false
-    fracture.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    group.add(trace,flash,shower,bolt,lightning,fracture)
+    group.add(trace,flash,shower,bolt,lightning)
     scene.add(group)
-    return {group,ring,trace,bolt,coords,shower,ends,flash,lightning,forks,fracture}
+    return {group,ring,trace,bolt,coords,shower,ends,flash,lightning,forks}
   }
   const pool: ReturnType<typeof makeSlot>[]=[]
   function update(events:Burst[],tick:number,motion:boolean){
+    let chips=0,energy=0
     for(let i=events.length;i<pool.length;i++)pool[i].group.visible=false
     for(let i=0;i<events.length;i++){
-      const {group,ring,trace,bolt,coords,shower,ends,flash,lightning,forks,fracture}=pool[i]??(pool[i]=makeSlot())
+      const {group,ring,trace,bolt,coords,shower,ends,flash,lightning,forks}=pool[i]??(pool[i]=makeSlot())
       const e=events[i], u=(tick-e.start)/(e.end-e.start)
       group.visible=true
       group.position.set(e.x,0,e.z)
@@ -138,21 +155,30 @@ export function fluxPool(scene: T.Group, glow: T.Texture) {
         ring.material.color.setHex(tint)
         ring.material.opacity=(motion?.98:.5)*(1-u*u)
       }
-      fracture.visible=motion&&e.kind==='impact'&&u<1
-      if(fracture.visible){
+      const impact=motion&&e.kind==='impact'&&u<1
+      if(impact&&chips+12<=maxChips){
         const height=Math.min(3,e.radius)*Math.sin(Math.PI*Math.sqrt(u))
         for(let j=0;j<12;j++){
           const a=j*2.4+e.start,b=.6+.4*Math.sin(3.7*j),r=travel*(.42+.38*b)
-          pose.position.set(Math.cos(a)*r,.22+height*b*.42,Math.sin(a)*r)
-          pose.rotation.set(.4*Math.sin(a),a,-.45*Math.cos(a))
-          pose.scale.set(height*.098,height*(.32+.39*b),height*.11)
+          if(refinery){
+            const range=e.radius*(.13+(.69+.2*b)*u)
+            const size=(.055+.072*b)*Math.min(1,5*(1-u))
+            pose.position.set(Math.cos(a)*range,.12+4*u*(1-u)*(.32+.84*b),Math.sin(a)*range)
+            pose.rotation.set(a+u*5*b,a-u*3,u*7)
+            pose.scale.set(size,size*.71,size*1.69)
+          }else{
+            pose.position.set(Math.cos(a)*r,.22+height*b*.42,Math.sin(a)*r)
+            pose.rotation.set(.4*Math.sin(a),a,-.45*Math.cos(a))
+            pose.scale.set(height*.098,height*(.32+.39*b),height*.11)
+          }
+          pose.position.x+=e.x
+          pose.position.z+=e.z
           pose.updateMatrix()
-          fracture.setMatrixAt(j,pose.matrix)
+          fracture.setMatrixAt(chips++,pose.matrix)
         }
-        fracture.instanceMatrix.needsUpdate=true
-        fracture.material.emissiveIntensity=.18+(1-u)**3
+        energy=Math.max(energy,refinery?.75*(1-u)**4:.18+(1-u)**3)
       }
-      lightning.material.color.setHex(fracture.visible?impactColor:0xd5bbff)
+      lightning.material.color.setHex(impact?impactColor:0xd5bbff)
       lightning.visible=motion&&['pulse','surge','shift','impact'].includes(e.kind)
       if(lightning.visible){
        lightning.material.opacity=1-u*u
@@ -183,6 +209,22 @@ export function fluxPool(scene: T.Group, glow: T.Texture) {
       }
       ends.needsUpdate=true
     }
+    fracture.visible=chips>0
+    fracture.count=chips
+    if(chips){
+      fracture.material.emissiveIntensity=energy
+      fracture.instanceMatrix.needsUpdate=true
+    }
   }
-  return {warning,update,dispose(){charge.dispose();blast.dispose();plane.dispose();shard.dispose()}}
+  // The loading pass only submits real render objects. No fake gameplay
+  // impacts are added. update() resets their visibility on the next frame.
+  function prepare(position:T.Vector3){
+    fracture.count=1
+    fracture.visible=true
+    if(!pool.length)pool.push(makeSlot())
+    const first=pool[0]
+    first.group.position.copy(position)
+    first.group.traverse(o=>{o.visible=true})
+  }
+  return {warning,update,prepare,dispose(){charge.dispose();blast.dispose();plane.dispose();shard.dispose()}}
 }

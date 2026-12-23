@@ -1,5 +1,5 @@
 import {returnClock} from './return-clock.js'
-import {wingExtent,exposure} from './readouts.js'
+import {wingExtent,exposure,damageReadout} from './readouts.js'
 import {Vector3} from 'three/webgpu'
 import {flankSignals} from './chase'
 import {map,destination} from './destination.js'
@@ -190,10 +190,14 @@ const plot=survey(),flanks=flankSignals()
 const crown=id('crown'),integrity=id('integrity'),threat=id('threat')
 let visibleHealth=-1
 let skipHit=false,played='',inbound=false,taken=false
+const loss=damageReadout(),damage=id('damage')
 function hud(){
  plot(state)
  const p=state.player,enemy=state.enemies.find(o=>o.type==='keeper')
  if(crown.hidden!==!enemy)crown.hidden=!enemy
+ const amount=loss(enemy,state.tick)
+ if(damage.hidden!==!amount)damage.hidden=!amount
+ if(amount)put('damage','−'+amount)
  id('task').classList.toggle('engaged',!!enemy)
  if(enemy){
   const fraction=enemy.hp/enemy.max
@@ -482,7 +486,8 @@ async function enter(){
    const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable)
    try{
     await temp.preload(shipNumber,paint,quality.tier===0,!box('calm'))
-    if(temp.hasFilm&&!disposed&&mode==='loading'&&generation===loadGeneration){
+    if(!disposed&&mode==='loading'&&generation===loadGeneration){
+     const calm=box('calm')
      // Upload meshes and textures and link the actual pipelines while the
      // loading card is visible. No simulation time or server lease is consumed.
      id('status').textContent='Preparing approach lights…'
@@ -492,14 +497,17 @@ async function enter(){
       renderer.setDrawingBufferSize(48,48,1)
       // Yield between scene variants. The loading panel stays responsive
       // during parallel linking and no input or simulation lease is running.
-      for(const k of [.405,.76,null]){
+      // Reduced motion skips the cinematic but still needs the ground
+      // pipeline before the first combat frame.
+      for(const k of temp.hasFilm&&!calm?[.405,.76,null]:[null]){
        if(disposed||mode!=='loading'||generation!==loadGeneration)break
        const phase=k===null?'ground':k<.475?'orbit':'descent'
        const tier=quality.tier
-       temp.draw(state,innerWidth/innerHeight,0,true,k,false,tier,false,k===null?stick.look??undefined:undefined)
-       await graphics.lens.prepare(temp.scene,temp.camera,tier,phase)
+       temp.draw(state,innerWidth/innerHeight,0,!calm,k,false,tier,false,k===null?stick.look??undefined:undefined)
+       if(k===null)temp.prepareKeeper()
+       await graphics.lens.prepare(temp.scene,temp.camera,tier,phase,calm)
        if(disposed||mode!=='loading'||generation!==loadGeneration)break
-       graphics.lens.draw(temp.scene,temp.camera,tier,false,phase)
+       graphics.lens.draw(temp.scene,temp.camera,tier,calm,phase)
        await renderer.waitForGPU()
       }
       if(!disposed&&generation===loadGeneration&&mode==='loading'&&quality.preset==='auto'&&quality.tier>0){

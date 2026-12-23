@@ -1,4 +1,7 @@
 import {radiance,finishMaps} from './optics'
+import {keeperField} from './keeper-field'
+import {strikeTracker} from './keeper-pose.js'
+import {loadKeeper} from './keeper'
 import {caldera} from './caldera'
 import {weather} from './weather'
 import {map} from './destination.js'
@@ -219,8 +222,15 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
  for(let i=0;i<3;i++)part(terrain,box,strip,0,.057,12.35+i*.35,2-i*.48,.021,.09)
  const hazards=map.hazards.map(([x,z])=>{
   const m=ring(terrain,x,.082,z,1.6,.064,amber)
-  glow(terrain,x,.45,z,3.4,0xff6531)
-  return m
+  // A camera-facing flare intersects the deck and cuts off at a hard
+  // horizontal seam. Project the heat onto the vent footprint instead.
+  const heat=shade(terrain,x,z,4.4,4.4)
+  const glow=shadow.clone()
+  glow.color.setHex(0xff6531)
+  heat.material=glow
+  heat.material.blending=T.AdditiveBlending
+  heat.material.opacity=.7
+  return {rim:m,heat}
  })
  // Vent sparks share a single effect draw. Rise from the actual vents,
  // with a hotter burst as their warning changes to the active flare.
@@ -274,6 +284,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   chevrons.push(0,0,d, x,0,d-.34, x,0,d-.57, 0,0,d, x,0,d-.57, 0,0,d-.23)
  }
  arrows.setAttribute('position',new T.Float32BufferAttribute(chevrons,3))
+ arrows.computeVertexNormals()
  const guidance=part(terrain,arrows,new T.MeshBasicMaterial({side:T.DoubleSide,toneMapped:false}),0,.18,0)
  // Soft contact plus a projected silhouette under the same directional key.
  function grounding(parent:T.Group,radius:number) {
@@ -286,13 +297,17 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
  const underfoot=new T.Group()
  terrain.add(underfoot)
  grounding(underfoot,1)
+ let keeper:Awaited<ReturnType<typeof loadKeeper>>|null=null
+ let closed=false
  const units=new Map<string,ReturnType<typeof enemy>>()
  function enemy(kind:string){
   const group=new T.Group();terrain.add(group)
   const body=new T.Group();group.add(body)
   const boss=kind==='keeper',elite=kind==='elite'
   const walk=kind==='guard'||elite||boss&&map.id==='rime-3'?createSuit(body,boss?'marshal':elite?'elite':'guard',compact,armour):null
-  const creature=walk?null:createKeeper(body,boss,compact&&!boss,armour,map.id==='cinder-7')
+  const rig=boss?keeper:null
+  if(rig)body.add(rig.root)
+  const creature=walk||rig?null:createKeeper(body,boss,compact&&!boss,armour,map.id==='cinder-7')
   body.scale.setScalar(boss?1.01:elite?1.34:walk?.94:.5)
   if(map.id!=='kestrel-9'){
    const ice=map.id==='rime-3',tint=ice?0x53eeff:0xff972f
@@ -326,7 +341,8 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   const fill=part(bar,new T.PlaneGeometry(),neon(pink),0,0,.012,1,.049,1)
   bar.visible=!boss
   const marks=Array.from({length:boss?4:map.id==='kestrel-9'?1:3},()=>flux.warning(group))
-  return {group,body,bar,fill,marks,walk,creature,lens}
+  const attack=rig?{field:keeperField(group,marks),track:strikeTracker()}:null
+  return {group,body,bar,fill,marks,walk,creature,lens,rig,attack}
  }
  const dust=new T.BufferGeometry(),xyz=[]
  for(let i=0;i<300;i++)xyz.push(rnd()*38-19,rnd()*6,rnd()*48-24)
@@ -385,6 +401,21 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   })
  }
  async function preload(n:number,tint:string,low:boolean,cinematic=true){
+  // Stream concurrently with the deck. A late transfer must never stall
+  // the first wave or replace a visible boss during an attack.
+  let pending:Promise<void>|undefined
+  if(map.id==='kestrel-9'){
+   pending=loadKeeper(low||matchMedia('(pointer:coarse)').matches).then(asset=>{
+    if(closed||units.has('keeper1')){
+     asset.dispose();disposeTree(asset.root)
+     return
+    }
+    keeper=asset
+    const unit=enemy('keeper')
+    unit.group.visible=false
+    units.set('keeper1',unit)
+   }).catch(error=>console.warn('Relay unavailable, retaining legacy Keeper',error))
+  }
   const texture=await new T.TextureLoader().loadAsync(skyArt.deck)
   texture.colorSpace=T.SRGBColorSpace
   texture.anisotropy=low?1:4
@@ -421,6 +452,11 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   const spread=axis*.87*.72
   for(const side of [-1,1])shade(contacts,side*spread,1.44,1.2,1.44)
   shade(contacts,0,-1.06,1.12,1.36)
+  // With no approach pass, even a local worker can lose the race against
+  // the first prepare(). Never make a slow optional asset a loading gate.
+  if(!cinematic&&pending&&!keeper){
+   await Promise.race([pending,new Promise<void>(resolve=>setTimeout(resolve,350))])
+  }
   if(cinematic){
    // A missing optional art asset must not strand an active expedition.
    const hero=low&&!selected?await hull(n,paint).catch(()=>null):model
@@ -595,7 +631,14 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
     sparks.needsUpdate=true
    }
   }
-  hazards.forEach(m=>{m.visible=!d;m.material=neon(g.tick%135>96?pink:amber);m.scale.setScalar(1.55+Math.sin(t*4)*.06)})
+  // Match the 1.6 m radius and 111–134 active ticks in expedition-sim.
+  // Only the intensity changes. A vent never appears wider than its hit area.
+  for(const {rim,heat} of hazards){
+   const cycle=g.tick%135
+   rim.visible=heat.visible=!d
+   rim.material=neon(cycle>=111?pink:amber)
+   heat.material.opacity=cycle>=111?.93:cycle>96?.57:.32
+  }
   const route=g.phase==='return'?walkingRoute(p,g.shard||site):null
   const target:Point=route?.next||g.enemies[0]||p
   const dx=target.x-p.x,dz=target.z-p.z,L=Math.max(.1,Math.hypot(dx,dz))
@@ -615,9 +658,13 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
    counts[e.type]=(counts[e.type]||0)+1;const key=e.type+counts[e.type];if(!units.has(key))units.set(key,enemy(e.type))
    const u=units.get(key)!;u.group.visible=true;u.group.position.set(e.x,0,e.z)
    u.body.rotation.y=Math.atan2(p.x-e.x,p.z-e.z)
-   u.body.position.y=e.hit>g.tick?.04:u.walk?0:.16*Math.sin(t*3+e.id)
+   u.body.position.y=u.rig?0:e.hit>g.tick?.04:u.walk?0:.16*Math.sin(t*3+e.id)
    const impact=Math.max(0,(e.hit-g.tick)/4)
-   u.body.rotation.z=impact*.11;u.body.rotation.x=-impact*.14
+   u.body.rotation.z=motion?impact*.11:0;u.body.rotation.x=motion&&!u.rig?-impact*.14:0
+   const strike=u.attack?.track(g.tick,e,g.events)
+   if(u.rig){
+    u.rig.animate(t,g.tick,e,e.phase,e.warn?e.warn.at-g.tick:0,strike?g.tick-strike.at:-1,motion?impact:0,0,motion)
+   }
    u.walk?.(t+e.id*.42,e.warn?0:1,e.warn?1:0,false,0,0,motion)
    u.creature?.(t,e.phase,e.warn?e.warn.at-g.tick:0,motion)
    u.lens.material.opacity=e.warn?1:.67
@@ -627,6 +674,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
    u.fill.scale.x=e.hp/e.max;u.fill.position.x=(u.fill.scale.x-1)/2
    u.fill.material=neon(e.phase===2?amber:pink)
    u.marks.forEach((m,i)=>{const a=e.warn?.areas[i];m.visible=!!a;if(a){m.position.set(a.x-e.x,.13,a.z-e.z);m.scale.setScalar(a.r*2);m.material.color.setHex(e.warn!.at-g.tick<9?0xff223a:amber)}})
+   u.attack?.field(g.tick,strike,u.body,motion)
   }
   if(d&&age<46&&!skip){
    if(!units.has('keeper1'))units.set('keeper1',enemy('keeper'))
@@ -634,6 +682,8 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
    u.group.visible=true;u.group.position.set(d.x,0,d.z)
    u.body.rotation.set(motion?fall*.75:0,Math.atan2(p.x-d.x,p.z-d.z),motion?-fall*1.07:0)
    u.body.position.y=.16-1.5*fall;u.body.scale.setScalar(1.01-.93*smooth((age-30)/16))
+   u.attack?.field(g.tick,null,u.body,motion)
+   u.rig?.animate(t,g.tick,d,2,0,-1,0,fall,motion)
    u.creature?.(t,2,0,motion);u.lens.material.opacity=1-fall
    u.bar.visible=false;u.marks.forEach(m=>m.visible=false)
   }
@@ -650,10 +700,22 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   }
   flux.update(g.events,g.tick,motion)
  }
- return {scene,camera,draw,preload,get identity(){
-  return {name:model?.name,visible:!!model?.visible&&ship.visible,gear:!!gear?.visible,
+ // Only called for the hidden ground pass. Use the real skinned mesh and
+ // warning material so the first attack does not pay for shader linking.
+ function prepareKeeper(){
+  const unit=units.get('keeper1')
+  if(!unit?.rig)return
+  unit.group.position.copy(pilot.position)
+  unit.group.position.z-=4
+  unit.group.traverse(o=>{o.visible=true})
+  unit.bar.visible=false
+  flux.prepare(unit.group.position)
+ }
+ return {scene,camera,draw,preload,prepareKeeper,get identity(){
+  return {keeper:keeper?.detail,name:model?.name,visible:!!model?.visible&&ship.visible,gear:!!gear?.visible,
    flightMesh:!!model?.getObjectByName('Flight plating')}
  },get hasFilm(){return !!shot},dispose:()=>{
+  closed=true;keeper?.dispose()
   terrainTier(false)
   for(const m of new Set(variants.map(v=>v.baked)))m.dispose()
   variants.length=0

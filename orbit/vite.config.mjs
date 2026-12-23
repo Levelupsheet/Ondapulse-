@@ -13,10 +13,15 @@ for(const [id,bytes] of Object.entries(data)){
  paths[id]='/orbit/'+fileName;assets.push({fileName,source,type:'asset'})
 }
 export default defineConfig({
+ // The guest packager copies hashed workers but only the Three.js notice
+ // at the root. Keep the decoder terms with the code in either distribution.
+ worker:{rollupOptions:{output:{banner:'/*! '+readFileSync('node_modules/meshoptimizer/LICENSE.md','utf8')+' */'}}},
  base:'/orbit/',build:{target:'es2022',assetsInlineLimit:0,rollupOptions:{output:{manualChunks:{renderer:[resolve('src/renderer.ts')]}},input:{quantum:resolve('quantum.html'),planet:resolve('planet.html')}}},
  plugins:[{
   name:'sheety-circuit',
-  buildStart(){this.emitFile({type:'asset',fileName:'THREE-LICENSE.txt',source:readFileSync('node_modules/three/LICENSE')});for(const item of assets)this.emitFile(item)},
+  buildStart(){this.emitFile({type:'asset',fileName:'THREE-LICENSE.txt',source:readFileSync('node_modules/three/LICENSE')});
+   this.emitFile({type:'asset',fileName:'MESHOPTIMIZER-LICENSE.txt',source:readFileSync('node_modules/meshoptimizer/LICENSE.md')})
+   for(const item of assets)this.emitFile(item)},
   resolveId(id){if(id==='virtual:quantum')return '\0'+id},
   load(id){
    if(id!=='\0virtual:quantum')return

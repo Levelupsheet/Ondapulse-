@@ -2,6 +2,8 @@
 
 Nothing released by this program yet.
 
+**V1.6 Keeper candidate · 23 December.** Local review only. This requires the new worker, both hashed GLBs, decoder notice and updated planet assets in the same version. Rebuild with production mode and verify hashed assets and CSP through the guest server. Roll back the whole matched pair on a regression. Block publication pending the existing W-01, online, licensing, footage, device and review gates. No manifest change in this delivery.
+
 - Live pin before the program: Onda 9dc81ff, SheeT 8f2302f (rollback target).
 - A push to `main` of Ondapulse- with a non-markdown change starts the production workflow, which deploys the
   revisions pinned in `deploy/deployment-manifest.json` when `SHEETY_DEPLOY_ENABLED` is true.
