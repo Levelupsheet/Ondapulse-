@@ -41,3 +41,31 @@ test('baked armour respects packed attribute layout, triangle bounds and palette
  }
  assert.deepEqual(names,['pilot','marshal','keeper'])
 })
+
+test('warming a new shot restores culling even after a driver rejection',async t=>{
+ const {Group,Scene,PerspectiveCamera}=await import('three/webgpu')
+ const {optics}=await import('../src/optics.ts')
+ const scene=new Scene(),camera=new PerspectiveCamera()
+ const oldShot=new Group(),newShot=new Group(),alwaysDraw=new Group()
+ oldShot.visible=false
+ alwaysDraw.frustumCulled=false
+ scene.add(oldShot,newShot,alwaysDraw,camera)
+ const observations=[]
+ let attempts=0
+ const renderer={
+  backend:{gl:{getExtension:()=>null}},
+  async compileAsync(){
+   await Promise.resolve()
+   observations.push([oldShot.frustumCulled,newShot.frustumCulled,alwaysDraw.frustumCulled])
+   if(++attempts===1)throw new Error('simulated shader error')
+  }
+ }
+ const warning=t.mock.method(console,'warn',()=>{})
+ const lens=optics(renderer)
+ for(const phase of ['descent','ground']){
+  await lens.prepare(scene,camera,2,phase)
+  assert.deepEqual([oldShot.frustumCulled,newShot.frustumCulled,alwaysDraw.frustumCulled],[true,true,false])
+ }
+ assert.deepEqual(observations,[[true,false,false],[true,false,false]])
+ assert.equal(warning.mock.callCount(),1)
+})

@@ -158,7 +158,18 @@ export function optics(renderer:T.WebGPURenderer){
   }
  }
  async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,phase:string){
+  // Three r180 updates its frustum in render(), but compileAsync can
+  // still see the previous shot's frustum. Compile the visible groups
+  // without spatial culling, then restore every object's original flag.
+  const culled:T.Object3D[]=[]
+  scene.traverseVisible(object=>{
+   if(object.frustumCulled){
+    culled.push(object)
+    object.frustumCulled=false
+   }
+  })
   try{
+   scene.updateMatrixWorld()
    configure(scene,camera,tier,false,phase)
    if(active)await active.compile()
    else await renderer.compileAsync(scene,camera)
@@ -166,6 +177,8 @@ export function optics(renderer:T.WebGPURenderer){
    // The regular draw path owns the direct-render fallback.
    reset()
    console.warn('Deferred pipeline compilation',error)
+  }finally{
+   for(const object of culled)object.frustumCulled=true
   }
  }
  function draw(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,still:boolean,phase:string){
