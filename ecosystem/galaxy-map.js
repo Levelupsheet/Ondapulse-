@@ -1,22 +1,19 @@
 import * as THREE from './three.module.min.js';
 
-// Deep space behind the destination list. Each destination is its own galaxy that
-// forms as its card scrolls into view, tilts as it passes and opens the
-// destination's briefing when tapped. The DOM cards stay the accessible source.
+// Galaxies hover above the five docks. The launch tunnel uses the same renderer.
 const STYLES = {
   onda:      {inner:0xd8fffb, outer:0x2fd8c8, arms:2, twist:3.2, bar:.0,  thick:.05},
-  abyss:     {inner:0xf0e4ff, outer:0x8a62e8, arms:3, twist:4.2, bar:.0,  thick:.05},
-  gaming:    {inner:0xffe2c4, outer:0xff6a24, arms:5, twist:1.6, bar:.0,  thick:.07},
-  ascension: {inner:0xe2eeff, outer:0x5d7fe0, arms:0, twist:0,   bar:.0,  thick:.32},
+  abyss:     {inner:0xffecd9, outer:0xffb469, arms:3, twist:4.2, bar:.0,  thick:.05},
+  gaming:    {inner:0xf1e4ff, outer:0xbb9bff, arms:5, twist:1.6, bar:.0,  thick:.07},
+  ascension: {inner:0xffdfeb, outer:0xff92b6, arms:0, twist:0,   bar:.0,  thick:.32},
   quantum:   {inner:0xfdf0ff, outer:0x5fe3f2, arms:0, twist:0,   bar:.0,  thick:.04, ring:true},
 };
 
-let LITE=false;
 function seeded(seed){return()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);}
 
 function galaxyGeometry(style, seed){
   const random=seeded(seed);
-  const count=LITE?2800:5200, form=[], scatter=[], color=[], extra=[];
+  const count=460, form=[], scatter=[], color=[], extra=[];
   const inner=new THREE.Color(style.inner), outer=new THREE.Color(style.outer), mixed=new THREE.Color();
   for(let i=0;i<count;i++){
     let x,y,z,r;
@@ -66,260 +63,20 @@ const galaxyVertex=`attribute vec3 scatter,tint;attribute vec2 extra;
     gl_Position=projectionMatrix*mv;
   }`;
 const galaxyFragment=`varying vec3 vTint;varying float vAlpha;
-  void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vTint*smoothstep(.5,0.,d)*vAlpha,1.);}`;
+  void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vTint*(1.-smoothstep(.0,.5,d))*vAlpha,.58);}`;
 
-export function galaxyMap(){
-  const main=document.querySelector('#universe');
-  const cards=[...(main?.querySelectorAll('.grid .card')||[])];
-  if(!main||!cards.length)return;
-  const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  // Phones get fewer particles and a lower render scale so scrolling stays smooth.
-  const lite=matchMedia('(pointer: coarse)').matches||innerWidth<760;LITE=lite;
-  const quality=document.querySelector('#universe-quality');
-  const map=main.querySelector('.map-toggle');
-  const preview=document.querySelector('#project-preview');
-  const renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'low-power'});
-  const canvas=renderer.domElement;
-  canvas.className='space-backdrop';canvas.setAttribute('aria-hidden','true');
-  document.body.prepend(canvas);
-  document.body.classList.add('space-3d');
-  const scene=new THREE.Scene();
-  const gate=launchGate(renderer,new THREE.Camera());
-  addEventListener('universe:launch',({detail})=>{
-    if(!shouldRun()||motion.matches||map.classList.contains('orbit-paused'))return;
-    gate.start(detail);
-    document.body.classList.add('warp-active');
-    wake();
-  });
-  scene.background=new THREE.Color(0x03050b);
-  const camera=new THREE.PerspectiveCamera(50,1,.5,2000);
-  const pixelRatio={value:1};
-
-  // Stars fill a tall column the camera descends as the page scrolls; depth gives parallax.
-  const random=seeded(4021);
-  const starPositions=[],starTint=[];
-  const tints=[[.78,.86,1],[1,.94,.86],[1,.8,.62],[.9,.85,1]];
-  for(let i=0;i<(lite?2400:4200);i++){
-    starPositions.push((random()-.5)*1400,300-random()*2600,-120-random()*900);
-    const t=tints[Math.floor(random()*4)],b=.35+random()*.65;
-    starTint.push(t[0]*b,t[1]*b,t[2]*b);
-  }
-  const starGeometry=new THREE.BufferGeometry();
-  starGeometry.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
-  starGeometry.setAttribute('tint',new THREE.Float32BufferAttribute(starTint,3));
-  const starMaterial=new THREE.ShaderMaterial({
+export function dockGalaxy(id,index){
+  const material=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-    uniforms:{pixelRatio,speed:{value:0},clock:{value:0}},
-    vertexShader:`attribute vec3 tint;uniform float pixelRatio,speed,clock;varying vec3 vTint;
-      void main(){vec4 mv=modelViewMatrix*vec4(position,1.);
-        float tw=.75+.25*sin(clock*2.+position.x*.13+position.y*.07);
-        vTint=tint*tw*(1.+speed*.6);
-        gl_PointSize=clamp(pixelRatio*(900./-mv.z)*(1.+speed*.8),1.,6.*pixelRatio);
-        gl_Position=projectionMatrix*mv;}`,
-    fragmentShader:`varying vec3 vTint;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vTint*smoothstep(.5,0.,d),1.);}`
+    uniforms:{formed:{value:1},glow:{value:0},pixelRatio:{value:1},scale:{value:135},clock:{value:0}},
+    vertexShader:galaxyVertex,fragmentShader:galaxyFragment
   });
-  scene.add(new THREE.Points(starGeometry,starMaterial));
-
-  // Soft nebula clouds drawn once into a texture.
-  const cloud=document.createElement('canvas');cloud.width=cloud.height=128;
-  const c=cloud.getContext('2d');
-  const g=c.createRadialGradient(64,64,0,64,64,64);
-  g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(.45,'rgba(255,255,255,.16)');g.addColorStop(1,'rgba(255,255,255,0)');
-  c.fillStyle=g;c.fillRect(0,0,128,128);
-  const cloudMap=new THREE.CanvasTexture(cloud);
-  const nebulaColors=[0x3b2a78,0x123e5a,0x5a2440,0x1d2f6e,0x40305a,0x0f4a52];
-  for(let i=0;i<(lite?7:16);i++){
-    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudMap,color:nebulaColors[i%6],transparent:true,opacity:.22+random()*.18,blending:THREE.AdditiveBlending,depthWrite:false}));
-    sprite.position.set((random()-.5)*900,200-random()*2300,-500-random()*350);
-    sprite.scale.setScalar(260+random()*420);
-    scene.add(sprite);
-  }
-
-  // ---------- Asteroid belt between the station and the destinations ----------
-  scene.add(new THREE.HemisphereLight(0x9fb4ff,0x1a0d08,.55));
-  const sun=new THREE.DirectionalLight(0xffb070,2.4);sun.position.set(-.6,.8,.35);scene.add(sun);
-  const rim=new THREE.DirectionalLight(0x6fa8ff,.9);rim.position.set(.7,-.4,-.6);scene.add(rim);
-  function rockGeometry(variant){
-    const geometry=new THREE.IcosahedronGeometry(1,1),p=geometry.attributes.position;
-    const bump=(x,y,z)=>{const h=Math.sin(x*12.9898+y*78.233+z*37.719+variant*7.31)*43758.5453;return h-Math.floor(h);};
-    for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=.7+.5*bump(Math.round(x*40),Math.round(y*40),Math.round(z*40));p.setXYZ(i,x*k,y*k*.85,z*k);}
-    geometry.computeVertexNormals();return geometry;
-  }
-  const BELT=96,DRIFT=lite?40:64,belt=[],drift=[],dummy=new THREE.Object3D();
-  const beltMeshes=[0,1,2,3].map(v=>{
-    const mesh=new THREE.InstancedMesh(rockGeometry(v),new THREE.MeshStandardMaterial({color:v%2?0x7d6d63:0x6b6560,flatShading:true,roughness:.95,metalness:.05}),(BELT+DRIFT)/4);
-    mesh.frustumCulled=false;scene.add(mesh);return mesh;
-  });
-  for(let i=0;i<BELT;i++){
-    const along=random();
-    belt.push({mesh:beltMeshes[i%4],slot:Math.floor(i/4),along,x:(random()<.5?-1:1)*(12+random()*random()*70),jy:(random()-.5)*46,
-      z:-10-along*330-random()*40,size:.5+random()*random()*4.5,axis:new THREE.Vector3(random()-.5,random()-.5,random()-.5).normalize(),spin:.2+random()*.9,angle:random()*6});
-  }
-  // Past the belt, scattered rocks keep drifting beside the content to the bottom of the page.
-  for(let i=0;i<DRIFT;i++){
-    drift.push({mesh:beltMeshes[i%4],slot:BELT/4+Math.floor(i/4),along:random(),x:(random()<.5?-1:1)*(26+random()*90),
-      z:-250-random()*320,size:.5+random()*random()*3.6,axis:new THREE.Vector3(random()-.5,random()-.5,random()-.5).normalize(),spin:.1+random()*.5,angle:random()*6,phase:random()*6.28,sway:4+random()*10});
-  }
-  let beltTop=0,beltBottom=1,pageEnd=2000;
-  // Page positions of everything the sky tracks, measured on layout changes only, so the
-  // per-frame loop never reads layout while the page scrolls.
-  const layout=new Map();
-  function place(element){
-    const box=element.getBoundingClientRect();
-    layout.set(element,{top:box.top+scrollY,left:box.left,width:box.width,height:box.height});
-  }
-  function screenBox(element){
-    const box=layout.get(element);if(!box)return {top:-1e5,bottom:-1e5,left:0,width:0,height:0};
-    const top=box.top-scrollY;return {top,bottom:top+box.height,left:box.left,width:box.width,height:box.height};
-  }
-  function measureBelt(){
-    const hero=main.querySelector('.observatory'),first=cards[0];
-    const top=(hero?hero.getBoundingClientRect().bottom:0)+scrollY,end=first.getBoundingClientRect().top+scrollY;
-    beltTop=Math.max(0,top-innerHeight*1.05);beltBottom=Math.max(beltTop+200,end-innerHeight*.7);
-    pageEnd=Math.max(beltBottom+400,document.documentElement.scrollHeight);
-    for(const card of cards)place(card.querySelector('.scene'));
-  }
-
-  const galaxies=cards.map((card,i)=>{
-    const id=[...card.classList].find(name=>STYLES[name])||'onda';
-    const style=STYLES[id];
-    const material=new THREE.ShaderMaterial({
-      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-      uniforms:{formed:{value:0},glow:{value:0},pixelRatio,scale:{value:40},clock:{value:0}},
-      vertexShader:galaxyVertex,fragmentShader:galaxyFragment
-    });
-    const points=new THREE.Points(galaxyGeometry(style,90+i*37),material);
-    points.frustumCulled=false;
-    const pivot=new THREE.Group();pivot.add(points);scene.add(pivot);
-    const art=card.querySelector('.scene');
-    const trigger=card.querySelector('.preview-open');
-    let hover=0,target=0;
-    art.setAttribute('role','button');art.tabIndex=0;art.removeAttribute('aria-hidden');
-    art.setAttribute('aria-label','Explore '+trigger.textContent);
-    const open=()=>{trigger.click();preview.addEventListener('close',()=>art.focus({preventScroll:true}),{once:true});};
-    art.addEventListener('click',open);
-    art.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
-    art.addEventListener('pointerenter',()=>target=1);art.addEventListener('pointerleave',()=>target=0);
-    return {card,art,trigger,points,pivot,material,spin:(i%2?-1:1)*(.05+.02*i),phase:i*1.3,
-      get hover(){return hover;},set hover(v){hover=v;},get target(){return target;}};
-  });
-
-  // Reveal as soon as any part is about to enter (a ratio threshold never fires for
-  // sections taller than the screen, leaving them blank), and never leave content above
-  // the viewport hidden, e.g. after jumping to a destination link.
-  const reveal=new IntersectionObserver(entries=>entries.forEach(entry=>{
-    const box=entry.boundingClientRect;
-    if(entry.isIntersecting||(box.height&&box.bottom<0)){entry.target.classList.add('in-view');reveal.unobserve(entry.target);}
-  }),{rootMargin:'0px 0px 12% 0px'});
-  cards.forEach(card=>reveal.observe(card));
-  for(const section of main.querySelectorAll('.token-disclaimer,.universe-faq')){section.classList.add('drift-in');reveal.observe(section);}
-  main.querySelectorAll('.faq-list details').forEach((item,i)=>item.style.setProperty('--i',i%8));
-
-  let frame=0,previous=0,clock=0,lastScroll=scrollY,speed=0,active=null;
-  preview?.addEventListener('close',()=>{active=null;resize();wake();});
-  for(const g of galaxies)g.trigger.addEventListener('click',()=>{active=g;resize();wake();});
-  const ndc=new THREE.Vector3();
-  let bufferWidth=0,bufferHeight=0,lost=false;
-  function resize(){
-    renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.15:1.5));pixelRatio.value=renderer.getPixelRatio();
-    renderer.setSize(innerWidth,innerHeight,false);
-    bufferWidth=canvas.width;bufferHeight=canvas.height;
-    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
-  }
-  function shouldRun(){
-    return map.open&&!lost&&!main.hidden&&!document.hidden&&quality?.value!=='low';
-  }
-  function draw(now){
-    frame=0;
-    if(!shouldRun()){canvas.hidden=true;document.body.classList.remove('space-3d');previous=0;return;}
-    if(canvas.hidden){canvas.hidden=false;resize();document.body.classList.add('space-3d');measureBelt();}
-    if(canvas.width!==bufferWidth||canvas.height!==bufferHeight)resize();
-    const dt=previous?Math.min((now-previous)/1000,.08):0;previous=now;
-    if(document.body.classList.contains('warp-active')){
-      gate.draw(now);
-      frame=requestAnimationFrame(draw);
-      return;
-    }
-    const still=motion.matches||map.classList.contains('orbit-paused');
-    clock+=still?0:dt;
-    const y=scrollY;
-    speed+=(Math.min(1,Math.abs(y-lastScroll)/60)-speed)*.12;lastScroll=y;
-    const crossing=Math.min(1,Math.max(0,(y-beltTop)/(beltBottom-beltTop)));
-    camera.position.set(0,-y*.09,-crossing*240);
-    camera.rotation.set(-.08,Math.sin(clock*.05)*.04,0);
-    camera.fov=50+speed*6;camera.updateProjectionMatrix();
-    const worldHeight=2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
-    camera.updateMatrixWorld();
-    starMaterial.uniforms.speed.value=speed;starMaterial.uniforms.clock.value=clock;
-    // Rocks line the path the camera takes through the belt.
-    const yTop=-beltTop*.09,yBottom=-beltBottom*.09;
-    for(const rock of belt){
-      rock.angle+=rock.spin*dt*(still?0:1)*(1+speed*3);
-      dummy.position.set(rock.x,yTop+(yBottom-yTop)*rock.along+rock.jy,rock.z);
-      dummy.quaternion.setFromAxisAngle(rock.axis,rock.angle);dummy.scale.setScalar(rock.size);dummy.updateMatrix();
-      rock.mesh.setMatrixAt(rock.slot,dummy.matrix);
-    }
-    const yEnd=-pageEnd*.09;
-    for(const rock of drift){
-      rock.angle+=rock.spin*dt*(still?0:1)*(1+speed*3);
-      dummy.position.set(rock.x+Math.sin(clock*.12+rock.phase)*rock.sway,yBottom+(yEnd-yBottom)*rock.along+Math.cos(clock*.09+rock.phase)*rock.sway*.6,rock.z);
-      dummy.quaternion.setFromAxisAngle(rock.axis,rock.angle);dummy.scale.setScalar(rock.size);dummy.updateMatrix();
-      rock.mesh.setMatrixAt(rock.slot,dummy.matrix);
-    }
-    for(const mesh of beltMeshes)mesh.instanceMatrix.needsUpdate=true;
-    for(const g of galaxies){
-      const box=screenBox(g.art);
-      const visible=box.bottom>-80&&box.top<innerHeight+80;
-      g.pivot.visible=visible;
-      if(!visible)continue;
-      const centerY=box.top+box.height/2;
-      const depth=70;
-      ndc.set((box.left+box.width/2)/innerWidth*2-1,1-centerY/innerHeight*2,.5).unproject(camera).sub(camera.position).normalize();
-      g.pivot.position.copy(camera.position).addScaledVector(ndc,depth/Math.abs(ndc.z||1));
-      const pxToWorld=worldHeight*depth/innerHeight;
-      const size=Math.min(box.height*.66,box.width*.44)*pxToWorld*(active===g?1.18:1);
-      g.pivot.scale.setScalar(size);
-      g.pivot.quaternion.copy(camera.quaternion);
-      // Tilt as the card travels up the screen, so each galaxy turns in depth.
-      const travel=centerY/innerHeight-.5;
-      g.points.rotation.set(1.05+travel*.7,0,.25*Math.sin(g.phase));
-      g.points.rotateY(clock*g.spin*(active===g?4:1)+g.phase);
-      const arrive=Math.min(1,Math.max(0,(innerHeight-box.top)/(innerHeight*.55)));
-      const m=g.material.uniforms;
-      const target=still||g.card.classList.contains('in-view')?1:arrive;
-      m.formed.value=Math.max(.76,m.formed.value+(target-m.formed.value)*(1-Math.exp(-dt*8)));
-      g.hover+=((active===g?1:g.target)-g.hover)*.1;
-      m.glow.value=g.hover;m.clock.value=clock;
-      m.scale.value=size*14;
-    }
-    renderer.render(scene,camera);
-    if(!still)frame=requestAnimationFrame(draw);
-  }
-  map.addEventListener('toggle',wake);
-  map.addEventListener('orbit-change',wake);
-  function wake(){
-    if(!shouldRun()){
-      cancelAnimationFrame(frame);frame=0;canvas.hidden=true;
-      document.body.classList.remove('space-3d','warp-active');
-      return;
-    }
-    if(!frame){previous=0;frame=requestAnimationFrame(draw);}
-  }
-  motion.addEventListener('change',wake);
-  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;canvas.hidden=true;document.body.classList.remove('space-3d','warp-active');cancelAnimationFrame(frame);frame=0;});
-  canvas.addEventListener('webglcontextrestored',()=>{lost=false;wake();});
-  addEventListener('scroll',wake,{passive:true});
-  addEventListener('resize',()=>{resize();measureBelt();wake();});
-  addEventListener('load',measureBelt);new ResizeObserver(()=>{measureBelt();wake();}).observe(main);
-  document.fonts?.ready.then(measureBelt);
-  document.addEventListener('visibilitychange',wake);
-  quality?.addEventListener('change',wake);
-  new MutationObserver(wake).observe(main,{attributes:true,attributeFilter:['hidden']});
-  measureBelt();resize();wake();
+  const galaxy=new THREE.Points(galaxyGeometry(STYLES[id],90+index*37),material);
+  galaxy.scale.setScalar(3.9);
+  return galaxy;
 }
 
-// Reuse the map's WebGL context. The tunnel is a full-screen procedural pass.
-function launchGate(renderer,camera){
+export function launchGate(renderer,camera){
   let start=0,duration=1;
   const scene=new THREE.Scene();
   const uniforms={progress:{value:0},aspect:{value:1},colorA:{value:new THREE.Color()},colorB:{value:new THREE.Color()}};

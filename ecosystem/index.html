@@ -17,64 +17,63 @@
   <div class="intro"><p class="kicker">Beyond the event horizon</p><h1 id="horizon-title">One Universe.<br><em>Infinite Possibilities.</em></h1><p>Explore. Play. Connect.</p><a class="enter" href="#universe">Enter the Universe <span>↗</span></a><p class="splash-members"><strong data-community-counter>—</strong> <span data-member-label>registered members</span></p></div>
 </section>
 <main id="universe" tabindex="-1" data-sheet-broker="https://onda.sheethole.net/">
-  <article class="card abyss" id="destination-abyss">
-  <div class="flight-art" aria-hidden="true">
-    <div class="radar"></div><img src="/dock-shuttle.png" alt="" width="1600" height="1600" decoding="async" fetchpriority="low">
-  </div>
+  <div class="flight-deck">
+    <div class="observatory" role="group" aria-label="Orbital station" tabindex="-1">
+      <div class="station-sky" aria-hidden="true"></div>
+      <img class="station-still" src="/orbital-observatory.webp" width="1280" height="1024" alt="" loading="lazy" decoding="async">
+      <div hidden></div>
+      <button hidden class="flight-switch" type="button" aria-label="Pause orbit" title="Pause orbit"></button>
+      <span class="flight-status" role="status"></span>
+    </div>
+    <article class="card abyss" id="destination-abyss">
   <div class="flight-copy">
-    <p class="kicker">Browser game · Space combat</p>
+    <p class="kicker">Space combat</p>
     <h1>SheeTy <em>Abyss</em></h1>
-    <p>Roll your first ship, dodge asteroids and break through the first wave. Extract to bank your shards.</p>
+    <p class="objective">Roll your ship. Dodge asteroids and survive the first wave. Extract to keep your shards.</p>
     <div class="flight-actions"><a class="launch" href="https://abyss.sheethole.net/">Play Abyss <span aria-hidden="true">↗</span></a>
       <button type="button" class="preview-open" aria-label="Mission briefing for SheeTy Abyss" aria-haspopup="dialog" data-preview="Fly solo as a guest or sign in to save your ship. Dodge asteroids and enemy fire. Extract to bank the shards you collect.">Mission briefing</button>
     </div>
     <p class="progress-note">Play as a guest. Log in to save your ship.</p>
   </div>
 </article>
+  </div>
   <a id="ecosystem-winner-alert" class="winner-alert" href="/sweepstakes.html#my-entries" hidden>✦ Your giveaway prize is ready to claim</a>
+  <section class="routes" aria-labelledby="more-title">
+    <h2 id="more-title">Choose your destination</h2>
+    <div class="grid">
+  <article id="destination-quantum" class="card quantum">
+    <div class="copy">
+      <p class="kicker">Wormhole racing</p>
+      <h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="Pilot your ship through alien worlds and black holes. Race on desktop or mobile with touch, keyboard or controller.">Quantum SheeT</button></h3>
+      <a class="launch" href="/quantum">Launch race <span aria-hidden="true">↗</span></a>
+    </div>
+  </article>
+  <article id="destination-gaming" class="card gaming">
+    <div class="copy">
+      <p class="kicker">Creator Corner</p>
+      <h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="Watch public clips and find the creators behind them.">SheeT Gaming</button></h3>
+      <a class="launch" href="/gaming.html">Explore highlights <span aria-hidden="true">↗</span></a>
+    </div>
+  </article>
+  <article id="destination-ascension" class="card ascension">
+    <div class="copy">
+      <p class="kicker">PC extraction adventure</p>
+      <h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="In 2186, two factions race to recover three keys before TON 619 consumes the Milky Way. Fly to contested planets, defeat their guardians and extract with your discoveries.">Ascension</button></h3>
+      <small>Coming soon</small>
+    </div>
+  </article>
+  <article id="destination-onda" class="card onda">
+    <div class="copy">
+      <p class="kicker">Financial intelligence</p>
+      <h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="Coming soon: a unified workspace for market research, watchlists, portfolios and financial health.">OndaSheeT</button></h3>
+      <a class="launch" href="https://onda.sheethole.net/">Preview · Coming soon <span aria-hidden="true">↗</span></a>
+    </div>
+  </article></div>
+  </section>
   <div class="community-row">
     <a class="free-entry" href="/sweepstakes.html"><span class="prize-mark" aria-hidden="true">✦</span><span><strong>Free giveaway</strong><small>Check status and eligibility</small></span><span aria-hidden="true">↗</span></a>
     <a href="#standings" class="standings-link">Community standings <span aria-hidden="true">↓</span></a>
   </div>
-  <section aria-labelledby="more-title">
-    <h2 id="more-title">Explore the Universe</h2>
-    <div class="grid">
-  <article id="destination-quantum" class="card quantum">
-    <div class="scene" aria-hidden="true"><canvas data-scene="quantum"></canvas></div>
-    <div class="copy">
-      <p class="kicker">Wormhole racing</p>
-      <h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="Pilot your ship through alien worlds and black holes. Race on desktop or mobile with touch, keyboard or controller.">Quantum SheeT</button></h3>
-      <p>Race your Abyss ship through the wormhole circuit.</p><a class="launch" href="/quantum">Launch race <span aria-hidden="true">↗</span></a>
-    </div>
-  </article>
-  <article id="destination-gaming" class="card gaming">
-    <div class="scene" aria-hidden="true"><canvas data-scene="gaming"></canvas></div>
-    <div class="copy">
-      <p class="kicker">Creator Corner</p>
-      <h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="Watch public clips and find the creators behind them.">SheeT Gaming</button></h3>
-      <p>Watch selected gameplay clips from SheeT Gaming.</p><a class="launch" href="/gaming.html">Explore highlights <span aria-hidden="true">↗</span></a>
-    </div>
-  </article>
-  <article id="destination-ascension" class="card ascension">
-    <div class="scene" aria-hidden="true"><canvas data-scene="ascension"></canvas></div>
-    <div class="copy">
-      <p class="kicker">PC extraction adventure</p>
-      <h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="In 2186, two factions race to recover three keys before TON 619 consumes the Milky Way. Fly to contested planets, defeat their guardians and extract with your discoveries.">Ascension</button></h3>
-      <p>A separate PC adventure in the Abyss universe.</p><small>Coming soon</small>
-    </div>
-  </article>
-  <article id="destination-onda" class="card onda">
-    <div class="scene" aria-hidden="true"><canvas data-scene="onda"></canvas></div>
-    <div class="copy">
-      <p class="kicker">Financial intelligence</p>
-      <h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="Coming soon: a unified workspace for market research, watchlists, portfolios and financial health.">OndaSheeT</button></h3>
-      <p>Explore the preview of a financial research workspace.</p><a class="launch" href="https://onda.sheethole.net/">Preview · Coming soon <span aria-hidden="true">↗</span></a>
-    </div>
-  </article></div>
-  </section>
-  <details class="map-toggle"><summary>Explore the station in 3D</summary>
-    <section class="observatory" aria-labelledby="observatory-title"><div class="observatory-plate" aria-hidden="true"><img src="/orbital-observatory.webp" loading="lazy" width="1600" height="900" fetchpriority="low" alt=""></div><div class="observatory-copy"><p class="kicker">SheeTy Universe</p><h2 id="observatory-title">Station map</h2><button hidden class="flight-switch" type="button" aria-pressed="false">Pause orbit</button><span class="flight-status" role="status"></span></div></section>
-  </details>
   <section id="standings" class="panel" tabindex="-1">
     <p class="kicker"><strong data-community-counter>—</strong> <span data-member-label>registered members</span></p>
     <h2>Community standings</h2>
