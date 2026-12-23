@@ -5,7 +5,9 @@
 <canvas aria-label="Planetary expedition"></canvas>
 <div id="shade"></div>
 <section id="ui" hidden>
- <div id="lock" hidden aria-hidden="true"></div>
+ <div id="lock" hidden aria-hidden="true">
+  <svg viewBox="0 0 100 100"><path d="M15 2H8Q2 2 2 8V15 M85 2H92Q98 2 98 8V15 M2 85V92Q2 98 8 98H15 M98 85V92Q98 98 92 98H85"/></svg>
+ </div>
  <div id="crown" hidden>
   <svg viewBox="0 0 480 50" aria-hidden="true">
    <defs>
@@ -20,6 +22,7 @@
    <path fill="#452388" d="M240 14L249 23 240 28 231 23Z"/>
   </svg>
   <div class="foe-readout"><strong id="foe"></strong><span id="percent"></span></div>
+  <div id="damage" hidden aria-hidden="true"></div>
   <div id="threat" hidden><svg viewBox="0 0 18 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9 0L18 16H0ZM8 5V10H10V5ZM8 12V14H10V12Z"/></svg><span id="threat-label"></span></div>
  </div>
  <i id="port" hidden aria-hidden="true"></i><i id="starboard" hidden aria-hidden="true"></i>
@@ -38,7 +41,7 @@
  <div id="slots" aria-hidden="true">Cargo <i></i><i></i><i></i><i></i></div>
  <div id="controls">
   <div id="stick" aria-label="Move"><i></i></div>
-  <div id="actions"><button data-button="8" aria-label="Surge"><i></i><span>Surge</span></button><button data-button="4" aria-label="Pulse"><i></i><span>Pulse</span></button><button data-button="2" aria-label="Dodge"><i></i><span>Dodge</span></button><button data-button="1" aria-label="Strike"><i></i><span>Strike</span></button></div>
+  <div id="actions"><button data-button="8" aria-label="Surge"><i><svg aria-hidden="true" viewBox="0 0 36 36" fill-rule="evenodd"><path d="M18 2 33 9v10L18 34 3 19V9Zm0 4L7 12v6l11 11 11-11v-6Z"/><path d="M15 10h6v5h5v6h-5v5h-6v-5h-5v-6h5Z"/></svg></i><span>Surge</span></button><button data-button="4" aria-label="Pulse"><i><svg aria-hidden="true" viewBox="0 0 36 36" fill-rule="evenodd"><path d="M18 10 26 18 18 26 10 18ZM9 6l2 3a11 11 0 0 0 0 18l-2 3A15 15 0 0 1 9 6Zm18 0-2 3a11 11 0 0 1 0 18l2 3a15 15 0 0 0 0-24ZM18 1l4 6h-8ZM18 35l4-6h-8Z"/></svg></i><span>Pulse</span></button><button data-button="2" aria-label="Dodge"><i><svg aria-hidden="true" viewBox="0 0 36 36" fill-rule="evenodd"><path d="m11 3 22 15-22 15 8-15Zm1 15-8 11h6l6-11-6-11H4ZM1 16h8v4H1Z"/></svg></i><span>Dodge</span></button><button data-button="1" aria-label="Strike"><i><svg aria-hidden="true" viewBox="0 0 36 36" fill-rule="evenodd"><path d="M33 2 29 15 15 27 9 21 21 7ZM4 18l14 14 4-3L7 14ZM3 33l7-4-4-4Z"/><path d="m4 8 14-5-7 6Zm23 18-5 8 10-7 2-9Z"/></svg></i><span>Strike</span></button></div>
  </div>
  <p id="hint">WASD move　•　Click or Space strike　•　Shift dodge　•　Q pulse　•　E surge</p>
 </section>

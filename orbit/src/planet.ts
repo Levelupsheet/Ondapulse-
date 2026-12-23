@@ -1,5 +1,5 @@
 import {returnClock} from './return-clock.js'
-import {wingExtent,exposure} from './readouts.js'
+import {wingExtent,exposure,damageReadout} from './readouts.js'
 import {Vector3} from 'three/webgpu'
 import {flankSignals} from './chase'
 import {map,destination} from './destination.js'
@@ -190,10 +190,14 @@ const plot=survey(),flanks=flankSignals()
 const crown=id('crown'),integrity=id('integrity'),threat=id('threat')
 let visibleHealth=-1
 let skipHit=false,played='',inbound=false,taken=false
+const loss=damageReadout(),damage=id('damage')
 function hud(){
  plot(state)
  const p=state.player,enemy=state.enemies.find(o=>o.type==='keeper')
  if(crown.hidden!==!enemy)crown.hidden=!enemy
+ const amount=loss(enemy,state.tick)
+ if(damage.hidden!==!amount)damage.hidden=!amount
+ if(amount)put('damage','−'+amount)
  id('task').classList.toggle('engaged',!!enemy)
  if(enemy){
   const fraction=enemy.hp/enemy.max
@@ -497,6 +501,7 @@ async function enter(){
        const phase=k===null?'ground':k<.475?'orbit':'descent'
        const tier=quality.tier
        temp.draw(state,innerWidth/innerHeight,0,true,k,false,tier,false,k===null?stick.look??undefined:undefined)
+       if(k===null)temp.prepareKeeper()
        await graphics.lens.prepare(temp.scene,temp.camera,tier,phase)
        if(disposed||mode!=='loading'||generation!==loadGeneration)break
        graphics.lens.draw(temp.scene,temp.camera,tier,false,phase)

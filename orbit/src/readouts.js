@@ -13,3 +13,22 @@ export function raceRemaining(distance,length){
  // Rolling grids begin behind the line. The finish must never wrap to zero.
  return Math.max(0,length-Math.max(0,distance))
 }
+
+// Display observed target health loss. This includes allied damage and
+// never assumes which attack, player or reward caused a change.
+export function damageReadout(){
+ let id,previous,last=-1,at=-Infinity,total=0
+ return (enemy,tick)=>{
+  if(!enemy||id!==enemy.id||tick<last){
+   at=-Infinity
+   total=0
+  }else if(enemy.hp<previous){
+   total=(tick-at<=5?total:0)+previous-enemy.hp
+   at=tick
+  }
+  last=tick
+  id=enemy?.id
+  previous=enemy?.hp
+  return tick-at<14?total:0
+ }
+}
