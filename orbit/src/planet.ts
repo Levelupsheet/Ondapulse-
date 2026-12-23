@@ -1,3 +1,5 @@
+import {returnClock} from './return-clock.js'
+import {wingExtent,exposure} from './readouts.js'
 import {Vector3} from 'three/webgpu'
 import {flankSignals} from './chase'
 import {map,destination} from './destination.js'
@@ -72,7 +74,7 @@ function inOrbit(){
  return mode==='film'&&(outbound?1-cinema:cinema)<.475&&quality.preset!=='0'
 }
 function resize(){
- if(!graphics||mode==='result'||mode==='leaving')return
+ if(!graphics||mode==='leaving'||(mode==='result'&&state.phase!=='failed'))return
  const ratio=relief ? Math.min(matchMedia('(pointer:coarse)').matches?.85:.67,devicePixelRatio) : quality.pixelRatio()
  // Bound fill cost on large screens and keep a separate budget for combat.
  const limit=inOrbit()?1400000:780000
@@ -84,6 +86,7 @@ function resize(){
  }
  if(quality.preset==='auto'&&!inOrbit())target=Math.min(target,Math.sqrt((relief?470000:1180000)/(innerWidth*innerHeight)))
  graphics.renderer.setDrawingBufferSize(innerWidth,innerHeight,target*(mode==='film'?1:renderScale))
+ if(mode==='result')drawDefeat()
 }
 function configure(graphicsChanged=true){
  document.body.classList.toggle('left',box('left'));document.body.style.setProperty('--alpha',String(+val('opacity')/100))
@@ -118,7 +121,7 @@ configure();window.addEventListener('resize',resize)
 function syncBack(){id('back').hidden=hosted&&mode==='result'}
 function dialog(title:string,desc:string,button:string,status:string){
  cancelReturn()
- panel.classList.remove('loading','secured')
+ panel.classList.remove('loading','secured','lost')
  tag('Planetary descent')
  start.hidden=false;id('departure').hidden=true
  panel.querySelector<HTMLElement>('.buttons')!.hidden=false
@@ -184,18 +187,30 @@ function put(name:string,value:string){
 }
 const lifePanel=id('life').parentElement!
 const plot=survey(),flanks=flankSignals()
+const crown=id('crown'),integrity=id('integrity'),threat=id('threat')
+let visibleHealth=-1
 let skipHit=false,played='',inbound=false,taken=false
 function hud(){
  plot(state)
  const p=state.player,enemy=state.enemies.find(o=>o.type==='keeper')
- id('crown').hidden=!enemy
+ if(crown.hidden!==!enemy)crown.hidden=!enemy
  id('task').classList.toggle('engaged',!!enemy)
  if(enemy){
   const fraction=enemy.hp/enemy.max
   put('foe',map.boss);put('percent','Phase '+enemy.phase+' · '+Math.ceil(100*fraction)+'%')
-  const width=480*fraction
-  id('integrity').setAttribute('x',String((480-width)/2))
-  id('integrity').setAttribute('width',String(width))
+  if(visibleHealth!==fraction){
+   visibleHealth=fraction
+   const extent=wingExtent(fraction)
+   integrity.setAttribute('x',String(240-extent))
+   integrity.setAttribute('width',String(2*extent))
+  }
+  const warning=enemy.warn,remaining=warning?warning.at-state.tick:0
+  if(threat.hidden!==(remaining<=0))threat.hidden=remaining<=0
+  if(warning&&remaining>0){
+   const inside=exposure(warning,p)
+   threat.classList.toggle('exposed',inside)
+   put('threat-label',(inside?'Evade':'Incoming')+' · '+(Math.ceil(remaining/3)/10).toFixed(1)+' s')
+  }
  }
  const healing=p.hp<p.max&&(p.regenAt??Infinity)-state.tick<=12
  lifePanel.classList.toggle('recovering',healing)
@@ -252,19 +267,21 @@ const targetPoint=new Vector3()
 function draw(ms=16){
  if(!world||!graphics)return
  const view=stick.camera(mode==='play'?ms:0,state.phase==='return'&&(!state.defeat||state.tick-state.defeat.tick>=41),state)
- world.draw(presentFrame(ms),innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier,skipHit,view)
+ const displayedFrame=presentFrame(ms)
+ world.draw(displayedFrame,innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier,skipHit,view)
  graphics.lens.draw(world.scene,world.camera,quality.tier,box('calm'),mode==='film'?(inOrbit()?'orbit':'descent'):'ground')
- const enemy=state.enemies.find(e=>e.type==='keeper'),lock=id('lock')
- lock.hidden=true
+ const enemy=displayedFrame.enemies.find(e=>e.type==='keeper'),lock=id('lock')
+ let tracked=false
  if(enemy&&mode==='play'&&view){
   targetPoint.set(enemy.x,1.65,enemy.z).project(world.camera)
   if(Math.abs(targetPoint.x)<.8&&Math.abs(targetPoint.y)<.64&&Math.abs(targetPoint.z)<1){
-   lock.hidden=false
+   tracked=true
    lock.style.left=(targetPoint.x+1)*50+'%';lock.style.top=(1-targetPoint.y)*50+'%'
    lock.classList.toggle('danger',!!enemy.warn)
   }
  }
- flanks(state,world.camera,!!view&&mode==='play'&&state.phase!=='return')
+ if(lock.hidden!==!tracked)lock.hidden=!tracked
+ flanks(displayedFrame,world.camera,!!view&&mode==='play'&&state.phase!=='return')
 }
 function frame(now:number){
  if(disposed||!['film','play'].includes(mode))return
@@ -315,13 +332,43 @@ function finish(){
  if(state.phase==='extracted')film(true)
  else result()
 }
+// Start only after the parent has prepared the flight surface. Keep the
+// ship visible under the compact clock, including on reduced-motion visits.
+function resumeCountdown(){
+ if(params.get('return')!=='4'){void leave();return}
+ const clock=returnClock(),badge=id('departure')
+ let frameId=0,last=-1
+ function visibility(){
+  if(document.hidden)clock(performance.now(),false)
+ }
+ cancelReturn=()=>{
+  cancelAnimationFrame(frameId)
+  document.removeEventListener('visibilitychange',visibility)
+  badge.hidden=true
+  cancelReturn=()=>{}
+ }
+ function update(now:number){
+  if(disposed||mode!=='result')return
+  const step=clock(now,!document.hidden)
+  if(step?.depart){void leave();return}
+  if(step&&step.seconds!==last){
+   last=step.seconds
+   put('countdown','Flight resumes　 T−0'+last)
+   badge.style.setProperty('--charge',String(last/4))
+   badge.hidden=false
+  }
+  frameId=requestAnimationFrame(update)
+ }
+ document.addEventListener('visibilitychange',visibility)
+ frameId=requestAnimationFrame(update)
+}
 function prepareFlight(){
  const ticket=String(performance.timeOrigin)+'-'+String(performance.now())
  function prepared(e:MessageEvent){
   if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-prepared'||e.data.ticket!==ticket)return
   cancelReturn()
   if(!e.data.ok){fail('Flight preparation failed. Retry to restore your ship.');return}
-  void leave()
+  resumeCountdown()
  }
  const deadline=window.setTimeout(()=>{cancelReturn();void leave()},6000)
  cancelReturn=()=>{
@@ -332,10 +379,15 @@ function prepareFlight(){
  window.addEventListener('message',prepared)
  tell('k9-prepare',{ticket})
 }
+function drawDefeat(){
+ // A failed final frame must never block the retry or return actions.
+ try{draw(0)}catch(error){console.warn('Could not frame the last signal',error)}
+}
 function result(){
  orientation(false)
  stop();mode='result';id('letter').hidden=id('ui').hidden=true
  const success=state.phase==='extracted'
+ if(!success)drawDefeat()
  if(success&&!practice&&!receipt){fail('Awaiting a cargo receipt. Retry to check the flight record.');return}
  if(success&&hosted){prepareFlight();return}
  cargo()
@@ -345,6 +397,7 @@ function result(){
  dialog(success?'Cargo secured':'Signal lost',success?desc:'Unsecured cargo lost. Banked inventory is safe.',
   hosted?'Return to flight':'Fly again',
   practice?'Guest · Local cargo only · No account rewards':success?'Account · Cargo banked':'Ship checkpoint retained')
+ panel.classList.toggle('lost',!success)
 
 }
 async function handoff(){
@@ -395,6 +448,7 @@ async function enter(){
    return
   }
   mode='loading';id('back').hidden=true;
+  panel.classList.remove('lost')
   if(hosted){panel.classList.add('loading');id('gear').hidden=id('options').hidden=true;id('title').textContent=destination.title;id('desc').textContent='Preparing the landing zone…'}
   id('status').textContent='Loading renderer and flight model…'
   // The authenticated checkpoint wins over stale URL hints, including on reload.
@@ -435,12 +489,20 @@ async function enter(){
      const renderer=graphics.renderer
      canvas.style.visibility='hidden'
      try{
-      renderer.setSize(32,32,false)
-      for(const k of [.405,.76]){
-       temp.draw(state,innerWidth/innerHeight,0,true,k,false,quality.tier)
-       renderer.render(temp.scene,temp.camera)
+      renderer.setDrawingBufferSize(48,48,1)
+      // Yield between scene variants. The loading panel stays responsive
+      // during parallel linking and no input or simulation lease is running.
+      for(const k of [.405,.76,null]){
+       if(disposed||mode!=='loading'||generation!==loadGeneration)break
+       const phase=k===null?'ground':k<.475?'orbit':'descent'
+       const tier=quality.tier
+       temp.draw(state,innerWidth/innerHeight,0,true,k,false,tier,false,k===null?stick.look??undefined:undefined)
+       await graphics.lens.prepare(temp.scene,temp.camera,tier,phase)
+       if(disposed||mode!=='loading'||generation!==loadGeneration)break
+       graphics.lens.draw(temp.scene,temp.camera,tier,false,phase)
+       await renderer.waitForGPU()
       }
-      if(quality.preset==='auto'&&quality.tier>0){
+      if(!disposed&&generation===loadGeneration&&mode==='loading'&&quality.preset==='auto'&&quality.tier>0){
        // Compile the alternate static materials before accepting input.
        temp.draw(state,innerWidth/innerHeight,0,false,null,false,0)
        renderer.render(temp.scene,temp.camera)

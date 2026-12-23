@@ -1,0 +1,27 @@
+/* The shared Quantum page also serves standalone races. Scope to flight. */
+body.riftRace #clock small{display:block}
+body.riftRace #speed small{margin-left:.4em}
+body.riftRace #place small{white-space:nowrap}
+body.riftRace #touch #item{
+ display:flex;justify-content:center;align-items:center;gap:6px;
+ border-radius:14px 4px;letter-spacing:.065em;font-variant-numeric:tabular-nums;
+ background:linear-gradient(125deg,#07152df2,#0c2541e0);
+ color:#bbd2e4;border:1px solid #74b4d688
+}
+body.riftRace #touch #item:not([data-held=""]){
+ color:white;border-color:var(--item);
+ background:linear-gradient(120deg,#11132d,#1c244d);
+ box-shadow:inset 3px 0 var(--item),0 3px 12px #01091c91
+}
+body.riftRace #item canvas{
+ position:static;width:clamp(26px,4.5vh,36px);height:auto;pointer-events:none
+}
+body.riftRace #item span{pointer-events:none}
+body.riftRace #touch #gas{border-radius:14px 4px}
+body.riftRace #touch button.held{filter:brightness(1.1);box-shadow:inset 0 0 0 2px white}
+body.riftRace #touch #item.held:not([data-held=""]){filter:brightness(1.35);box-shadow:inset 0 0 0 2px var(--item)}
+body.riftRace #raceLine{height:5px;background:#07142b;box-shadow:0 0 0 1px #92dbff45}
+body.riftRace #raceLine::-webkit-progress-value{background:linear-gradient(90deg,#8166ff,#5efaff)}
+@media (max-width:420px){
+ body.riftRace #touch #item{font-size:10px;letter-spacing:.025em;padding:4px;gap:4px}
+}

@@ -446,13 +446,16 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
    camera.updateProjectionMatrix()
   }
   pilot.position.set(p.x,0,p.z);pilot.rotation.y=p.yaw
-  stride(t,p.move,Math.max(0,(p.ready[0]-g.tick-4)/5),p.heavy)
+  const evadeTicks=p.ready[1]-g.tick-39
+  const dodge=motion&&evadeTicks>0?Math.sin(pi*Math.min(1,evadeTicks/12)):0
+  const hurt=motion?Math.min(1,Math.max(0,p.hurt-g.tick)/8):0
+  stride(t,p.move,Math.max(0,(p.ready[0]-g.tick-4)/5),p.heavy,dodge,hurt,motion)
   flash.material.opacity=motion?Math.max(0,(p.ready[0]-g.tick-5)/4):0
   flash.visible=flash.material.opacity>0
   trail.visible=p.ready[1]-g.tick>39&&motion
   if(trail.visible)trail.scale.set(1.1,2.7,1)
   underfoot.position.copy(pilot.position);underfoot.visible=!film
-  aura.visible=g.tick<p.inv||!motion
+  aura.visible=g.tick<p.inv
   if(g.ally&&!wingmate){
    wingmate=new T.Group();terrain.add(wingmate)
    wingStride=createSuit(wingmate,'pilot',compact,armour)
@@ -463,7 +466,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
    wingmate.visible=!!g.ally&&!film
    if(g.ally){
     wingmate.position.set(g.ally.x,0,g.ally.z);wingmate.rotation.y=g.ally.yaw
-    wingStride?.(t,g.ally.move)
+    wingStride?.(t,g.ally.move,0,false,0,0,motion)
    }
   }
   pilot.visible=k>.91&&(!film||!outbound);pilot.scale.setScalar(1.09)
@@ -498,6 +501,14 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
    // Frame the boarding circle and the pilot together as the camera settles.
    const approach=smooth(1-Math.hypot(p.x-site.x,p.z-site.z)/9)
    aim.z+=approach*2.35;pos.z+=approach*2.35
+  }
+  // Freeze on the authoritative failure, clear of the shoulder camera,
+  // hull and perimeter. Leave space for the recovery actions.
+  if(g.phase==='failed'&&!film){
+   const wide=aspect>=1.2
+   const shift=wide?Math.min(3.4,aspect*1.75):0
+   aim.set(p.x+shift,1.1,p.z-(wide?.3:3))
+   pos.set(p.x+shift,6.5,p.z+6.4)
   }
   const compression=film&&!outbound?.045*Math.exp(-(((k-.89)*45)**2)):0
   const lift=1-descent,launch=outbound?lift*lift:0
@@ -607,8 +618,8 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
    u.body.position.y=e.hit>g.tick?.04:u.walk?0:.16*Math.sin(t*3+e.id)
    const impact=Math.max(0,(e.hit-g.tick)/4)
    u.body.rotation.z=impact*.11;u.body.rotation.x=-impact*.14
-   u.walk?.(t+e.id*.42,e.warn?0:1,e.warn?1:0)
-   u.creature?.(t,e.phase,!!e.warn)
+   u.walk?.(t+e.id*.42,e.warn?0:1,e.warn?1:0,false,0,0,motion)
+   u.creature?.(t,e.phase,e.warn?e.warn.at-g.tick:0,motion)
    u.lens.material.opacity=e.warn?1:.67
    const proximity=chase?Math.min(1,Math.hypot(e.x-p.x,e.z-p.z)/5):1
    u.bar.quaternion.copy(camera.quaternion)
@@ -623,7 +634,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
    u.group.visible=true;u.group.position.set(d.x,0,d.z)
    u.body.rotation.set(motion?fall*.75:0,Math.atan2(p.x-d.x,p.z-d.z),motion?-fall*1.07:0)
    u.body.position.y=.16-1.5*fall;u.body.scale.setScalar(1.01-.93*smooth((age-30)/16))
-   u.creature?.(t,2,false);u.lens.material.opacity=1-fall
+   u.creature?.(t,2,0,motion);u.lens.material.opacity=1-fall
    u.bar.visible=false;u.marks.forEach(m=>m.visible=false)
   }
   atmosphere(t,!film,motion)

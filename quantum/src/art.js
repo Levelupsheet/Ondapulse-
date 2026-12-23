@@ -2,7 +2,7 @@ const T=THREE,V=(...a)=>new T.Vector3(...a),cyan=0x43faff,white=0xe5faff,dark=0x
 const renderer=platform?.renderer??new T.WebGLRenderer({antialias:quality>=2,powerPreference:'high-performance'})
 $('view').append(renderer.domElement)
 const camera=new T.PerspectiveCamera(62,1,.18,11000),scene=new T.Scene()
-let pods=[],shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
+let pods=[],raceWells=[],shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
 function mesh(parent,geo,material,x=0,y=0,z=0){
  let m=new T.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m
 }
@@ -322,7 +322,7 @@ function circuit(g){
   }
   let geo=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(a,3)).setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();mesh(world,geo,m)
  }
- pods=[]
+ pods=[];raceWells=[]
  const instances=[]
  if(g.wormhole){
   const glass=new T.MeshPhysicalMaterial({color:0x51cafa,transparent:true,opacity:.23,metalness:.43,roughness:.14,depthWrite:false,side:T.DoubleSide})
@@ -346,21 +346,21 @@ function circuit(g){
   instances.push([new T.Matrix4().compose(f.point(x,y,z),q,V(width,height,depth)),color])
  }
  if(c.items){
+  // One texture per power, shared across all 18 track placements.
+  const plates=new Map()
   for(const item of c.items){
    const f=frame(item.s),x=item.x,color={EMP:0xff61ce,Hyperdrive:0xffbf50,Aegis:0x56fff6}[item.kind]
-   const core=place(new T.Group(),f,x,3);world.add(core)
-   mesh(core,new T.OctahedronGeometry(2.1),solid(color,.61,.16))
-   for(let k=0;k<2;k++){
-    const band=mesh(core,new T.TorusGeometry(3.3,.19,6,36,5.65),lit(k?color:white))
-    band.rotation.y=k*1.57
+   const core=place(new T.Group(),f,x,3.3);world.add(core)
+   let plate=plates.get(item.kind)
+   if(!plate){
+    const emblem=texture(128,128,d=>platform.wormhole.display.drawInsignia(d,item.kind))
+    plate={geometry:new T.PlaneGeometry(6.4,6.4),rim:new T.TorusGeometry(3.65,.17,6,40,5.48),
+     trim:lit(color),material:new T.MeshBasicMaterial({map:emblem,transparent:true,depthWrite:false,side:T.DoubleSide})}
+    plates.set(item.kind,plate)
    }
-   const emblem=texture(128,128,d=>{
-    d.textAlign='center';d.textBaseline='middle';d.font='bold 94px sans-serif'
-    d.shadowBlur=16;d.shadowColor='#'+color.toString(16);d.fillStyle='#ffffff'
-    d.fillText(({Hyperdrive:'»',EMP:'ϟ',Aegis:'⬡'})[item.kind],64,64)
-   })
-   const icon=place(mesh(world,new T.PlaneGeometry(6,6),new T.MeshBasicMaterial({map:emblem,transparent:true,depthWrite:false})),f,x,3)
-   icon.translateZ(3.5);pods.push({core,icon,s:item.s})
+   mesh(core,plate.rim,plate.trim)
+   const icon=place(mesh(world,plate.geometry,plate.material),f,x,3.3)
+   pods.push({core,icon,s:item.s})
    for(const sign of [-1,1]){
     inst(f,x+sign*6,.12,0,.4,.24,19,color)
 
@@ -434,9 +434,10 @@ function circuit(g){
  for(let z of c.zones){
   let f=frame(z.s),color={pad:0xffba25,heal:0x27ff95,danger:0xff1843,ice:white,warp:0xbb56ff,jump:0x69acff,beam:0xff1228,gate:cyan}[z.kind]
   if(z.kind==='well'){
-   place(mesh(world,new T.SphereGeometry(6.7,30,18),platform.atmosphere(0xff7944,true)),f,z.x,5)
+   const well=place(mesh(world,new T.SphereGeometry(6.7,30,18),platform.atmosphere(0xff7944,true)),f,z.x,5)
    const disk=place(mesh(world,new T.RingGeometry(6.8,16,64),platform.disk()),f,z.x,5)
    disk.rotateX(1.09);disk.rotateY(.24)
+   raceWells.push({well,disk,s:z.s})
   }else if(z.kind==='meteor'){
    const rock=place(mesh(world,new T.DodecahedronGeometry(6.2,1),solid(0x6c3527,.32,.83)),f,z.x,4)
    rock.rotateZ(.45);rock.scale.y=1.3
@@ -573,9 +574,12 @@ function render(t){
    const bounds=group.boundingSphere
    group.visible=bounds.center.distanceToSquared(f.o)<(bounds.radius+3/scene.fog.density)**2
   }
+  // The approach uses negative track distance. The final well physically
+  // overlaps the rolling grid but does not act on pilots until the last sector.
+  for(const {well,disk,s} of raceWells)well.visible=disk.visible=s>p.s-32&&s<p.s+1400
   for(const {core,icon,s} of pods){
    core.visible=icon.visible=s>p.s-5&&s<p.s+860
-   if(core.visible)core.rotateY(cameraDt*2.8)
+   if(core.visible&&!reduced)core.rotateZ(cameraDt*1.6)
   }
   if(sprayWake)sprayWake(p,t)
   if(wash)wash(p,reduced?0:t)
