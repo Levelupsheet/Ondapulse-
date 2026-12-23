@@ -451,7 +451,10 @@ function volley(s,b,mode,phase){
  if(mode==='swarm'||mode==='rift'&&phase>1){
   for(let i=-1;i<=1&&s.enemies.length<5;i+=2)enemy(s,'enemyRed1.png',2,'drone',x+i*58,y,45,i*1.1,1.85);
  }
- if(mode==='fan'||mode==='swarm'||mode==='well'&&phase===3||phase>=2&&mode==='ring'||phase===3&&mode==='rift'){
+ // The Leviathan's last phase stacks a ring, the echo, drones and two marked columns.
+ // It fires no aimed fan: that burst was unmarked and fell where a pilot leaving the
+ // column had to go (measured: 56 of 65 hits taken in the fight).
+ if(mode==='fan'||mode==='swarm'||mode==='well'&&phase===3||phase>=2&&mode==='ring'){
   const aim=Math.atan2(b.warning.y-y,b.warning.x-x);
   for(let i=-phase;i<=phase;i++)shot(x,y,aim+i*.19,5.65+phase*.36);
  }
@@ -514,7 +517,10 @@ function sentinelStep(s,follow){
     b.echoAt=0;
    }
   }
-  if(!b.warning){
+  // The Rift Leviathan blinks across the arena as each warning starts. It then holds
+  // its place through the volley and its exposed window, so shots fired at where it
+  // reappeared can land before it glides on.
+  if(!b.warning&&!(b.kind==='rift'&&s.tick<b.openUntil)){
    b.x+=Math.sign(b.dx)*spec.speed*(1+.14*(phase-1));
    if(b.x<=22||b.x+b.width>=WIDTH-22){b.x=clamp(b.x,22,WIDTH-b.width-22);b.dx*=-1;}
    b.y=250+Math.sin(s.tick*.031)*26;

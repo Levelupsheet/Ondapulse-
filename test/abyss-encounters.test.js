@@ -104,3 +104,32 @@ test('timing out keeps legacy cargo but never banks an unextracted boss pickup',
  s.remaining=1;stepSimulation(s,idle);stepSimulation(s,idle)
  assert.equal(s.status,'timeout');assert.equal(s.loot,ordinary);assert.equal(s.lootLost,1)
 })
+// Web directive V1.8: the Rift Leviathan was the outlier among the majors (an on-curve
+// ship usually died to it). It now holds still while exposed and fires no unmarked fan.
+test('the Rift Leviathan holds its place through each exposed window and marks every aimed shot',()=>{
+ const s=make(8)
+ Object.assign(s.encounter,{phase:'recovery',until:1})
+ let held=0,glided=0,volleys=0,last=null
+ for(let i=0;i<2600&&s.status==='active';i++){
+  const b=s.boss,before=b&&{x:b.x,index:b.attackIndex,open:s.tick+1<b.openUntil,warning:!!b.warning,count:s.enemyBullets.length}
+  if(b?.entered)b.hp=Math.min(b.hp,Math.ceil(b.maxHP*.3)) // last phase from the first volley
+  s.player.hp=s.player.maxHP
+  stepSimulation(s,idle)
+  if(!b||!before||s.boss!==b||!b.entered)continue
+  if(before.open&&!before.warning&&!b.warning){assert.equal(b.x,before.x,'still while exposed');held++}
+  else if(!before.warning&&!b.warning&&!before.open&&b.x!==before.x)glided++
+  if(b.attackIndex>before.index){
+   volleys++
+   // Everything fired on the release tick is a column shot (straight down) or a ring
+   // shot from the body: no bullet travels faster than the ring except down a marked column.
+   const ring=4.25+3*.35
+   for(const q of s.enemyBullets.slice(before.count)){
+    const speed=Math.hypot(q.vx,q.vy)
+    assert(Math.abs(q.vx)<1e-9&&q.vy===9||speed<=ring+1e-9,'unmarked fast shot '+speed.toFixed(2))
+   }
+  }
+  last=b
+ }
+ assert(volleys>=6);assert(held>=6*30,'held '+held);assert(glided>0,'and it still glides between attacks')
+ assert.equal(last.kind,'rift')
+})

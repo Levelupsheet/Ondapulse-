@@ -1,0 +1,9 @@
+waves 64 died before any boss 8c,11,13 singularity losses 1
+lancer    mini  n 15 stages 1,5,9,13 | hp 66 | sec 14.0 | kills 15/15 | hits 0.8 of 12 hp | attacks 7.7 | open % 34 | cornered % 7.8 | modes fan
+foundry   mini  n 16 stages 2,6,10,14 | hp 87 | sec 15.2 | kills 16/16 | hits 1.4 of 12 hp | attacks 7.1 | open % 30 | cornered % 14.1 | modes swarm
+mantle    mini  n 15 stages 3,7,11,15 | hp 106 | sec 11.5 | kills 15/15 | hits 1.1 of 13 hp | attacks 5.5 | open % 32 | cornered % 11.5 | modes ring
+veil      mini  n 15 stages 4,8,12,16 | hp 96 | sec 16.8 | kills 15/15 | hits 0.0 of 14 hp | attacks 9.7 | open % 36 | cornered % 4.2 | modes lance
+graviton  MAJOR n  4 stages 4 | hp 233 | sec 24.7 | kills 4/4 | hits 0.0 of 14 hp | attacks 11.0 | open % 34 | cornered % 0.0 | modes well/ring
+rift      MAJOR n  3 stages 8 | hp 372 | sec 59.3 | kills 3/3 | hits 0.3 of 19 hp | attacks 24.7 | open % 30 | cornered % 3.5 | modes rift
+solar     MAJOR n  4 stages 12 | hp 548 | sec 56.9 | kills 4/4 | hits 0.0 of 25 hp | attacks 28.5 | open % 39 | cornered % 3.5 | modes solar
+void      MAJOR n  4 stages 16 | hp 673 | sec 72.9 | kills 4/4 | hits 0.0 of 29 hp | attacks 40.3 | open % 39 | cornered % 4.3 | modes void
