@@ -1,0 +1,278 @@
+{
+  "version": "1.8",
+  "purpose": "Development reference only. Clip time starts at zero for each file. No audio.",
+  "references": [
+    {
+      "id": "R01",
+      "title": "Volcanic boss",
+      "role": "primary",
+      "source_recording": "R01",
+      "source_seconds": [
+        0,
+        4.8
+      ],
+      "transform": "crop=512:286:0:360",
+      "clip": {
+        "path": "videos/boss-volcanic-reference.mp4",
+        "bytes": 946714,
+        "sha256": "008db5b5117ce47345f8964536d55e9d09063a0ce5c0b55f78e01bd3cc2ebd70",
+        "duration_seconds": 4.8,
+        "width": 512,
+        "height": 286,
+        "fps": 30,
+        "frames": 144,
+        "codec": "h264",
+        "audio": false
+      },
+      "sheet": {
+        "path": "frames/R01.jpg",
+        "bytes": 164696,
+        "sha256": "371f625653f7a591ee77dcb56eda9b48712deba86fa9191b3cea05287bf160ff",
+        "sample_frames": [
+          3,
+          21,
+          42,
+          57,
+          78,
+          96,
+          117,
+          135
+        ],
+        "sample_seconds": [
+          0.1,
+          0.7,
+          1.4,
+          1.9,
+          2.6,
+          3.2,
+          3.9,
+          4.5
+        ]
+      }
+    },
+    {
+      "id": "R02",
+      "title": "Scenic race",
+      "role": "primary",
+      "source_recording": "R02",
+      "source_seconds": [
+        19.6,
+        32.1
+      ],
+      "transform": "transpose=cclock,crop=908:512:102:0",
+      "clip": {
+        "path": "videos/racing-scenic-reference.mp4",
+        "bytes": 7216633,
+        "sha256": "138f3936f59531eb092340ea64a5ace164ba783e8f077a7b580f56c0e29dd0f8",
+        "duration_seconds": 12.5,
+        "width": 908,
+        "height": 512,
+        "fps": 30,
+        "frames": 375,
+        "codec": "h264",
+        "audio": false
+      },
+      "sheet": {
+        "path": "frames/R02.jpg",
+        "bytes": 271533,
+        "sha256": "2b3d3930338011862ab8dc8e332faf23ced736f7f683ceb8a29780c2a68e6411",
+        "sample_frames": [
+          3,
+          27,
+          69,
+          111,
+          150,
+          198,
+          273,
+          354
+        ],
+        "sample_seconds": [
+          0.1,
+          0.9,
+          2.3,
+          3.7,
+          5.0,
+          6.6,
+          9.1,
+          11.8
+        ]
+      }
+    },
+    {
+      "id": "R03",
+      "title": "Dragon encounter",
+      "role": "primary",
+      "source_recording": "R03",
+      "source_seconds": [
+        1.6,
+        15.2
+      ],
+      "transform": "crop=908:496:102:0",
+      "clip": {
+        "path": "videos/boss-dragon-reference.mp4",
+        "bytes": 6377503,
+        "sha256": "d1c2b5decfc323880d170bed904f3f5cfb4dc724c0bb1c8604a306bbd1e2336e",
+        "duration_seconds": 13.6,
+        "width": 908,
+        "height": 496,
+        "fps": 30,
+        "frames": 408,
+        "codec": "h264",
+        "audio": false
+      },
+      "sheet": {
+        "path": "frames/R03.jpg",
+        "bytes": 262024,
+        "sha256": "edd07f7e1339402f254a0a508a7208d83c68acff12ccc6f966e1591e9ad851b7",
+        "sample_frames": [
+          3,
+          60,
+          114,
+          168,
+          225,
+          270,
+          333,
+          384
+        ],
+        "sample_seconds": [
+          0.1,
+          2.0,
+          3.8,
+          5.6,
+          7.5,
+          9.0,
+          11.1,
+          12.8
+        ]
+      }
+    },
+    {
+      "id": "R04",
+      "title": "Arena duel",
+      "role": "primary",
+      "source_recording": "R04",
+      "source_seconds": [
+        21.2,
+        55.9
+      ],
+      "transform": "transpose=cclock,crop=908:496:102:0",
+      "clip": {
+        "path": "videos/boss-arena-reference.mp4",
+        "bytes": 7094205,
+        "sha256": "5e42913d2f08eb5cdd9479705b2047fc5556b5566eb2c02abc2cc5a5259d5265",
+        "duration_seconds": 34.7,
+        "width": 908,
+        "height": 496,
+        "fps": 30,
+        "frames": 1041,
+        "codec": "h264",
+        "audio": false
+      },
+      "sheet": {
+        "path": "frames/R04.jpg",
+        "bytes": 273005,
+        "sha256": "1b207de8580b40425f17eadde0872dce0b87ed2bdaaf1efecee6d5328d4d779a",
+        "sample_frames": [
+          12,
+          33,
+          147,
+          342,
+          537,
+          732,
+          927,
+          1020
+        ],
+        "sample_seconds": [
+          0.4,
+          1.1,
+          4.9,
+          11.4,
+          17.9,
+          24.4,
+          30.9,
+          34.0
+        ]
+      }
+    },
+    {
+      "id": "R02a",
+      "title": "Race opening",
+      "role": "opening",
+      "source_recording": "R02",
+      "source_seconds": [
+        0,
+        2.8
+      ],
+      "transform": "crop=512:286:0:360",
+      "clip": {
+        "path": "videos/racing-scenic-opening.mp4",
+        "bytes": 825841,
+        "sha256": "3345515821bb1ba33f2c873625e94b824daadd6067d84687133042390fa7f39d",
+        "duration_seconds": 2.8,
+        "width": 512,
+        "height": 286,
+        "fps": 30,
+        "frames": 84,
+        "codec": "h264",
+        "audio": false
+      },
+      "sheet": {
+        "path": "frames/R02a.jpg",
+        "bytes": 142792,
+        "sha256": "9f766bfb4734d4bf53340b9114cf135d0c4139660610257b925fcaf0ccb6f8f6",
+        "sample_frames": [
+          3,
+          30,
+          57,
+          78
+        ],
+        "sample_seconds": [
+          0.1,
+          1.0,
+          1.9,
+          2.6
+        ]
+      }
+    },
+    {
+      "id": "R04a",
+      "title": "Arena opening",
+      "role": "opening",
+      "source_recording": "R04",
+      "source_seconds": [
+        0,
+        10.5
+      ],
+      "transform": "crop=512:286:0:360",
+      "clip": {
+        "path": "videos/boss-arena-opening.mp4",
+        "bytes": 1894595,
+        "sha256": "fc8ec19832a1ed0a721955f4faefcdc712cfa4748d2bedff72753f84281f3f93",
+        "duration_seconds": 10.5,
+        "width": 512,
+        "height": 286,
+        "fps": 30,
+        "frames": 315,
+        "codec": "h264",
+        "audio": false
+      },
+      "sheet": {
+        "path": "frames/R04a.jpg",
+        "bytes": 102529,
+        "sha256": "e88ab5c88edb7d5900a542f54495bc0b882d399a685a46028cc185f19a300be2",
+        "sample_frames": [
+          9,
+          129,
+          255,
+          306
+        ],
+        "sample_seconds": [
+          0.3,
+          4.3,
+          8.5,
+          10.2
+        ]
+      }
+    }
+  ]
+}
