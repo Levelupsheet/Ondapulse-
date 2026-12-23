@@ -60,7 +60,21 @@ export function serviceDeck(base:T.Texture){
  // Wind scours the central lane and piles frost against the berms.
  if(OUTPOST.id==='rime-3'){
   ctx.globalCompositeOperation='screen'
-  for(let i=0;i<110;i++){
+  ctx.fillStyle='#56809961';ctx.fillRect(-20,-25,40,50)
+  for(let z=-23;z<25;z+=1.8){
+   for(const side of [-1,1]){
+    const drift=side*(6.8+Math.sin(z*.41)*2.6)
+    pool(drift,z,4.8,'#e4ffffbb','#c3e9ff5e')
+    pool(side*15,z,5,'#f3ffffcc','#cbe3ff89')
+   }
+  }
+  // Accumulate spindrift along the wheel tracks and plate edges.
+  for(let j=0;j<1200;j++){
+   const x=17*Math.sin(j*31.1),z=23*Math.cos(j*1.8)
+   ctx.fillStyle=j%3?'#a3e9ff37':'#ffffff66'
+   ctx.fillRect(x,z,.05+.65*Math.sin(j*.04)**4,.014)
+  }
+  for(let i=0;i<155;i++){
    const x=Math.sin(i*4.26)*17,z=Math.sin(i*7.015)*24
    pool(x,z,2.3+Math.abs(x)*.18,'#d6f6ff86','#94c7de4d')
   }

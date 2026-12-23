@@ -134,7 +134,7 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal
   const trim = role === "marshal" ? 0x9aebff : hero ? gold : 0xc46227
   const enamel = role === "marshal" ? 0x4263ab : hero ? ivory : role === 'guard' ? 0x982819 : 0xce4623
   const energy = hero || role === "marshal" ? frost : hot
-  const material = new T.MeshStandardMaterial({vertexColors:true, metalness:.36, roughness:.37})
+  const material = new T.MeshStandardMaterial({vertexColors:true, metalness:.48, roughness:.29})
   const body = new Forge(compact)
   // Flexible seals under a segmented breastplate, cowl and split spinal reactor.
   body.oval(graphite,[0,1.29,0],[.31,.5,.22])
@@ -173,6 +173,22 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal
     body.link(iron,elbow,fist,.139)
     body.oval(graphite,fist,[.125,.122,.14])
     body.link(enamel,elbow,[s*.33,1.35,.394],.159)
+    // Overlapping ceramic scales over the suit's flexible shoulder seals.
+    if(hero||role==='marshal'){
+      const cap=role==='marshal'?0x619be6:0x254675
+      for(let j=0;j<(compact?3:5);j++){
+        const x=s*(.52+j*.029),y=1.62-j*.068
+        body.plate(cap,[x,y,.016],[.105,.059,.213-j*.015],-s*.38)
+        body.plate(j===1?energy:trim,[x,y,-.20+j*.015],[.096,.009,.02],-s*.38,0,j===1)
+      }
+      body.plate(cap,[s*.245,1.43,-.355],[.086,.243,.094],s*.13)
+      body.oval(iron,[s*.245,1.62,-.45],[.084,.084,.032])
+      body.hoop(energy,[s*.245,1.62,-.475],.052,.012,0,true)
+      body.plate(graphite,[s*.219,1.95,.1],[.052,.099,.126])
+      body.link(energy,[s*.226,1.97,.086],[s*.136,1.97,.315],.016,.78,1,true)
+      body.plate(iron,[s*.178,1.35,.206],[.161,.099,.048],s*.24)
+      for(let j=0;j<3;j++)body.plate(cap,[s*.15,1.09+j*.066,.202],[.134,.035,.077],s*.24)
+    }
     if (!hero) {
       body.link(iron,[s*.4,1.69,-.1],[s*.77,2.21,-.45],.134,0)
       body.link(hot,[s*.21,1.88,0],[s*.32,2.33,-.25],.065,0,1,true)

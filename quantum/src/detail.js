@@ -84,12 +84,12 @@ function jet(root,x,z,edge,num){
  const flame=plumeMap??=texture(64,256,d=>{
   for(let j=0;j<256;j++){
    let w=29*Math.exp(-j*.004)*(1+.09*cos(j*.17)),grad=d.createLinearGradient(32-w,0,32+w,0)
-   for(let [v,color] of [[0,'#00aeff00'],[.2,'#49acff80'],[.5,'#fff'],[.8,'#49acff80'],[1,'#00aeff00']])grad.addColorStop(v,color)
+   for(let [v,color] of [[0,'#00aeff00'],[.16,'#49acff90'],[.37,'#bcf8ff'],[.5,'#fff'],[.63,'#bcf8ff'],[.84,'#49acff90'],[1,'#00aeff00']])grad.addColorStop(v,color)
    d.globalAlpha=(1-j/256)**1.42;d.fillStyle=grad;d.fillRect(0,j,64,1)
   }
  })
  const m=new T.MeshBasicMaterial({color:c,map:flame,transparent:true,side:T.DoubleSide,blending:T.AdditiveBlending,depthWrite:false})
- for(let side of [0,1.57]){
+ for(let side of [0,Math.PI/2]){
    const plane=mesh(exhaust,new T.PlaneGeometry(1.1,1).translate(0,-.5,0),m)
    plane.rotation.order='ZXY';plane.rotation.x=-Math.PI/2;plane.rotation.z=side
  }
@@ -127,6 +127,17 @@ function roadSurface(id){
      for(let b=0;b<23;b++)rect(x+9,y+18+b*10,73,6,'#111d2d')
      rect(x+18,y,4,255,'#91b2ce')
     }
+   }
+  }
+  if(platform?.wormhole){
+   // Fine, uneven bands of exposed alloy between the weathered panels.
+   for(let i=0;i<14500;i++){
+    const x=r()*1024,y=r()*1024
+    rect(x,y,.4+r()*1.7,1+r()*16,r()<.55?'#06092248':'#aec8e624')
+   }
+   for(const x of [330,694]){
+    rect(x,0,3,1024,'#110f2a')
+    for(let y=0;y<1024;y+=64)rect(x+1,y,2,39,'#ffbb5a')
    }
   }
   // Bake a brushed finish and coloured rail reflections into the deck.
@@ -203,7 +214,7 @@ function architecture(id,w,c,inst,clear,rng){
  towers.forEach((m,i)=>city.setMatrixAt(i,m));world.add(city)
 }
 function thrustFX(b,speed,boost,brake,t){
- for(let j of b.jets)j.scale.z=(boost?11:1.18+speed*.014)*(1+.075*sin(t*33))
+ for(let j of b.jets)j.scale.z=(boost?14:1.84+speed*.021)*(1+.075*sin(t*33))
  for(let m of b.burn)m.scale.setScalar((boost?4.5:1.8+speed*.003)*(1+.08*sin(t*27)))
  for(let m of b.flaps)m.rotation.x=-brake*.83
  for(let m of b.hot)m.visible=brake>.1

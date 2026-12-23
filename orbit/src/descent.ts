@@ -33,11 +33,13 @@ function nightSky(){
 
 // The sky plane and surface share one tangent. Compute the optical depth on
 // both sides of the limb, including when the camera banks across the sunrise.
-function orbit(sky:T.Group,albedo:T.Texture){
+function orbit(sky:T.Group,albedo:T.Texture,vapor:T.Texture){
  const radius=233,center=vector(0,-210,-182)
  const tangent=Math.sqrt(center.lengthSq()-radius*radius)
  const sun=vec3(skyArt.sunrise[0],skyArt.sunrise[1],skyArt.sunrise[2]).normalize()
- const ice=vec3(.075,.45,1),gold=vec3(1,.39,.095)
+ const polar=skyArt.id==='rime-3',volcanic=skyArt.id==='cinder-7'
+ const ice=volcanic?vec3(.95,.19,.066):vec3(.075,.45,1)
+ const gold=polar?vec3(.22,.98,.94):vec3(1,.39,.095)
  const stars=nightSky()
  stars.wrapS=stars.wrapT=T.RepeatWrapping
  const dome=new T.MeshBasicNodeMaterial({fog:false, toneMapped:false})
@@ -56,7 +58,14 @@ function orbit(sky:T.Group,albedo:T.Texture){
  mat.map=albedo
  const travel=uniform(new T.Vector2())
  const coords=positionLocal.xy.div(radius*.56).add(.5).add(travel)
- const soil=texture(albedo,coords).rgb
+ // A second cloud shell drifts over the terrain and casts a displaced
+ // shadow on the day side. Keep the entry card and planet on the same palette.
+ const drift=coords.mul(1.7).add(travel.mul(.56))
+ const cloud=texture(vapor,drift).r.smoothstep(.29,.69)
+ const shade=texture(vapor,drift.add(vec2(.014,-.009))).r
+ const tint=polar?vec3(.6,1.38,1.95):volcanic?vec3(2.15,.61,.32):vec3(1,1,1)
+ const rock=texture(albedo,coords).rgb.mul(tint).mul(float(1).sub(shade.mul(.52)))
+ const soil=mix(rock,polar?vec3(.77,.9,1):volcanic?vec3(.8,.42,.2):vec3(.88,.9,.97),cloud.mul(.63))
  const incoming=positionView.normalize()
  const facing=normalView.dot(incoming.negate()).max(0)
  const horizon=facing.mul(-7).exp(),inner=facing.mul(-2.8).exp()
@@ -178,7 +187,7 @@ export async function descent(sky:T.Group,detail:T.Group,camera:T.PerspectiveCam
  const [terrain,smoke]=await Promise.all([loader.loadAsync(skyArt.terrain),loader.loadAsync(skyArt.vapor)])
  terrain.colorSpace=T.SRGBColorSpace;terrain.anisotropy=4
  const landing=downwash(sky,detail,camera,span,smoke,halo)
- const space=orbit(sky,terrain),cloud=cloudDeck(camera,smoke)
+ const space=orbit(sky,terrain,smoke),cloud=cloudDeck(camera,smoke)
  return (k:number,t:number,aspect:number)=>{
   sky.visible=k<.475
   landing(k)

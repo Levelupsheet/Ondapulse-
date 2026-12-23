@@ -1,3 +1,4 @@
+import {caldera} from './caldera'
 import {weather} from './weather'
 import {map} from './destination.js'
 import {serviceDeck} from './apron'
@@ -152,19 +153,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false){
  const stone=compact?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,roughness:.92})
  const crags=ridge.build(terrain,stone)
  crags.castShadow=shadows
- // Distant basalt escarpments in a single draw. Use a separate seed so
- // environment edits cannot change any interactive objects.
- const horizon=new Forge(true)
- let salt=679
- const cragRnd=()=>((salt=(Math.imul(salt,1664525)+1013904223)>>>0)/4294967296)
- for(let i=0;i<130;i++){
-  const side=i%2?1:-1,x=(i<86?24+cragRnd()*29:cragRnd()*42)*side
-  const z=i<86?cragRnd()*66-40:-29-cragRnd()*31
-  if(Math.abs(x)<18&&z>-27)continue
-  const r=2.1+cragRnd()*4
-  horizon.shard(i%3?0x343d45:0x343238,[x,-2.65,z],[r,2+cragRnd()*7,r*.89],cragRnd()*pi)
- }
- const skyline=horizon.build(terrain,basalt)
+ const skyline=caldera(terrain,map.id,compact)
  const cliffs=crags.geometry.getAttribute('position')
  const uv=[]
  for(let i=0;i<cliffs.count;i++){
@@ -406,7 +395,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false){
   stone.needsUpdate=true
   texture.wrapS=texture.wrapT=T.MirroredRepeatWrapping
   floor.map=serviceDeck(texture)
-  if(floor instanceof T.MeshStandardMaterial){floor.bumpMap=low?null:texture;floor.bumpScale=.072}
+  if(floor instanceof T.MeshStandardMaterial){floor.bumpMap=low?null:texture;floor.bumpScale=.105;floor.roughness=map.id==='rime-3'?.37:.57;floor.metalness=.24}
   if(low)texture.dispose()
   floor.needsUpdate=true
   prepareTerrain()
@@ -548,9 +537,9 @@ export function buildOutpost(shadows=false,compact=false,ultra=false){
   }
   backdrop(chase,pos)
   if(chase){
-   fog.color.setHex(map.id==='kestrel-9'?0x716480:skyArt.fog);fog.density=.018
+   fog.color.setHex(map.id==='kestrel-9'?0x716480:skyArt.fog);fog.density=map.id==='rime-3'?.015:.013
    sun.color.setHex(map.id==='kestrel-9'?0xffcb98:skyArt.sun);rim.color.setHex(0x73cdff)
-   rim.intensity=2.38
+   rim.intensity=3.12
   }else rim.color.setHex(skyArt.rim)
   camera.position.copy(pos);camera.lookAt(aim)
   if(shot&&(film||showing||d&&age>=51&&age<=100))shot(film?k:.57+.43*arrived,t,aspect)

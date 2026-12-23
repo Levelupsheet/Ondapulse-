@@ -166,12 +166,12 @@ function loop(now){
  if(!arming&&count<=0){elapsed+=raw;frames++}
  if(elapsed>=1){
   let fps=frames/elapsed
-  if((active||show)&&fps<32&&scale>(platform?.wormhole?.87:.61)){scale-=.1;resize()}else if(fps>56&&scale<.98){scale+=.05;resize()}
+  if((active||show)&&fps<32&&scale>(platform?.wormhole?(quality>1?.94:.71):.61)){scale=Math.max(platform?.wormhole&&quality>1?.94:.6,scale-.1);resize()}else if(fps>56&&scale<.98){scale+=.05;resize()}
   $('perf').textContent=cfg.perf?Math.round(fps)+' FPS · '+(1000/fps).toFixed(1)+' ms · '+lastCalls+' calls · '+lastTris+' tris · sim '+ms.toFixed(2)+' ms · Q'+quality+' ×'+scale.toFixed(2)+' · '+ping+' ms':''
   frames=elapsed=0
  }
  render(now*.001)
- if(arming&&++warm===5)platform.wormhole.ready()
+ if(arming&&++warm===5){resize();platform.wormhole.ready()}
  if(cfg.perf){const r=renderer.info.render;lastCalls=r.drawCalls??r.calls;lastTris=r.triangles}
 }
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();window.onblur()})
@@ -183,7 +183,10 @@ if(platform?.wormhole){
  mode='Quick Race';screen='race';roster=names;count=0;cfg.auto=true
  game=route.grid(race(track,laps,mode,difficulty,[selected]))
  arming=true;count=3
- launch();document.body.classList.add('riftRace')
+ launch()
+ // Compile pipelines at a small resolution behind the transition.
+ renderer.setPixelRatio(.25);renderer.setSize(innerWidth,innerHeight)
+ document.body.classList.add('riftRace')
  $('gas').setAttribute('aria-label','Gas · Double tap to boost')
  function releaseGrid(event){
   if(event.source!==parent||event.origin!==location.origin||event.data?.type!=='quantum-go')return

@@ -1,3 +1,4 @@
+import {skyline,mirrorDeck} from './afterglow'
 import {selectedHull} from './selected-hull'
 import {circuitFor,packDrive,rollingGrid,unpackDrive} from '../../quantum/src/wormhole.mjs'
 function embeddedRace(){
@@ -36,9 +37,9 @@ async function launch(){
   const p=document.createElement('p')
   p.textContent=message+' · Reload to restore the hangar.'
   document.querySelector('#menu')!.prepend(p)
- },wormhole?.quality!==0)
+ },!wormhole||wormhole.quality===3)
  // @ts-expect-error virtual module assembled from the same sources as the offline build
  const {mount}=await import('virtual:quantum')
- mount(THREE,{wormhole,playerHull:await wormhole?.model,renderer,atmosphere,disk,hull,disposeTree})
+ mount(THREE,{skyline,mirrorDeck,wormhole,playerHull:await wormhole?.model,renderer,atmosphere,disk,hull,disposeTree})
 }
 launch().catch(e=>{console.error(e);if(parent!==window)parent.postMessage({type:'quantum-flight',event:'exit'},location.origin);document.querySelector('article')!.textContent='Unable to load the circuit. Check graphics acceleration and reload.'})
