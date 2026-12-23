@@ -38,7 +38,7 @@ function embeddedRace(){
    for(const car of snapshot.cars)Object.assign(game.cars[car.i],car)
    snapshot=null
   },
-  quality,track:circuitFor(stage),ship:[hull,paint],grid:(game:any)=>rollingGrid(game,stage),model:selectedHull(hull,paint!,quality<2||quality===4&&innerWidth<900).catch(()=>null),
+  quality,track:circuitFor(stage),ship:[hull,paint],grid:(game:any)=>{const g=rollingGrid(game,stage);if(import.meta.env.MODE==='test')(window as any).__race=g;return g},model:selectedHull(hull,paint!,quality<2||quality===4&&innerWidth<900).catch(()=>null),
   ready(){if(!ships)window.setInterval(flush,12000);notify('ready')},
   sample(input:[number,number,number,number,number,number]){
    const word=packDrive(input)

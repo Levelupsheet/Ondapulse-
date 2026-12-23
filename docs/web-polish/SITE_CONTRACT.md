@@ -1,0 +1,139 @@
+# Site contract · what the hub may read
+
+23 December 2026 · Claude · master directive V1.9 section 2. Read in source on branch `claude/web-polish`;
+nothing here was checked against the live site. Astra builds only against this file. Ask in `HANDOFF.md`
+for a field that is not listed; do not read one that is not here.
+
+All six are `GET` requests to the account host. The hub already knows that host: the build writes it into
+`data-sheet-broker` on `index.html` and the `<!--broker-->` slot of `rewards.html` and `sweepstakes.html`
+(`ecosystem/build.mjs`). In production it is `https://onda.sheethole.net/`. Never hard-code it.
+
+Rules for every call:
+
+- Treat any status other than 200, a network failure and a malformed body as **unavailable**. Show the
+  unavailable state; never show a stale or invented number.
+- Any unhandled server fault answers `503 {"error":"Service temporarily unavailable"}`.
+- Calls marked "cookie" need `credentials:'include'` and only work from `https://www.sheethole.net`
+  (and `https://sheethole.net`). From any other origin they answer 403.
+- Internal names stay as they are: the paths contain `sheet`, the cookie is `__Host-onda-session`. They are
+  not visitor-facing and do not change under V1.9. Only visible wording changes.
+
+## 1 to 3 · Signed in, display name, SheeT Points
+
+`GET {broker}api/auth/sheet/status` · cookie · `Cache-Control: no-store` · `server/sheet-id.js`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `signedIn` | boolean | Always present. |
+| `displayName` | string up to 100 characters, or `null` | Only when signed in. `null` means the player has not set one: show "Account". |
+| `pointsBalance` | whole number of SheeT Points, 0 or more, or `null` | Only when signed in **and** points earning is on. `null`: the ledger did not answer. Key absent: earning is off on this host. |
+
+| State | What arrives | Show |
+|---|---|---|
+| Loading | nothing yet | Neutral placeholder, no number |
+| Signed out | `200 {"signedIn":false}` | "Log in" |
+| Signed in | `200 {"signedIn":true,"displayName":"Rook","pointsBalance":1240}` | "Account", the name, "1,240 SheeT Points" |
+| Signed in, balance unknown | `pointsBalance` is `null` or absent | The name, and "SheeT Points unavailable" (today the hub prints "— SP") |
+| Unavailable | 403, 503 or no answer | "Account unavailable. Try again." with the log-in control still reachable |
+
+Label the balance "SheeT Points". Do not call it a wallet.
+
+## 4 · Member count
+
+`GET {broker}api/community/count` · no cookie · `Cache-Control: public, max-age=60` · `server/community.js`
+
+`200 {"registeredMembers":1873,"asOf":"2026-12-23T17:02:11.000Z"}`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `registeredMembers` | whole number, or `null` | Registered accounts. The server refreshes it every 120 s. |
+| `asOf` | ISO 8601 time | When it was counted. Absent when the count is `null`. |
+
+`registeredMembers:null` (with 200 or 503) and any other failure mean unavailable: hide the counter. Never
+show 0 for unavailable.
+
+## 5 · Faction standings
+
+`GET {broker}api/auth/sheet/abyss-factions` · no cookie, no account data · `Cache-Control: public, max-age=30`
+· `server/sheet-id.js`, `server/abyss-faction.js`
+
+**Off in production today.** While `ABYSS_FACTIONS_V1` is not set the answer is `404 {"error":"Unavailable"}`.
+Build the standings block so that 404 hides it completely. It turns on only after the owner approves it.
+
+```json
+{"rules":1,
+ "factions":[{"id":"concord","name":"The Concord","creed":"…"},{"id":"dominion","name":"The Dominion","creed":"…"}],
+ "standings":[
+  {"rank":1,"id":"dominion","name":"The Dominion","total":48210,"level":7,"levelInto":1210,"levelNeed":9000,
+   "type":"…","nextType":"…","nextTypeLevel":10,"typeInto":2,"typeNeed":5,"rules":1},
+  {"rank":2,"id":"concord","name":"The Concord","total":44975,"level":7,"levelInto":975,"levelNeed":9000,
+   "type":"…","nextType":"…","nextTypeLevel":10,"typeInto":2,"typeNeed":5,"rules":1}]}
+```
+
+| Field | Unit | Meaning |
+|---|---|---|
+| `total` | faction XP, lifetime | Sum of every member's extracted contribution. |
+| `rank` | 1 or 2 | By `total`, highest first. Equal totals share a rank: show a tie, not a leader. |
+| `level`, `levelInto`, `levelNeed` | level; faction XP | Progress bar is `levelInto / levelNeed`. |
+| `type`, `nextType`, `nextTypeLevel`, `typeInto`, `typeNeed` | name; levels | The faction's current tier and the next one. |
+
+The sample numbers are invented for shape only. Empty state: both totals 0, "No contributions yet".
+Use only `name` and `creed` for wording; do not invent lore.
+
+## 6 · Giveaway
+
+`GET {broker}api/community/giveaway` · cookie · `Cache-Control: no-store` · `server/community.js`,
+`universe/migrations/010` and `011`. The existing reader is `ecosystem/community.js`: keep its logic.
+
+Always 200 when it answers. Top level:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `signedIn` | boolean | |
+| `verifiedEmail` | string or `null` | The signed-in player's own address. Show it only to them. |
+| `available` | boolean | `false`: the giveaway service did not answer. Show unavailable. |
+| `enabled` | boolean | `false`: entry is switched off. Show the page, no entry control. |
+| `paused` | boolean | |
+| `registeredMembers`, `asOf` | as in 4 | |
+| `campaign` | object or `null` | `null`: no giveaway is running. |
+| `waitlist`, `waitlisted` | number, boolean | |
+| `myEntries` | list | "My giveaway entries". Empty or `null` when signed out. |
+| `wins` | list | The player's own wins and claim state. Empty or `null` when signed out. |
+| `history` | list | Past giveaways. |
+| `notices` | list | Messages for this player. |
+
+`campaign`: `id`, `title`, `prizeCents` (US cents), `target`, `participants`, `startsAt`, `deadline`, `reviewAt`
+(ISO times), `rulesVersion`, `rulesText`, `jurisdictions`, `entries` (this player's count, `null` signed out),
+`accepting` (boolean: the only field that may enable the entry control), `validEntries`, `prize` (`title`,
+`category`, `description`, `currency`, `shipping_required`), `canReturn`.
+
+`myEntries[]`: `campaignId`, `title`, `confirmationId`, `enteredAt`, `rulesVersion`, `eligible`.
+
+`wins[]`: `campaignId`, `title`, `prizeCents`, `prizeTitle`, `shippingRequired`, `drawnAt`, `claimDeadline`,
+`claimed`, `claimStatus` (`pending`, `submitted`, `expired`, or a stored fulfilment state), `carrier`, `tracking`,
+`shippedAt`, `estimatedDelivery`, `support`.
+
+Fixed by V1.9: `rulesText` is printed exactly as received. Rules, eligibility, the state list, entry and claim
+do not change. Entering and claiming are `POST` requests and are **not** part of this contract: restyle the
+existing forms, do not rewrite their calls.
+
+Public entrant list: `GET {broker}api/community/directory?campaign=<id>&page=<n>` answers
+`{participants, visible, items:[{label, entries}]}`; 400 for a bad campaign or page, 503 unavailable.
+
+## Not in this contract
+
+- The rewards exchange (`api/auth/sheet/rewards`) is a signed-in catalogue with redemption. It stays as built
+  in `ecosystem/rewards.js`; restyle only. Signed out it answers 401 with a message that still says
+  "SheeT ID": that string is server-supplied and is mine to change (S-03).
+- Anything about payments, a wallet, or Nexus. Those are removed.
+- Game saves, ships and progression. The hub links to the game; it does not read them.
+
+## Removed URLs (S-03, mine)
+
+Astra lists every URL the hub stops linking to in `SITE_AUDIT.md`. I add the redirect on the server and in the
+host configuration and list each one here when it is built, so no removed address ends in a 404.
+
+| Removed | Goes to | Built |
+|---|---|---|
+| `/pay.html` | `/` | not yet |
+| `/nexus`, `/nexus/…` | `/` | not yet |

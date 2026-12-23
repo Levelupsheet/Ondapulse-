@@ -78,6 +78,32 @@ test('an ordinary driver races in the pack and can win; a skilled one usually wi
   n++;ordinaryWins+=a===1;ordinaryPodiums+=a<=3;skilledWins+=b===1
  }
  assert.ok(ordinaryPodiums>=n*.6,'ordinary podiums '+ordinaryPodiums+' of '+n)
- assert.ok(ordinaryWins>=2&&ordinaryWins<=n*.6,'ordinary wins '+ordinaryWins+' of '+n)
+ assert.ok(ordinaryWins>=2&&ordinaryWins<=n*.7,'ordinary wins '+ordinaryWins+' of '+n)
  assert.ok(skilledWins>=n*.5,'skilled wins '+skilledWins+' of '+n)
+})
+// Web directive V1.8: the flagship route (Quantum Gateway) and the four driver models on it.
+import {course,FLAGSHIP} from '../../quantum/src/sim.mjs'
+import {profile} from './course-profile.mjs'
+import {distribution} from './race-dist.mjs'
+test('the flagship route has S-curves, a crest and a technical section, and the other circuits are untouched',()=>{
+ const p=profile(0)
+ assert.ok(p.km>22&&p.km<23.5,'length '+p.km)
+ assert.ok(p.turns>=16&&p.esses>=10,'turns '+p.turns+' esses '+p.esses)
+ assert.ok(p.sharpKm>=.5,'sharp '+p.sharpKm)
+ assert.ok(p.longestStraightM<450)
+ const c=course(0,619,true),at=u=>c.points[Math.round(u*2048)]
+ // A readable opening and a straight run to the exit: no sharp bend in the first or last 3 %.
+ for(const q of c.points)if(q.u<.03||q.u>.965)assert.ok(Math.abs(q.k)<.3,'bend at '+q.u)
+ assert.deepEqual(Object.keys(FLAGSHIP),['0'])
+ assert.equal(Math.round(course(1,620,true).length),25238)
+ assert.equal(Math.round(course(0).length),Math.round(course(0,619,false).length))
+})
+test('flagship placements: inactive last, a novice finishes mid-field, ordinary drivers win some, skilled win more',()=>{
+ for(const stage of [2,10]){
+  const d=distribution(stage,12),r=k=>d[k].ranks.split(' ').map(Number),mean=k=>r(k).reduce((a,n,i)=>a+n*(i+1),0)/12
+  assert.equal(r('inactive')[5],12)
+  assert.equal(d.novice.finished,'12/12');assert.ok(mean('novice')>=2&&mean('novice')<=4.5,'novice '+d.novice.ranks)
+  assert.ok(r('ordinary')[0]>=2&&mean('ordinary')<mean('novice'),'ordinary '+d.ordinary.ranks)
+  assert.ok(mean('skilled')<=mean('ordinary'),'skilled '+d.skilled.ranks+' ordinary '+d.ordinary.ranks)
+ }
 })

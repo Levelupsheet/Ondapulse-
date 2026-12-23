@@ -7,6 +7,13 @@ export const specs=[
 [286,65,49,1.5,4,32,95,22,.066,1],
 [269,78,56,1.7,5,30,86,26,.085,.96],
 [279,72,45,1.4,4.6,27,112,20,.075,1.14]]
+// Sections of a flagship wormhole route: [from, to, waves, sideways reach in metres,
+// crest height in metres, where the crest peaks]. Fractions are of the base lap.
+export const FLAGSHIP=Object.freeze({0:Object.freeze([
+ [.045,.2,2.5,112,0,0],   // banked S-curves
+ [.2,.44,0,0,290,.26],    // crest, then the long descending sweep
+ [.76,.935,5,60,0,0]      // technical section before the run to the exit
+])})
 export function random(seed){return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)}
 export function course(id,seed=619+id,extended=false){
  const rng=random(seed),phase=rng()*TAU,w=[32,25,24,28,21,26,25,23][id]
@@ -42,6 +49,29 @@ export function course(id,seed=619+id,extended=false){
   let p=points[j-1]
   if(p)length+=Math.hypot(x-p.x,y-p.y,z-p.z)
   points.push({x,y,z,s:length,u})
+ }
+ if(extended&&FLAGSHIP[id]){
+  // The flagship route is shaped in sections on top of the base loop: a readable
+  // opening, banked S-curves, a crest onto a long descending sweep, a technical
+  // section, and a straight run to the exit. Offsets follow the base curve's normal.
+  const base=points.map(p=>({x:p.x,z:p.z})),bump=(u,a,b)=>u<=a||u>=b?0:sin(Math.PI*(u-a)/(b-a))**2
+  for(let j=0;j<=2048;j++){
+   const p=points[j],b=base[max(0,j-1)],n=base[min(2048,j+1)],d=Math.hypot(n.x-b.x,n.z-b.z)
+   let off=0
+   for(const [a,e,waves,reach,lift,peak] of FLAGSHIP[id]){
+    const t=(p.u-a)/(e-a)
+    if(t<=0||t>=1)continue
+    off+=reach*bump(p.u,a,e)*sin(TAU*waves*t)
+    // A crest rises quickly to its peak and falls away slowly beyond it.
+    if(lift)p.y+=lift*(t<peak?sin(Math.PI/2*t/peak)**2:cos(Math.PI/2*(t-peak)/(1-peak))**2)
+   }
+   p.x-=(n.z-b.z)/d*off;p.z+=(n.x-b.x)/d*off
+  }
+  length=0
+  for(let j=1;j<=2048;j++){
+   const p=points[j],b=points[j-1]
+   p.s=length+=Math.hypot(p.x-b.x,p.y-b.y,p.z-b.z)
+  }
  }
  if(extended){
   // Feed an inclined vertical loop into the course along its local tangent.
@@ -143,7 +173,7 @@ export function race(id,laps,mode,level,ships){
  return {c,cars,laps,mode,level,t:0}
 }
 // Embedded race rivals: throttle at level 0, gain per level, loss per grid place, boost reluctance.
-export const FIELD={gas:.915,perLevel:.022,ease:[0,.03,.11,.24,.36],boost:.26}
+export const FIELD={gas:.915,perLevel:.022,ease:[0,.03,.11,.24,.36],boost:.26,lift:[.34,.5,.1],top:[.943,.007]}
 export const step=1/60
 export function bot(g,p){
  let {c,level:l,t}=g,near=c.at(p.s+48+p.v*(.13+l*.022)),z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length
@@ -165,7 +195,9 @@ export function bot(g,p){
   const use=!!p.stored&&(p.stored==='EMP'?g.cars.some(q=>q!==p&&q.s>=p.s&&q.s-p.s<265):p.stored==='Aegis'?danger&&d<430:sharp<.55)
   // Rivals ease off by a fixed amount each, so the field strings out instead of
   // arriving as one pack. The numbers come from the race's own tuning table.
-  const f=g.field||FIELD,pace=f.gas+f.perLevel*l-f.ease[(p.i+4)%5]
+  // They also lift into a sharp bend, more the further back they started, so a pilot
+  // who holds the line gains through a technical section.
+  const f=g.field||FIELD,pace=f.gas+f.perLevel*l-f.ease[(p.i+4)%5]-max(0,sharp-f.lift[0])*(f.lift[1]+f.lift[2]*((p.i+4)%5))
   return [steer,clamp(pace+.025*sin(t+p.i),.5,1),0,p.e>14&&sharp<.4&&sin(t*.88+p.i)>f.boost-l*.08,0,use]
  }
  return [steer,clamp(.63+l*.084+.041*sin(p.i*12+t*.5)-abs(near.k)*.18,.45,1),sharp>.71&&p.v>218?.52:0,p.e>21+p.i*2&&sharp<.32&&sin(t*1.2+p.i)> .52-l*.12,drift,0]
@@ -206,7 +238,7 @@ export function tick(g,inputs=[]){
   p.fire=p.turbo>0||!!boost&&p.e>1&&gas>0&&brake<.1
   p.e=clamp(p.e+step*(p.fire&&p.turbo<=0?-cost:boost?0:3),0,100)
   let k=c.at(p.s).k
-  if(g.wormhole&&!inputs[p.i])top*=.943+g.level*.01
+  if(g.wormhole&&!inputs[p.i]){const f=g.field||FIELD;top*=f.top[0]+g.level*f.top[1]}
   let cap=top*(p.fire?1.54:1)*(.46+.54*gas)-abs(slide)*24
   // Ease into the limiter, retaining momentum as the boost fades.
   const launch=1+.19*max(0,1-p.v/165)
