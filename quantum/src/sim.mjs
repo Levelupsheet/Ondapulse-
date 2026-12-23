@@ -250,4 +250,12 @@ export function tick(g,inputs=[]){
    if(p.immune<=0&&q.immune<=0){hit(g,p,5);hit(g,q,5)}
   }
 }
+// A rolling wormhole lap is optional. Once every rival is home, a pilot who has not
+// finished within the grace period is classified last so the flight can continue.
+export const FIELD_GRACE=45
+export function fieldHome(g,me=0,grace=FIELD_GRACE){
+ const p=g.cars[me],rivals=g.cars.filter(c=>c!==p)
+ if(!rivals.length||p.done||p.out||rivals.some(c=>!c.done&&!c.out))return false
+ return g.t>=max(...rivals.map(c=>c.done||c.out))+grace
+}
 export function order(g){return [...g.cars].sort((a,b)=>a.out||b.out?(b.out||Infinity)-(a.out||Infinity):a.done||b.done?(a.done||Infinity)-(b.done||Infinity):b.s-a.s)}

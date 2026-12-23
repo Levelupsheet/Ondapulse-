@@ -169,6 +169,7 @@ function loop(now){
   }
   if(p.fire&&!turbo)tone(110,.46,'triangle',.48,780)
   if(zone!==p.zone&&game.c.zones[zone%20].kind==='heal'&&abs(p.x-game.c.zones[zone%20].x)<8){tone(410,.33,'sine',.36,990);say('Recharged',.55)}
+  if(platform?.wormhole&&!platform.wormhole.ships&&!game.finished&&fieldHome(game,me)){game.finished=true;say('Field is home · returning to flight',1.6);platform.wormhole.exit();return}
   if(!online&&(p.out||p.done||mode==='Survival'&&game.cars.slice(1).every(a=>a.out)))results()
   else if(now>nextHUD||p.hits!==hit||previous>Math.ceil(count)){nextHUD=now+48;instruments()}
  }
