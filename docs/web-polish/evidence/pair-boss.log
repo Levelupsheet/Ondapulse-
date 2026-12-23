@@ -1,0 +1,34 @@
+0 Pilot 0 65 9000 {'shipNum': 1, 'color': 'purple'}
+1 Pilot 1 66 9000 {'shipNum': 1, 'color': 'purple'}
+0 0 ('wave', None, 'active', 'queue-200-search', False) 4 6 0
+0 1 ('wave', None, 'active', 'queue-200-forming', False) 5 0 0
+2 0 ('wave', None, 'active', 'queue-200-forming', False) 4 99 0
+41 0 ('intro', None, 'active', 'queue-200-forming', False) 4 2437 24
+42 0 ('mini', 'veil', 'active', 'queue-200-forming', False) 4 2503 28
+51 1 ('intro', None, 'active', 'queue-200-forming', False) 5 3083 605
+52 1 ('mini', 'lancer', 'active', 'queue-200-forming', False) 5 3148 605
+60 1 ('choice', None, 'active', 'queue-200-forming', False) 5 3576 621
+70 0 ('recovery', None, 'active', 'queue-200-forming', False) 4 4214 45
+75 0 ('major', 'graviton', 'active', 'queue-200-forming', False) 4 4512 46
+89 0 ('choice', None, 'active', 'queue-200-forming', False) 4 5334 84
+91 1 ('choice', None, 'active', 'queue-200-offer', False) 5 5445 622
+91 0 ('choice', None, 'active', 'queue-200-offer', False) 4 5483 85
+96 1 ('choice', None, 'active', 'accept-200-accepted', False) 5 5743 622
+96 0 ('choice', None, 'active', 'accept-200-extract', False) 4 5780 85
+96 1 ('choice', None, 'active', 'queue-200-extract', False) 5 5780 622
+99 0 ('wave', None, 'extracted', 'accept-200-extract', False) 5 5966 85
+100 1 ('wave', None, 'extracted', 'queue-200-extract', False) 6 5966 622
+100 0 ('wave', None, 'extracted', 'ready-200-waiting', False) 5 5966 85
+100 1 ('wave', None, 'active', 'ready-200-joined', True) 5 4 0
+100 0 ('wave', None, 'active', 'ready-200-joined', True) 5 27 0
+145 0 ('intro', None, 'active', 'ready-200-joined', True) 5 2708 150
+145 1 ('intro', None, 'active', 'ready-200-joined', True) 5 2709 335
+146 0 ('mini', 'lancer', 'active', 'ready-200-joined', True) 5 2768 150
+146 1 ('mini', 'lancer', 'active', 'ready-200-joined', True) 5 2774 335
+150 0 ('choice', None, 'active', 'ready-200-joined', True) 5 2989 181
+150 1 ('choice', None, 'active', 'ready-200-joined', True) 5 2988 371
+0 lancer 2986 181 182 9085
+1 lancer 2986 371 372 9622
+PASS separate sign-ins, full solo clears, lower destination, automatic transfer and paired fire
+end 0 playing verified-flight 685 {'stage': 5, 'phase': 'choice', 'tick': 3125, 'status': 'active', 'aim': 424.6962168115731, 'core': False, 'hp': 54, 'other': 54, 'shots': 1113, 'loot': 182, 'kill': 2986, 'pickup': 36}
+end 1 playing verified-flight 672 {'stage': 5, 'phase': 'choice', 'tick': 3123, 'status': 'active', 'aim': 416.22412405144695, 'core': False, 'hp': 54, 'other': 54, 'shots': 1213, 'loot': 372, 'kill': 2986, 'pickup': 74}

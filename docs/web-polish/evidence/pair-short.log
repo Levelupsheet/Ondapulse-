@@ -1,0 +1,28 @@
+0 Pilot 0 65 9000 {'shipNum': 1, 'color': 'purple'}
+1 Pilot 1 66 9000 {'shipNum': 1, 'color': 'purple'}
+0 0 ('wave', None, 'active', 'queue-200-search', False) 4 54 0
+0 1 ('wave', None, 'active', 'queue-200-forming', False) 5 48 0
+1 0 ('wave', None, 'active', 'queue-200-forming', False) 4 121 0
+41 0 ('intro', None, 'active', 'queue-200-forming', False) 4 2512 48
+42 0 ('mini', 'veil', 'active', 'queue-200-forming', False) 4 2574 48
+49 1 ('intro', None, 'active', 'queue-200-forming', False) 5 2983 435
+50 1 ('mini', 'lancer', 'active', 'queue-200-forming', False) 5 3046 435
+67 0 ('recovery', None, 'active', 'queue-200-forming', False) 4 4056 69
+72 1 ('choice', None, 'active', 'queue-200-forming', False) 5 4343 521
+72 0 ('major', 'graviton', 'active', 'queue-200-forming', False) 4 4359 70
+86 0 ('choice', None, 'active', 'queue-200-forming', False) 4 5194 108
+88 0 ('choice', None, 'active', 'queue-200-offer', False) 4 5341 109
+88 1 ('choice', None, 'active', 'queue-200-offer', False) 5 5342 522
+93 0 ('choice', None, 'active', 'accept-200-accepted', False) 4 5649 109
+93 1 ('choice', None, 'active', 'accept-200-extract', False) 5 5648 522
+94 0 ('choice', None, 'active', 'queue-200-extract', False) 4 5692 109
+97 1 ('wave', None, 'extracted', 'accept-200-extract', False) 6 5839 522
+97 1 ('wave', None, 'extracted', 'ready-200-waiting', False) 6 5839 522
+97 0 ('wave', None, 'extracted', 'queue-200-extract', False) 5 5879 109
+97 0 ('wave', None, 'extracted', 'ready-200-joined', False) 5 5879 109
+98 1 ('wave', None, 'extracted', 'ready-200-joined', False) 6 5839 522
+98 0 ('wave', None, 'active', 'ready-200-joined', True) 5 18 0
+98 1 ('wave', None, 'active', 'ready-200-joined', True) 5 16 0
+PASS separate sign-ins, full solo clears, lower destination, automatic transfer and paired fire
+end 0 ship-confirmed playing verified-flight stage-3d 88 {'stage': 5, 'phase': 'wave', 'tick': 425, 'status': 'active', 'aim': 433.85007535534874, 'core': False, 'hp': 54, 'other': 54, 'shots': 81, 'loot': 0}
+end 1 ship-confirmed playing verified-flight stage-3d abyss-strained 86 {'stage': 5, 'phase': 'wave', 'tick': 425, 'status': 'active', 'aim': 433.85007535534874, 'core': False, 'hp': 54, 'other': 54, 'shots': 80, 'loot': 0}

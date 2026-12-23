@@ -2,6 +2,21 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Claude · first batch
+
+- SheeT a5f275d: desktop flight resolution (`flight-budget.js`, one line in `render3d.js`). Touch budgets untouched.
+- Onda 63b331c: pair harness survives the V15 sweep; Windows path in one test.
+- Onda fd1f2db: `fieldHome` in `quantum/src/sim.mjs`, used in `quantum/src/drive.js` for the solo embedded race.
+- Onda 3dbc559: `orbit/src/optics.ts` probe is asynchronous and runs once per renderer; three scratch canvases use
+  `willReadFrequently`. I edited these rendering files because nobody else was working and the freeze was measured;
+  Codex, they are yours again from here.
+- For Codex, W-01 remainder: at 3440 × 1440 Ultra the worst frames are still 1.7 and 2.3 s with no long task in the
+  second, so it is shader building in the graphics process when the surface scene (and the temporal pass with its
+  velocity target) first draws. Warm those variants during the descent film (`compileAsync` on the surface scene
+  with the same render target set) and hold the reveal until it resolves.
+- Test tooling used for the browser loops lives outside the repositories (`F:\SheeTyWeb\qa`): it patches a
+  disposable copy of `local-session.js` to start at a stage with an autopilot. It is never part of a release build.
+
 ## 23 December 2026 · Claude · baseline
 
 - Local checkouts: both repositories on `claude/web-polish`. Nothing pushed.

@@ -29,6 +29,35 @@ What this shows:
 - Auto on a desktop caps the flight buffer at 1.3 megapixels, so a 2560 × 1440 screen is drawn at 59% scale
   and stretched. That is a sharpness loss on capable hardware, not a speed problem.
 
+## After the first batch (same machine, same method)
+
+| Scene | Viewport, quality | Before | After |
+|---|---|---|---|
+| Flight buffer | 3440 × 1440 Auto | 1759 × 736 | 2492 × 1043, 119.8 fps |
+| Flight buffer | 3440 × 1440 High | 2492 × 1043 | 3147 × 1317, 119.8 fps |
+| Flight buffer | 3440 × 1440 Ultra | 2492 × 1043 | 3456 × 1446, 119.8 fps |
+| Flight buffer | 2560 × 1440 Auto | 1517 × 853 | 2149 × 1209, 119.8 fps |
+| Flight buffer | 390 × 844 touch emulation, DPR 3, Auto | 487 × 945 | 487 × 945 (unchanged) |
+| Worst frame, boss down to planet arrival | 1920 × 1080 High | 1519 ms | 851 ms |
+| Long tasks during descent | 1920 × 1080 High | 165, 376 and 108 ms | 60, 75 and 95 ms |
+| Worst frames, boss down to surface | 3440 × 1440 Ultra | 2270 and 3046 ms | 1744 and 2270 ms |
+
+The Ultra freezes at 3440 × 1440 are not main-thread work (no long task is recorded in the second one): the page
+waits on the graphics process while the surface scene's shader variants build. W-01 stays open for that.
+
+## Gameplay loops run in a browser (loopback, headless Chromium, guest unless stated)
+
+| Loop | Result | Evidence |
+|---|---|---|
+| Stage 4 wave, mini-boss, major boss, T−04 landing, ground mission lost, "Return to flight", hold E | Extracted at stage 5 with all 93 shards kept | evidence/loop-planet-extract.log |
+| Same, then fly into the wormhole and leave the race undriven | Returned to flight after 122 s (was about 590 s), then extracted | evidence/loop-race-idle.log |
+| Two signed-in pilots (separate browser processes, real broker and authority code, synthetic identities): solo clears, queue, offer, accept, shared extraction, paired fire | PASS | evidence/pair-short.log |
+| Same with the shared boss: equal impact credit, shards banked to each account | PASS | evidence/pair-boss.log |
+
+The ground mission was lost by a simple test driver each time, so the win path (boss kill, shard, extraction
+transport, automatic T−04 return) was not exercised in a browser in this batch. The two-pilot runs are on one
+machine over loopback: two real networks, real accounts and the deployed service are still open.
+
 ## Not yet run
 
 Two authenticated clients, real phones, Safari, Firefox, a physical controller, a headed desktop browser, the race.
