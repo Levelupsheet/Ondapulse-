@@ -46,7 +46,13 @@ if((await stat(new URL('horizon-poster.jpg',root)).catch(()=>null))?.isFile())ro
 // Retired pages (master directive V1.9). While a page's file is still in the release
 // package it is served as before. Once the package stops carrying it, its address
 // answers with a redirect to the hub (or 404 for a script), never a failed start.
-const retired=new Map([['/pay.html','/'],['/pay-staging.js',null],['/nexus','/']]);
+// A retired stylesheet goes to the shared one; a retired script answers empty while caches turn over.
+const retired=new Map([['/pay.html','/rewards.html'],['/nexus','/#universe'],
+  ['/pay.css','/universe.css'],['/community.css','/universe.css'],['/whitepaper.css','/universe.css'],['/rewards.css','/universe.css'],
+  ['/pay-staging.js',204],['/sheet-market.js',204]]);
+// Old addresses that never had a file of their own follow the page they belonged to.
+const aliases=new Map([['/pay','/pay.html'],['/pay/','/pay.html'],['/wallet','/pay.html'],['/wallet.html','/pay.html'],
+  ['/nexus/','/nexus'],['/nexus.html','/nexus'],['/sheety-nexus.html','/nexus'],['/sheety-nexus-mobile.html','/nexus']]);
 const gone=new Map();
 const cache=new Map();
 for(const [path,[file,type]] of routes){
@@ -120,11 +126,14 @@ http.createServer(async(req,res)=>{
   const path=req.url.split('?')[0];
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
-  const lost=gone.has(path)?path:gone.has('/nexus')&&/^\/nexus(?:-hd)?\//.test(path)?'/nexus':path==='/pay'&&gone.has('/pay.html')?'/pay.html':null;
+  // The account view is a dialog on the hub; these two addresses were only ever bookmarks.
+  if(path==='/account'||path==='/sheet-id')return res.writeHead(302,{Location:'/#account','Cache-Control':'no-store','Content-Security-Policy':portalPolicy}).end();
+  const lost=gone.has(path)?path:gone.has(aliases.get(path))?aliases.get(path):gone.has('/nexus')&&/^\/nexus(?:-hd)?\//.test(path)?'/nexus':null;
   if(lost){
     res.setHeader('Content-Security-Policy',portalPolicy);
     const to=gone.get(lost);
-    if(!to)return res.writeHead(404).end();
+    if(to===204)return res.writeHead(204,{'Cache-Control':'no-store'}).end();
+    // The old query string is not carried over.
     return res.writeHead(302,{Location:to,'Cache-Control':'no-store'}).end();
   }
   res.setHeader('Content-Security-Policy',path==='/nexus'?nexusFor(req).policy:path==='/quantum'?quantumPolicy:portalPolicy);

@@ -18,25 +18,30 @@ async function portal(without){
  const child=spawn(process.execPath,['portal.mjs'],{cwd:dir,env:{...process.env,PORT:String(port)},stdio:'ignore'})
  const get=(path,headers={})=>fetch('http://127.0.0.1:'+port+path,{redirect:'manual',headers})
  for(let i=0;i<100;i++){try{await get('/');break}catch{await new Promise(r=>setTimeout(r,50))}}
- return {get,async stop(){child.kill();await new Promise(r=>child.once('exit',r));await rm(dir,{recursive:true,force:true})}}
+ return {get,url:'http://127.0.0.1:'+port,async stop(){child.kill();await new Promise(r=>child.once('exit',r));await rm(dir,{recursive:true,force:true})}}
 }
 test('with every file present the retired pages are still served as before',async()=>{
  const p=await portal([])
  try{
-  for(const path of ['/','/pay.html','/nexus','/quantum','/rewards'])assert.equal((await p.get(path)).status,200,path)
-  assert.equal((await p.get('/nope')).status,404)
+  for(const path of ['/','/pay.html','/nexus','/quantum','/rewards','/pay.css','/sheet-market.js'])assert.equal((await p.get(path)).status,200,path)
+  for(const path of ['/nope','/pay','/wallet','/nexus.html'])assert.equal((await p.get(path)).status,404,path)
+  assert.equal((await p.get('/account')).headers.get('location'),'/#account')
  }finally{await p.stop()}
 })
 test('without the Pay and Nexus files the server starts and their addresses redirect to the hub',async()=>{
- const p=await portal(['pay.html','pay-staging.js','sheety-nexus.html'])
+ const p=await portal(['pay.html','pay.css','pay-staging.js','sheet-market.js','sheety-nexus.html'])
  try{
-  for(const path of ['/pay.html','/pay.html?x=1','/pay','/nexus','/nexus/room','/nexus-hd/abc/wall.png']){
-   const r=await p.get(path)
-   assert.equal(r.status,302,path);assert.equal(r.headers.get('location'),'/');assert.equal(r.headers.get('cache-control'),'no-store')
+  const to={'/pay.html':'/rewards.html','/pay.html?receipt=1':'/rewards.html','/pay':'/rewards.html','/pay/':'/rewards.html','/wallet':'/rewards.html','/wallet.html':'/rewards.html',
+   '/nexus':'/#universe','/nexus/':'/#universe','/nexus.html':'/#universe','/sheety-nexus.html':'/#universe','/sheety-nexus-mobile.html':'/#universe',
+   '/nexus/room':'/#universe','/nexus-hd/abc/wall.png':'/#universe','/pay.css':'/universe.css','/account':'/#account','/sheet-id':'/#account'}
+  for(const [path,target] of Object.entries(to))for(const method of ['GET','HEAD']){
+   const r=await fetch(p.url+path,{redirect:'manual',method})
+   assert.equal(r.status,302,path);assert.equal(r.headers.get('location'),target,path);assert.equal(r.headers.get('cache-control'),'no-store')
   }
   assert.equal((await p.get('/nexus',{'user-agent':'iPhone Mobile'})).status,302)
-  assert.equal((await p.get('/pay-staging.js')).status,404)
-  // Everything else is untouched, including the stylesheet and price script the $SheeT page shares.
-  for(const path of ['/','/sheet.html','/pay.css','/sheet-market.js','/quantum','/rewards','/sweepstakes','/privacy.html'])assert.equal((await p.get(path)).status,200,path)
+  for(const path of ['/pay-staging.js','/sheet-market.js'])assert.equal((await p.get(path)).status,204,path)
+  assert.equal((await fetch(p.url+'/pay.html',{method:'POST',redirect:'manual'})).status,405)
+  // Everything still in the package is untouched.
+  for(const path of ['/','/sheet.html','/community.css','/quantum','/rewards','/sweepstakes','/privacy.html'])assert.equal((await p.get(path)).status,200,path)
  }finally{await p.stop()}
 })

@@ -1,0 +1,31 @@
+{"stage":4,"policy":"sidestep","duo":true,"planet":"kestrel-9","result":"extracted","fightSeconds":27.4,"warnings":13,"hits":0,"misses":12,"minMargin":0.09,"shard":1114,"endHp":120,"maxHp":120}
+{"tick":215,"s":7.17,"what":"keeper spawned","hp":1257,"x":-0.0030743345401304666,"z":-14.91839122037685}
+{"tick":271,"s":9.03,"what":"warning","release":302,"lead":31,"phase":1,"areas":[[-0.37,-5.2,2.6]],"boss":[-0.17,-10.43]}
+{"tick":302,"s":10.07,"what":"release miss","margin":0.71,"hp":120,"next":27}
+{"tick":329,"s":10.97,"what":"warning","release":360,"lead":31,"phase":1,"areas":[[2.91,-5.61,2.6]],"boss":[0.09,-10.02]}
+{"tick":360,"s":12,"what":"release miss","margin":0.75,"hp":120,"next":27}
+{"tick":387,"s":12.9,"what":"warning","release":418,"lead":31,"phase":1,"areas":[[2.06,-9.29,1.8],[5.07,-8.18,1.8],[8.07,-7.08,1.8],[11.07,-5.97,1.8]],"boss":[0.09,-10.02]}
+{"tick":418,"s":13.93,"what":"release miss","margin":0.74,"hp":113,"next":54}
+{"tick":473,"s":15.77,"what":"warning","release":504,"lead":31,"phase":1,"areas":[[5.4,-10.7,2.6]],"boss":[0.17,-10.03]}
+{"tick":504,"s":16.8,"what":"release miss","margin":0.75,"hp":113,"next":27}
+{"tick":531,"s":17.7,"what":"warning","release":562,"lead":31,"phase":1,"areas":[[4,-13.75,2.6]],"boss":[0.23,-10.08]}
+{"tick":562,"s":18.73,"what":"release miss","margin":0.75,"hp":119,"next":27}
+{"tick":589,"s":19.63,"what":"warning","release":620,"lead":31,"phase":1,"areas":[[0.56,-12.18,1.8],[1.05,-15.35,1.8],[1.54,-18.51,1.8],[2.04,-21.67,1.8]],"boss":[0.24,-10.17]}
+{"tick":620,"s":20.67,"what":"release miss","margin":0.74,"hp":120,"next":54}
+{"tick":655,"s":21.83,"what":"phase 2","hp":625,"adds":2}
+{"tick":678,"s":22.6,"what":"warning","release":709,"lead":31,"phase":2,"areas":[[-1.48,-15.17,2.6],[0.24,-10.17,3.2],[-5.18,-16.17,2.25],[2.22,-16.17,2.25]],"boss":[0.24,-10.17]}
+{"tick":709,"s":23.63,"what":"release miss","margin":0.76,"hp":120,"next":14}
+{"tick":723,"s":24.1,"what":"warning","release":754,"lead":31,"phase":2,"areas":[[-4.18,-13.19,2.6],[0.15,-10.23,3.2],[-7.88,-14.19,2.25],[-0.48,-14.19,2.25]],"boss":[0.15,-10.23]}
+{"tick":754,"s":25.13,"what":"release miss","margin":0.75,"hp":120,"next":14}
+{"tick":768,"s":25.6,"what":"warning","release":799,"lead":31,"phase":2,"areas":[[-1.97,-10.13,1.8],[-5.16,-9.98,1.8],[-8.36,-9.83,1.8],[-11.56,-9.68,1.8]],"boss":[0.03,-10.22]}
+{"tick":799,"s":26.63,"what":"release miss","margin":0.67,"hp":120,"next":42}
+{"tick":853,"s":28.43,"what":"warning","release":884,"lead":31,"phase":2,"areas":[[-3.71,-5.13,2.6],[0.03,-8.84,3.2],[-7.41,-6.13,2.25],[-0.01,-6.13,2.25]],"boss":[0.03,-8.84]}
+{"tick":884,"s":29.47,"what":"release miss","margin":0.09,"hp":120,"next":14}
+{"tick":898,"s":29.93,"what":"warning","release":929,"lead":31,"phase":2,"areas":[[-6.34,-8.86,2.6],[-1.11,-8.93,3.2],[-10.04,-9.86,2.25],[-2.64,-9.86,2.25]],"boss":[-1.11,-8.93]}
+{"tick":929,"s":30.97,"what":"release miss","margin":3.02,"hp":120,"next":14}
+{"tick":943,"s":31.43,"what":"warning","release":974,"lead":31,"phase":2,"areas":[[-2.8,-10.18,1.8],[-5.38,-12.08,1.8],[-7.96,-13.97,1.8],[-10.53,-15.87,1.8]],"boss":[-1.11,-8.93]}
+{"tick":974,"s":32.47,"what":"release miss","margin":5.63,"hp":120,"next":42}
+{"tick":1017,"s":33.9,"what":"warning","release":1048,"lead":31,"phase":2,"areas":[[-3.46,-13.74,2.6],[-1.16,-9.04,3.2],[-7.16,-14.74,2.25],[0.24,-14.74,2.25]],"boss":[-1.16,-9.04]}
+{"tick":1038,"s":34.6,"what":"keeper down","shard":[-1.2,-9],"pad":[-1.2,10.2]}
+{"tick":1114,"s":37.13,"what":"shard taken"}
+{"tick":1267,"s":42.23,"what":"end extracted","hp":120,"loot":[0,1,2]}
