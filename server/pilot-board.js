@@ -1,0 +1,63 @@
+// A read-only projection of existing records. Keep the public board anonymous.
+// Never publish an email, provider ID, run ID, profile name or giveaway activity.
+export const awards = Object.freeze([
+  { days: 1, name: 'First light' },
+  { days: 3, name: 'Pathfinder' },
+  { days: 7, name: 'Starfarer' }
+]);
+
+// Rank on the server before limiting results. A signed-in pilot below the
+// first ten still sees their own record. Anonymized labels are per board.
+const query = `
+WITH pilots AS (
+  SELECT p.subject
+  FROM sheet_identity_profiles p
+  WHERE p.subject ~ '^google:[A-Za-z0-9_-]+$' AND p.email <> ''
+    AND NOT EXISTS (SELECT 1 FROM sheet_community_exclusions e WHERE e.subject = p.subject)
+), days AS (
+  SELECT a.subject, count(DISTINCT activity_day)::int AS visits
+  FROM sheet_community_activity a JOIN pilots USING (subject)
+  WHERE app IN ('portal','abyss') AND activity_day <= (now() AT TIME ZONE 'UTC')::date
+  GROUP BY a.subject
+), best AS (
+  SELECT r.subject, max(server_score) AS score
+  FROM sheet_abyss_authoritative_runs r JOIN pilots USING (subject)
+  WHERE status IN ('death','timeout','completed') AND server_score > 0 AND finished_at IS NOT NULL
+  GROUP BY r.subject
+), stats AS (
+  SELECT subject, coalesce(visits,0) AS visits, coalesce(score,0) AS score
+  FROM days FULL JOIN best USING (subject)
+), ranked AS (
+  SELECT subject, visits, score,
+    dense_rank() OVER (ORDER BY visits DESC)::int AS day_rank,
+    dense_rank() OVER (ORDER BY score DESC)::int AS score_rank,
+    row_number() OVER (ORDER BY visits DESC, subject)::int AS day_place,
+    row_number() OVER (ORDER BY score DESC, subject)::int AS score_place,
+    row_number() OVER (ORDER BY subject)::int AS pilot
+  FROM stats
+)
+SELECT visits, score, day_rank, score_rank, day_place, score_place, pilot,
+       coalesce(subject = $1::text,false) AS mine
+FROM ranked
+WHERE day_place <= 10 OR score_place <= 10 OR subject = $1::text`;
+
+export async function pilotBoard(pool, subject) {
+  const {rows} = await pool.query(query, [subject || null]);
+  const mine = subject ? rows.find(row => row.mine) : null;
+  const days = mine?.visits || 0;
+  const table = (prefix, field) => rows
+    .filter(row => row[field] > 0 && row[prefix+'_place'] <= 10)
+    .sort((a,b) => a[prefix+'_place'] - b[prefix+'_place'])
+    .map(row => ({
+      rank: row[prefix+'_rank'], value: row[field],
+      pilot: 'Pilot ' + String(row.pilot).padStart(3,'0'), mine: Boolean(subject && row.mine)
+    }));
+  return {
+    days: table('day','visits'), scores: table('score','score'),
+    awards: awards.map(item => ({...item, earned: Boolean(subject && days >= item.days)})),
+    me: subject ? {
+      days, dayRank: days ? mine.day_rank : null,
+      score: mine?.score || 0, scoreRank: mine?.score ? mine.score_rank : null
+    } : null
+  };
+}

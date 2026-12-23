@@ -9,9 +9,9 @@ const file = name => new URL(name,import.meta.url);
 const env = process.env;
 const links = {
   onda:productLauncher('onda',env.ONDA_LAUNCH_ORIGIN),
-  abyss:productLauncher('abyss',env.ABYSS_LAUNCH_ORIGIN),gaming:'/gaming.html',quantum:'/quantum',nexus:'/nexus'
+  abyss:productLauncher('abyss',env.ABYSS_LAUNCH_ORIGIN),gaming:'/gaming.html',quantum:'/quantum'
 };
-const destinations = [...products, ...futureExperiences, ...games];
+const destinations = [...products, ...futureExperiences, ...games].filter(p => p.id !== 'nexus');
 const cards = destinations.map(p=>`<article id="destination-${p.id}" class="card ${p.id}"><div class="scene" aria-hidden="true"><canvas data-scene="${p.id}"></canvas></div><div class="copy"><p class="kicker">${p.role}</p><h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="${p.preview}">${p.name}</button></h3><p>${p.tagline}</p>${links[p.id]?`<a class="launch" href="${links[p.id]}">${p.action} <span>↗</span></a>`:`<small>${p.status}</small>`}</div></article>`).join('');
 let video='';
 if (env.PORTAL_APPROVED_VIDEO) {
@@ -53,7 +53,7 @@ const arcClip=creatorConfig.videos.find(v=>v.id==='6FOUe6u3dUA');
 if(arcClip)Object.assign(arcClip,{type:'short',category:'Arc Raiders',featured:true});
 else creatorConfig.videos.unshift({type:'short',id:'6FOUe6u3dUA',title:'Arc Raiders · SheeT Gaming',category:'Arc Raiders',featured:true});
 const template=await readFile(file('template.html'),'utf8');
-await writeFile(file('index.html'),template.replace('<!--login-options-->',signInLinks).replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->','<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo).replace('<!--orbit-nodes-->',destinations.map(p=>`<a class="orbit-node orbit-${p.id}" href="#destination-${p.id}"><i aria-hidden="true"></i><span>${p.name}</span></a>`).join('')).replace('<!--products-->',cards).replace('<!--project-faq-->',faqSection()).replace('<!--services-->',services.map(([name,info])=>`<details${name==='$SheeT' ? ' id="sheet-token"' : ''}><summary>${name}</summary><p>${info}</p>${name==='SheeT Wallet & Rewards' ? '<button type="button" class="service-rewards" data-rewards-open>Browse SP rewards ↗</button>' : ''}${name==='$SheeT' ? '<div class="token-contract"><strong>Contract address (CA)</strong><code>0xe2a762499bC8553C9103314d19D4a16a8A9aCccc</code><a href="/sheet.html">Token transparency ↗</a></div>' : ''}</details>`).join('')));
+await writeFile(file('index.html'),template.replaceAll('<!--play-abyss-->',links.abyss || '/#destination-abyss').replace('<!--login-options-->',signInLinks).replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->','<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo).replace('<!--orbit-nodes-->',destinations.map(p=>`<a class="orbit-node orbit-${p.id}" href="#destination-${p.id}"><i aria-hidden="true"></i><span>${p.name}</span></a>`).join('')).replace('<!--products-->',cards).replace('<!--project-faq-->',faqSection()).replace('<!--services-->',services.map(([name,info])=>`<details${name==='$SheeT' ? ' id="sheet-token"' : ''}><summary>${name}</summary><p>${info}</p>${name==='SheeT Wallet & Rewards' ? '<button type="button" class="service-rewards" data-rewards-open>Browse SP rewards ↗</button>' : ''}${name==='$SheeT' ? '<div class="token-contract"><strong>Contract address (CA)</strong><code>0xe2a762499bC8553C9103314d19D4a16a8A9aCccc</code><a href="/sheet.html">Token transparency ↗</a></div>' : ''}</details>`).join('')));
 await writeFile(file('gaming.html'),creatorPage(creatorConfig));
 
 
@@ -69,3 +69,11 @@ await writeFile(file('pay.html'),payTemplate.replace('<!--staging-pay-->',env.PO
 
 const stateOptions='AL:Alabama|AK:Alaska|AZ:Arizona|AR:Arkansas|CA:California|CO:Colorado|CT:Connecticut|DE:Delaware|FL:Florida|GA:Georgia|HI:Hawaii|ID:Idaho|IL:Illinois|IN:Indiana|IA:Iowa|KS:Kansas|KY:Kentucky|LA:Louisiana|ME:Maine|MD:Maryland|MA:Massachusetts|MI:Michigan|MN:Minnesota|MS:Mississippi|MO:Missouri|MT:Montana|NE:Nebraska|NV:Nevada|NH:New Hampshire|NJ:New Jersey|NM:New Mexico|NY:New York|NC:North Carolina|ND:North Dakota|OH:Ohio|OK:Oklahoma|OR:Oregon|PA:Pennsylvania|RI:Rhode Island|SC:South Carolina|SD:South Dakota|TN:Tennessee|TX:Texas|UT:Utah|VT:Vermont|VA:Virginia|WA:Washington|WV:West Virginia|WI:Wisconsin|WY:Wyoming'.split('|').map(x=>{const [code,name]=x.split(':');return '<option value="'+code+'">'+name+'</option>';}).join('');
 await writeFile(file('sweepstakes.html'),(await readFile(file('sweepstakes-template.html'),'utf8')).replace('<!--page-backdrop-->',pageBackdrop).replaceAll('<!--states-->',stateOptions).replaceAll('<!--broker-->',links.onda||''));
+
+// Apply the shared header to the generated documents in the isolated portal build.
+import {navigation} from './navigation.mjs';
+for (const name of ['index','gaming','pay','rewards','sweepstakes','privacy','whitepaper','sheet']) {
+  const page = name + '.html';
+  const html = await readFile(file(page), 'utf8');
+  await writeFile(file(page), navigation(html,page,links.abyss));
+}

@@ -23,7 +23,7 @@ test('production portal generates visible login modal and current destinations p
     const html=await readFile(join(dir,'index.html'),'utf8');
     const launchTargets={
       onda:'https://onda.sheethole.net/',
-      abyss:'https://abyss.sheethole.net/', gaming:'/gaming.html',quantum:'/quantum',nexus:'/nexus'
+      abyss:'https://abyss.sheethole.net/', gaming:'/gaming.html',quantum:'/quantum'
     };
     for (const destination of [...Object.keys(launchTargets),'ascension']) {
       const parts=html.split('id="destination-'+destination+'"');
@@ -38,6 +38,7 @@ test('production portal generates visible login modal and current destinations p
         assert.doesNotMatch(card,/class="launch"/);
       }
     }
+    assert.doesNotMatch(html,/destination-nexus|SheeTy Nexus|href="\/nexus"/i);
     assert.match(html,/id="universe-quality"/);
     assert.match(html,/class="observatory"/);
     assert.doesNotMatch(html,/six-stage guest campaign|Guest play and Creator Corner/i);
@@ -47,7 +48,11 @@ test('production portal generates visible login modal and current destinations p
     const gaming=await readFile(join(dir,'gaming.html'),'utf8');
     const rewards=await readFile(join(dir,'rewards.html'),'utf8');
     assert.match(rewards,/data-community-counter/);
-    assert.match(rewards,/Rewards Exchange/);assert.match(rewards,/buy-respin/);assert.doesNotMatch(rewards,/buy-bank/);assert.match(rewards,/sweepstakes.html/);assert.doesNotMatch(rewards,/buy-ticket|1,000 SP/);assert.match(html,/data-community-counter/);const giveaway=await readFile(join(dir,"sweepstakes.html"),"utf8");assert.match(giveaway,/NO PURCHASE NECESSARY/);assert.match(giveaway,/id="entry-form" hidden/);assert.match(giveaway,/<dialog class="community-dialog" id="rules"/);assert.equal((giveaway.match(/<option value="[A-Z]{2}">/g)||[]).length,100);assert.doesNotMatch(html,/class="community-link"/);assert.equal((html.match(/href="\/sweepstakes.html"/g)||[]).length,1);assert.match(rewards,/https:\/\/onda\.sheethole\.net\//);assert.match(html,/href="\/rewards.html"/);
+    assert.match(rewards,/Rewards Exchange/);assert.match(rewards,/buy-respin/);assert.doesNotMatch(rewards,/buy-bank/);assert.match(rewards,/sweepstakes.html/);assert.doesNotMatch(rewards,/buy-ticket|1,000 SP/);assert.match(html,/data-community-counter/);const giveaway=await readFile(join(dir,"sweepstakes.html"),"utf8");assert.match(giveaway,/NO PURCHASE NECESSARY/);assert.match(giveaway,/id="entry-form" hidden/);assert.match(giveaway,/<dialog class="community-dialog" id="rules"/);assert.equal((giveaway.match(/<option value="[A-Z]{2}">/g)||[]).length,100);assert.doesNotMatch(html,/class="community-link"/);for (const section of ['su-header','su-launchpad','community-strip']) {
+      const area=html.split('class="'+section+'"')[1]?.split(section==='su-header'?'</header>':section==='su-launchpad'?'</nav>':'</div>')[0];
+      assert.equal((area?.match(/href="\/sweepstakes.html"/g)||[]).length,1,'One giveaway route in '+section);
+    }
+    assert.match(rewards,/https:\/\/onda\.sheethole\.net\//);assert.match(html,/href="\/rewards.html"/);
     const paper=await readFile(join(dir,'whitepaper.html'),'utf8');
     assert.match(html,/<section class="universe-faq"/);
     assert.match(html,/<details class="faq-expand">/);

@@ -1,3 +1,4 @@
+import {pilotBoard} from './pilot-board.js';
 import {entryInput,shippingInput,encryptShipping,decryptShipping} from './community-experience.js';
 import {networkReady,networkScreen,recordEntryNetwork,usStates} from './community-network.js';
 import {socialVerifier} from './community-social.js';
@@ -67,6 +68,11 @@ export function communityHandler(pool,ledger,google,env,isAdminEmail,screen=netw
   if(method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin'});return res.end();}
   const session=await google?.session(req);const subject=validSubject(session?.subject)?session.subject:null;
   const valid=subject&&Boolean((await pool.query('SELECT 1 FROM sheet_identity_profiles p WHERE subject=$1 AND NOT EXISTS(SELECT 1 FROM sheet_community_exclusions e WHERE e.subject=p.subject)',[subject])).rows[0]);
+  if(path==='/api/community/leaderboard'){
+   if(method!=='GET')return answer(405,{error:'Read only'});
+   try{return answer(200,await pilotBoard(pool,valid?subject:null));}
+   catch{return answer(503,{error:'Standings unavailable'});}
+  }
   if(path==='/api/community/admin'){
    if(!valid||!isAdminEmail(session.verified_admin_email,env))return answer(403,{error:'Admin only'});
    if(method==='GET'){const data=await analytics(pool);const networkCounts=await pool.query("SELECT decision,count(*)::int AS observations FROM sheet_community_entry_network WHERE observed_at>=now()-interval '30 days' GROUP BY decision").then(r=>r.rows).catch(()=>null);return answer(200,{metrics:data,networkCounts,engine:ledger?await call('community_admin_v11',[subject,'status',{}]).catch(()=>null):null,activationEnabled:activationEnabled(env),socialProvider:social.health(),networkScreenConfigured:networkReady(env)});}

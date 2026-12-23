@@ -300,7 +300,7 @@ if(intro){
   }
   function fallback(){
     if(!canShowVideo())return;
-    if(video.readyState>=2){decodedFrame();return;}
+    if(video.readyState>=2){settleEntrance();decodedFrame();return;}
     settleEntrance();
     if(video.hasAttribute('poster'))video.classList.add('has-poster');
     syncVideoVisibility();
@@ -327,9 +327,12 @@ if(intro){
       playPending=false;
       // Safari can refuse autoplay (e.g. Low Power Mode). A decoded still is
       // useful even when paused; wait for media events or the bounded fallback.
-      if(canShowVideo()){decodedFrame();syncVideoVisibility();}
+      if(canShowVideo()){settleEntrance();decodedFrame();syncVideoVisibility();}
     });
   }
+  // A decoded poster can be all Safari permits. Release the loading indicator
+  // on failure and keep the next gesture eligible to start the loop.
+  video?.addEventListener('stalled',()=>{if(video.readyState<2)settleEntrance();});
   // User interaction can unlock autoplay on browsers that initially refuse it.
   intro.addEventListener('pointerdown',()=>{if(video?.paused){playPending=false;startVideo();}},{passive:true});
   window.addEventListener('pageshow',()=>{if(!intro.hidden)startVideo();});
@@ -399,11 +402,15 @@ if(intro){
       const routes={onda:'',abyss:'api/sheet/login'};
       for(const [app,path] of Object.entries(routes)){
         const link=main.querySelector('.'+app+' .launch');
-        if(link){link.dataset.guestHref ||= link.href;link.href=signedIn?new URL('/'+path,link.href).href:link.dataset.guestHref;}
+        if(link){
+          link.dataset.guestHref ||= link.href;
+          link.href=signedIn?new URL('/'+path,link.dataset.guestHref).href:link.dataset.guestHref;
+          if(app==='abyss')for(const launch of document.querySelectorAll('[data-play-abyss]'))launch.href=link.href;
+        }
       }
     }catch{ /* Guest navigation remains usable. */ }
   }
-  window.addEventListener('pageshow',()=>{if(!main.hidden)refreshSheetLogin();});
+  window.addEventListener('pageshow',()=>{refreshSheetLogin();});
   document.querySelector('#login-open')?.addEventListener('click',refreshSheetLogin);
   document.querySelectorAll('[data-rewards-open]').forEach(button=>button.addEventListener('click',refreshSheetLogin));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!main.hidden)refreshSheetLogin();});

@@ -527,3 +527,115 @@ body.warp-active #universe-transit [data-transit-message]{font-weight:700;color:
     color:#bdebf0;letter-spacing:.25em;font:600 .74rem system-ui;text-transform:uppercase
   }
 }
+
+/* Navigation is independent of movie readiness and the optional Three.js scenes. */
+html:has(.su-header){background:#050912;overflow-x:clip}
+body:has(.su-header){--ice:#a4f2ff;--rim:#b7ddff38;--ink:#060e19;--muted:#b6c8dc;color:#f4f9ff;overflow-x:clip}
+body header.su-header,body:has(#entrance)>header.su-header{
+  position:relative;inset:auto;z-index:21;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:center;gap:1.2rem;padding:max(1rem,env(safe-area-inset-top)) clamp(1.25rem,5vw,6rem) 1rem;
+  background:#060b14de;border-bottom:1px solid #a7caff21;font:600 .91rem/1.3 system-ui,sans-serif
+}
+body:has(#entrance)>header.su-header{position:absolute;inset:0 0 auto;background:linear-gradient(#040913ef,#0409133b)}
+.su-header .brand{justify-self:start;font-size:1.1rem;color:#f5fbff;letter-spacing:-.035em;font-weight:740}
+.su-header .brand b{font-weight:480;color:var(--ice)}
+.su-header a,.su-header button{font-family:inherit;text-decoration:none}
+.su-header nav{display:flex;align-items:center;justify-content:center;gap:clamp(.75rem,1.7vw,2rem)}
+.su-header nav a{display:inline-grid;align-items:center;min-height:44px;white-space:nowrap;color:#e0e8f4;font-size:.87rem}
+.su-header :is(nav a:hover,nav a[aria-current]){color:var(--ice);text-decoration:underline;text-underline-offset:.55em}
+body .su-header :is(#login-open,.su-account){
+  display:flex;align-items:center;justify-content:center;justify-self:end;visibility:visible;
+  min-height:44px;max-width:100%;padding:.45rem .95rem;border-radius:2rem;border:1px solid #b0dfff68;
+  color:#ecf8ff;background:#081522c9;font-size:.875rem;font-weight:600;gap:.4rem;white-space:nowrap
+}
+body .su-header :is(#login-open,.su-account):hover{border-color:var(--ice);color:var(--ice)}
+body:has(.su-header) :is(button,summary,input,a,select):focus-visible{outline:3px solid #90f3ff;outline-offset:4px}
+body:has(.su-header) #entrance{
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:clamp(2rem,8svh,6.5rem);
+  padding:clamp(10rem,26svh,19rem) clamp(1.25rem,7vw,8rem) max(2rem,env(safe-area-inset-bottom));
+  min-height:100svh;background:#030912
+}
+body:has(.su-header) #entrance[hidden]{display:none}
+#entrance .cosmos:after{background:linear-gradient(0deg,#030a15fa 1%,#050c17b5 22%,transparent 70%),linear-gradient(90deg,#050b17c9 0%,#040b1778 38%,transparent 75%)}
+#entrance .intro{width:min(42rem,100%);max-width:none;text-shadow:0 2px 24px #020511ab}
+#entrance .intro .kicker,.su-directory .kicker{font:650 .77rem/1.4 system-ui;letter-spacing:.19em;text-transform:uppercase;color:#ffc898;margin:0 0 1rem}
+#entrance .intro h1{font:normal clamp(4rem,7.3vw,8rem)/1 Georgia,serif;letter-spacing:-.065em;margin:0;color:#fafaff}
+#entrance .intro h1 em{color:#aff5ff;font-style:normal}
+#entrance .intro p.su-lede{color:#e3edf6;max-width:31em;font-size:clamp(1rem,1.2vw,1.19rem);line-height:1.55;margin:1.1rem 0 1.6rem;text-wrap:pretty}
+.su-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.9rem}
+#entrance .su-actions a{min-height:54px;display:inline-flex;justify-content:center;align-items:center;gap:.8rem;padding:.85rem 1.35rem;font:650 .99rem/1.2 system-ui;text-decoration:none;text-shadow:none;border-radius:.75rem;margin:0}
+#entrance .su-play{color:#04111e;background:linear-gradient(112deg,#adfbff,#78ddf9);box-shadow:0 3px 34px #47cdf733}
+#entrance .su-play span{font-size:.83em}
+#entrance .su-actions .enter{color:#fff;background:#080f1dae;border:1px solid #d9eaff73}
+#entrance .su-actions a:hover{filter:brightness(1.13);box-shadow:0 0 0 2px var(--ice)}
+#entrance p.su-guest{margin:.9rem 0 0;font-size:.9rem;color:#d1ddea}
+.su-guest a{color:var(--ice);text-underline-offset:.22rem}
+.su-launchpad{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #b7d7ff50}
+.su-launchpad a{display:grid;gap:.5rem;padding:1.4rem clamp(.7rem,2vw,2.4rem) .45rem;text-decoration:none;color:#f7fbff}
+.su-launchpad a:first-child{padding-left:0}
+.su-launchpad a:not(:first-child){border-left:1px solid #a2caff29}
+.su-launchpad small{color:#87cfe6;text-transform:uppercase;letter-spacing:.14em;font-size:.7rem;font-weight:650}
+.su-launchpad strong{font-size:clamp(1rem,1.45vw,1.4rem);font-weight:580;letter-spacing:-.025em;display:flex;align-items:center;gap:.6rem}
+.su-launchpad span{color:#ffca9d;font-size:.9em}
+.su-launchpad a:hover strong{color:var(--ice)}
+#entrance.horizon-loading .horizon-loader{display:flex;inset:auto 5vw 10rem auto;gap:.5rem;background:#081322c7;border:1px solid #9ed5ff42;padding:.6rem 1rem;border-radius:2rem;align-items:center}
+#entrance.horizon-loading .horizon-loader span{font-size:.62rem}
+#entrance .horizon-loader :is(.loader-orbit,.loader-indicator),#entrance .horizon-loader::before{display:none}
+#entrance.horizon-loading .horizon-loader::after{content:"";width:.48rem;height:.48rem;border-radius:50%;background:var(--ice);box-shadow:0 0 9px var(--ice)}
+.su-directory{text-align:center;position:relative;margin:clamp(2.5rem,6vw,5.25rem) auto 1rem;color:#e9f6ff}
+.su-directory h2{margin:.4rem auto;font:normal clamp(2.2rem,4vw,4rem)/1.08 Georgia;letter-spacing:-.04em}
+.su-directory p:last-child{color:var(--muted)}
+#universe .grid .card, #universe .observatory{scroll-margin-top:7rem}
+body:has(.su-header):not(:has(#entrance)){background:radial-gradient(ellipse at 12% 0,#17436560,transparent 45rem),radial-gradient(ellipse at 96% 25%,#48298540,transparent 36rem),#060b15;min-height:100svh}
+body:has(.su-header):not(:has(#entrance)) main{width:min(76rem,100%);margin-inline:auto;padding:clamp(1.6rem,4vw,4rem) clamp(1.2rem,5vw,4rem)}
+body:has(.su-header) main :is(.rewards-wallet,.community-panel,.shop-card,.pay-panel,.reward-receipts),body:has(.su-header) :is(#login-dialog,#project-preview,#rewards-dialog){
+  border:1px solid #afd4ff36;background:linear-gradient(128deg,#132638ed,#0e1525f2);color:#f1f7ff;border-radius:1.1rem
+}
+body:has(.su-header) main :is(.community-panel,.shop-card,.pay-panel) p{color:#d2deec}
+body:has(.su-header) main :is(.pay-panel,.rewards-wallet) strong{color:var(--ice)}
+body:has(.su-header) main :is(.community-panel,.pay-panel,.shop-card,.rewards-wallet) a{color:#b1eefb}
+body:has(.su-header) :is(dialog,main) [hidden]{display:none!important}
+body:has(.su-header) .site-footer{flex-wrap:wrap;gap:.6rem}
+@media(max-width:1050px){
+  body header.su-header,body:has(#entrance)>header.su-header{grid-template-columns:auto 1fr;gap:.2rem .8rem;padding: max(.5rem,env(safe-area-inset-top)) 4vw 0}
+  .su-header nav{grid-row:2;grid-column:1/-1;gap:0;justify-content:space-between}
+  .su-header nav a{font-size:clamp(.72rem,2.86vw,.9rem)}
+  body .su-header #login-open .account-name{display:none}
+  body .su-header .brand{font-size:1rem;gap:.3rem}
+  .su-header img.universe-emblem{height:35px;width:35px}
+  body .su-header :is(#login-open,.su-account){font-size:.8rem;padding:.4rem .76rem}
+  #entrance.horizon-loading .horizon-loader{display:none}
+}
+@media(max-width:700px){
+  body:has(.su-header) #entrance{padding:clamp(15.25rem,45svh,28rem) 5.5vw max(1rem,env(safe-area-inset-bottom));gap:1.5rem}
+  #entrance .intro h1{font-size:clamp(2.7rem,12vw,4.6rem)}
+  #entrance .intro .kicker{font-size:.65rem;letter-spacing:.16em;margin-bottom:.62rem}
+  #entrance .intro p.su-lede{font-size:.97rem;margin:.7rem 0 1rem}
+  #entrance p.su-guest{font-size:.8rem;line-height:1.45;margin-top:.65rem}
+  .su-actions{display:grid;grid-template-columns:1fr;gap:.55rem}
+  #entrance .su-actions a{min-height:48px;font-size:.95rem;padding:.7rem}
+  .su-launchpad{grid-template-columns:1fr}
+  .su-launchpad a,.su-launchpad a:first-child{grid-template-columns:1fr auto;align-items:center;gap:.35rem;padding:.72rem 0;min-height:46px}
+  .su-launchpad a:not(:first-child){border-left:none;border-top:1px solid #bce3ff26}
+  .su-launchpad small{font-size:.61rem;letter-spacing:.075em}
+  .su-launchpad strong{font-size:.88rem}
+  #entrance .cosmos:after{background:linear-gradient(#030918be 3%,#03091830 20%,transparent 32%,#040b17b8 49%,#040b17f5 74%)}
+  #universe .observatory.in-flight .dock-menu{bottom:1.25rem}
+}
+@media(max-width:365px){.su-header nav a{font-size:.66rem}.su-header .account-sp{max-width:4.6rem;overflow:hidden;text-overflow:ellipsis}.su-launchpad small{font-size:.57rem}}
+@media(prefers-reduced-motion:reduce){#entrance.horizon-loading .horizon-loader{display:none}}
+/* Preserve contrast where a narrow crop moves the disk behind the headline. */
+@media(max-width:700px){
+  #entrance .cosmos:after{background:linear-gradient(#030918c2 4%,#05091822 21%,transparent 29%,#040a18cb 43%,#040a18f2 74%)}
+  #entrance .intro .kicker{color:#ffe0bf;text-shadow:0 1px 5px #000}
+  body .su-header nav a{min-width:2.2rem;text-align:center}
+}
+@media(max-width:365px){
+  body .su-header nav a{min-width:0}
+}
+body:is(.giveaway-page,.rewards-page,.creator,.whitepaper,.pay-page):has(>.su-header){
+  background:radial-gradient(ellipse at 6% -5%,#14375b,transparent 40rem),radial-gradient(ellipse at 95% 12%,#241b49,transparent 37rem),#060b15
+}
+.su-other{display:flex;align-items:center;gap:1rem 1.5rem;flex-wrap:wrap;margin:1.5rem auto 0;padding:1.3rem clamp(1.2rem,5vw,4rem) 2.3rem;max-width:76rem;border-top:1px solid #adceff2b}
+.su-other a{display:inline-flex;align-items:center;min-height:44px;color:#c1d6ec;font:500 .9rem/1.45 system-ui}
+.su-other a:hover{color:var(--ice)}
