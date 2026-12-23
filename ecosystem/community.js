@@ -123,3 +123,23 @@ if (login && opener) {
   window.addEventListener('pageshow',refreshAccount);
   if(!hub)refreshAccount();
 }
+
+// Only contact a configured media provider after the viewer requests that clip.
+for (const button of document.querySelectorAll('.clip-play')) {
+  button.addEventListener('click',()=>{
+    const status=button.closest('figure').querySelector('.clip-status');
+    const player=document.createElement('iframe');
+    player.title=button.dataset.title;
+    player.allow='encrypted-media; fullscreen; picture-in-picture';
+    player.allowFullscreen=true;
+    player.src=button.dataset.src;
+    status.textContent='Loading player…';
+    const slow=setTimeout(()=>status.textContent='Player unavailable or slow to respond. Try again later.',10000);
+    player.addEventListener('load',()=>{
+      clearTimeout(slow);
+      status.textContent='If the player is blocked, check your browser settings.';
+    },{once:true});
+    button.replaceWith(player);
+    player.focus();
+  },{once:true});
+}

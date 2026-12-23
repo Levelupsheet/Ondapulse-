@@ -786,3 +786,34 @@ body.inside .site-header .site-nav a:focus-visible {outline-offset:0}
   body.inside #universe .flight-art img {width:81%}
   body.inside .site-links {width:auto}
 }
+
+/* Creator Corner */
+body.inside.creator .shelf h2 {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.shelf h2 small {font-size:.875rem;font-weight:500;color:var(--subtle);letter-spacing:0}
+.clip-list {display:grid;gap:1.25rem}
+.clip {
+  display:grid;align-items:center;margin:0;gap:1.25rem;padding:clamp(1rem,3vw,2rem);
+  background:linear-gradient(125deg,#171e3a,#091326);border:1px solid var(--rim);border-radius:var(--radius);
+}
+.clip-media {position:relative;width:100%;aspect-ratio:16/9;margin:auto;border-radius:1rem;overflow:hidden;background:var(--space-night)}
+.clip-media:focus-within {outline:3px solid var(--space-ice);outline-offset:3px}
+.clip-media iframe,body.inside.creator main button.clip-play {
+  display:flex;position:absolute;inset:0;width:100%;height:100%;flex-direction:column;gap:1rem;border:0;
+  background:radial-gradient(ellipse at 50% 50%,#402f70bb,#081326ce),url('/orbital-observatory.webp') center / cover;
+}
+.clip-media .play-symbol {
+  display:grid;place-content:center;width:4rem;height:4rem;font-size:1.5rem;
+  border-radius:50%;padding-left:.15rem;background:var(--space-ice);color:var(--space-night);
+  box-shadow:0 0 0 9px #aceaff20,0 0 0 20px #9f89ff10,0 0 60px #81a8f7;
+}
+.clip h3 {font-size:clamp(1.5rem,3vw,2.5rem);line-height:1.12;letter-spacing:-.04em;margin:.7rem 0}
+body.inside.creator .clip p,.clip-status,.creator-profile .creator-byline {color:var(--subtle)}
+.clip-status {display:block;font-size:.9rem;margin:1rem 0}
+.clip.vertical:has(iframe) .clip-media {aspect-ratio:9/16;max-width:20rem}
+body.inside.creator .creator-profile {background:var(--surface);border-color:var(--rim);border-radius:var(--radius)}
+body.inside.creator .creator-social {display:inline-flex;align-items:center;color:var(--space-ice);border-color:var(--rim)}
+@media(min-width:48rem){
+  .clip {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(1.5rem,5vw,5rem)}
+  .clip.vertical {grid-template-columns:minmax(14rem,30%) 1fr}
+  .clip.vertical .clip-media {aspect-ratio:9/16;max-width:18rem}
+}
