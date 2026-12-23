@@ -24,7 +24,9 @@ export async function selectedHull(n:number,paint:string,compact:boolean){
  const atlas=document.createElement('canvas')
  const sample=Math.min(1,(compact?640:1024)/Math.max(image.naturalWidth,image.naturalHeight))
  atlas.width=Math.round(image.naturalWidth*sample);atlas.height=Math.round(image.naturalHeight*sample)
- const paintCtx=atlas.getContext('2d')!
+ // Both canvases feed CPU hull extraction. A GPU-backed atlas forces a
+ // synchronous readback of all previously queued work before sculpting.
+ const paintCtx=atlas.getContext('2d',{willReadFrequently:true})!
  paintCtx.drawImage(image,0,0,atlas.width,atlas.height)
  if(jpeg)library.clearBackdrop(paintCtx,atlas.width,atlas.height)
  const height=document.createElement('canvas')

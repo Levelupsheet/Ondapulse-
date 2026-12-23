@@ -129,7 +129,15 @@ function compose(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.PerspectiveCam
   }
   quad.material=screen;quad.render(renderer)
  }
- return {draw,dispose(){resolve.dispose();screen.dispose();hdr.dispose();front?.dispose();back?.dispose()}}
+ // Compile against the render target actually used by this pass. A direct
+ // canvas compile cannot warm shaders with a different output format.
+ async function compile(){
+  renderer.setRenderTarget(hdr)
+  renderer.setMRT(targets)
+  try{await renderer.compileAsync(scene,camera)}
+  finally{renderer.setMRT(null);renderer.setRenderTarget(null)}
+ }
+ return {draw,compile,dispose(){resolve.dispose();screen.dispose();hdr.dispose();front?.dispose();back?.dispose()}}
 }
 
 export function optics(renderer:T.WebGPURenderer){
@@ -138,18 +146,52 @@ export function optics(renderer:T.WebGPURenderer){
  let checked=false,proven=false
  let active:ReturnType<typeof compose>|null=null,lastScene:T.Scene|null=null,key='',failed=false
  function reset(){active?.dispose();active=null;lastScene=null;checked=false}
+ function configure(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,still:boolean,phase:string){
+  const temporal=tier===3&&phase!=='orbit'&&phase!=='descent'
+  // Only temporal passes carry history between frames. Keep HDR resources
+  // and the successful output check across orbit, descent and combat.
+  const next=temporal?phase+'/'+still:'hdr/'+still
+  if(scene!==lastScene||key!==next||tier<2)reset()
+  if(!active&&tier>=2&&!failed&&capable){
+   active=compose(renderer,scene,camera,temporal,still)
+   lastScene=scene;key=next
+  }
+ }
+ async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,phase:string){
+  // Three r180 updates its frustum in render(), but compileAsync can
+  // still see the previous shot's frustum. Compile the visible groups
+  // without spatial culling, then restore every object's original flag.
+  const culled:T.Object3D[]=[]
+  scene.traverseVisible(object=>{
+   if(object.frustumCulled){
+    culled.push(object)
+    object.frustumCulled=false
+   }
+  })
+  try{
+   scene.updateMatrixWorld()
+   configure(scene,camera,tier,false,phase)
+   if(active)await active.compile()
+   else await renderer.compileAsync(scene,camera)
+  }catch(error){
+   // The regular draw path owns the direct-render fallback.
+   reset()
+   console.warn('Deferred pipeline compilation',error)
+  }finally{
+   for(const object of culled)object.frustumCulled=true
+  }
+ }
  function draw(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,still:boolean,phase:string){
   const canvas=renderer.domElement as HTMLCanvasElement
   // With a velocity MRT some GL drivers lose the orbit dome and cloud
   // shell, but still draw the hull. A black-frame probe cannot detect that.
   const temporal=tier===3&&phase!=='orbit'&&phase!=='descent'
-  const next=[phase,temporal,still].join('/')
-  if(scene!==lastScene||key!==next||tier<2)reset()
+  if(tier<2&&active)reset()
   if(tier>=2&&!failed&&capable){
    const tone=renderer.toneMapping,space=renderer.outputColorSpace,aspect=camera.aspect
    try{
-    if(!active){active=compose(renderer,scene,camera,temporal,still);lastScene=scene;key=next}
-    active.draw()
+    configure(scene,camera,tier,still,phase)
+    active!.draw()
     // Some drivers accept a float framebuffer yet present a black frame.
     // Check one small downsample on scene changes, outside the steady loop.
     // A synchronous read here waited for every queued shader and stalled the
@@ -179,5 +221,5 @@ export function optics(renderer:T.WebGPURenderer){
   }
   canvas.dataset.optics='direct';renderer.render(scene,camera)
  }
- return {draw,reset,capable}
+ return {draw,prepare,reset,capable}
 }

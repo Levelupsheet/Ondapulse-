@@ -100,20 +100,19 @@ function input(){
 function instruments(){
  let p=game.cars[watch],c=game.c,rank=order(game).indexOf(p)+1,z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length
  hud.className=(p.fire?'fire ':'')+(p.immune>.31?'hit ':'')+(cam===3?'pilot':'')
- $('place').innerHTML='<strong>'+rank+'</strong> / '+game.cars.length+'　<small>LAP '+min(p.lap+1,game.laps)+' / '+(mode==='Practice'?'∞':game.laps)+'</small>'
- $('clock').innerHTML='<b>'+fmt(game.t-p.start||.001)+'</b><br><small>'+fmt(game.t||.001)+' · BEST '+fmt(p.best)+(online?' · '+ping+' MS':'')+'</small>'
- $('speed').innerHTML='<strong>'+Math.round(p.v*3.6)+'</strong> <small>KM/H</small>'
+ if(platform?.wormhole){
+  platform.wormhole.display.update(rank,game.cars.length,min(p.lap+1,game.laps),game.laps,fmt(game.t||.001),p.s,c.length,p.v,p.stored)
+ }else{
+  $('place').innerHTML='<strong>'+rank+'</strong> / '+game.cars.length+'　<small>LAP '+min(p.lap+1,game.laps)+' / '+(mode==='Practice'?'∞':game.laps)+'</small>'
+  $('clock').innerHTML='<b>'+fmt(game.t-p.start||.001)+'</b><br><small>'+fmt(game.t||.001)+' · BEST '+fmt(p.best)+(online?' · '+ping+' MS':'')+'</small>'
+  $('speed').innerHTML='<strong>'+Math.round(p.v*3.6)+'</strong> <small>KM/H</small>'
+  $('raceLine').value=(p.s%c.length)/c.length
+ }
  $('shield').value=p.h/specs[p.ship[0]-1][6];$('energy').value=p.e/100
  $('shieldText').textContent=(p.h<26?'⚠ Low ':'Shield ')+Math.ceil(p.h)
  $('boostStatus').textContent=(p.fire?'Overdrive ':'Boost ')+Math.round(p.e)+'%'
- $('raceLine').value=(p.s%game.c.length)/game.c.length
- if(platform?.wormhole){
-  const button=$('item')
-  button.dataset.held=p.stored||''
-  button.textContent=p.stored?'FIRE · '+p.stored.toUpperCase():'NO ITEM'
-  if(p.used&&p.lastUsed!==p.usedAt){p.lastUsed=p.usedAt;say(p.used+' deployed',1);tone(880,.3)}
-  $('speed').style.setProperty('--velocity',clamp(p.v/440,0,1)*250+'deg')
-  $('clock').innerHTML='<b>'+fmt(game.t||.001)+'</b><br><small>'+((game.c.length-p.s)/1000).toFixed(1)+' KM LEFT</small>'
+ if(platform?.wormhole&&p.used&&p.lastUsed!==p.usedAt){
+  p.lastUsed=p.usedAt;say(p.used+' deployed',1);tone(880,.3)
  }
  $('speed').className=p.fire?'pushed':''
  const next=c.items?.[p.itemIndex||0],range=next?next.s-p.s:Infinity
@@ -122,6 +121,8 @@ function instruments(){
   $('nextTurn').textContent=({meteor:'METEOR',well:'GRAVITY WELL',beam:'PULSAR'})[z.kind]+' · '+Math.ceil(d/10)*10+' m '+(z.x>=0?'◀':'▶')
  if(platform?.wormhole)$('notice').className=count>0?'counting':''
  $('notice').textContent=count>0?Math.ceil(count):performance.now()<until?notice:d<230&&['danger','beam'].includes(z.kind)?z.x<0?'Keep right ›':z.x>0?'‹ Keep left':'Avoid center':''
+ // No canvas work for the hidden landscape map.
+ if(platform?.wormhole&&matchMedia('(max-height:480px) and (orientation:landscape)').matches)return
  const zoom=c.mapScale||.047
  let m=$('map').getContext('2d');m.clearRect(0,0,280,220);m.beginPath()
  for(let i=0;i<=2048;i+=8){let a=c.points[i];m.lineTo(140+a.x*zoom,110+a.z*zoom)}

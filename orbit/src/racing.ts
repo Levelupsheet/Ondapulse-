@@ -1,3 +1,5 @@
+import {raceDisplay} from './race-display'
+import './race-display.css'
 import {radiance,finishMaps} from './optics'
 import {skyline,mirrorDeck,orbitalWorld} from './afterglow'
 import {selectedHull} from './selected-hull'
@@ -23,7 +25,7 @@ function embeddedRace(){
   if(drive||performance.now()-last>=10000){notify('drive',{drive});drive='';last=performance.now()}
  }
  return {
-  ships,seat,
+  ships,seat,display:raceDisplay(),
   sync(game:any,input:Parameters<typeof packDrive>[0]){
    if(input[5])latched=true
    if(!waiting&&performance.now()-last>=92){

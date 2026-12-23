@@ -63,3 +63,50 @@ machine over loopback: two real networks, real accounts and the deployed service
 ## Not yet run
 
 Two authenticated clients, real phones, Safari, Firefox, a physical controller, a headed desktop browser, the race.
+
+## 23 December · Codex integrated candidate
+
+Source pair 77c9e81 / 4bcb5cd, smoke test ca051d3. Captures and samples under [evidence/codex](evidence/codex/). Same desktop GPU as the baseline. Playwright Chromium 161.0.8219.4 headless, WebGL2 over ANGLE D3D11. Phone sizes are emulated, DPR 1. Local profile service returns the expected offline 503 in guest tests. No external accounts used.
+
+### Reproduction and coverage
+
+- In both projects ran TypeScript checks and npm test. Orbit 18/18 and SheeT 94/94 passed. Built Orbit with `node node_modules/vite/bin/vite.js build --configLoader native`. Set VITE_ABYSS_PLANET and VITE_ABYSS_ENCOUNTERS to 1, SHEETY_ORBIT_DIST to the absolute Orbit dist path. Built SheeT using the same Vite command plus `--config vite.guest.config.js`. Native loading avoids a local parent-directory access problem. Vite warned about large chunks and runtime /Levels/stage1.jpg. Confirmed that file exists in the guest output. Restored production outputs after replay builds, checked for the absence of the replay boundary and __k9 hooks.
+- Quantum npm test passed in an isolated source archive with the modified art.js and drive.js, LF-normalized generated HTML and ws 8.23.2 source from upstream b83b6fd. Offline npm cache lacked this pinned package. Windows CRLF affects the generated HTML check. No vendor or generated changes staged. 240 simulated finishes, room tests, input and collision tests passed. These tests do not cover live Abyss co-op.
+- With the integrated production build and local `node server.js` on loopback, ran `python orbit/test/presentation.py 49871 <output>`. Passed roll and launch at 1100×680, 1366×768, 2560×1440 and touch 390×800. Waited hands-off for Signal lost at 3440×1440, resized to 1366×768, 390×800, 844×390 and retried to visible play. The old frame put the card over the pilot. The new composition reserves a clear sightline. Compare [before](evidence/codex/lost-before-ultra-lost.jpg), [after](evidence/codex/lost-after-ultra-lost.jpg) and [portrait](evidence/codex/lost-after-ultra-390.jpg). Compare the [original hangar](evidence/codex/baseline-desktopvideo-dock.jpg) with the [new deck](evidence/codex/hangar2-desk-roll.jpg).
+- Local test-only guest fixture at 1280×720 selected blue hull 2, seed 501 and the post-boss stage 1 choice with 104 shards. Three successful runs through real approach, ground fight, Keeper, shard pickup, boarding, ascent, T−04, entering the gate, driving, early race exit, resuming spawns and holding E to extract. Simulated gamepad for ground and keyboard for flight/racing. Final run at tick 943 retained 104 shards, no page errors, 4,205 ms from prepare to space. Separate simulated 1.5 s hidden interval held T−04 and extended that interval to 5,732 ms. The [first ascent](evidence/codex/route4-countdown.jpg) showed a clipped star plane. [Retest](evidence/codex/route5-countdown.jpg) covers the bank with the original star scale. See [race](evidence/codex/route5-circuit.jpg) and [result](evidence/codex/route5-receipt.jpg). This skips the initial space boss. Race finish, persistent space bank and repeated returns in one run remain open.
+- Local PGlite authority with orbit/test/visit-host.mjs and a desktop adaptation of visits.py on the test bundle. Missing GLB returned safely. Two separate valid 1440p High visits passed. First settlement response dropped, second visit paused and reloaded. Inventory went from 106 to 108 shards with two of each of three components. Stage 2 and 31 carried shards restored both times. One canvas and 29 textures before each departure, iframe removed both times. No account or long-run leak sign-off inferred.
+
+### Paired samples
+
+| Scene | Before | Candidate | Interpretation |
+|---|---|---|---|
+| Flight Auto 2560×1440 | 115.2 fps, p99 8.5 ms, max 175.2 | 115.3 fps, p99 8.5 ms, max 166.9 | Both drew 1517×853, two frames over 50 ms. W-02 open. |
+| Flight Auto 390×800 | 119.7 fps | 119.7 fps | p99 8.5 ms both. |
+| Ground Auto 1366×768 | 112.35 fps | 112.51 fps | Armour/HUD pass before final optics changes. 122 peak draws and 13 long tasks after. |
+| Ground Auto 390×800 | 113.71 fps | 113.59 fps | 114 peak draws, 11 long tasks after. |
+| Race 390×800 | 110.21 fps, 272 peak draws | 110.79 fps, 268 peak draws | p99 25.1 → 25.2 ms. |
+| Race 844×390 | 117.39 fps, 307 peak draws | 117.57 fps, 303 peak draws | p99 16.7 → 16.6 ms. |
+| Race 1366×768 | 116.63 fps, 487 peak draws | 115.88 fps, 483 peak draws | p99 16.7 ms both, 25 ms in an earlier candidate. |
+
+Flight used the same seed and hull with eight seconds alternating left/right. Race used an embedded stage 2 host, sampling 5.3 seconds after 4.2 seconds of throttle. Three simultaneous touch points exercised joystick, throttle and item, with no held power at the grid. Compare [blocked grid](evidence/codex/race-before-phone-grid.jpg), [final portrait](evidence/codex/race-final-phone-grid.jpg) and [landscape](evidence/codex/race-final-land-run.jpg). Earlier race-after captures predate the lap readout. Ground runs used the expedition fixture through extraction. See [Keeper windup](evidence/codex/armor-film-warning.jpg) and [touch view](evidence/codex/armor-phone-warning.jpg).
+
+**W-01 remains a release blocker.** One paired High 2560×1440 guest replay on the HDR change showed worst loading interval 2,128 → 693 ms, inbound film 384 → 67 ms and play 885 → 125 ms. See transition-before-profile.json and transition-after-profile.json. Entries contain timestamp, mode, outbound flag, film fraction and frame interval. The separate authority tests still reached 993 ms before first entry and 593 ms around the second reload. Parent frame gaps over 50 ms and messages are in visits-pacing*.json. Other test work overlapped parts of the authority checks. These samples do not meet the ten-visit 100 ms gate. Next profile cold CPU pipeline construction, GPU submissions, readback and parent flight restoration independently. Do not reduce the quality budget to mask stalls.
+
+Open checks include WebGPU, real phone thermals, physical controllers, headed browsers, Safari/Firefox, two signed-in live clients, repeated complete runs and the final deployment matrix.
+
+### Follow-up W-01 · 491c37e
+
+Used a local WebGL2 call timer in two fresh Chromium processes. Standalone production planet, stage 1, hull 2, High 2560×1440, through two seconds of play. Summed wall time inside getImageData went from 281 to 45 ms, getProgramParameter from 1,603 to 413 ms. See [before](evidence/codex/gpu0-wide.json) and [after](evidence/codex/gpu4-wide.json). Calls include time waiting for queued GPU work. This is an instrumented diagnostic, separate from the frame interval test.
+
+Preparing visible groups with spatial culling suspended avoids using the previous camera frustum in Three r180 compileAsync. A finally block restores all previously enabled flags. A regression test exercises both driver rejection and recovery. Using software-backed sampling canvases also reduces the cost of obtaining the selected hull pixels. No changes to the 3D buffer budget.
+
+Repeated the [integrated High replay](evidence/codex/transition-final-profile.json) through return to stage 2 and the gate. Maximum observed intervals were 384 ms in loading, 75 ms inbound, 134 ms in combat and 75 ms outbound. First loading sample was 2,128 ms in the original profile. A 420 ms long task remains during startup. One run per revision cannot establish the distribution or pass the ten-cycle criterion. The authority, full guest race/extraction and touch race tests above predate this final shader change.
+
+Rebuilt Orbit and the integrated guest using the production commands above, checked for test hooks and reran orbit/test/presentation.py, including hands-off death, resize and retry. All passed. Orbit TypeScript passed and npm test now passes 19/19 on Node 26.15.
+
+### Cross-branch check with Claude's W-02 snapshot
+
+Local SheeT at 8f2302f plus Claude's edits to src/flight-budget.js, src/render3d.js and tests/render3d.test.mjs, then SheeT-integration.patch. No change to either agent's source branch. The first fresh-checkout test run lacked dist-guest/SheeTyGame.html. Built first and reran the full suite. TypeScript, integrated Vite build and 94/94 tests passed. Same fixed seed and hull flight replay as above, followed by a production rebuild.
+
+- [Desktop](evidence/codex/merge-replay-wide.json) Auto now draws 2149×1209 at 2560×1440, up from 1517×853, 115.8 fps with p99 8.5 ms. Two long frames remain, 117 and 175 ms. The output is still below native resolution at this size.
+- [Touch emulation](evidence/codex/merge-replay-phone.json) held 390×712, 119.8 fps, p99 8.6 ms. This does not establish thermal performance on a real phone.

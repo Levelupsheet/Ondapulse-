@@ -278,19 +278,31 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal
     mantle.link(trim,[side*.235,1.33,-.25],[side*.443,.45,-.7],.018,.83)
   }
   const cloak = hero?new T.Group():mantle.build(root,material)
-  let blend = 0
-  return (seconds: number, movement: number, recoil = 0, heavy = false) => {
-    blend += (movement-blend)*.42
-    const phase=seconds*11.5
+  let blend=0,phase=0,lastPose=0
+  return (seconds:number,movement:number,recoil=0,heavy=false,dodge=0,hit=0,motion=true)=>{
+    // Preserve stride phase at stop/start and damp in seconds across 30–120 Hz.
+    const dt=Math.min(.1,Math.max(0,seconds-lastPose))
+    lastPose=seconds
+    blend+=(Math.min(1,movement)-blend)*(1-Math.exp(-dt*15))
+    phase=(phase+dt*(heavy?10.6:12.2)*Math.sqrt(blend))%tau
+    const cycle=Math.sin(phase),lift=Math.cos(phase)
+    const run=blend*(1-.85*dodge)
+    const brace=dodge*.34+hit*.14
     for (const {hip,knee,side} of limbs) {
-      const swing=side*Math.sin(phase)
-      hip.rotation.x=-.14+swing*.58*blend
-      knee.rotation.x=.14+Math.max(0,side*Math.cos(phase))*.62*blend
+      const swing=side*cycle
+      hip.rotation.x=-.14+swing*.58*run-brace
+      knee.rotation.x=.14+Math.max(0,side*lift)*.62*run+brace*1.75
+      hip.position.y=.976-.108*dodge-.04*hit
     }
-    cloak.rotation.x=.07*Math.sin(seconds*6)-.22*blend
-    torso.position.y=.021*Math.sin(seconds*3)+.05*blend*Math.abs(Math.sin(phase))
-    torso.rotation.x=.087*blend-.095*recoil
-    torso.rotation.y=.048*blend*Math.sin(phase)
+    cloak.rotation.x=(motion?.07*Math.sin(seconds*6):0)-.22*run
+    const kick=motion?recoil*(heavy?.065:.098):0
+    const lean=.087*run+.32*dodge-.18*hit-kick
+    // The combined armour mesh is authored at ground origin. Compensate
+    // its translation to rotate around the belt and keep the hips joined.
+    const sway=motion?.036*run*cycle:0
+    const bob=motion?.014*Math.sin(seconds*3)+.045*run*cycle*cycle:0
+    torso.rotation.set(lean,.048*run*cycle,-sway+hit*.105)
+    torso.position.set(Math.sin(torso.rotation.z),1-Math.cos(lean)+bob-.108*dodge-.04*hit,-Math.sin(lean)-kick*.38)
     torso.scale.x=heavy?1.24:1
   }
 }
@@ -367,14 +379,24 @@ export function createKeeper(root: T.Group, major: boolean, compact=false, coat?
   }
   const crown=major?gate.build(root,metal):null
   if(crown)crown.position.set(0,2.24,-1.04)
-  return (seconds:number, phase:number, charge:boolean)=>{
-    const pulse=charge?1+.08*Math.sin(seconds*14):1
-    shell.scale.setScalar(pulse)
-    shell.position.y=.075*Math.sin(seconds*4)
-    if(crown){crown.rotation.set(-.61,0,seconds*(phase===1?.27:.84));crown.scale.setScalar(phase===2?1.23:1)}
+  let angle=0,previous=0,brace=0
+  return (seconds:number,phase:number,ticksLeft:number,motion=true)=>{
+    const dt=Math.min(.1,Math.max(0,seconds-previous))
+    previous=seconds
+    const winding=ticksLeft>0
+    const load=winding?1-Math.min(1,ticksLeft/31):0
+    // Plant the legs and lower the carapace during the server telegraph.
+    // Release on its expiry, without changing size or the projected target.
+    brace+=((winding?.24+.76*load:0)-brace)*(1-Math.exp(-dt*(winding?11:24)))
+    shell.position.y=motion?.075*Math.sin(seconds*4)*(1-brace)-.22*brace:0
+    if(crown){
+      if(motion)angle=(angle+dt*((phase===1?.27:.84)+brace*1.6))%tau
+      crown.rotation.set(-.61+(motion?.39*brace:0),0,angle)
+      crown.scale.setScalar((phase===2?1.23:1)*(1+(motion?.08*brace:0)))
+    }
     for(const {limb,phase:offset} of legs){
-      limb.rotation.y=.078*Math.sin(seconds*5+offset)
-      limb.position.y=.15*Math.max(0,Math.cos(seconds*5+offset))
+      limb.rotation.y=motion?.078*Math.sin(seconds*5+offset)*(1-brace):0
+      limb.position.y=motion?.15*Math.max(0,Math.cos(seconds*5+offset))*(1-brace):0
     }
   }
 }

@@ -1,3 +1,16 @@
+#departure{
+ position:fixed;z-index:4;left:50%;transform:translateX(-50%);
+ top:max(14vh,env(safe-area-inset-top));padding:12px 16px 0;margin:0;
+ max-width:94vw;text-transform:uppercase;white-space:nowrap;
+ background:linear-gradient(115deg,#061326f7,#111b38ed);
+ border:1px solid #79dcff87;border-radius:2px;
+ font:700 clamp(12px,2.2vw,16px) system-ui;letter-spacing:.09em;
+ color:#e1fcff;font-variant-numeric:tabular-nums;pointer-events:none
+}
+#departure i{margin-inline:-16px}
+@media(prefers-reduced-motion:no-preference){
+ #departure i{transition:transform .2s linear}
+}
 /* Surface instrumentation. Keep touch targets and the cooldown sweep intact. */
 #ui{
  --glass:linear-gradient(115deg,#071526ef,#0a1828d6);
@@ -61,8 +74,28 @@
 #ui #task.engaged{display:none}
 #ui header:has(.engaged) #bag{margin-left:auto}
 #crown{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(48vw,600px);text-align:center;filter:drop-shadow(0 2px 4px #000);font:bold 12px system-ui;letter-spacing:.12em;text-transform:uppercase;color:#fff}
-#crown svg{display:block;width:100%;margin-bottom:-3px}
+#crown>svg{display:block;width:100%;margin-bottom:-3px}
+.foe-readout,#threat{
+ display:inline-flex;align-items:center;justify-content:center;
+ background:linear-gradient(105deg,#060e22de,#151c38f2,#060e22de);
+ padding:4px 14px;clip-path:polygon(0 0,100% 0,calc(100% - 7px) 100%,7px 100%);
+ border-top:1px solid #86d3ff77
+}
+#threat{display:flex;width:max-content;margin:2px auto 0;gap:6px;color:#ffd48a;border-color:currentColor}
+#threat.exposed{color:#fff3ed;background:#821d38;border-color:#ff9165}
+#threat svg{width:13px;height:13px}
+#crown #threat-label{color:inherit;margin:0}
+@media(max-height:500px){
+ #crown{width:min(37vw,340px);font-size:10px;letter-spacing:.05em}
+ .foe-readout,#threat{padding:2px 10px}
+}
 #crown span{margin-left:12px;color:#a5faff;font-variant-numeric:tabular-nums}
 #lock{position:absolute;transform:translate(-50%,-50%);width:clamp(90px,17vmin,160px);aspect-ratio:1;border:2px solid #96faffbd;border-radius:9px;mask:conic-gradient(from 90deg at 12px 12px,transparent 25%,black 0) 0 0/51% 51%;mask:linear-gradient(90deg,#000 13%,transparent 13% 87%,#000 87%) intersect,linear-gradient(#000 13%,transparent 13% 87%,#000 87%);filter:drop-shadow(0 0 5px #022642)}
 #lock.danger{border-color:#ff7966}
-@media(max-width:780px){#crown{top:calc(max(12px,env(safe-area-inset-top)) + 54px);width:min(95vw,420px);font-size:10px;letter-spacing:.085em}}
+@media(max-width:600px),(max-width:780px) and (min-height:501px){#crown{top:calc(max(12px,env(safe-area-inset-top)) + 54px);width:min(95vw,420px);font-size:10px;letter-spacing:.085em}}
+
+/* Keep the last signal and the retry controls in separate sightlines. */
+#panel.lost { margin: max(5dvh, env(safe-area-inset-top)) auto auto; }
+@media (min-aspect-ratio: 6/5) {
+ #panel.lost { width:min(430px,48vw);margin:auto 4vw auto auto; }
+}

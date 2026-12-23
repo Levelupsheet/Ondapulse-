@@ -53,6 +53,15 @@ def suit(boss):
             shell(0,(s*.163,1.297+i*.124,.217),(.178,.088,.104),(.18,0,s*.27))
         shell(1,(s*.243,1.52,-.397),(.083,.257,.077),(-.1,0,-s*.24))
         shell(3,(s*.25,1.54,-.468),(.019,.134,.018),(-.1,0,-s*.24),sides=6)
+        if not boss:
+            # Pilot silhouette from the chase camera. A ventral rail trails
+            # each shoulder, with a recessed running light and a brass tip.
+            shell(1,(s*.444,1.644,-.253),(.165,.096,.174),(.27,0,-s*.33),-.07,sides=8)
+            shell(2,(s*.498,1.619,-.384),(.123,.043,.052),(.22,0,-s*.33),-.02,sides=8)
+            shell(3,(s*.451,1.659,-.399),(.077,.016,.021),(.2,0,-s*.33),sides=6)
+            # Split collar overlaps the backpack rather than the helmet.
+            shell(0,(s*.176,1.698,-.212),(.119,.142,.147),(.17,0,-s*.45),-.08,True,8)
+            shell(2,(s*.09,1.943,-.224),(.025,.14,.025),(-.18,0,-s*.28),-.015,True,6)
         if boss:
             for i in range(4):
                 ang=s*(.18+i*.23)
@@ -64,6 +73,16 @@ def suit(boss):
 
 def keeper():
     for s in [-1,1]:
+        # Interleaved mandibular plates frame the central lens. Cut the
+        # inside seam in the hot palette so the opening reads in shadow.
+        for i in range(3):
+            x=.47+.18*i
+            y=2.24-.105*i
+            angle=-s*(.82-.14*i)
+            shell(2,(s*x,y,1.39),(.126,.43,.126),(-.44,0,angle),-.25,True,8)
+            shell(3,(s*x,y-.043,1.516),(.032,.297,.043),(-.44,0,angle),-.19,True,6)
+        shell(0,(s*.505,1.27,1.563),(.157,.474,.141),(.31,0,-s*.53),.24,True,8)
+        shell(2,(s*.499,1.24,1.669),(.058,.372,.069),(.31,0,-s*.53),.17,True,6)
         for i in range(5):
             shell(0,(s*(.82+i*.073),1.85-i*.061,.58-i*.46),(.47,.89,.55),(-.25,0,-s*.63),-.53)
             shell(2,(s*(.98+i*.073),2.05-i*.061,.64-i*.46),(.288,.87,.38),(-.25,0,-s*.63),-.6,True)

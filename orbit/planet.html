@@ -1,5 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>__WORLD__ • SheeTy Abyss</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="/Sprites/sheet-icon.svg">
 <link rel="stylesheet" href="/src/planet.css"><link rel="stylesheet" href="/src/telemetry.css"></head><body>
 <canvas aria-label="Planetary expedition"></canvas>
 <div id="shade"></div>
@@ -18,7 +19,8 @@
    <path fill="#b5ffff" d="M240 10L254 22 245 34 240 39 235 34 226 22Z"/>
    <path fill="#452388" d="M240 14L249 23 240 28 231 23Z"/>
   </svg>
-  <strong id="foe"></strong><span id="percent"></span>
+  <div class="foe-readout"><strong id="foe"></strong><span id="percent"></span></div>
+  <div id="threat" hidden><svg viewBox="0 0 18 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9 0L18 16H0ZM8 5V10H10V5ZM8 12V14H10V12Z"/></svg><span id="threat-label"></span></div>
  </div>
  <i id="port" hidden aria-hidden="true"></i><i id="starboard" hidden aria-hidden="true"></i>
 
@@ -55,7 +57,7 @@
 <label>Left handed<input type="checkbox" id="left"></label>
 <label>Touch size<input type="range" id="size" min="52" max="78" value="61"></label>
 <label>Touch opacity<input type="range" id="opacity" min="40" max="100" value="87"></label></details>
-<div id="departure" role="status" aria-live="polite" hidden><span id="countdown"></span><i></i></div>
 <div class="buttons"><button id="main">Begin descent</button><button id="back">Return to space</button></div>
 <small id="status" role="status">Practice · No account rewards</small></dialog>
+<div id="departure" role="status" aria-live="polite" hidden><span id="countdown"></span><i></i></div>
 <script type="module" src="/src/planet.ts"></script></body></html>

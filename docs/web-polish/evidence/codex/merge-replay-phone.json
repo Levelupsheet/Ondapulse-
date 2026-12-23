@@ -1,0 +1,76 @@
+{
+ "frames": 976,
+ "fps": 119.8,
+ "p50": 8.3,
+ "p95": 8.5,
+ "p99": 8.6,
+ "max": 9.1,
+ "over25": 0,
+ "over50": 0,
+ "draws": 41,
+ "drawsMax": 60,
+ "long": 0,
+ "longMax": 0,
+ "heapMB": 14,
+ "sim": null,
+ "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "dpr": 1,
+ "body": "has-readout ship-confirmed playing stage-3d",
+ "canvas": [
+  [
+   "dock-wall",
+   1080,
+   600,
+   0,
+   0
+  ],
+  [
+   "contacts",
+   480,
+   396,
+   0,
+   0
+  ],
+  [
+   "gameCanvas3d",
+   390,
+   712,
+   390,
+   712
+  ],
+  [
+   "gameCanvas",
+   300,
+   150,
+   390,
+   712
+  ],
+  [
+   "",
+   390,
+   800,
+   0,
+   0
+  ],
+  [
+   "rift",
+   300,
+   150,
+   0,
+   0
+  ]
+ ],
+ "resizes": [
+  [
+   336,
+   390,
+   800
+  ],
+  [
+   657,
+   390,
+   712
+  ]
+ ],
+ "gaps": []
+}
