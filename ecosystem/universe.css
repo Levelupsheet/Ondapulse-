@@ -817,3 +817,30 @@ body.inside.creator .creator-social {display:inline-flex;align-items:center;colo
   .clip.vertical {grid-template-columns:minmax(14rem,30%) 1fr}
   .clip.vertical .clip-media {aspect-ratio:9/16;max-width:18rem}
 }
+
+/* Rewards */
+body.inside.portal.rewards-page main {max-width:64rem}
+.reward-tabs {display:grid;grid-template-columns:1fr 1fr;gap:.25rem;padding:.3rem;border-radius:1rem;border:1px solid var(--rim);background:#060d1a;margin:1.5rem 0}
+.reward-tabs a[role=tab] {display:flex;justify-content:center;align-items:center;text-align:center;color:var(--subtle);font-size:clamp(.85rem,2.8vw,1rem);font-weight:650;padding:.3rem;border-radius:.7rem;line-height:1.25}
+.reward-tabs a[aria-selected=true] {color:var(--space-ice);background:#1b2f49;box-shadow:inset 0 -2px var(--space-ice)}
+body.inside .rewards-points,body.inside .giveaway-invite {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;background:linear-gradient(105deg,#13263e,#1a1a39);border-color:#3a567b}
+body.inside .rewards-points strong {display:block;font-size:2rem;line-height:1.25;color:var(--space-ice)}
+body.inside .rewards-points small {color:var(--ink);font-size:.92rem}
+body.inside .rewards-points :is(span,p),.entries-panel p:not(.kicker),.reward-note {color:var(--subtle);font-size:.95rem}
+body.inside #reward-status {margin:0 0 .6rem}
+.reward-shop {display:grid;grid-template-columns:1fr;gap:1rem}
+body.inside .reward-shop .shop-card {display:flex;flex-direction:column;align-items:stretch;gap:.6rem;background:var(--surface);border:1px solid var(--rim);border-radius:var(--radius);padding:1.3rem}
+body.inside .shop-card .shop-icon {display:none}
+body.inside.portal main :is(.shop-card,.giveaway-invite,.entries-panel) h2 {font-size:1.45rem;margin:0 0 .35rem}
+body.inside .shop-card p {margin:0}
+body.inside .shop-card :is(p:not(.kicker),small),body.inside .giveaway-invite p {color:var(--subtle);margin:0;font-size:.95rem}
+body.inside .shop-bottom {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-top:auto}
+body.inside .shop-bottom strong {color:var(--space-ice)}
+body.inside.rewards-page main button:disabled {color:#adb9d1;background:#111a2c;border-color:#394961;opacity:1}
+.reward-receipts {margin:1rem 0}
+.reward-receipts summary {display:flex;align-items:center;gap:.5rem}
+.reward-receipts summary::before {content:'+'}
+.reward-receipts[open] summary::before {content:'−'}
+body.inside .giveaway-invite {margin:1.5rem 0}
+#research-content pre {white-space:pre-wrap;overflow-wrap:anywhere}
+@media(min-width:44rem){.reward-shop {grid-template-columns:1fr 1fr}}
