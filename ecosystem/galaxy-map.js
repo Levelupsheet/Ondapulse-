@@ -160,10 +160,6 @@ export function galaxyMap(){
     drift.push({mesh:beltMeshes[i%4],slot:BELT/4+Math.floor(i/4),along:random(),x:(random()<.5?-1:1)*(26+random()*90),
       z:-250-random()*320,size:.5+random()*random()*3.6,axis:new THREE.Vector3(random()-.5,random()-.5,random()-.5).normalize(),spin:.1+random()*.5,angle:random()*6,phase:random()*6.28,sway:4+random()*10});
   }
-  const readout=document.createElement('div');readout.className='belt-readout';readout.setAttribute('aria-hidden','true');
-  readout.innerHTML='<span>Crossing the Abyss Belt</span><b>0000</b><small>km to destinations</small>';
-  document.body.append(readout);
-  const readoutValue=readout.querySelector('b');
   let beltTop=0,beltBottom=1,pageEnd=2000;
   // Page positions of everything the sky tracks, measured on layout changes only, so the
   // per-frame loop never reads layout while the page scrolls.
@@ -271,9 +267,6 @@ export function galaxyMap(){
       rock.mesh.setMatrixAt(rock.slot,dummy.matrix);
     }
     for(const mesh of beltMeshes)mesh.instanceMatrix.needsUpdate=true;
-    const inBelt=crossing>0&&crossing<1;
-    if(readout.classList.contains('show')!==inBelt)readout.classList.toggle('show',inBelt);
-    if(inBelt){const km=String(Math.round((1-crossing)*4812)).padStart(4,'0');if(readoutValue.textContent!==km)readoutValue.textContent=km;}
     for(const g of galaxies){
       const box=screenBox(g.art);
       const visible=box.bottom>-80&&box.top<innerHeight+80;
