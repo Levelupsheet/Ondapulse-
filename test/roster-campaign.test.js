@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {enableEncounters,createSimulation,stepSimulation,extractionOpen,rewardPoints} from '../server/abyss-simulation.js'
+import {enableEncounters,createSimulation,gravityCore,stepSimulation,extractionOpen,rewardPoints} from '../server/abyss-simulation.js'
 import {launch,hull,settle,repair,buyWarp,loadWarps,WARP_PRICE} from '../server/abyss-progress.js'
 
 test('three owned hulls keep independent gear, damage, XP and resume checkpoints across four missions each',()=>{
@@ -22,6 +22,8 @@ test('three owned hulls keep independent gear, damage, XP and resume checkpoints
    const t=s.boss||s.enemies.find(e=>e.y<990)
    const x=t?t.x+t.width/2:360+200*Math.sin(s.tick/45)
    const control={dx:0,dy:0,fire:true,target:{x:Math.max(0,Math.min(720,x)),y:1090+60*Math.sin(s.tick/10)}}
+   const core=gravityCore(s)
+   if(core?.sweep)control.target.y=535+50*Math.sin(s.tick/5)
    if(extractionOpen(s)&&s.sheetPickup&&!s.bossShard)control.use='warp'
    stepSimulation(s,control)
   }

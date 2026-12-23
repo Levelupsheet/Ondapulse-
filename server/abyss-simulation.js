@@ -238,7 +238,7 @@ function hurt(s){
 export function gravityCore(s){
  const stage=stageAt(s.stage);
  if(s.encounter&&s.encounter.phase!=='wave'||wormholeOpen(s))return null;
- if(s.encounter&&!s.paired&&s.stage>=2&&stage.hazard!=='core'){
+ if(s.encounter&&(!s.paired||s.touring)&&s.stage>=2&&stage.hazard!=='core'){
   const elapsed=(s.tick-(s.stageTick||0))/S,phase=elapsed%35-14;
   if(phase<0||phase>11)return null;
   const side=(s.stage+Math.floor(elapsed/35))%2?1:-1;
@@ -258,11 +258,23 @@ export function gravityCore(s){
  return {x:WIDTH*(.5+sign*(travel*.9+.26*Math.sin(2*Math.PI*u))),
   y:HEIGHT*(.44+.18*Math.sin(3*Math.PI*u)),radius};
 }
+function capture(s,x,y){
+ if(s.collapse)return
+ s.collapse={x,y,start:s.tick}
+ s.extract=null;s.player.hp=0
+}
 function gravity(s){
  const p=s.player,stage=stageAt(s.stage),core=gravityCore(s);
  let burning=false,rate=S;
  if(core&&!core.warning){
   const dx=core.x-(p.x+p.width/2),dy=core.y-(p.y+p.height/2),dist=Math.hypot(dx,dy);
+  if(s.encounter){
+   if(dist<=core.radius){capture(s,core.x,core.y);return}
+   s.dilation=(s.dilation||0)+Math.round(350*clamp(1-(dist-core.radius)/500,0,1)**2)
+   s.remaining=Math.max(0,s.remaining-Math.floor(s.dilation/100))
+   s.dilation%=100
+   if(!s.remaining){timeExpired(s);return}
+  }
   const strength=core.sweep?5.6*Math.exp(-dist/330):Math.min(4.6,1.65+stage.pull*2000+2.2*Math.exp(-dist/310));
   const k=strength/Math.max(24,dist);
   p.vx=.86*p.vx+.14*dx*k;p.vy=.86*p.vy+.14*dy*k;
@@ -353,7 +365,7 @@ export const extractionOpen=s=>!s.encounter||
  (s.encounter.phase==='wave'&&(s.teamProgress??s.score-s.stageStart)<quotaFor(s))||
  (s.encounter.phase==='choice'&&!(s.encounter.finishUntil>s.tick));
 export function wormholeOpen(s){
- return s.status==='active'&&!s.paired&&s.encounter?.phase==='wave'&&s.encounter.wormholeUntil>s.tick&&s.extract===null;
+ return s.status==='active'&&(!s.paired||s.touring)&&s.encounter?.phase==='wave'&&s.encounter.wormholeUntil>s.tick&&s.extract===null;
 }
 export function wormholeGate(s){
  const e=s.encounter;
@@ -364,12 +376,15 @@ export function touchingGate(s){
  const g=wormholeGate(s),p=s.player;
  return Math.hypot(p.x+p.width/2-g.x,p.y+p.height/2-g.y)<=g.radius||s.encounter.contactUntil>=s.tick;
 }
-export function endRace(s,finished){
+export function endRace(s,finished,rank=1){
  if(!wormholeOpen(s))return false;
  delete s.encounter.wormholeUntil;delete s.encounter.contactUntil;
  s.stageTick=s.tick;s.nextSpawn=s.tick+S;
  // Advance the quota only. Flight score, XP and inventory never increase here.
- if(finished)s.stageStart=Math.min(s.stageStart,s.score-Math.floor(.90*quotaFor(s)));
+ if(finished){
+  const fraction=[0,.90,.75,.60,.45,.30,.15][rank]||0
+  s.stageStart=Math.min(s.stageStart,s.score-Math.floor(fraction*quotaFor(s)))
+ }
  s.player.hurtUntil=Math.max(s.player.hurtUntil,s.tick+S);
  return true;
 }
@@ -378,8 +393,8 @@ export function leaveOrbit(s){
  if(e?.phase!=='choice')return;
  if(e.nextStage===s.stage+1)advance(s);
  delete e.nextStage;delete e.finishUntil;
- if(!s.paired){
-  e.wormholeUntil=s.tick+7*S;e.origin=s.player.x+s.player.width/2;
+ if(!s.paired||s.touring){
+  e.wormholeUntil=s.tick+16*S;e.origin=s.player.x+s.player.width/2;
   e.gateSide=e.origin>WIDTH/2?-1:1;e.gateY=clamp(s.player.y+s.player.height/2,380,1080);
   s.bullets=[];s.enemyBullets=[];s.enemies=[];s.missiles=[];s.beam=null;
  }
@@ -459,7 +474,20 @@ function horizonStep(s){
  const p=s.player,pull=Math.min(3.4,extra*.017)/Math.max(1,distance);
  p.x=clamp(p.x+dx*pull,0,WIDTH-p.width);
  p.y=clamp(p.y+dy*pull,0,HEIGHT-p.height-FLOOR);
- if(distance<126)hurt(s);
+ if(distance<=126&&!s.encounter.repairable){hurt(s);return}
+ if(distance<=126){capture(s,field.x,field.y);return}
+ const pulse=s.boss.pulse
+ if(pulse){
+  const age=s.tick-pulse.at
+  if(age>=0&&age<=92){
+   if(pulse.mode==='ring'){
+    const radius=132+age*10
+    if(Math.abs(distance-radius)<24&&Math.abs(dx)>79)hurt(s)
+   }else if(age<48&&pulse.lanes.some(x=>Math.abs(p.x+p.width/2-x)<45)){
+    p.y=Math.max(0,p.y-6);hurt(s)
+   }
+  }
+ }
  if(s.status!=='active')return;
  s.dilation=(s.dilation||0)+extra;
  s.remaining=Math.max(0,s.remaining-Math.floor(s.dilation/100));
@@ -505,9 +533,11 @@ function sentinelStep(s,follow){
     const flank=lanes[0]+(lanes[0]<WIDTH/2?1:-1)*176;
     lanes.push(flank);
    }
+   if(b.kind==='graviton'&&mode==='ring')lanes.length=0
    b.warning={mode,x,y,lanes,at:s.tick+spec.warning};
   }else if(b.warning&&s.tick>=b.warning.at){
-   volley(s,b,b.warning.mode,phase);
+   if(b.kind==='graviton')b.pulse={...b.warning}
+   else volley(s,b,b.warning.mode,phase);
    b.warning=null;b.openUntil=s.tick+spec.exposure;b.nextAttack=s.tick+Math.max(32,Math.round(spec.cool*.81)-12*phase);b.attackIndex++;
   }
  }
@@ -864,6 +894,13 @@ export function stepSimulation(s,rawInput,follow=false,pace=s.chrono ? .72 : 1){
  if(s.version!==RULES_VERSION)throw Error('Rules version mismatch');
  if(s.status!=='active')return s;
  s.tick++;
+ if(s.collapse){
+  s.remaining=Math.max(0,s.remaining-5)
+  const c=s.collapse,p=s.player
+  p.x+=(c.x-p.width/2-p.x)*.19;p.y+=(c.y-p.height/2-p.y)*.19
+  if(s.tick-c.start>=32){s.status='death';s.lootLost=s.loot;delete s.chrono}
+  return s
+ }
  const hold=wormholeOpen(s)||s.encounter&&['intro','recovery','choice'].includes(s.encounter.phase);
  if(!hold&&(!s.chrono||s.tick%5!==0))s.remaining--;
  if(s.remaining<=0||s.tick>=MAX_TICKS){s.remaining=Math.max(0,s.remaining);timeExpired(s);return s;}
@@ -958,6 +995,7 @@ export function publicState(s){
  return {...(s.encounter?{encounter:{...s.encounter,quota}}:{}),warpReady:extractionOpen(s),wear:s.wear||0,chargers:s.chargers||0,power:s.stats.power,gear:s.gear,color:s.color,level:s.level,immune:s.immune,warp:s.warp,immuneSeconds:left(s.invincible),bonus:s.bonus,version:s.version,tick:s.tick,stage:s.stage,stageName:stage.name,core:battle?null:gravityCore(s),hazard:battle?null:stage.hazard||null,quota:quota&&!battle?{done:Math.min(quota,s.teamProgress??(s.score-s.stageStart)),of:quota}:null,
   ...(s.chrono&&s.status!=='death'?{chrono:true}:{}),
   ...(field?{drain:(s.chrono ? .8 : 1)+field.extra/100}:{}),
+  ...(s.collapse?{collapse:(s.tick-s.collapse.start+1)/33}:{}),
   score:s.score,ammo:s.ammo,maxAmmo:s.maxAmmo,rarity:s.rarity,seconds:Math.ceil(s.remaining/S),status:s.status,
   loot:s.loot,lootLost:s.lootLost,kills:s.kills,shots:s.shots,hits:s.hits,bossesDown:s.bossesDown,
   player:{...rect(s.player),hp:s.player.hp,maxHP:s.player.maxHP,vx:s.player.vx,vy:s.player.vy,hurt:s.tick<s.player.hurtUntil},
@@ -970,7 +1008,7 @@ export function publicState(s){
   ...(s.sheetPickup?{sheetPickup:s.sheetPickup}:{}),
   boss:s.boss?{...rect(s.boss),kind:s.boss.kind,name:(SENTINELS[s.boss.kind]||BOSSES[s.boss.kind]).name,
    ...(s.encounter?{major:s.boss.major,nodes:s.boss.nodes.map(n=>({...n})),segments:s.boss.segments.map(v=>({...v})),
-    echo:!!s.boss.echoAt,guarded:s.boss.kind==='void'&&!!(s.boss.attackIndex%2),open:s.tick<s.boss.openUntil,warning:s.boss.warning?{...s.boss.warning,lanes:[...s.boss.warning.lanes]}:null}:{}),art:bossArt(s.boss),hp:s.boss.hp,maxHP:s.boss.maxHP,phase:bossPhase(s.boss)}:null,
+    pulse:s.boss.pulse,echo:!!s.boss.echoAt,guarded:s.boss.kind==='void'&&!!(s.boss.attackIndex%2),open:s.tick<s.boss.openUntil,warning:s.boss.warning?{...s.boss.warning,lanes:[...s.boss.warning.lanes]}:null}:{}),art:bossArt(s.boss),hp:s.boss.hp,maxHP:s.boss.maxHP,phase:bossPhase(s.boss)}:null,
   powerups:s.powerups.map(u=>({...moving(u,0,u.vy),kind:u.kind})),beam:s.beam?{...s.beam}:null,
   extract:s.extract===null?null:{progress:Math.min(1,(s.tick-s.extract)/EXTRACT_TICKS),seconds:Math.max(0,(EXTRACT_TICKS-(s.tick-s.extract))/S)},extractReady:extractionOpen(s)&&s.tick>=EXTRACT_UNLOCK&&s.loot>=SHARD_GATE,
   pickup:s.pickup?{...s.pickup}:null,clear:s.clear?{...s.clear}:null,novaSeq:s.novaSeq,shardSeq:s.shardSeq,upgraded:s.weapon.kind!=='blaster'};
@@ -991,6 +1029,10 @@ function creditWingBoss(winner,other){
  advance(other);
 }
 export function stepWing(a,b,first,second){
+ if(a.touring&&b.touring&&a.encounter?.phase==='choice'&&extractionOpen(a)&&
+    (first.use==='continue'||second.use==='continue')&&a.extract===null&&b.extract===null){
+  leaveOrbit(a);leaveOrbit(b)
+ }
  if(a.tick%2){[a,b]=[b,a];[first,second]=[second,first];}
  const stage=a.stage,previous=a.teamProgress||0,total=a.score+b.score;
  a.paired=b.paired=true;
@@ -1001,6 +1043,9 @@ export function stepWing(a,b,first,second){
  copyWorld(a,b);
  stepSimulation(b,second,true,pace);
  copyWorld(b,a);
+ if(a.touring&&b.touring&&wormholeOpen(a)!==wormholeOpen(b)){
+  for(const s of [a,b])if(wormholeOpen(s))endRace(s,false)
+ }
  let progress=previous+a.score+b.score-total;
  if(a.encounter){
   resolveEncounter([a,b],progress);

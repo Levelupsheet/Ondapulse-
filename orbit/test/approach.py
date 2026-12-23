@@ -183,7 +183,7 @@ def mission(browser):
     snap('keeper')
     until(frame,"window.__k9?.state.progress>10")
     snap('extraction')
-    until(frame,"window.__k9?.mode==='result'")
+    until(frame,"window.__k9?.mode==='film'&&__k9.outbound")
     assert frame.evaluate("()=>__k9.state.phase==='extracted'&&__k9.state.shardTaken")
     assert tick==page.evaluate('sim.tick')
     assert frame.locator('#main').is_hidden()
@@ -198,14 +198,8 @@ def returns(page,boundary,errors):
       window.counts=[];window.preps=0;
       window.addEventListener('message',e=>{
        if(e.data?.type==='k9-prepare')window.preps++
-      })
-      window.addEventListener('message',e=>{
-       if(e.data?.type==='return-sample')counts.push([e.data.text,performance.now()])
-      })
-    }else{
-      addEventListener('DOMContentLoaded',()=>{
-       const label=document.querySelector('#countdown')
-       new MutationObserver(()=>parent.postMessage({type:'return-sample',text:label.textContent},location.origin)).observe(label,{childList:true})
+       if(['k9-ascent','k9-prepare','k9-space'].includes(e.data?.type))
+        counts.push([e.data.type,performance.now()])
       })
     }""")
     page.goto(origin+'/?backend=webgl')
@@ -247,23 +241,21 @@ def returns(page,boundary,errors):
             wait(frame,"__k9.state.progress>10",timeout=140)
             assert frame.evaluate('__k9.identity.visible && __k9.identity.flightMesh')
             capture('boarding')
-        wait(frame,"__k9.mode==='result'||__k9.mode==='error'",timeout=140)
+        wait(frame,"__k9.mode==='film'&&__k9.outbound",timeout=140)
         assert frame.evaluate("__k9.state.phase==='extracted'&&__k9.state.shardTaken")
-        assert frame.locator('#main').is_hidden()
-        assert frame.locator('#tag').text_content().endswith('Kestrel IX')
+        assert frame.locator('dialog[open]').count()==0
         resources=frame.evaluate('__k9.resources')
         print('surface',i+1,resources,flush=True)
         assert resources['canvases']==1 and resources['geometries']>0
-        wait(frame,"document.querySelector('#countdown').textContent.endsWith('4')")
         if not i:
-            # Deliberate visibility edge, while the animation clock is still active.
+            capture('ascent')
             frame.evaluate("""Object.defineProperty(document,'hidden',{value:true,configurable:true});
-               document.dispatchEvent(new Event('visibilitychange'))""")
-            frozen=frame.locator('#countdown').text_content()
-            capture('summary')
+              document.dispatchEvent(new Event('visibilitychange'))""")
+            frozen=frame.evaluate('__k9.cinema')
             page.wait_for_timeout(1400)
-            assert frame.locator('#countdown').text_content()==frozen,page.evaluate('counts')
+            assert frame.evaluate('__k9.cinema')==frozen
             frame.evaluate("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))")
+            frame.locator('#main').click()
         if i%2:
             page.set_viewport_size({'width':790,'height':390})
             page.wait_for_timeout(600)
@@ -273,9 +265,9 @@ def returns(page,boundary,errors):
         page.wait_for_selector('iframe',state='detached',timeout=9500)
         first=buffer()
         samples=page.evaluate('counts')
-        assert [t for t,_ in samples if t.startswith('Resuming')]==['Resuming flight in T-minus '+str(n) for n in range(4,-1,-1)],samples
-        elapsed=samples[-1][1]-samples[-5][1]
-        assert 3870+(1300 if not i else 0)<=elapsed<9200,elapsed
+        assert [t for t,_ in samples]==['k9-ascent','k9-prepare','k9-space'],samples
+        elapsed=samples[-1][1]-samples[0][1]
+        assert elapsed>5000
         wait(page,f"sim.stage==={i+2}&&sim.encounter.phase==='wave'&&sim.enemies.length>0")
         assert page.evaluate("sim.loot===104 && glCanvas===document.querySelector('#gameCanvas3d')")
         assert page.evaluate('preps')==i+1 and len(page.frames)==1
@@ -285,7 +277,7 @@ def returns(page,boundary,errors):
         print('visit',i+1,'elapsed',round(elapsed),'buffers',first,later,'errors',errors,flush=True)
         assert first[0:3]==[487,877,390] and first[4:6]==[1,True],first
         assert not errors and later[4:6]==[1,True] and later[0]>=390 and later[1]>=702
-        page.evaluate("localStorage.setItem('k9.calm','1')")
+
     page.close()
 
 def exercise(browser):
@@ -422,9 +414,9 @@ def exercise(browser):
     for _ in range(460):
         page.wait_for_timeout(270)
         mode, phase = page.frames[1].evaluate("()=>[__k9.mode,__k9.state.phase]")
-        if mode in ("error", "result"):
+        if mode in ("error", "result") or phase=="extracted":
             break
-    assert (mode, phase) == ("result", "extracted"), (mode, phase, errors)
+    assert (mode, phase) == ("film", "extracted"), (mode, phase, errors)
     assert frame.locator("#main").is_hidden()
     page.wait_for_selector("iframe", state="detached")
     page.wait_for_timeout(6800)

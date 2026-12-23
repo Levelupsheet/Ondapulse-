@@ -61,9 +61,9 @@ test('signed-in flight can decline landing, race, use a shield, then bank suppli
   now+=4000
   await planet('raceInput',{seq:n,drive})
  }
- const {space,finished}=await planet('raceFinish')
+ const {space,finished,rank}=await planet('raceFinish')
  assert(finished)
- assert.equal(space.quota.done,Math.floor(.9*space.quota.of))
+ assert.equal(space.quota.done,Math.floor([0,.9,.75,.6,.45,.3,.15][rank]*space.quota.of))
  assert.equal(space.tick,before.tick)
  assert.equal(space.loot,23)
  await input({use:'charger'})

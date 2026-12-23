@@ -2,7 +2,7 @@ const T=THREE,V=(...a)=>new T.Vector3(...a),cyan=0x43faff,white=0xe5faff,dark=0x
 const renderer=platform?.renderer??new T.WebGLRenderer({antialias:quality>=2,powerPreference:'high-performance'})
 $('view').append(renderer.domElement)
 const camera=new T.PerspectiveCamera(62,1,.18,11000),scene=new T.Scene()
-let shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
+let pods=[],shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
 function mesh(parent,geo,material,x=0,y=0,z=0){
  let m=new T.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m
 }
@@ -25,6 +25,15 @@ function ship([num,color],detail=true,legacy=false){
  if(platform?.playerHull&&detail&&!legacy){
   const {group,mounts}=platform.playerHull
   root.flaps=[];root.hot=[];group.scale.set(.83,1.22,.83);root.add(group)
+  const span=mounts.span*.83,aft=mounts.aft*.83
+  loft([[-2.34,0,.09,.19,.12],[-.89,0,.64,.42,.55],[.55,0,.62,.51,.62],[aft-.08,0,.2,.14,.22]],body)
+  loft([[-1.84,0,.12,.44,.17],[-.72,0,.56,.71,.48],[.47,0,.5,.76,.4],[1.15,0,.33,.59,.24]],glass)
+  for(let j=0;j<4;j++)box(root,j===3?edge:steel,0,.93-j*.078,1.02+j*.15,.55-j*.061,.032,.082)
+  for(const side of [-1,1]){
+   loft([[-1.78,.42,.044,.33,.09],[-.33,.65,.21,.61,.34],[.93,.69,.195,.6,.29],[aft,.52,.075,.26,.12]],paint,side)
+   loft([[-1.65,span*.8,.084,.16,.11],[0,span,.46,.26,.46],[aft-.73,span,.52,.21,.46],[aft-.21,span,.41,.14,.3]],paint,side)
+   loft([[-.85,span,.018,.52,.03],[0,span,.091,.72,.032],[aft-.74,span,.11,.665,.025]],gold,side)
+  }
   for(const sign of [-1,1]){
    const x=sign*mounts.span*.83,z=mounts.aft*.83
    // Stacked exhaust collars, painted fairings and swept rudders.
@@ -88,7 +97,7 @@ function ship([num,color],detail=true,legacy=false){
 }
 const themes=[0x258aff,0xaa36ff,0xff762f,0xff9355,0xff285e,0x54dfff,0x853eff,0xffb445]
 function cosmos(id){
- let rng=random(68),tone=themes[id],land=id===3||id===5
+ let rng=random(68),tone=themes[id],land=!platform?.wormhole&&(id===3||id===5)
  scene.fog=new T.FogExp2(land?id===3?0xe6a880:0x93bfea:0x101738,land?.00118:.00046)
  let sun=new T.DirectionalLight(0xffeedc,3.1);sun.position.set(70,110,-38);world.add(sun,new T.HemisphereLight(0xdaeeff,0x7782c9,1.65))
  let rim=new T.DirectionalLight(0x6adfff,3);rim.position.set(-4,1,2);world.add(rim)
@@ -123,6 +132,10 @@ function cosmos(id){
  if(hole>.5)c=vec3(.004,.003,.016)+pow(rim,5.)*(.55+tint);
  if(hole>.5){float arc=abs(length(v.xy)-.947+.035*sin(v.x*4.));c+=vec3(1.,.6,.23)*.37*exp(-arc*82.);}
  gl_FragColor=vec4(c,1.);}`}))
+ if(platform?.wormhole){
+  orb.material.fog=false
+  if(!hole&&quality){orb.material.dispose();orb.material=platform.orbitalWorld(id)}
+ }
  if(hole){
   orb.position.set(0,360,0)
   ring=mesh(world,new T.RingGeometry(radius*1.02,radius*2.58,144,2),platform?platform.disk():new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{time:{value:0}},vertexShader:`varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 v;uniform float time;void main(){float r=length(v),a=atan(v.y,v.x)+time*.27;
@@ -309,14 +322,25 @@ function circuit(g){
   }
   let geo=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(a,3)).setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();mesh(world,geo,m)
  }
- strip(-w,0,w,0,road)
+ pods=[]
+ const instances=[]
+ if(g.wormhole){
+  const glass=new T.MeshPhysicalMaterial({color:0x51cafa,transparent:true,opacity:.23,metalness:.43,roughness:.14,depthWrite:false,side:T.DoubleSide})
+  for(let k=0;k<20;k++){
+   const a=floor(k*n/20),b=floor((k+1)*n/20)
+   if(k%4===1){
+    strip(-w,0,-w*.72,0,road,a,b);strip(w*.72,0,w,0,road,a,b)
+    strip(-w*.72,0,w*.72,0,glass,a,b)
+    for(let j=a;j<b;j+=4)inst(frame(j*c.length/n),0,-.74,0,2*w,.85,1.1,0x3682b0)
+   }else strip(-w,0,w,0,road,a,b)
+  }
+ }else strip(-w,0,w,0,road)
  let rail=solid(0x263457),neon=lit(cyan),pink=lit(0xff40ae)
  for(let s of [-1,1]){
   strip(w*s,-4,w*s,2.4,rail);strip(w*s,2.4,(w+1)*s,2.6,s>0?pink:neon)
   strip((w-1.4)*s,.09,(w-.72)*s,.09,s>0?pink:neon)
  }
  function place(m,f,x,y){m.position.copy(f.point(x,y));m.quaternion.copy(f.q);return m}
- let instances=[]
  function inst(f,x,y,z,width,height,depth,color,angle=0){
   let q=f.q.clone().multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),angle))
   instances.push([new T.Matrix4().compose(f.point(x,y,z),q,V(width,height,depth)),color])
@@ -324,10 +348,22 @@ function circuit(g){
  if(c.items){
   for(const item of c.items){
    const f=frame(item.s),x=item.x,color={EMP:0xff61ce,Hyperdrive:0xffbf50,Aegis:0x56fff6}[item.kind]
-   inst(f,x,3,0,3.2,3.2,3.2,color,.785)
+   const core=place(new T.Group(),f,x,3);world.add(core)
+   mesh(core,new T.OctahedronGeometry(2.1),solid(color,.61,.16))
+   for(let k=0;k<2;k++){
+    const band=mesh(core,new T.TorusGeometry(3.3,.19,6,36,5.65),lit(k?color:white))
+    band.rotation.y=k*1.57
+   }
+   const emblem=texture(128,128,d=>{
+    d.textAlign='center';d.textBaseline='middle';d.font='bold 94px sans-serif'
+    d.shadowBlur=16;d.shadowColor='#'+color.toString(16);d.fillStyle='#ffffff'
+    d.fillText(({Hyperdrive:'»',EMP:'ϟ',Aegis:'⬡'})[item.kind],64,64)
+   })
+   const icon=place(mesh(world,new T.PlaneGeometry(6,6),new T.MeshBasicMaterial({map:emblem,transparent:true,depthWrite:false})),f,x,3)
+   icon.translateZ(3.5);pods.push({core,icon,s:item.s})
    for(const sign of [-1,1]){
     inst(f,x+sign*6,.12,0,.4,.24,19,color)
-    for(const y of [-1,1])inst(f,x+sign*2.15,3+y*2.15,0,6.2,.32,.42,0xffffff,-sign*y*.785)
+
    }
   }
   // Ribbed transit galleries with recessed light strips and service panels.
@@ -397,7 +433,20 @@ function circuit(g){
  function firstFrame(){return frame(0)}
  for(let z of c.zones){
   let f=frame(z.s),color={pad:0xffba25,heal:0x27ff95,danger:0xff1843,ice:white,warp:0xbb56ff,jump:0x69acff,beam:0xff1228,gate:cyan}[z.kind]
-  if(['warp','gate'].includes(z.kind)){
+  if(z.kind==='well'){
+   place(mesh(world,new T.SphereGeometry(6.7,30,18),platform.atmosphere(0xff7944,true)),f,z.x,5)
+   const disk=place(mesh(world,new T.RingGeometry(6.8,16,64),platform.disk()),f,z.x,5)
+   disk.rotateX(1.09);disk.rotateY(.24)
+  }else if(z.kind==='meteor'){
+   const rock=place(mesh(world,new T.DodecahedronGeometry(6.2,1),solid(0x6c3527,.32,.83)),f,z.x,4)
+   rock.rotateZ(.45);rock.scale.y=1.3
+   for(let j=0;j<5;j++)inst(f,z.x+j-2,6,j*2,1,1,16,0xff6231,.5)
+  }else if(z.kind==='beam'&&g.wormhole){
+   for(let k=0;k<3;k++){
+    const m=place(mesh(world,new T.CylinderGeometry(.58,.58,42,10),lit(k===1?white:0xff207b)),f,z.x+(k-1)*6,15)
+    beams.push(m)
+   }
+  }else if(['warp','gate'].includes(z.kind)){
    place(hoop(world,w+2,.6,lit(color),0,0,0),f,0,2)
    if(z.kind==='warp')for(let j=1;j<=10;j++)place(hoop(world,w+1,.25,lit(j%2?cyan:color)),frame(z.s+j*7),0,2)
   }else{
@@ -413,7 +462,7 @@ function circuit(g){
    }
   }
  }
- let land=id===3||id===5
+ let land=!platform?.wormhole&&(id===3||id===5)
  // Reject scenery whose bounding volume would cover the racing corridor.
  function clear(v,radius){
   for(let j=0;j<2048;j+=4)if(v.distanceToSquared(c.points[j])<(radius+w+36)**2)return false
@@ -442,11 +491,22 @@ function circuit(g){
  world.add(rocks)
  districts.length=0; sprayWake=null;wash=null
  if(g.wormhole){
-  crownDistrict(c,w,inst,clear)
+  const globe=mesh(world,new T.SphereGeometry(4350,64,36),quality?platform.orbitalWorld(id+1):platform.atmosphere(id%2?0xa36cff:0x2d88ef,false))
+  if(!ring){
+   const start=frame(40)
+   orb.userData.offset=start.f.clone().multiplyScalar(3900).addScaledVector(start.r,-740)
+   orb.userData.offset.y=1430
+  }
+  globe.material.fog=false;globe.position.set(0,-6650,0)
+  for(let i=0;i<38;i++){
+   const f=frame(i*c.length/38),x=(i%2?-1:1)*(w+52)
+   inst(f,x,0,0,4,76,6,0x475276)
+   for(let y of [-30,30])inst(f,x,y,0,5,3,8,i%3?cyan:0xff7947)
+  }
   wash=slipLights();if(quality>0)sprayWake=ionMist()
-  scene.fog=new T.FogExp2(id%2?0x538bbe:0xb07898,quality===0?.0022:.00165)
+  scene.fog=new T.FogExp2(0x0e1739,quality===0?.0016:.00084)
  }
- if([0,1,4,7].includes(id))architecture(id,w,c,inst,clear,rng)
+ if(!g.wormhole&&[0,1,4,7].includes(id))architecture(id,w,c,inst,clear,rng)
  // Keep instance bounds local so distant districts and the rear half of the circuit can be culled.
  const blocks=new Map(),blockGeo=new T.BoxGeometry(),blockPaint=new T.MeshBasicMaterial()
  const envelope=platform?new T.MeshLambertMaterial({map:servicePanel()}):blockPaint
@@ -475,7 +535,7 @@ function circuit(g){
  paths=[contrails(),contrails()];sparks=feedbackFX()
  if(playback?.length){ghost=ship(selected,false);ghost.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=.27;o.material.depthWrite=false}})}
 }
-function lift(p){return p.jump>game.t?4.8*sin(Math.PI*(p.jump-game.t)/.94):0}
+function lift(p){return p.jump>game.t?13*sin(Math.PI*(p.jump-game.t)/.94):0}
 function render(t){
  if(show){
   rotor.rotation.z=cfg.calm?0:t*.28
@@ -485,8 +545,19 @@ function render(t){
   let narrow=innerWidth<=720&&innerHeight>innerWidth,dist=narrow?max(15,11/camera.aspect):max(13,21/camera.aspect)
   camera.position.set(0,dist*.35,dist);camera.lookAt(narrow?0:-dist*camera.aspect*.154,narrow?-dist*.208:0,0)
  }else{
-  let p=game.cars[watch],f=frame(p.s),reduced=cfg.calm
-  game.cars.forEach((a,i)=>{
+  // Smooth the server's two-pilot snapshots in render space only.
+  let cars=game.cars
+  if(platform?.wormhole?.ships&&game.t){
+   cars=cars.map((a,i)=>{
+    const pose=craft[i].userData.sample??={s:a.s,x:a.x}
+    const blend=1-Math.exp(-16*cameraDt)
+    pose.s+=blend*(a.s-pose.s+a.v*.056)
+    pose.x+=blend*(a.x-pose.x)
+    return {...a,s:pose.s,x:pose.x}
+   })
+  }
+  let p=cars[watch],f=frame(p.s),reduced=cfg.calm
+  cars.forEach((a,i)=>{
    let b=craft[i],pose=frame(a.s)
    let shadow=shadows[i];shadow.visible=!a.out
    shadow.position.copy(pose.point(a.x,.115));shadow.quaternion.copy(pose.q);shadow.rotateX(-Math.PI/2)
@@ -502,6 +573,10 @@ function render(t){
    const bounds=group.boundingSphere
    group.visible=bounds.center.distanceToSquared(f.o)<(bounds.radius+3/scene.fog.density)**2
   }
+  for(const {core,icon,s} of pods){
+   core.visible=icon.visible=s>p.s-5&&s<p.s+860
+   if(core.visible)core.rotateY(cameraDt*2.8)
+  }
   if(sprayWake)sprayWake(p,t)
   if(wash)wash(p,reduced?0:t)
   traffic(game.t);paths[0](p,-1);paths[1](p,1);sparks(p)
@@ -510,7 +585,7 @@ function render(t){
   let intro=cfg.calm||online||cam!==0?0:clamp((count-.65)/2.35,0,1)
   if(game.wormhole&&cam===0){
    const speed=clamp((p.v-130)/220,0,1)
-   dist=(camera.aspect<.9?10.8:12.7)+speed*1.1;y=(camera.aspect<.9?4.45:3.99)-speed*.45
+   dist=(camera.aspect<.9?14.4:12.7)+speed*1.1;y=(camera.aspect<.9?4.45:3.99)-speed*.45
   }
   dist+=intro*18;y+=intro*8
   let back=frame(p.s-dist),aim=frame(p.s+clamp(26+p.v*.058,26,51))
@@ -524,7 +599,7 @@ function render(t){
   if(game.c.id===6&&sky.material.uniforms)sky.material.uniforms.tint.value.setHex(themes[[6,0,2,1][floor(p.zone/5)%4]])
   if(game.c.id===7&&p.lap===game.laps-1)ring.rotation.y=.24+.18*sin(t*.6)
   for(let b of beams)b.visible=sin(game.t*2)>0
-  if(!ring)orb.position.copy(camera.position).add(V(1200,1030,-4170))
+  if(!ring)orb.position.copy(camera.position).add(orb.userData.offset||V(1200,1030,-4170))
   orb.rotation.y=t*.008
  }
  sky.position.copy(camera.position);stars.position.copy(camera.position)

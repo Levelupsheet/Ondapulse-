@@ -2,7 +2,7 @@ import {Vector3} from 'three/webgpu'
 import {flankSignals} from './chase'
 import {map,destination} from './destination.js'
 import {rotationGuide} from './orientation'
-import {returnClock} from './return-clock.js'
+
 import {survey} from './survey'
 import {Budget,makeRenderer} from './renderer'
 import {frameMeter} from './frame-meter.js'
@@ -18,7 +18,6 @@ const prefs=['view','auto','left','size','opacity','tier','calm']
 const params=new URLSearchParams(location.search),runId=params.get('run'),stage=Number(params.get('stage')),hosted=window.parent!==window
 const timing=frameMeter()
 const practice=!runId,quality=new Budget(),stick=inputs()
-const automatic=hosted&&params.get('return')==='4'
 const orientation=rotationGuide(hosted&&params.get('rotate')==='1')
 const sector=Number.isSafeInteger(stage)&&stage>0?String(stage).padStart(2,'0'):'04'
 let shipNumber=Number(params.get('hull')||(hosted?0:1)),paint=params.get('paint')||(hosted?'':'blue')
@@ -39,7 +38,20 @@ const duration=6.4
 // A further automatic step only after sustained misses on the lowest
 // tier. Leave text, controls, input sampling and fixed simulation step alone.
 let relief=false,pressure=0,headroom=0
+let renderScale=1,overBudget=0,underBudget=0
 function pace(ms:number){
+ // Retain the requested lighting, maps and shadows on slower laptops.
+ // Only the internal render size changes. Ignore isolated compilation stalls.
+ if(quality.preset==='3'||quality.preset==='2'){
+  overBudget=ms>40?overBudget+1:Math.max(0,overBudget-1)
+  underBudget=ms<21?underBudget+1:0
+  if(overBudget>=12&&renderScale>.65){
+   renderScale=Math.max(.65,renderScale-.12);overBudget=0;return true
+  }
+  if(underBudget>=150&&renderScale<1){
+   renderScale=Math.min(1,renderScale+.06);underBudget=0;return true
+  }
+ }
  const auto=quality.preset==='auto'&&quality.tier===0
  pressure=auto&&ms>42?pressure+Math.min(ms,150):Math.max(0,pressure-2*ms)
  headroom=ms<26?headroom+ms:Math.max(0,headroom-3*ms)
@@ -65,13 +77,13 @@ function resize(){
  // Bound fill cost on large screens and keep a separate budget for combat.
  const limit=inOrbit()?1400000:780000
  const filmRatio=Math.min(devicePixelRatio,inOrbit()?1.85:1.42,Math.sqrt(limit/(innerWidth*innerHeight)))
- let target=ratio
+ let target=Math.min(ratio,Math.sqrt(2560000/(innerWidth*innerHeight)))
  if(mode==='film'&&quality.preset!=='0'&&!relief){
-  target=quality.preset==='3'?ratio:quality.preset==='2'?Math.max(filmRatio,ratio*.86):filmRatio
+  target=quality.preset==='3'?target:quality.preset==='2'?Math.max(filmRatio,target*.86):filmRatio
   if(quality.preset==='auto'&&cinemaStep>0)target=Math.min(target,cinemaStep===1?1:.72)
  }
  if(quality.preset==='auto'&&!inOrbit())target=Math.min(target,Math.sqrt((relief?470000:1180000)/(innerWidth*innerHeight)))
- graphics.renderer.setDrawingBufferSize(innerWidth,innerHeight,target)
+ graphics.renderer.setDrawingBufferSize(innerWidth,innerHeight,target*(mode==='film'?1:renderScale))
 }
 function configure(graphicsChanged=true){
  document.body.classList.toggle('left',box('left'));document.body.style.setProperty('--alpha',String(+val('opacity')/100))
@@ -84,6 +96,7 @@ function configure(graphicsChanged=true){
   id('hint').textContent='WASD move  •  Space strike  •  Shift dodge  •  Q pulse  •  E surge'
  }
  relief=false;pressure=headroom=0
+ if(quality.preset!==val('tier')){renderScale=1;overBudget=underBudget=0}
  quality.preset=val('tier')
  quality.tier=quality.preset==='auto'?1:+quality.preset
  resize()
@@ -136,7 +149,7 @@ function fail(message:string){
 }
 function request(op:string,extra:object={}){
  const perform=async()=>{
-  const body=JSON.stringify({action:'planet',runId,stage,op,...extra})
+  const body=JSON.stringify({action:params.get('wing')==='1'?'sortie':'planet',runId,stage,op,...extra})
   for(let i=0;i<3;i++){
    const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),3200)
    try{
@@ -158,6 +171,7 @@ async function poll(){
  try{
   const data=await request('input',{seq:seq+1,input:stick.read()})
   if(mode!=='play'||disposed)return
+  if(data.space){releaseWorld();tell('k9-space',data);return}
   if(data.paused){void pause();return}
   lastPacket=performance.now()
   if(state.phase==='extracted'||state.phase==='failed'){finish();return}
@@ -303,46 +317,18 @@ function finish(){
 }
 function prepareFlight(){
  const ticket=String(performance.timeOrigin)+'-'+String(performance.now())
- const output=id('countdown'),track=id('departure'),tick=returnClock()
- let frame=0,last=-1,ready=false
- panel.classList.add('secured')
- tag(destination.title)
- start.hidden=true;panel.querySelector<HTMLElement>('.buttons')!.hidden=true
- track.hidden=false;output.textContent='Preparing flight…'
- track.style.setProperty('--charge','0')
- function pulse(){
-  const reading=tick(performance.now(),!document.hidden)
-  if(!reading)return
-  if(reading.depart){
-   cancelReturn()
-   void leave()
-   return
-  }
-  if(reading.seconds!==last){
-   last=reading.seconds
-   output.textContent='Resuming flight in T-minus '+last
-   track.style.setProperty('--charge',String((4-last)/4))
-  }
-  frame=requestAnimationFrame(pulse)
- }
- function visibility(){
-  cancelAnimationFrame(frame)
-  if(ready)pulse()
- }
  function prepared(e:MessageEvent){
-  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-prepared'||e.data.ticket!==ticket||ready)return
-  clearTimeout(deadline)
+  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-prepared'||e.data.ticket!==ticket)return
+  cancelReturn()
   if(!e.data.ok){fail('Flight preparation failed. Retry to restore your ship.');return}
-  ready=true;visibility()
+  void leave()
  }
- const deadline=window.setTimeout(()=>fail('Flight preparation timed out. Retry to reconnect.'),12000)
+ const deadline=window.setTimeout(()=>{cancelReturn();void leave()},6000)
  cancelReturn=()=>{
-  clearTimeout(deadline);cancelAnimationFrame(frame)
+  clearTimeout(deadline)
   window.removeEventListener('message',prepared)
-  document.removeEventListener('visibilitychange',visibility)
   cancelReturn=()=>{}
  }
- document.addEventListener('visibilitychange',visibility)
  window.addEventListener('message',prepared)
  tell('k9-prepare',{ticket})
 }
@@ -351,14 +337,15 @@ function result(){
  stop();mode='result';id('letter').hidden=id('ui').hidden=true
  const success=state.phase==='extracted'
  if(success&&!practice&&!receipt){fail('Awaiting a cargo receipt. Retry to check the flight record.');return}
+ if(success&&hosted){prepareFlight();return}
  cargo()
  const banked=practice?Number(Boolean(state.shardTaken)):receipt?.shards||0
  const count=practice?state.loot.length:receipt?.items.length||0
  const desc=count+' component'+(count===1?'':'s')+'　·　'+banked+' Sheet Shard'+(banked===1?'':'s')
- dialog(success?'Back aboard':'Signal lost',success?desc:'Unsecured cargo lost. Banked inventory is safe.',
-  hosted?success&&automatic?'':'Return to flight':'Fly again',
+ dialog(success?'Cargo secured':'Signal lost',success?desc:'Unsecured cargo lost. Banked inventory is safe.',
+  hosted?'Return to flight':'Fly again',
   practice?'Guest · Local cargo only · No account rewards':success?'Account · Cargo banked':'Ship checkpoint retained')
- if(success&&automatic)prepareFlight()
+
 }
 async function handoff(){
  if(mode==='loading')return
@@ -429,7 +416,7 @@ async function enter(){
      location.replace(path.href);return
     }
     fail(message)
-   },quality.preset==='3'||quality.preset==='2'||quality.preset==='1')
+   },quality.preset==='1')
    if(disposed||mode!=='loading'||generation!==loadGeneration){acquired.dispose();return}
    graphics=acquired;resize()
   }
@@ -487,8 +474,12 @@ async function leave(){
  cancelReturn();stop()
  const op=mode==='result'?'space':'abort';mode='leaving';loadGeneration++
  try{
-  const data=practice?{}:await request(op)
-  releaseWorld();tell('k9-space',data)
+  let data=practice?{}:await request(op)
+  while(data.waiting&&!disposed){await new Promise(r=>setTimeout(r,500));data=await request(op)}
+  // Keep the last camera frame alive through the parent's crossfade.
+  // pagehide tears down the context when the iframe leaves the document.
+  tell('k9-space',data)
+  setTimeout(releaseWorld,1400)
  }catch{fail('Could not restore the flight. Retry before leaving.')}
 }
 id('pause').onclick=id('bag').onclick=()=>void pause()

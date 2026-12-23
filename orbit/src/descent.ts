@@ -188,7 +188,7 @@ export async function descent(sky:T.Group,detail:T.Group,camera:T.PerspectiveCam
  terrain.colorSpace=T.SRGBColorSpace;terrain.anisotropy=4
  const landing=downwash(sky,detail,camera,span,smoke,halo)
  const space=orbit(sky,terrain,smoke),cloud=cloudDeck(camera,smoke)
- return (k:number,t:number,aspect:number)=>{
+ return (k:number,t:number,aspect:number,outbound=false)=>{
   sky.visible=k<.475
   landing(k)
   cloud(k)
@@ -203,6 +203,13 @@ export async function descent(sky:T.Group,detail:T.Group,camera:T.PerspectiveCam
   camera.position.set(0,0,0);camera.quaternion.identity()
   ship.position.set((a-.5)*depth*.12*Math.min(1,aspect),depth*((aspect<.9?-.063:-.012)*(1-a)+.018*a),-depth)
   ship.rotation.set(.28-.24*a+.08*Math.sin(a*Math.PI),.38*(1-a),.11*Math.sin(a*Math.PI*2),'YXZ')
-  ship.scale.setScalar(1)
+  const exit=outbound?ease(1-k/.32):0
+  // Continue the climb past the limb and arc up to the combat camera.
+  sky.rotation.x-=exit*.53
+  ship.rotation.x+=exit*1.25
+  ship.rotation.y*=1-exit
+  ship.position.x*=1-exit
+  ship.position.y-=exit*depth*.206
+  ship.scale.setScalar((aspect<.9?.78:1)*(1-.74*exit))
  }
 }

@@ -135,18 +135,35 @@ function compose(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.PerspectiveCam
 export function optics(renderer:T.WebGPURenderer){
  const gl=(renderer.backend as {gl?:WebGL2RenderingContext}).gl
  const capable=!gl||!!gl.getExtension('EXT_color_buffer_float')||!!gl.getExtension('EXT_color_buffer_half_float')
+ let checked=false
  let active:ReturnType<typeof compose>|null=null,lastScene:T.Scene|null=null,key='',failed=false
- function reset(){active?.dispose();active=null;lastScene=null}
+ function reset(){active?.dispose();active=null;lastScene=null;checked=false}
  function draw(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,still:boolean,phase:string){
   const canvas=renderer.domElement as HTMLCanvasElement
-  const temporal=tier===3
+  // With a velocity MRT some GL drivers lose the orbit dome and cloud
+  // shell, but still draw the hull. A black-frame probe cannot detect that.
+  const temporal=tier===3&&phase!=='orbit'&&phase!=='descent'
   const next=[phase,temporal,still].join('/')
   if(scene!==lastScene||key!==next||tier<2)reset()
   if(tier>=2&&!failed&&capable){
    const tone=renderer.toneMapping,space=renderer.outputColorSpace,aspect=camera.aspect
    try{
     if(!active){active=compose(renderer,scene,camera,temporal,still);lastScene=scene;key=next}
-    active.draw();canvas.dataset.optics=temporal?'temporal':'hdr'
+    active.draw()
+    // Some drivers accept a float framebuffer yet present a black frame.
+    // Check one small downsample on scene changes, outside the steady loop.
+    if(!checked&&canvas.width>64&&canvas.height>64){
+     checked=true
+     const probe=document.createElement('canvas')
+     probe.width=probe.height=12
+     const ctx=probe.getContext('2d')
+     if(ctx){
+      ctx.drawImage(canvas,0,0,12,12)
+      const data=ctx.getImageData(0,0,12,12).data
+      if(!data.some((n,i)=>i%4!==3&&n>6))throw Error('Empty HDR output')
+     }
+    }
+    canvas.dataset.optics=temporal?'temporal':'hdr'
     return
    }catch(error){
     failed=true;console.warn('Optical pass unavailable',error)

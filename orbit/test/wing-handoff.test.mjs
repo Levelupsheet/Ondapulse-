@@ -77,4 +77,79 @@ test('two signed-in flights with non-overlapping gates settle once and join the 
   assert.equal(view.status,'active')
   assert.equal(view.wing.ship.shipNum,2-i)
  }
+
+ // Simulate the final seconds of a cleared stage under two real sessions.
+ await flushLive()
+ async function fixture(update){
+  for(const i of [0,1]){
+   const r=(await db.query('SELECT private_state FROM sheet_abyss_authoritative_runs WHERE id=$1',[ids[i]])).rows[0].private_state
+   update(r,i)
+   await db.query('UPDATE sheet_abyss_authoritative_runs SET private_state=$1::jsonb WHERE id=$2',[JSON.stringify(r),ids[i]])
+  }
+ }
+ await fixture(r=>{
+  const s=r.simulation
+  if(!s.encounter){s.tick=0;enableEncounters(s)}
+  s.touring=true;s.paired=true;s.tick=600
+  r.lastAt=now;r.startedAt=now-10000
+  Object.assign(s.encounter,{phase:'choice',cleared:2,nextStage:3,finishUntil:120,until:1200})
+ })
+ now+=100
+ const wing=(i,n)=>call(i,'wing',{sequence:n,input:NEUTRAL_INPUT})
+ for(const i of [0,1])assert.equal((await wing(i,2)).trip,'ground')
+ const trip=(i,op,extra={})=>call(i,'sortie',{stage:op.startsWith('race')?3:2,op,...extra})
+ for(const i of [0,1])await trip(i,'land',{loadout:i?'scout':'warden'})
+ for(const i of [0,1])await trip(i,'activate')
+ const walk=(i,seq)=>trip(i,'input',{seq,input:{x:i?1:-1,z:0,buttons:0}})
+ const startLeft=await walk(0,1),startRight=await walk(1,1);now+=180
+ const left=await walk(0,2),right=await walk(1,2)
+ assert(left.state.player.x<startLeft.state.player.x)
+ assert(right.state.player.x>startRight.state.player.x)
+ assert.deepEqual(left.state.ally,right.state.player)
+ assert(left.state.enemies.length)
+ assert.deepEqual(left.state.enemies,right.state.enemies)
+ await fixture(r=>{if(r.visit.world)Object.assign(r.visit.world,{phase:'extracted',loot:[1],shardTaken:true})})
+ now+=100
+ assert.equal((await walk(0,3)).receipt.shards,1)
+ assert.equal((await walk(0,3)).receipt.shards,1)
+ assert.equal((await walk(1,3)).receipt.shards,1)
+ assert((await trip(1,'space')).waiting)
+ for(const i of [0,1]){
+  const {space}=await trip(i,'space')
+  assert.equal(space.stage,3);assert(space.wing)
+ }
+ assert.deepEqual((await db.query('SELECT progression FROM sheet_abyss_profiles ORDER BY subject')).rows.map(r=>r.progression.shards),[32,33])
+ await fixture(r=>{
+  const s=r.simulation
+  s.player.x=(s.encounter.gateSide===1?575:145)-s.player.width/2
+  s.player.y=s.encounter.gateY-s.player.height/2
+ })
+ now+=100
+ for(const i of [0,1])assert.equal((await wing(i,3)).trip,'race')
+ const seats=await Promise.all([0,1].map(i=>trip(i,'raceStart')))
+ assert.notEqual(seats[0].seat,seats[1].seat)
+ const gas=(i,seq)=>trip(i,'raceInput',{seq,drive:i?'ffA':'fAA'})
+ await gas(0,1);await gas(1,1);now+=180
+ const grid=await gas(0,2),peer=await gas(1,2)
+ assert.deepEqual(grid.cars,peer.cars)
+ assert(grid.cars[seats[1].seat].v>grid.cars[seats[0].seat].v)
+ // Seat 1 reaches the line second. Both pilots advance by the winner's
+ // fraction and keep their own position in their return receipt.
+ await fixture(r=>{
+  if(r.visit.world){
+   const g=r.visit.world
+   g.cars[0].done=73
+   g.cars[1].done=74
+  }
+ })
+ assert((await trip(0,'raceFinish')).waiting)
+ for(const i of [1,0]){
+  const result=await trip(i,'raceFinish')
+  assert(result.space.wing)
+  assert.equal(result.rank,seats[i].seat+1)
+  assert.equal(result.teamRank,1)
+  assert.equal(result.space.quota.done,Math.floor(result.space.quota.of*.9))
+ }
+ now+=100
+ for(const i of [0,1])assert.equal((await wing(i,4)).status,'active')
 })

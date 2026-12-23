@@ -63,7 +63,7 @@ test('a complete verified rolling lap moves only wave progress, once',()=>{
  const result=send(run,'raceFinish',now+2).data
  assert(result.finished)
  const s=result.space
- assert.equal(s.quota.done,Math.floor(.9*s.quota.of))
+ assert.equal(s.quota.done,Math.floor([0,.9,.75,.6,.45,.3,.15][run.lastRace.rank]*s.quota.of))
  assert.equal(s.tick,initial.tick)
  assert.equal(s.score,initial.score)
  assert.equal(s.loot,initial.loot)

@@ -1,5 +1,5 @@
 import {radiance,finishMaps} from './optics'
-import {skyline,mirrorDeck} from './afterglow'
+import {skyline,mirrorDeck,orbitalWorld} from './afterglow'
 import {selectedHull} from './selected-hull'
 import {circuitFor,packDrive,rollingGrid,unpackDrive} from '../../quantum/src/wormhole.mjs'
 function embeddedRace(){
@@ -11,13 +11,33 @@ function embeddedRace(){
  const selected=preset[q.get('graphics')||'auto']
  const quality=Number.isInteger(selected)?selected:4
  const notify=(event:string,data={})=>parent.postMessage({type:'quantum-flight',event,...data},location.origin)
+ const ships=q.has('ships')?JSON.parse(q.get('ships')!):null
+ const seat=Number(q.get('seat'))===1?1:0
  let drive='',last=performance.now()
+ let waiting=false,latched=false
+ let snapshot:any
+ if(ships)window.addEventListener('message',event=>{
+  if(event.source===parent&&event.origin===location.origin&&event.data?.type==='wing-grid')snapshot=event.data.snapshot
+ })
  function flush(){
   if(drive||performance.now()-last>=10000){notify('drive',{drive});drive='';last=performance.now()}
  }
  return {
+  ships,seat,
+  sync(game:any,input:Parameters<typeof packDrive>[0]){
+   if(input[5])latched=true
+   if(!waiting&&performance.now()-last>=92){
+    drive=packDrive([input[0],input[1],input[2],input[3],0,+latched])
+    latched=false;waiting=true;flush()
+   }
+   if(!snapshot)return
+   waiting=false
+   game.t=snapshot.t
+   for(const car of snapshot.cars)Object.assign(game.cars[car.i],car)
+   snapshot=null
+  },
   quality,track:circuitFor(stage),ship:[hull,paint],grid:(game:any)=>rollingGrid(game,stage),model:selectedHull(hull,paint!,quality<2||quality===4&&innerWidth<900).catch(()=>null),
-  ready(){window.setInterval(flush,12000);notify('ready')},
+  ready(){if(!ships)window.setInterval(flush,12000);notify('ready')},
   sample(input:[number,number,number,number,number,number]){
    const word=packDrive(input)
    drive+=word
@@ -38,10 +58,10 @@ async function launch(){
   const p=document.createElement('p')
   p.textContent=message+' · Reload to restore the hangar.'
   document.querySelector('#menu')!.prepend(p)
- },!wormhole||wormhole.quality===3)
+ },!wormhole)
  // @ts-expect-error virtual module assembled from the same sources as the offline build
  const {mount}=await import('virtual:quantum')
  window.addEventListener('pagehide',lens.reset)
- mount(THREE,{radiance,finishMaps,lens,skyline,mirrorDeck,wormhole,playerHull:await wormhole?.model,renderer,atmosphere,disk,hull,disposeTree})
+ mount(THREE,{orbitalWorld,radiance,finishMaps,lens,skyline,mirrorDeck,wormhole,playerHull:await wormhole?.model,renderer,atmosphere,disk,hull,disposeTree})
 }
 launch().catch(e=>{console.error(e);if(parent!==window)parent.postMessage({type:'quantum-flight',event:'exit'},location.origin);document.querySelector('article')!.textContent='Unable to load the circuit. Check graphics acceleration and reload.'})

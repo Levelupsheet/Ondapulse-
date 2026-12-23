@@ -1,4 +1,4 @@
-import {race,tick} from '../quantum/src/sim.mjs'
+import {race,tick,order} from '../quantum/src/sim.mjs'
 import {circuitFor,rollingGrid,unpackDrive} from '../quantum/src/wormhole.mjs'
 import {touchingGate,wormholeOpen,endRace,NEUTRAL_INPUT,TICK_HZ} from './abyss-simulation.js'
 import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
@@ -6,7 +6,7 @@ import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
 const denied={status:409,data:{error:'Wormhole unavailable'}}
 const ok=data=>({status:200,data})
 const circuits=new Map()
-const view=run=>ok({space:{...inspectAuthority(run),ship:run.ship,loaner:false},finished:run.lastRace.finished})
+const view=run=>ok({space:{...inspectAuthority(run),ship:run.ship,loaner:false},rank:run.lastRace.rank,finished:run.lastRace.finished})
 // Called under the flight row lock. Only a lap completed by the server
 // simulation grants the shortcut. Neither rank nor progress is a client input.
 export function raceOperation(run,{stage,op,seq,drive},now){
@@ -39,9 +39,10 @@ export function raceOperation(run,{stage,op,seq,drive},now){
  }
  if(op!=='raceExit'&&op!=='raceFinish')return denied
  const finished=op==='raceFinish'&&Boolean(v.game.cars[0].done)
- endRace(s,finished)
+ const rank=finished?order(v.game).indexOf(v.game.cars[0])+1:0
+ endRace(s,finished,rank)
  delete run.visit
- run.lastRace={stage,sequence:run.sequence,finished}
+ run.lastRace={stage,sequence:run.sequence,rank,finished}
  run.lastAt=now;run.startedAt=now-Math.ceil(s.tick*1000/TICK_HZ)
  run.input={...NEUTRAL_INPUT}
  return view(run)

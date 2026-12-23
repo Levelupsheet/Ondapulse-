@@ -25,7 +25,7 @@ export function course(id,seed=619+id,extended=false){
    [2300*cos(a)+360*cos(3*a),550*sin(2*a),-1830*sin(a)+220*cos(4*a)]
   ][id]
   x*=r;z*=r
-  if(id===7&&abs(u-.5)<.145){
+  if(!extended&&id===7&&abs(u-.5)<.145){
    let t=u-.5,blend=clamp((abs(t)-.055)/.09,0,1)
    blend=blend*blend*(3-2*blend)
    let b=clamp((t+.05)*10,0,1)*TAU
@@ -43,15 +43,51 @@ export function course(id,seed=619+id,extended=false){
   if(p)length+=Math.hypot(x-p.x,y-p.y,z-p.z)
   points.push({x,y,z,s:length,u})
  }
+ if(extended){
+  // Feed an inclined vertical loop into the course along its local tangent.
+  // A helical offset separates the entry from the exit by two track widths.
+  let start=600,cost=Infinity
+  for(let i=490;i<1520;i++){
+   const p=points[i],b=points[i-1],n=points[i+1]
+   const slope=abs(n.y-b.y)/(n.s-b.s)+Math.hypot(n.x+b.x-2*p.x,n.z+b.z-2*p.z)*.04
+   if(slope<cost){start=i;cost=slope}
+  }
+  const end=start+1,A=points[start],B=points[end]
+  const scale=Math.hypot(B.x-A.x,B.z-A.z),dx=(B.x-A.x)/scale,dz=(B.z-A.z)/scale
+  for(let j=-90;j<=91;j++){
+   const p=points[start+j],offset=(j<=0?-1:1)*60*(1+cos(Math.PI*min(abs(j),abs(j-1))/90))
+   p.x-=dz*offset;p.z+=dx*offset
+  }
+  const rad=385+id*12
+  const arc=Array.from({length:257},(_,i)=>{
+   const t=i/256,a=t*TAU,along=rad*sin(a),off=240*(t*t*(3-2*t)-t)
+   return {x:A.x+t*(B.x-A.x)+dx*along-dz*off,z:A.z+t*(B.z-A.z)+dz*along+dx*off,
+    y:A.y+t*(B.y-A.y)+rad*(1-cos(a)),loop:true}
+  })
+  const curve=[...points.slice(0,start),...arc,...points.slice(end+1)]
+  length=0
+  for(let i=1;i<curve.length;i++){
+   let p=curve[i],b=curve[i-1]
+   p.s=length+=Math.hypot(p.x-b.x,p.y-b.y,p.z-b.z)
+  }
+  let j=1
+  for(let i=0;i<=2048;i++){
+   let s=length*i/2048
+   while(j<curve.length-1&&curve[j].s<s)j++
+   const p=curve[j-1],n=curve[j],t=(s-p.s)/(n.s-p.s)
+   points[i]={x:p.x+(n.x-p.x)*t,y:p.y+(n.y-p.y)*t,z:p.z+(n.z-p.z)*t,s,u:i/2048,loop:!!p.loop}
+  }
+ }
  for(let i=0;i<2048;i++){
   let p=points[i],b=points[(i+2047)%2048],n=points[i+1]
   let dx=n.x-b.x,dz=n.z-b.z
   p.heading=Math.atan2(dx,-dz)
-  if(id===7&&abs(p.u-.5)<.055)p.heading=Math.PI
+  if(!extended&&id===7&&abs(p.u-.5)<.055)p.heading=Math.PI
  }
  for(let i=0;i<2048;i++){
   let p=points[i],turn=points[(i+14)%2048].heading-points[(i+2034)%2048].heading
   p.k=clamp(Math.atan2(sin(turn),cos(turn))*.79,-.95,.95)
+  if(p.loop)p.k=0
   p.bank=p.k+(extended?.36*sin(p.u*TAU*3):0)+[.12,.24,1.02,.33,.55,.33,.65,.73][id]*sin(p.u*TAU*4)
   if(id>=6)for(let start of [.1,.64]){
    let t=clamp((p.u-start)/.145,0,1);p.bank+=TAU*t*t*(3-2*t)
@@ -73,6 +109,7 @@ export function course(id,seed=619+id,extended=false){
   if(id===6&&kind==='gate')kind='warp'
   if(id===5&&kind==='danger')kind='ice'
   if(id===4&&kind==='danger')kind='beam'
+  if(extended)kind=({1:'jump',3:'meteor',4:'well',8:'beam',11:'jump',13:'well',14:'meteor',17:'beam',19:'well'})[i]||kind
   zones.push({s:length*(i+.52)/20,kind,x:['gate','warp','ice','jump'].includes(kind)?0:((i+id)%3-1)*w*.54,b:['gate','warp','ice','jump'].includes(kind)?w:8})
  }
  function at(s){
@@ -108,7 +145,7 @@ export function race(id,laps,mode,level,ships){
 export const step=1/60
 export function bot(g,p){
  let {c,level:l,t}=g,near=c.at(p.s+48+p.v*(.13+l*.022)),z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length
- let target=near.k*(8+p.i%3)+sin(p.i*5+t*(.56+p.i*.051))*(6-l),danger=['danger','beam'].includes(z.kind)
+ let target=near.k*(8+p.i%3)+sin(p.i*5+t*(.56+p.i*.051))*(6-l),danger=['danger','beam','meteor','well'].includes(z.kind)
  if(d<180+l*13)target=danger?(z.x>=0?-12:12):z.kind==='heal'&&p.h>76?target:z.x
  const urgent=d<106&&danger
  for(let q of g.cars)if(q!==p&&!q.out&&!q.done&&q.s>p.s&&q.s-p.s<38+l*4&&abs(q.x-target)<6&&!urgent){
@@ -118,6 +155,14 @@ export function bot(g,p){
  let sharp=max(abs(near.k),abs(c.at(p.s+68+p.v*.43).k))
  let drift=sharp>.53&&p.v>176&&abs(target-p.x)>7&&l>1?Math.sign(target-p.x)*.29:0
  let steer=clamp((target-p.x)*(.09+l*.018)-p.dx*.019+near.k*.6,-1,1)
+ if(g.wormhole){
+  const pod=c.items[p.itemIndex||0]
+  if(pod&&!p.stored&&pod.s-p.s<210&&d>260)target=pod.x
+  if(danger&&d<230)target=z.x>=0?-c.w*.52:c.w*.52
+  steer=clamp((target-p.x)*(.116+l*.018)-p.dx*.024+near.k*.75,-1,1)
+  const use=!!p.stored&&(p.stored==='EMP'?g.cars.some(q=>q!==p&&q.s>=p.s&&q.s-p.s<265):p.stored==='Aegis'?danger&&d<430:sharp<.55)
+  return [steer,min(1,.90+.025*l+.025*sin(t+p.i)),0,p.e>14&&sharp<.4&&sin(t*.88+p.i)>.24-l*.08,0,use]
+ }
  return [steer,clamp(.63+l*.084+.041*sin(p.i*12+t*.5)-abs(near.k)*.18,.45,1),sharp>.71&&p.v>218?.52:0,p.e>21+p.i*2&&sharp<.32&&sin(t*1.2+p.i)> .52-l*.12,drift,0]
 }
 function hit(g,p,d){
@@ -135,12 +180,28 @@ export function tick(g,inputs=[]){
   let [a,gas,brake,boost,slide,recover]=inputs[p.i]||bot(g,p)
   let [top,acc,hand,drift,stab,cost,shield,repair,drag]=specs[p.ship[0]-1]
   p.immune-=step;p.turbo-=step
-  if(recover&&!p.recoverHeld&&p.immune<=0){p.x=p.dx=p.steer=0;p.v*=.45;p.immune=1;p.turbo=0}
+  if(g.wormhole){
+   if(recover&&!p.recoverHeld&&p.stored){
+    const kind=p.stored;p.stored=null;p.used=kind;p.usedAt=g.t
+    if(kind==='Aegis'){p.immune=5;p.h=min(shield,p.h+25)}
+    if(kind==='Hyperdrive'){p.turbo=3;p.e=100}
+    if(kind==='EMP'){
+     for(const rival of cars)if(rival!==p&&rival.immune<=0&&abs(rival.s-p.s)<300){
+      rival.v*=.44;rival.turbo=0;rival.immune=1
+     }
+     p.e=min(100,p.e+35)
+    }
+   }
+   const zone=c.zones[p.zone%20],d=zone.s-p.s
+   if(zone.kind==='well'&&d>=0&&d<330&&p.immune<=0)
+    p.dx+=Math.sign(zone.x-p.x)*step*125*(1-d/330)
+  }
+  if(!g.wormhole&&recover&&!p.recoverHeld&&p.immune<=0){p.x=p.dx=p.steer=0;p.v*=.45;p.immune=1;p.turbo=0}
   p.recoverHeld=!!recover
   p.fire=p.turbo>0||!!boost&&p.e>1&&gas>0&&brake<.1
   p.e=clamp(p.e+step*(p.fire&&p.turbo<=0?-cost:boost?0:3),0,100)
   let k=c.at(p.s).k
-  if(g.wormhole&&p.i)top*=.97+g.level*.032
+  if(g.wormhole&&!inputs[p.i])top*=.943+g.level*.01
   let cap=top*(p.fire?1.54:1)*(.46+.54*gas)-abs(slide)*24
   // Ease into the limiter, retaining momentum as the boost fades.
   const launch=1+.19*max(0,1-p.v/165)
@@ -158,16 +219,8 @@ export function tick(g,inputs=[]){
   const item=c.items?.[p.itemIndex||0]
   if(item&&before<item.s&&p.s>=item.s){
    p.itemIndex=(p.itemIndex||0)+1
-   if(abs(p.x-item.x)<8){
-    p.pickup=item.kind;p.pickupAt=g.t
-    if(item.kind==='Aegis'){p.immune=4;p.h=min(shield,p.h+20)}
-    if(item.kind==='Hyperdrive'){p.turbo=2.7;p.e=100}
-    if(item.kind==='EMP'){
-     for(const rival of cars)if(rival!==p&&rival.immune<=0&&abs(rival.s-p.s)<280){
-      rival.v*=.62;rival.turbo=0;rival.immune=1
-     }
-     p.e=min(100,p.e+35)
-    }
+   if(!p.stored&&abs(p.x-item.x)<8){
+    p.stored=p.pickup=item.kind;p.pickupAt=g.t
    }
   }
   let z=c.zones[p.zone%20],gate=z.s+floor(p.zone/20)*c.length
@@ -178,6 +231,8 @@ export function tick(g,inputs=[]){
     if(z.kind==='heal'){p.h=min(shield,p.h+repair);p.e=min(100,p.e+42)}
     if(z.kind==='jump')p.jump=g.t+.94
     if(z.kind==='ice')p.ice=g.t+2
+    if(z.kind==='well')hit(g,p,52)
+    if(z.kind==='meteor')hit(g,p,33)
     if(z.kind==='danger'||z.kind==='beam'&&sin(g.t*2)>0)hit(g,p,24)
    }
   }

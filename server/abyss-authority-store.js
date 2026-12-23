@@ -15,7 +15,7 @@ export function authorityEnabled(env){
  return env.ONDAPULSE_PUBLIC_ORIGIN==='https://onda-staging.sheethole.net'&&env.ABYSS_AUTHORITATIVE_STAGING==='1';
 }
 export async function authorityOperation(pool,subject,sessionHash,raw,earn=false){
- if(earn&&['queue','leave','accept','ready','wing','watch'].includes(raw?.action))return matchOperation(pool,subject,sessionHash,raw);
+ if(earn&&['queue','leave','accept','ready','wing','watch','sortie'].includes(raw?.action))return matchOperation(pool,subject,sessionHash,raw);
  const action=earn&&raw?.action==='planet'?parseExpedition(raw):parseAuthorityAction(raw);if(!action)return response(400,{error:'Invalid input'});
  const db=await pool.connect();
  try{

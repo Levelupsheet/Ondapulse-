@@ -19,7 +19,7 @@ import {walkingRoute} from '../../server/expedition-sim.js'
 
 type Point={x:number,z:number}
 type Body=Point&{id:number,type:string,hp:number,max:number,hit:number,phase:number,warn:{at:number,areas:(Point&{r:number})[]}|null}
-export type Frame={defeat?:Point&{tick:number,id:number},pad?:Point,shard?:Point|null,shardTaken?:boolean,phase:string,tick:number,wave:number,spawnAt:number,progress:number,cache:boolean,loot:number[],
+export type Frame={ally?:Point&{yaw:number,move:number,hp:number},defeat?:Point&{tick:number,id:number},pad?:Point,shard?:Point|null,shardTaken?:boolean,phase:string,tick:number,wave:number,spawnAt:number,progress:number,cache:boolean,loot:number[],
  player:Point&{hp:number,max:number,regenAt?:number,heavy:boolean,yaw:number,move:number,ready:number[],inv:number,hurt:number},enemies:Body[],
  events:(Point&{kind:string,radius:number,start:number,end:number,from:number[]|null})[]}
 
@@ -247,6 +247,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
  const impulse=new T.PointLight(0x61eaff,0,8,2)
  terrain.add(impulse)
  const armour=shadows?finishMaps(.84):undefined
+ let wingmate:T.Group|undefined,wingStride:ReturnType<typeof createSuit>|undefined
  const stride=createSuit(pilot,'pilot',false,armour)
  const cast=(root:T.Object3D)=>{
   if(shadows)root.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true})
@@ -291,7 +292,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   const body=new T.Group();group.add(body)
   const boss=kind==='keeper',elite=kind==='elite'
   const walk=kind==='guard'||elite||boss&&map.id==='rime-3'?createSuit(body,boss?'marshal':elite?'elite':'guard',compact,armour):null
-  const creature=walk?null:createKeeper(body,boss,compact&&!boss,armour)
+  const creature=walk?null:createKeeper(body,boss,compact&&!boss,armour,map.id==='cinder-7')
   body.scale.setScalar(boss?1.01:elite?1.34:walk?.94:.5)
   if(map.id!=='kestrel-9'){
    const ice=map.id==='rime-3',tint=ice?0x53eeff:0xff972f
@@ -452,6 +453,19 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   if(trail.visible)trail.scale.set(1.1,2.7,1)
   underfoot.position.copy(pilot.position);underfoot.visible=!film
   aura.visible=g.tick<p.inv||!motion
+  if(g.ally&&!wingmate){
+   wingmate=new T.Group();terrain.add(wingmate)
+   wingStride=createSuit(wingmate,'pilot',compact,armour)
+   const marker=shade(wingmate,0,0,2.4,2.4)
+   marker.material=new T.MeshBasicMaterial({color:0x31ff9c,map:glowTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
+  }
+  if(wingmate){
+   wingmate.visible=!!g.ally&&!film
+   if(g.ally){
+    wingmate.position.set(g.ally.x,0,g.ally.z);wingmate.rotation.y=g.ally.yaw
+    wingStride?.(t,g.ally.move)
+   }
+  }
   pilot.visible=k>.91&&(!film||!outbound);pilot.scale.setScalar(1.09)
   const dist=aspect<.9?Math.min(1.52,.86/aspect):1
   const keeper=g.enemies.find(o=>o.type==='keeper')
@@ -493,7 +507,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   ship.position.set(site.x-.62*(1-entry)-1.3*(1-arrived),altitude+12*(1-arrived),
     site.z+(outbound?-14*launch:9*lift*lift)+6*(1-arrived)**2)
   ship.rotation.set(outbound?.38*launch:.09*Math.sin(pi*descent)-.12*lift,-.08*(1-entry),-.09*(1-entry)-.08*(1-arrived),'YXZ')
-  ship.scale.setScalar(.72)
+  ship.scale.setScalar(aspect<.9?.52:.72)
   ship.visible=film||(d?age>=51:!keeper&&(p.z>1||aspect<.9))
   recovery.visible=!film&&!!d&&age>=51
   if(recovery.visible){
@@ -551,7 +565,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
    rim.intensity=3.12
   }else rim.color.setHex(skyArt.rim)
   camera.position.copy(pos);camera.lookAt(aim)
-  if(shot&&(film||showing||d&&age>=51&&age<=100))shot(film?k:.57+.43*arrived,t,aspect)
+  if(shot&&(film||showing||d&&age>=51&&age<=100))shot(film?k:.57+.43*arrived,t,aspect,film&&outbound)
   showing=film
   for(const [z,group] of sectors)group.visible=chase||Math.abs(z-p.z)<(film?65:tier===0&&aspect>=.9?13:17)
   haze.visible=tier>0&&motion;haze.position.x=Math.sin(t*.31)*1.7

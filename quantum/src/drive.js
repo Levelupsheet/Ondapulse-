@@ -2,8 +2,8 @@ let lastCalls=0,lastTris=0
 let nextHUD=0,cameraDt=1/60,brakeCue=0,keys={},touch={},axis=0,buttons=[],last=performance.now(),accum=0,scale=1,elapsed=0,frames=0,notice='',until=0,ms=0,ping=0
 function resize(){
  let w=innerWidth,h=innerHeight
- const cap=matchMedia('(pointer:coarse)').matches?3400000:8294400
- const density=quality===3?min(Math.max(devicePixelRatio,1.4),3,Math.sqrt(cap/Math.max(1,w*h))):min(devicePixelRatio,[.72,1,1.65][quality])
+ const cap=matchMedia('(pointer:coarse)').matches?1850000:2560000
+ const density=quality===3?min(Math.max(devicePixelRatio,1),3,Math.sqrt(cap/Math.max(1,w*h))):min(devicePixelRatio,[.72,1,1.65][quality])
  camera.aspect=w/h;renderer.setPixelRatio(density*scale);renderer.setSize(w,h)
 }
 window.onresize=resize
@@ -52,7 +52,7 @@ function updatePedals(){
  for(const pedal of document.querySelectorAll('#touch button'))pedal.classList?.toggle('held',!!touch[pedal.id])
 }
 window.onblur=()=>{keys={};pointers.clear();updatePedals();clearTilt();if(game&&!online&&!paused&&!game.finished)pause()}
-let gasTap=-1000,boostUntil=0,arming=false,warm=0
+let gasTap=-1000,itemUntil=0,boostUntil=0,arming=false,warm=0
 for(const b of document.querySelectorAll('#touch button,#joy')){
  function drag(e){
   if(!pointers.has(e.pointerId))return
@@ -66,6 +66,7 @@ for(const b of document.querySelectorAll('#touch button,#joy')){
   }
  }
  b.onpointerdown=e=>{
+  if(b.id==='item')itemUntil=performance.now()+160
   if(b.id==='gas'){
    const now=performance.now()
    if(now-gasTap<320){boostUntil=now+1600;gasTap=-1000}else gasTap=now
@@ -94,7 +95,7 @@ function input(){
  buttons=b
  const k=(...a)=>+a.some(v=>keys[cfg.bind?.[v]||v])
  const throttle=cfg.swap?0:7, boostKey=cfg.swap?7:0
- return [clamp((touch.joy||abs(x)>cfg.dead||k('KeyD','KeyA','ArrowLeft','ArrowRight')?axis:tiltAxis)+(abs(x)>cfg.dead?x:0)+k('KeyD','ArrowRight')-k('KeyA','ArrowLeft'),-1,1),touch.brake?0:touch.gas||touch.boost||k('KeyW','ArrowUp')||b[throttle]||+cfg.auto,touch.brake||k('KeyS','ArrowDown')||b[6]||0,+(!!(!touch.brake&&(touch.boost||performance.now()<boostUntil)||k('Space')||b[boostKey])),(touch.right||k('KeyE')||b[5]||0)-(touch.left||k('KeyQ')||b[4]||0),+(!!(touch.reset||k('KeyR')||b[3]))]
+ return [clamp((touch.joy||abs(x)>cfg.dead||k('KeyD','KeyA','ArrowLeft','ArrowRight')?axis:tiltAxis)+(abs(x)>cfg.dead?x:0)+k('KeyD','ArrowRight')-k('KeyA','ArrowLeft'),-1,1),touch.brake?0:touch.gas||touch.boost||k('KeyW','ArrowUp')||b[throttle]||+cfg.auto,touch.brake||k('KeyS','ArrowDown')||b[6]||0,+(!!(!touch.brake&&(touch.boost||performance.now()<boostUntil)||k('Space')||b[boostKey])),(touch.right||k('KeyE')||b[5]||0)-(touch.left||k('KeyQ')||b[4]||0),+(!!(platform?.wormhole?(touch.item||performance.now()<itemUntil||k('KeyF')||b[2]):touch.reset||k('KeyR')||b[3]))]
 }
 function instruments(){
  let p=game.cars[watch],c=game.c,rank=order(game).indexOf(p)+1,z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length
@@ -107,12 +108,18 @@ function instruments(){
  $('boostStatus').textContent=(p.fire?'Overdrive ':'Boost ')+Math.round(p.e)+'%'
  $('raceLine').value=(p.s%game.c.length)/game.c.length
  if(platform?.wormhole){
+  const button=$('item')
+  button.dataset.held=p.stored||''
+  button.textContent=p.stored?'FIRE · '+p.stored.toUpperCase():'NO ITEM'
+  if(p.used&&p.lastUsed!==p.usedAt){p.lastUsed=p.usedAt;say(p.used+' deployed',1);tone(880,.3)}
   $('speed').style.setProperty('--velocity',clamp(p.v/440,0,1)*250+'deg')
   $('clock').innerHTML='<b>'+fmt(game.t||.001)+'</b><br><small>'+((game.c.length-p.s)/1000).toFixed(1)+' KM LEFT</small>'
  }
  $('speed').className=p.fire?'pushed':''
  const next=c.items?.[p.itemIndex||0],range=next?next.s-p.s:Infinity
  $('nextTurn').textContent=range<420?(next.x<0?'‹ ':next.x>0?'› ':'• ')+next.kind+' '+Math.ceil(range/10)*10+' m':abs(c.at(p.s+145).k)>.41?(c.at(p.s+145).k<0?'❮❮  LEFT':'RIGHT  ❯❯'):''
+ if(platform?.wormhole&&d<550&&['meteor','well','beam'].includes(z.kind))
+  $('nextTurn').textContent=({meteor:'METEOR',well:'GRAVITY WELL',beam:'PULSAR'})[z.kind]+' · '+Math.ceil(d/10)*10+' m '+(z.x>=0?'◀':'▶')
  if(platform?.wormhole)$('notice').className=count>0?'counting':''
  $('notice').textContent=count>0?Math.ceil(count):performance.now()<until?notice:d<230&&['danger','beam'].includes(z.kind)?z.x<0?'Keep right ›':z.x>0?'‹ Keep left':'Avoid center':''
  const zoom=c.mapScale||.047
@@ -134,6 +141,10 @@ function loop(now){
    if(!arming)count=max(0,count-dt)
    if(platform?.wormhole)for(const car of game.cars)car.s=car.grid-count*168
   }
+  else if(platform?.wormhole?.ships){
+   platform.wormhole.sync(game,lastInput)
+   if(!game.t)say('Linking wing…',.4)
+  }
   else{
    accum+=dt
    while(accum>=step&&!p.done&&!p.out){
@@ -154,7 +165,7 @@ function loop(now){
   if(p.hits!==hit){tone(160,.28,'sawtooth',.2,28);navigator.getGamepads?.()[0]?.vibrationActuator?.playEffect?.('dual-rumble',{duration:140,strongMagnitude:.45,weakMagnitude:.25})?.catch(()=>{})}
   if(abs(lastInput[4])>.2&&now>brakeCue){tone(740,.24,'triangle',.084,95);brakeCue=now+430}
   if(p.pickup&&p.shown!==p.pickupAt){
-   p.shown=p.pickupAt;tone(600,.32,'sine',.33,1270);say(p.pickup==='EMP'?'EMP · Pulse fired':p.pickup,1.3)
+   p.shown=p.pickupAt;tone(600,.32,'sine',.33,1270);say(p.pickup+' · '+(matchMedia('(pointer:coarse)').matches?'Tap FIRE':'F / X to fire'),1.3)
   }
   if(p.fire&&!turbo)tone(110,.46,'triangle',.48,780)
   if(zone!==p.zone&&game.c.zones[zone%20].kind==='heal'&&abs(p.x-game.c.zones[zone%20].x)<8){tone(410,.33,'sine',.36,990);say('Recharged',.55)}
@@ -166,7 +177,7 @@ function loop(now){
  if(!arming&&count<=0){elapsed+=raw;frames++}
  if(elapsed>=1){
   let fps=frames/elapsed
-  if((active||show)&&fps<32&&scale>(platform?.wormhole?(quality>1?.94:.71):.61)){scale=Math.max(platform?.wormhole&&quality>1?.94:.6,scale-.1);resize()}else if(fps>56&&scale<.98){scale+=.05;resize()}
+  if((active||show)&&fps<32&&scale>(platform?.wormhole?(quality>1?.77:.65):.61)){scale=Math.max(platform?.wormhole&&quality>1?.77:.6,scale-.1);resize()}else if(fps>56&&scale<.98){scale+=.05;resize()}
   $('perf').textContent=cfg.perf?Math.round(fps)+' FPS · '+(1000/fps).toFixed(1)+' ms · '+lastCalls+' calls · '+lastTris+' tris · sim '+ms.toFixed(2)+' ms · Q'+quality+' ×'+scale.toFixed(2)+' · '+ping+' ms':''
   frames=elapsed=0
  }
@@ -180,8 +191,9 @@ resize()
 if(platform?.wormhole){
  const route=platform.wormhole
  selected=route.ship;track=route.track;laps=1;difficulty=1
- mode='Quick Race';screen='race';roster=names;count=0;cfg.auto=true
- game=route.grid(race(track,laps,mode,difficulty,[selected]))
+ mode='Quick Race';screen='race';roster=names;count=0;cfg.auto=false
+ me=watch=route.seat||0
+ game=route.grid(race(track,laps,mode,difficulty,route.ships||[selected]))
  arming=true;count=3
  launch()
  // Compile pipelines at a small resolution behind the transition.

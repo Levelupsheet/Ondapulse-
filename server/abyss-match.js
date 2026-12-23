@@ -1,3 +1,5 @@
+import {parseExpedition} from './expedition.js';
+import {tourAction} from './wing-tour.js';
 import {randomUUID} from 'node:crypto';
 import {parseAuthorityAction} from './abyss-authority.js';
 import {destination,extractionOpen,RULES_VERSION,SHARD_GATE,EXTRACT_UNLOCK,TERMINAL} from './abyss-simulation.js';
@@ -14,6 +16,7 @@ const ended=()=>ok({phase:'closed'});
 export function matchRequest(raw){
  if(!raw||!uuid(raw.runId))return null;
  const n=Object.keys(raw).length;
+ if(raw.action==='sortie')return parseExpedition({...raw,action:'planet'});
  if(raw.action==='wing')return parseAuthorityAction({...raw,action:'input'});
  if(n===2&&['queue','leave','watch'].includes(raw.action))return raw;
  if(n===3&&['accept','ready'].includes(raw.action)&&uuid(raw.ticket))return raw;
@@ -126,7 +129,13 @@ async function operate(db,subject,hash,raw,action){
  const peer=rows.find(r=>r.subject!==subject);
  const now=Number((await db.query('SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS ms')).rows[0].ms);
  const run=row.private_state,m=run.match;
- if(run.visit)return fail(409);
+ if(run.visit&&!run.visit.duo)return fail(409);
+ if(raw.action==='sortie'){
+  if(row.status!=='active'||!peer||peer.private_state.partner!==row.id||peer.id!==run.partner)return fail(409)
+  const reply=await tourAction(db,row,peer,action,now,wingView)
+  if(reply.status===200){await saveWing(db,row);await saveWing(db,peer)}
+  return reply
+ }
  if(run.partner){
   const partner=peer?.id===run.partner&&peer.private_state.partner===row.id&&peer.status==='active'?peer.private_state:null;
   if(raw.action==='watch'){
@@ -242,11 +251,15 @@ export async function flushLive(){
 }
 export async function matchOperation(pool,subject,hash,raw){
  const action=matchRequest(raw);if(!action)return fail(400);
- if(raw.action!=='wing'&&raw.action!=='watch')return transact(pool,subject,hash,raw,action);
+ if(raw.action!=='wing'&&raw.action!=='watch'&&raw.action!=='sortie')return transact(pool,subject,hash,raw,action);
  const key=cachedPair(action.runId)?.key||await partnerKey(pool,subject,hash,action.runId);
  if(!key)return transact(pool,subject,hash,raw,action);
  return withLock(key,async()=>{
   const pair=cachedPair(action.runId);
+  if(raw.action==='sortie'){
+   if(pair){if(pair.dirty)await persist(pair);drop(pair)}
+   return transact(pool,subject,hash,raw,action)
+  }
   let cached=null;
   if(pair)try{cached=await stepCached(pair,subject,hash,raw,action);}catch(e){drop(pair);throw e;}
   if(cached)return cached;

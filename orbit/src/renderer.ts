@@ -80,7 +80,9 @@ async function checkGPU(){
 export async function makeRenderer(canvas:HTMLCanvasElement,loss:(message:string)=>void,multisample=true){
  const pref=new URLSearchParams(location.search).get('backend')
  // Explicit diagnostic selection still uses Three's WebGL fallback on init failure.
- const forced=pref==='webgl'||(pref!=='webgpu'&&!await Promise.race([
+ // Keep Ultra on the tested WebGL2 path on hybrid graphics laptops.
+ const ultra=new URLSearchParams(location.search).get('graphics')==='ultra'
+ const forced=pref==='webgl'||(ultra&&pref!=='webgpu')||(pref!=='webgpu'&&!await Promise.race([
   checkGPU().catch(()=>false),new Promise<boolean>(done=>setTimeout(()=>done(false),2500))
  ]))
  // MSAA allocates four samples for every pixel for the life of the context.
@@ -114,7 +116,7 @@ export class Budget{
  }
  pixelRatio(){
   const mobile=matchMedia('(pointer:coarse)').matches
-  if(this.tier===3)return Math.min(Math.max(1.4,devicePixelRatio),mobile?3:2.5,Math.sqrt((mobile?3400000:8294400)/Math.max(1,innerWidth*innerHeight)))
+  if(this.tier===3)return Math.min(Math.max(1,devicePixelRatio),mobile?3:2.5,Math.sqrt((mobile?1850000:2560000)/Math.max(1,innerWidth*innerHeight)))
   return Math.min(devicePixelRatio,(mobile?[1,1.52,1.95]:[.8,1.15,1.65])[this.tier])
  }
 }

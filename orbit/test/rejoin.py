@@ -47,11 +47,11 @@ with sync_playwright() as pw:
    p.wait_for_timeout(325)
    if len(p.frames)<2:break
    mode=p.frames[1].evaluate('window.__k9?.mode')
-   if mode=='result':
+   if mode=='film' and p.frames[1].evaluate('__k9.outbound'):
     assert p.frames[1].evaluate('__k9.state.phase')=='extracted'
     p.screenshot(path=out/'secured.jpg')
     assert frame.locator('#main').is_hidden()
-    frame.locator('#countdown').wait_for()
+    assert not frame.locator('dialog[open]').count()
     break
   p.locator('iframe').wait_for(state='detached')
   p.wait_for_selector('body.playing.verified-flight:not(.planet-active)')

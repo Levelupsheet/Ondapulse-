@@ -46,19 +46,19 @@ with sync_playwright() as pw:
                 mode,phase,wave=p.frames[1].evaluate('()=>[__k9.mode,__k9.state.phase,__k9.state.wave]')
                 if mode=='paused':
                     a.locator('#main').evaluate('button=>button.click()')
-                if mode in ('error','result'):
+                if mode in ('error','result') or phase=='extracted':
                     break
             print(i,mode,phase,wave,errors,flush=True)
             if i==1 or phase!='extracted':
                 p.screenshot(path=output/('result'+str(i)+'.jpg'),quality=90)
-            assert mode=='result' and phase=='extracted' and not errors
+            assert mode=='film' and phase=='extracted' and not errors
             resources=p.frames[1].evaluate('()=>__k9.resources')
             print('before departure',resources,flush=True)
             assert resources['canvases']==1 and resources['geometries']>0 and resources['textures']>0
             assert a.locator('#back').is_hidden()
             assert a.locator('#main').is_hidden()
             assert p.frames[1].evaluate('[__k9.shipNumber,__k9.paint]')==[1,'blue']
-            a.locator('#countdown').wait_for()
+            assert p.frames[1].evaluate('__k9.outbound')
         p.wait_for_selector('iframe',state='detached')
         assert len(p.frames)==1 and not p.locator('canvas').count()
         data=p.evaluate('window.restored')

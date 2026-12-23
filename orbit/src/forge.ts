@@ -1,5 +1,6 @@
 // Sculpt each articulating part in local coordinates. A single vertex-painted
 // buffer per joint keeps material changes out of the render loop.
+import {plating} from './plating'
 import * as T from 'three/webgpu'
 
 type Coating=Pick<T.MeshStandardMaterial,'normalMap'|'roughnessMap'>
@@ -105,6 +106,22 @@ export class Forge {
     shape.dispose()
   }
 
+  // Decode Blender meshes once per actor, merging into its existing draw.
+  armour(kind:string,palette:number[]){
+    const raw=Uint8Array.from(atob(plating[kind]),c=>c.charCodeAt(0))
+    const view=new DataView(raw.buffer),count=view.getUint16(0,true),base=this.xyz.length/3
+    const paints=palette.map((value,i)=>new T.Color(value).multiplyScalar(i===3?5:1))
+    let at=2
+    for(let i=0;i<count;i++,at+=10){
+      for(let j=0;j<3;j++){
+        this.xyz.push(view.getInt16(at+2*j,true)/4096)
+        this.normals.push(view.getInt8(at+6+j)/127)
+      }
+      const c=paints[raw[at+9]]
+      this.colors.push(c.r,c.g,c.b)
+    }
+    for(;at<raw.length;at+=2)this.indices.push(base+view.getUint16(at,true))
+  }
   build(parent: T.Object3D, material: T.Material) {
     // Only stationary world-space geometry can bake this light. Actors always
     // keep live normals so that highlights move across the joints.
@@ -155,11 +172,11 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal
     body.oval(i===0?trim:iron,[0,1.02+.095*i,0],[.28,.067,.197])
   }
   body.oval(graphite,[0,1.72,0],[.36,.12,.27])
-  body.plate(enamel,[0,1.925,.05],[.217,.237,.223],0,.15)
+  if(!hero&&role!=='marshal')body.plate(enamel,[0,1.925,.05],[.217,.237,.223],0,.15)
   body.plate(graphite,[0,1.938,-.15],[.166,.115,.062])
   body.plate(energy,[0,1.978,-.218],[.103,.011,.008],0,0,true)
   body.oval(0x071722,[0,1.93,.167],[.22,.153,.178])
-  body.oval(energy,[0,1.956,.32],[.159,.026,.032],0,0,true)
+  if(!hero&&role!=='marshal')body.oval(energy,[0,1.956,.32],[.159,.026,.032],0,0,true)
   body.link(graphite,[0,1.15,-.198],[0,1.73,-.22],.176,1.16,.75)
   body.plate(iron,[0,1.405,-.294],[.197,.308,.117],0,-.1)
   body.plate(graphite,[0,1.43,-.405],[.129,.238,.04],0,-.1)
@@ -224,6 +241,7 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal
     body.link(graphite,[-.27,1.56,-.253],[-.31,2.04,-.32],.022)
     body.oval(energy,[-.31,2.04,-.32],[.022,.025,.022],0,0,true)
   }
+  if(hero||role==='marshal')body.armour(role,[hero?0x94b5cd:0x344b79,0x061428,hero?0xcd9255:0xb8def1,energy])
   const torso=body.build(root,material)
   const limbs = [-1,1].map(side => {
     const upper = new Forge(compact), lower = new Forge(compact)
@@ -234,6 +252,18 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal
     lower.plate(graphite,[0,-.424,.006],[.125,.108,.215])
     lower.plate(iron,[0,-.188,-.129],[.09,.154,.054],0,.22)
     lower.plate(trim,[0,-.36,-.094],[.125,.034,.122])
+    if(hero||role==='marshal'){
+      // Overlapping thigh guards, patella, actuator and a divided toe cap.
+      upper.plate(enamel,[side*.125,-.205,.064],[.108,.181,.14],side*.11,.17)
+      upper.link(trim,[side*.18,-.19,-.04],[side*.17,-.34,-.015],.024)
+      lower.plate(graphite,[0,-.012,.103],[.147,.164,.111],0,.12)
+      lower.plate(enamel,[0,-.03,.162],[.122,.132,.094],0,.28)
+      lower.plate(trim,[0,-.008,.244],[.088,.018,.012])
+      lower.link(iron,[side*.128,-.105,-.052],[side*.085,-.327,-.152],.041,.64)
+      lower.plate(energy,[side*.046,-.215,-.175],[.013,.073,.015],0,.21,true)
+      lower.plate(enamel,[0,-.402,.106],[.13,.063,.132],0,.28)
+      lower.plate(graphite,[0,-.494,-.021],[.13,.034,.222])
+    }
     const hip = upper.build(root,material)
     hip.position.set(side*.157,.976,0)
     const knee = lower.build(hip,material)
@@ -243,10 +273,11 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal
   // A double tail trails behind the pilot, clear of the reticle.
   const mantle = new Forge(compact)
   for (const side of [-1,1]) {
+    if(hero)continue
     mantle.link(hero?0x177576:0x570e18,[side*.18,1.51,-.15],[side*.31,.45,-.7],.136,1.19,.28)
     mantle.link(trim,[side*.235,1.33,-.25],[side*.443,.45,-.7],.018,.83)
   }
-  const cloak = mantle.build(root,material)
+  const cloak = hero?new T.Group():mantle.build(root,material)
   let blend = 0
   return (seconds: number, movement: number, recoil = 0, heavy = false) => {
     blend += (movement-blend)*.42
@@ -264,7 +295,7 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal
   }
 }
 
-export function createKeeper(root: T.Group, major: boolean, compact=false, coat?:Coating) {
+export function createKeeper(root: T.Group, major: boolean, compact=false, coat?:Coating, volcanic=false) {
   const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.37,metalness:.49})
   if(coat){Object.assign(metal,coat);metal.roughness*=1.34;metal.normalScale.setScalar(.24)}
   const head=new Forge(compact)
@@ -296,6 +327,14 @@ export function createKeeper(root: T.Group, major: boolean, compact=false, coat?
     }
     head.link(iron,[side*.41,1.68,1.03],[side*.71,.91,1.96],.177,.23)
     head.link(gold,[side*.71,.91,1.96],[side*.42,.58,1.76],.065,.02)
+  }
+  if(major){
+    head.armour('keeper',volcanic?[0x5f160c,0x401c2b,0xe95e16,0xffcd31]:[0x423546,0x152036,0xb36b43,hot])
+    if(volcanic)for(let j=-3;j<=3;j++){
+      const x=j*.32,y=2.72-.14*Math.abs(j)
+      head.shard(0x701e13,[x,y,-.45],[.24,1.55-Math.abs(j)*.22,.38],-j*.21)
+      head.link(0xffb940,[x,y,.01],[x*1.45,y+.83,-.24],.064,.01)
+    }
   }
   const shell=head.build(root,metal)
   const legs: {limb:T.Mesh,phase:number}[]=[]

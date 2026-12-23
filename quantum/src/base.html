@@ -85,13 +85,22 @@ body.riftRace #speed{border:0;background:linear-gradient(100deg,#02091bbb,#081c3
 body.riftRace #speed:before{content:"";position:absolute;width:68px;aspect-ratio:1;left:0;top:50%;transform:translateY(-50%);border-radius:50%;background:conic-gradient(from 220deg,#42eaff,#925dff var(--velocity,0deg),#55638866 var(--velocity,0deg) 250deg,transparent 250deg);mask:radial-gradient(closest-side,transparent 89%,black 90% 96%,transparent 97%);z-index:-1}
 body.riftRace #speed strong{font-style:italic;text-shadow:0 1px 6px #001332}
 .riftRace #view:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 52%,#03082066)}
-.riftRace #touch #boost{display:none}
-.riftRace #touch #gas{grid-column:2;grid-row:2/4;height:100%;touch-action:none}
+#touch #item,.riftRace #touch :is(#left,#right,#boost,#brake,#reset){display:none}
+.riftRace #touch{grid-template-columns:1fr;grid-template-rows:auto auto;width:clamp(122px,36vw,190px);gap:10px}
+.riftRace #touch #item{display:block;grid-area:1/1;height:clamp(54px,8vh,84px);border-radius:17px;font-size:12px;color:#cff5ff;border:1px solid #457193;background:linear-gradient(#183451e6,#081323e6)}
+.riftRace #touch #item:not([data-held=""]){border-color:#f1dfff;color:white;background:linear-gradient(125deg,#713ce0,#273279);box-shadow:inset 0 0 14px #66dbff88,0 0 18px #7646ff96}
+.riftRace #touch #gas{grid-column:1;grid-row:2;height:clamp(76px,13vh,125px);touch-action:none}
 .riftRace #gas:after{content:"2× BOOST";display:block;font:800 10px system-ui;letter-spacing:.1em;margin-top:5px}
+@media(pointer:fine) and (min-width:721px){
+ .riftRace #touch{position:fixed;display:block;left:50%;bottom:5vh;transform:translateX(-50%);pointer-events:auto}
+ .riftRace #touch #gas{display:none}
+ .riftRace #touch #item{width:100%;height:50px;border-radius:6px;cursor:pointer}
+ .riftRace #touch #item:before{content:"F";border:1px solid #b8eeff88;padding:3px 7px;margin-right:8px;border-radius:4px}
+}
 .riftRace #notice.counting{font:italic 900 clamp(60px,10vh,110px)/1 system-ui;top:27%;color:#fff;letter-spacing:0}
 .riftRace #notice.counting:after{display:block;content:"ROLLING START";font:800 11px system-ui;letter-spacing:.23em;color:#9affff}
 .riftRace #notice{color:#d4ffff;text-shadow:0 0 12px #16cfff,0 2px 8px #000}
 </style>
-<div id=view></div><div id=hud hidden><div id=place></div><div id=clock></div><div id=buttons><button id=cam aria-label="Change camera"><svg aria-hidden="true" width="16" height="14" viewBox="0 0 16 14"><path stroke="currentColor" fill="none" stroke-width="1.5" d="M1 4h3l2-2h4l2 2h3v9H1z"/><circle cx="8" cy="8" r="2.5" fill="currentColor"/></svg></button> <button id=pause aria-label="Pause race"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path fill="currentColor" d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z"/></svg></button></div><canvas id=map width=280 height=220></canvas><div id=power><small id=shieldText>Shield</small><meter id=shield></meter><small id=boostStatus>Overdrive</small><meter id=energy></meter></div><div id=speed></div><progress id=raceLine max=1 value=0></progress><div id=nextTurn></div><div id=notice></div><div id=joy><i></i></div><div id=touch><button id=left>◀︎ AIR</button><button id=right>AIR ▶︎</button><button id=brake>BRAKE</button><button id=gas>GAS</button><button id=reset>RESET</button><button id=boost>BOOST</button></div></div>
+<div id=view></div><div id=hud hidden><div id=place></div><div id=clock></div><div id=buttons><button id=cam aria-label="Change camera"><svg aria-hidden="true" width="16" height="14" viewBox="0 0 16 14"><path stroke="currentColor" fill="none" stroke-width="1.5" d="M1 4h3l2-2h4l2 2h3v9H1z"/><circle cx="8" cy="8" r="2.5" fill="currentColor"/></svg></button> <button id=pause aria-label="Pause race"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path fill="currentColor" d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z"/></svg></button></div><canvas id=map width=280 height=220></canvas><div id=power><small id=shieldText>Shield</small><meter id=shield></meter><small id=boostStatus>Overdrive</small><meter id=energy></meter></div><div id=speed></div><progress id=raceLine max=1 value=0></progress><div id=nextTurn></div><div id=notice></div><div id=joy><i></i></div><div id=touch><button id=item aria-label="Fire stored power-up">NO ITEM</button><button id=left>◀︎ AIR</button><button id=right>AIR ▶︎</button><button id=brake>BRAKE</button><button id=gas>GAS</button><button id=reset>RESET</button><button id=boost>BOOST</button></div></div>
 <div id=menu><article><h2>Quantum SheeT</h2>Preparing hangar… <progress></progress></article></div><button id=queue hidden></button><div id=perf></div>
 <script>if(!document.createElement('canvas').getContext('webgl2'))document.querySelector('article').textContent='WebGL 2 unavailable. Enable hardware acceleration and reopen this file in a supported browser.'</script>

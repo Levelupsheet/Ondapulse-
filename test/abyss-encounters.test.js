@@ -67,7 +67,7 @@ test('major patterns have independent state and complete a full attack cycle',()
    if(b.warning)roles.add(b.warning.mode)
    if(b.echoAt){assert.equal(b.segments.length,4);echo=true}
    if(b.kind==='graviton'&&b.warning)well=true
-   if(b.kind==='graviton'&&b.openUntil>s.tick&&s.enemyBullets.length>=6)beam=true
+   if(b.kind==='graviton'&&b.openUntil>s.tick&&b.pulse){assert.equal(s.enemyBullets.length,0);beam=true}
    if(publicState(s).boss?.guarded)defense=true
    if(b.nodes.length&&b.entered&&!shattered){
     const n=b.nodes[0]

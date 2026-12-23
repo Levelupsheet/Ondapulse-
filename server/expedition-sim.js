@@ -105,6 +105,9 @@ function enemyTurn(s,e){
     for(let i=0;i<10;i++)move(e,(w.areas[0].x-e.x)*.16,(w.areas[0].z-e.z)*.16,boss?1:.49)
    }
    if(w.areas.some(a=>dist(a,p)<=a.r))hurt(s,dmg)
+   if(s.ally&&w.areas.some(a=>dist(a,s.ally)<=a.r)){
+    const primary=s.player;s.player=s.ally;hurt(s,dmg);s.player=primary
+   }
    for(const a of w.areas)event(s,'impact',a.x,a.z,a.r,12)
    e.next=s.tick+(boss?(e.phase===2?14:27):42);e.warn=null
   }
@@ -222,7 +225,7 @@ function defeat(s,boss){
  pickup(s,s.wave);s.wave++
  event(s,'shift',boss.x,boss.z,4,36)
 }
-export function stepExpedition(s,input){
+export function stepExpedition(s,input,allyInput=REST){
  if(s.phase!=='active'&&s.phase!=='return')return
  const t=++s.tick,p=s.player
  s.events=s.events.filter(e=>e.end>t)
@@ -237,6 +240,8 @@ export function stepExpedition(s,input){
   for(const group of worldFor(s.stage).groups[s.wave])spawn(s,...group)
   s.spawnAt=0
  }
+ let boarding=false
+ function pilot(p,input){
  const mag=Math.max(1,Math.hypot(input.x,input.z)),dx=input.x/mag,dz=input.z/mag
  p.move=Math.hypot(dx,dz)
  const speed=(p.heavy?5.35:6.4)/HZ
@@ -266,8 +271,7 @@ export function stepExpedition(s,input){
    s.shardTaken=true;event(s,'salvage',s.shard.x,s.shard.z,1.8,18);s.shard=null
   }
   if(s.defeat&&t-s.defeat.tick<96)return
-  s.progress=dist(p,s.pad||worldFor(s.stage).extraction)<=worldFor(s.stage).extraction.radius?s.progress+1:0
-  if(s.progress>=worldFor(s.stage).extraction.hold)s.phase='extracted'
+  if(dist(p,s.pad||worldFor(s.stage).extraction)<=worldFor(s.stage).extraction.radius)boarding=true
   return
  }
  let foe=null,near=Infinity
@@ -287,10 +291,31 @@ export function stepExpedition(s,input){
    p.hp=Math.min(p.max,p.hp+14)
   }
  }
+ }
+ pilot(p,input)
+ if(s.ally&&s.phase==='active'){
+  const stats=s.upgrades
+  s.player=s.ally;s.upgrades=s.allyUpgrades
+  pilot(s.player,allyInput)
+  s.upgrades=stats;s.player=p
+ }
+ if(s.ally&&s.phase==='return'){
+  s.player=s.ally;pilot(s.ally,allyInput);s.player=p
+ }
+ if(s.phase==='return'){
+  s.progress=boarding?s.progress+1:0
+  if(s.progress>=worldFor(s.stage).extraction.hold)s.phase='extracted'
+ }
+ if(s.phase!=='active')return
  const keeper=s.enemies.find(e=>e.type==='keeper'&&e.hp===0)
  if(keeper){defeat(s,keeper);return}
  s.enemies=s.enemies.filter(e=>e.hp>0)
- for(const e of s.enemies){enemyTurn(s,e);if(!p.hp)return}
+ for(const e of s.enemies){
+  if(s.ally&&dist(s.ally,e)<dist(p,e)){s.player=s.ally;s.ally=p}
+  enemyTurn(s,e)
+  if(s.player!==p){s.ally=s.player;s.player=p}
+  if(s.phase==='failed')return
+ }
  if(!s.spawnAt&&!s.enemies.length){
   pickup(s,s.wave);s.wave++
   if(s.wave===worldFor(s.stage).groups.length)s.phase='return'

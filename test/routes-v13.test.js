@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createSimulation,enableEncounters,gravityCore,leaveOrbit,stepSimulation,touchingGate,wormholeOpen,NEUTRAL_INPUT} from '../server/abyss-simulation.js'
+import {createSimulation,enableEncounters,publicState,endRace,gravityCore,leaveOrbit,stepSimulation,touchingGate,wormholeOpen,NEUTRAL_INPUT} from '../server/abyss-simulation.js'
 import {worldFor,expedition,stepExpedition,walkingRoute} from '../server/expedition-sim.js'
 import {course,race,tick} from '../quantum/src/sim.mjs'
-import {rollingGrid} from '../quantum/src/wormhole.mjs'
+import {rollingGrid,packDrive,unpackDrive} from '../quantum/src/wormhole.mjs'
 
 test('a quiet fork needs steering and can be declined or timed out',()=>{
  for(const dx of [-1,0,1]){
@@ -17,7 +17,7 @@ test('a quiet fork needs steering and can be declined or timed out',()=>{
   assert.equal(wormholeOpen(s),dx>=0)
   if(dx===0){
    assert.equal(s.remaining,clock)
-   for(let i=0;i<410;i++)stepSimulation(s,NEUTRAL_INPUT)
+   for(let i=0;i<950;i++)stepSimulation(s,NEUTRAL_INPUT)
    assert(!s.enemies.length&&!wormholeOpen(s))
    for(let i=0;i<15;i++)stepSimulation(s,NEUTRAL_INPUT)
    assert(s.enemies.length)
@@ -31,14 +31,15 @@ test('a crossing singularity warns, pulls, allows escape, and consumes a lingeri
  s.tick=1245
  const c=gravityCore(s),p=s.player
  p.x=c.x-p.width/2+32;p.y=c.y-p.height/2
- const safe=structuredClone(s)
+ const safe=structuredClone(s);safe.player.y-=145
+ const clock=safe.remaining
  stepSimulation(s,NEUTRAL_INPUT)
- assert(p.vx<0)
+ assert(s.collapse);assert(safe.remaining===clock)
  for(let i=0;i<60;i++){
   stepSimulation(s,NEUTRAL_INPUT)
   stepSimulation(safe,{...NEUTRAL_INPUT,dy:-1})
  }
- assert.equal(s.status,'death');assert.equal(safe.status,'active')
+ assert.equal(s.status,'death');assert.equal(safe.status,'active');assert(safe.remaining<clock-60)
 })
 test('every long circuit is navigable, with level scaling and three working pickups',()=>{
  let previous=0
@@ -52,7 +53,9 @@ test('every long circuit is navigable, with level scaling and three working pick
    const rival=g.cars[1]
    Object.assign(rival,{s:p.s+42,v:220,immune:0})
    tick(g,[[0,1,0,0,0,0]])
-   assert.equal(p.itemIndex,i+1)
+   assert.equal(p.itemIndex,i+1);assert.equal(p.stored,item.kind)
+   tick(g,[[0,1,0,0,0,1]])
+   assert.equal(p.stored,null)
    if(item.kind==='EMP')assert(rival.v<160)
    if(item.kind==='Aegis')assert(p.h>45&&p.immune>2)
    if(item.kind==='Hyperdrive')assert(p.turbo>2&&p.e===100)
@@ -76,4 +79,44 @@ test('distinct ground routes support component recovery and upgraded gear',()=>{
   assert.equal(s.phase,'extracted',map.id);assert(s.shardTaken);assert(s.loot.includes(2))
  }
  assert.equal(bosses.size,3)
+})
+
+test('manual throttle coasts to a stop while the five other racers finish',()=>{
+ const idle=unpackDrive(packDrive([0,0,0,0,0,0]))
+ assert.equal(idle[1],0)
+ const game=rollingGrid(race(0,1,'Quick Race',1,[[2,'red']]),2)
+ for(let i=0;i<6000;i++)tick(game,[idle])
+ assert.equal(game.cars[0].v,0)
+ assert(!game.cars[0].done)
+ assert(game.cars.slice(1).every(p=>p.done))
+})
+test('place grants wave progress once without creating score or loot',()=>{
+ for(const [rank,percent] of [0,90,75,60,45,30,15].entries()){
+  const s=enableEncounters(createSimulation(72,'red'))
+  Object.assign(s.encounter,{phase:'choice',nextStage:2})
+  leaveOrbit(s)
+  const score=s.score,loot=s.loot
+  assert(endRace(s,rank>0,rank))
+  const {done,of}=publicState(s).quota
+  assert.equal(done,Math.floor(percent/100*of))
+  assert.equal(s.score,score)
+  assert.equal(s.loot,loot)
+  assert(!endRace(s,true,1))
+ }
+})
+test('either suit can recover the wing without double counting pad time',()=>{
+ for(const seat of ['player','ally','both']){
+  const s=expedition('scout',1)
+  s.ally=structuredClone(s.player)
+  s.phase='return'
+  const pad=worldFor(1).extraction
+  for(const key of ['player','ally']){
+   s[key].x=0;s[key].z=seat===key||seat==='both'?pad.z:0
+  }
+  const neutral={x:0,z:0,buttons:0}
+  for(let i=1;i<pad.hold;i++)stepExpedition(s,neutral,neutral)
+  assert.equal(s.phase,'return')
+  stepExpedition(s,neutral,neutral)
+  assert.equal(s.phase,'extracted')
+ }
 })

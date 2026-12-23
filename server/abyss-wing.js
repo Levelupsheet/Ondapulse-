@@ -1,3 +1,4 @@
+import {openTour} from './wing-tour.js';
 import {loadWarps} from './abyss-progress.js';
 import {startAuthority,inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js';
 import {NEUTRAL_INPUT,stepWing,continueAlone,stepSimulation,TICK_HZ} from './abyss-simulation.js';
@@ -6,6 +7,7 @@ export function startWing(now,flights){
  const stage=Math.min(...flights.map(f=>f.stage));
  const runs=flights.map((f,i)=>{
   const r=startAuthority(now,undefined,f.ship.color,stage,f.level,f.gear);
+  if(process.env.ABYSS_PLANET_V1==='1'&&r.simulation.encounter&&flights.every(x=>!x.loaner))r.simulation.touring=true;
   r.ship=f.ship;r.loaner=f.loaner;r.simulation.player.x+=i?110:-110;
   loadWarps(r,f);
   return r;
@@ -15,6 +17,8 @@ export function startWing(now,flights){
 }
 export function wingView(run,peer){
  const state=inspectAuthority(run);
+ if(run.visit?.duo)state.trip=run.visit.kind;
+ state.touring=!!run.simulation.touring
  state.ship=run.ship;state.loaner=run.loaner;state.coop=true;
  if(peer?.simulation.status==='active'){
   const p=inspectAuthority(peer);
@@ -31,6 +35,7 @@ export function advanceWing(run,peer,action,now){
  const s=run.simulation;
  if(s.status!=='active'||action.sequence===run.sequence)return 200;
  if(action.sequence!==run.sequence+1)return 409;
+ if(run.visit?.duo){run.sequence=action.sequence;return 200}
  if(now-run.lastAt<50)return 429;
  const t=peer?.simulation;
  if(t?.status==='active'&&now-peer.lastAt>lease(t))t.status='abandoned';
@@ -45,6 +50,7 @@ export function advanceWing(run,peer,action,now){
    const remote=fresh(peer,t.tick);
    if(run.runId<peer.runId)stepWing(s,t,local,remote);
    else stepWing(t,s,remote,local);
+   if(openTour(run,peer,now))break;
   }else{continueAlone(s);stepSimulation(s,local);}
  }
  run.lastAt=now;run.input=action.input;run.sequence=action.sequence;

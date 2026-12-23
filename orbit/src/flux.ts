@@ -1,3 +1,4 @@
+import {map} from './destination.js'
 import * as T from 'three/webgpu'
 
 type Burst = {
@@ -64,6 +65,9 @@ export function fluxPool(scene: T.Group, glow: T.Texture) {
     return field
   }
   function warning(parent:T.Group) {return floor(parent,charge)}
+  const shard=new T.OctahedronGeometry(1)
+  const pose=new T.Object3D()
+  const impactColor=map.id==='rime-3'?0x60baff:map.id==='cinder-7'?0xff5023:0xff8747
   function makeSlot(){
     const group = new T.Group()
     const ring = floor(group,blast)
@@ -92,19 +96,23 @@ export function fluxPool(scene: T.Group, glow: T.Texture) {
     const lightning=new T.LineSegments(arcs,new T.LineBasicMaterial({color:0xd5bbff,
       depthWrite:false,blending:T.AdditiveBlending,transparent:true,toneMapped:false}))
     lightning.frustumCulled=false
-    group.add(trace,flash,shower,bolt,lightning)
+    const fracture=new T.InstancedMesh(shard,new T.MeshStandardMaterial({
+      color:impactColor,emissive:impactColor,emissiveIntensity:.54,metalness:.42,roughness:.21}),12)
+    fracture.frustumCulled=false
+    fracture.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    group.add(trace,flash,shower,bolt,lightning,fracture)
     scene.add(group)
-    return {group,ring,trace,bolt,coords,shower,ends,flash,lightning,forks}
+    return {group,ring,trace,bolt,coords,shower,ends,flash,lightning,forks,fracture}
   }
   const pool: ReturnType<typeof makeSlot>[]=[]
   function update(events:Burst[],tick:number,motion:boolean){
     for(let i=events.length;i<pool.length;i++)pool[i].group.visible=false
     for(let i=0;i<events.length;i++){
-      const {group,ring,trace,bolt,coords,shower,ends,flash,lightning,forks}=pool[i]??(pool[i]=makeSlot())
+      const {group,ring,trace,bolt,coords,shower,ends,flash,lightning,forks,fracture}=pool[i]??(pool[i]=makeSlot())
       const e=events[i], u=(tick-e.start)/(e.end-e.start)
       group.visible=true
       group.position.set(e.x,0,e.z)
-      const tint=e.kind==='impact'?0xff5023:e.kind==='surge'||e.kind==='shift'?0xbb6aff:e.kind==='salvage'?0xffb553:0x29e9ff
+      const tint=e.kind==='impact'?impactColor:e.kind==='surge'||e.kind==='shift'?0xbb6aff:e.kind==='salvage'?0xffb553:0x29e9ff
       const travel=e.radius*(.16+.84*(1-(1-u)**2))
       flash.position.y=e.from?1.43:.48
       flash.scale.setScalar((e.from?2.36:4.1)*(1-u*.8))
@@ -130,7 +138,22 @@ export function fluxPool(scene: T.Group, glow: T.Texture) {
         ring.material.color.setHex(tint)
         ring.material.opacity=(motion?.98:.5)*(1-u*u)
       }
-      lightning.visible=motion&&['pulse','surge','shift'].includes(e.kind)
+      fracture.visible=motion&&e.kind==='impact'&&u<1
+      if(fracture.visible){
+        const height=Math.min(3,e.radius)*Math.sin(Math.PI*Math.sqrt(u))
+        for(let j=0;j<12;j++){
+          const a=j*2.4+e.start,b=.6+.4*Math.sin(3.7*j),r=travel*(.42+.38*b)
+          pose.position.set(Math.cos(a)*r,.22+height*b*.42,Math.sin(a)*r)
+          pose.rotation.set(.4*Math.sin(a),a,-.45*Math.cos(a))
+          pose.scale.set(height*.098,height*(.32+.39*b),height*.11)
+          pose.updateMatrix()
+          fracture.setMatrixAt(j,pose.matrix)
+        }
+        fracture.instanceMatrix.needsUpdate=true
+        fracture.material.emissiveIntensity=.18+(1-u)**3
+      }
+      lightning.material.color.setHex(fracture.visible?impactColor:0xd5bbff)
+      lightning.visible=motion&&['pulse','surge','shift','impact'].includes(e.kind)
       if(lightning.visible){
        lightning.material.opacity=1-u*u
        for(let i=0;i<6;i++){
@@ -161,5 +184,5 @@ export function fluxPool(scene: T.Group, glow: T.Texture) {
       ends.needsUpdate=true
     }
   }
-  return {warning,update,dispose(){charge.dispose();blast.dispose();plane.dispose()}}
+  return {warning,update,dispose(){charge.dispose();blast.dispose();plane.dispose();shard.dispose()}}
 }
