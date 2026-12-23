@@ -7,3 +7,19 @@
 @media(prefers-reduced-motion:reduce){.prize-hero::before{animation:none}}
 .giveaway-page{background:radial-gradient(ellipse at 75% 0%,#242c53,transparent 50%),#070d1b}
 .community-panel{background:linear-gradient(150deg,#12223a,#101a2d);border-radius:12px}
+
+.giveaway-page .su-entry{
+ padding:clamp(1rem,3vw,2rem);margin:1.35rem 0;border-radius:1.1rem;border:1px solid #83dff66e;
+ background:radial-gradient(ellipse at 95% 0,#403d764a,transparent 64%),linear-gradient(120deg,#0e2b3e,#0c162a)
+}
+.giveaway-page .su-entry .kicker{margin:0;color:var(--ice);font-size:.76rem;letter-spacing:.1em}
+.giveaway-page .su-entry h2{font-size:clamp(1.5rem,3.3vw,2.4rem);line-height:1.15;letter-spacing:-.045em;margin:.6rem 0}
+.giveaway-page .su-entry p{max-width:62ch;color:#e0edff;margin:.8rem 0}
+.giveaway-page .su-entry :is(a,button){display:inline-flex;max-width:100%;align-items:center;justify-content:center;padding:.7rem 1rem;min-height:48px;margin:.42rem .5rem .15rem 0;font:650 .91rem/1.4 system-ui;text-decoration:none;border-radius:.7rem;border:1px solid var(--rim);cursor:pointer}
+.giveaway-page .su-entry a{background:var(--ice);color:var(--ink)}
+.giveaway-page .su-entry button{color:white;background:#0a1423}
+.giveaway-page :is(#entry-form,#wait-section){scroll-margin-top:1.3rem;border:1px solid #91dfff55;border-radius:.9rem;background:#091322a8;padding:clamp(.8rem,2.4vw,1.6rem)}
+.giveaway-page :is(#entry-form,#wait-form) label{display:block;margin:.75rem 0;min-height:42px;line-height:1.5}
+.giveaway-page :is(#entry-form,#wait-form) :is(select,button){min-height:46px;max-width:100%}
+.giveaway-page :is(#registration-fields,#wait-form){min-width:0}
+.giveaway-page .su-entry :focus-visible{outline-offset:4px}
