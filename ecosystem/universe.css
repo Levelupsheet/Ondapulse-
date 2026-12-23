@@ -844,3 +844,32 @@ body.inside.rewards-page main button:disabled {color:#adb9d1;background:#111a2c;
 body.inside .giveaway-invite {margin:1.5rem 0}
 #research-content pre {white-space:pre-wrap;overflow-wrap:anywhere}
 @media(min-width:44rem){.reward-shop {grid-template-columns:1fr 1fr}}
+
+/* Existing giveaway controls and forms. */
+body.inside.portal.giveaway-page main {max-width:56rem}
+body.inside.giveaway-page :is(.community-panel,.community-dialog,#winner-dialog) {
+  background:var(--surface);border:1px solid var(--rim);border-radius:var(--radius);
+  padding:clamp(1rem,3vw,2rem);color:var(--ink);
+}
+body.inside.giveaway-page .giveaway-member {margin:0 0 1.25rem}
+body.inside.giveaway-page :is(.community-panel p,.giveaway-member,.muted,.community-dialog p) {color:var(--subtle);line-height:1.55;font-size:.95rem}
+body.inside.giveaway-page :is(.giveaway-member strong,#giveaway-status,.community-panel .kicker,.prize-hero .prize) {color:var(--space-ice)}
+body.inside.giveaway-page #giveaway-status {margin:0;font-size:.84rem;letter-spacing:.08em}
+body.inside.giveaway-page .prize-hero {min-height:0;text-align:left;padding:1.2rem;gap:1rem;background:linear-gradient(115deg,#161e3c,#292151);border:1px solid #625e95;justify-content:start;overflow:hidden}
+body.inside.giveaway-page .prize-hero:before {display:none}
+body.inside.giveaway-page .prize-hero .prize-orbit {color:#ded7ff;background:none;box-shadow:none;border-color:#9186cf;animation:none}
+body.inside.giveaway-page .prize-hero p {margin:.3rem 0}
+body.inside.giveaway-page .prize-hero .prize {font-size:clamp(2.1rem,6vw,3.8rem)}
+body.inside.giveaway-page .giveaway-grid > div {background:var(--space-panel);padding:.9rem;border-radius:.8rem}
+body.inside.giveaway-page .giveaway-grid strong {color:var(--space-ice)}
+body.inside.giveaway-page .community-panel .no-purchase {color:var(--ink);font-size:.85rem}
+body.inside.giveaway-page .giveaway-nav {display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+body.inside.giveaway-page :is(main,dialog) label {display:block;padding:.65rem 0;margin:0;line-height:1.5;color:var(--ink)}
+body.inside.giveaway-page :is(main,dialog) label :is(select,input:not([type=checkbox])) {width:100%;margin-top:.3rem}
+body.inside.giveaway-page :is(main,dialog) fieldset {border-color:#4b6084;border-radius:.8rem;padding:.85rem}
+body.inside.giveaway-page :is(main,dialog) :is(a,summary) {display:inline-flex;align-items:center;color:var(--space-ice);text-decoration:underline;text-underline-offset:.25rem}
+body.inside.giveaway-page :is(main,dialog) input[type=checkbox] {margin:0 .35rem 0 0}
+body.inside.giveaway-page :is(main,dialog) pre {white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font:inherit}
+body.inside.giveaway-page progress {accent-color:var(--space-ice)}
+body.inside.giveaway-page #signin {padding:.7rem 1rem;background:var(--space-ice);color:var(--space-night);text-decoration:none;border-radius:.8rem;font-weight:700}
+@media(min-width:48rem){body.inside.giveaway-page .giveaway-nav {grid-template-columns:repeat(4,1fr)}}
