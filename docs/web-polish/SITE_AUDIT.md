@@ -147,8 +147,28 @@
 | `https://abyss.sheethole.net/api/sheet/login` | signed-in launch | Unverified | Existing app handoff | — | Keep · verify on staging |
 | `https://onda.sheethole.net/api/auth/logout?return=universe` | Account | Unverified | POST sign out | — | Keep · preserve current session behavior |
 | `https://www.sheethole.net/?view=account` | return handler | client only | Legacy account callback | [390](evidence/site/live/account.jpg) | Redirect · clean URL and open panel |
+| `https://www.sheethole.net/pay` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /rewards.html preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/pay/` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /rewards.html preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/wallet` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /rewards.html preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/wallet.html` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /rewards.html preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/nexus/` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /#universe preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/nexus/…` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /#universe preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/nexus.html` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /#universe preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/sheety-nexus.html` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /#universe preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/sheety-nexus-mobile.html` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /#universe preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/nexus-hd/…` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /#universe preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/account` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /#account preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/sheet-id` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /#account preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/pay.css` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /universe.css preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/community.css` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /universe.css preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/whitepaper.css` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /universe.css preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/rewards.css` | S-03 aliases / cached references | 302 locally | Retired address | — | Redirect · /universe.css preserves existing bookmarks or cached references |
+| `https://www.sheethole.net/pay-staging.js` | S-03 aliases / cached references | 204 locally | Retired address | — | Remove · empty response for obsolete scripts |
+| `https://www.sheethole.net/sheet-market.js` | S-03 aliases / cached references | 204 locally | Retired address | — | Remove · empty response for obsolete scripts |
 
 
 **Seen live** · The old Pay page includes a staging sign-in target. Abyss and Onda still point to Pay. The separate whitepaper host serves its document but its three relative portal destinations returned 404. Onda’s wallet.html showed a preview. CheaTSheeT remains unlisted. Each public app root in this inventory has a return path to www.
 
-**Read in source** · Next action for Claude is to pair S-03 with S-02 before integration. Keep the Onda preview, its own account routes and CheaTSheeT under the §8 defaults. S-08 must repeat this walk on a phone and with a test account.
+**Run locally** · S-07 addendum on the `a9e20d8` router. Rows marked locally describe packaged GET and HEAD checks. Wildcard samples used /nexus/path and /nexus-hd/pack/asset.png. /pay.html also redirects to /rewards.html, and /nexus to /#universe. No extra screen exists for an HTTP redirect or an empty response. The first live observations above remain the pre-release baseline.
+
+**Seen live** · Recheck at 13:34 ET still returned 200 for the old Pay and Nexus pages. Next action for Claude is to confirm the deployed proxy reaches these handlers and repeat the destinations on S-08. Host-specific proposals and the ownership boundaries are in [HANDOFF.md](HANDOFF.md).
