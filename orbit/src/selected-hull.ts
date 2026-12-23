@@ -30,7 +30,7 @@ export async function selectedHull(n:number,paint:string,compact:boolean){
  const height=document.createElement('canvas')
  const size=compact?144:192
  height.width=height.height=size
- const ctx=height.getContext('2d')!
+ const ctx=height.getContext('2d',{willReadFrequently:true})!
  ctx.drawImage(atlas,0,0,size,size)
  const {position,uv,index,bounds:b,engine,filled}=library.sculptHull(
   ctx.getImageData(0,0,size,size).data,size,compact?76:116)

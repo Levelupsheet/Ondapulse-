@@ -135,7 +135,7 @@ function compose(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.PerspectiveCam
 export function optics(renderer:T.WebGPURenderer){
  const gl=(renderer.backend as {gl?:WebGL2RenderingContext}).gl
  const capable=!gl||!!gl.getExtension('EXT_color_buffer_float')||!!gl.getExtension('EXT_color_buffer_half_float')
- let checked=false
+ let checked=false,proven=false
  let active:ReturnType<typeof compose>|null=null,lastScene:T.Scene|null=null,key='',failed=false
  function reset(){active?.dispose();active=null;lastScene=null;checked=false}
  function draw(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,still:boolean,phase:string){
@@ -152,16 +152,21 @@ export function optics(renderer:T.WebGPURenderer){
     active.draw()
     // Some drivers accept a float framebuffer yet present a black frame.
     // Check one small downsample on scene changes, outside the steady loop.
-    if(!checked&&canvas.width>64&&canvas.height>64){
+    // A synchronous read here waited for every queued shader and stalled the
+    // page for half a second on each scene change. The driver fault does not
+    // vary by scene: prove the output once, off the frame, then trust it.
+    if(!checked&&!proven&&canvas.width>64&&canvas.height>64){
      checked=true
-     const probe=document.createElement('canvas')
-     probe.width=probe.height=12
-     const ctx=probe.getContext('2d')
-     if(ctx){
-      ctx.drawImage(canvas,0,0,12,12)
+     void createImageBitmap(canvas,{resizeWidth:12,resizeHeight:12}).then(image=>{
+      const probe=document.createElement('canvas')
+      probe.width=probe.height=12
+      const ctx=probe.getContext('2d',{willReadFrequently:true})
+      if(!ctx){image.close();return}
+      ctx.drawImage(image,0,0);image.close()
       const data=ctx.getImageData(0,0,12,12).data
-      if(!data.some((n,i)=>i%4!==3&&n>6))throw Error('Empty HDR output')
-     }
+      if(data.some((n,i)=>i%4!==3&&n>6))proven=true
+      else{failed=true;reset();console.warn('Optical pass unavailable: empty HDR output')}
+     }).catch(()=>{})
     }
     canvas.dataset.optics=temporal?'temporal':'hdr'
     return

@@ -6,7 +6,7 @@ import {Forge} from './forge'
 function dustMask(noise:T.Texture){
  const size=192,canvas=document.createElement('canvas')
  canvas.width=canvas.height=size
- const ctx=canvas.getContext('2d')!
+ const ctx=canvas.getContext('2d',{willReadFrequently:true})!
  ctx.drawImage(noise.image as HTMLImageElement,0,0,size,size)
  const pixels=ctx.getImageData(0,0,size,size),p=pixels.data
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){

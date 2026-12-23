@@ -71,7 +71,7 @@ async function checkGPU(){
     loadOp:'clear',storeOp:'store',clearValue:{r:0,g:1,b:0,a:1}}]})
   pass.end();device.queue.submit([encoder.finish()])
   const scratch=document.createElement('canvas');scratch.width=scratch.height=4
-  const ctx=scratch.getContext('2d')!
+  const ctx=scratch.getContext('2d',{willReadFrequently:true})!
   ctx.drawImage(surface,0,0)
   const [r,g,b]=ctx.getImageData(1,1,1,1).data
   return r<20&&g>230&&b<20
