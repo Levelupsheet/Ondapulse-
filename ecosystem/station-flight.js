@@ -257,6 +257,7 @@ export function stationFlight(button) {
   const focus={index:-1,amount:0};
   const pulseGeometry=new THREE.TorusGeometry(4.5,.09,6,48);
   const beamGeometry=new THREE.CylinderGeometry(3.6,4.4,14,24,1,true);
+
   const compact=matchMedia('(max-width:850px), (pointer:coarse) and (orientation:portrait)');
   const menu=document.createElement('nav');
   menu.className='dock-menu';
@@ -293,32 +294,22 @@ export function stationFlight(button) {
     const text=document.createElement('span');text.className='pod-text';text.textContent=name;
     const dot=document.createElement('i');dot.setAttribute('aria-hidden','true');
     label.append(dot,text);
-    // Decode the name like an incoming transmission.
-    let decoding=0;
-    function decode(delay=0){
-      if(motion.matches||compact.matches)return;
-      clearInterval(decoding);const started=performance.now()+delay,glyphs='▚▞▙▟◢◣◤◥01<>/\\';
-      decoding=setInterval(()=>{
-        const t=(performance.now()-started)/700;
-        if(t<0)return;
-        if(t>=1){text.textContent=name;clearInterval(decoding);return;}
-        const settled=Math.floor(name.length*t);
-        text.textContent=[...name].map((ch,k)=>k<settled||ch===' '?ch:glyphs[Math.floor(Math.random()*glyphs.length)]).join('');
-      },45);
-    }
-    label.addEventListener('pointerenter',()=>decode());label.addEventListener('focus',()=>decode());
     menu.append(label);
     function open(){
       if(preview.open||focus.index>=0)return;
       // Fly to the dock, then open its briefing.
       focus.index=i;focus.since=performance.now();
       setTimeout(()=>{
+        if (!hero.closest('details').open || preview.open || main.hidden || document.hidden) {
+          focus.index=-1;
+          return;
+        }
         trigger.click();
         preview.addEventListener('close',()=>{focus.index=-1;label.focus({preventScroll:true});},{once:true});
-      },motion.matches?0:750);
+      },paused?0:750);
     }
     label.addEventListener('click',open);
-    return {anchor,label,open,decode,pulse,beam,phase:i/destinations.length};
+    return {anchor,label,open,pulse,beam,phase:i/destinations.length};
   });
   const ray=new THREE.Raycaster();
   canvas.addEventListener('click',event=>{
@@ -331,7 +322,7 @@ export function stationFlight(button) {
   let paused=motion.matches, angle=.38,frame=0,previous=0,host,visible=true,clock=0,emerge=0,lastFocus=0,shared=false;
   let bufferWidth=0,bufferHeight=0,hostWidth=0,hostHeight=0,lost=false;
   const lookPoint=new THREE.Vector3(),flyTo=new THREE.Vector3();
-  const point=new THREE.Vector3();
+
   function resize(){
     const {width,height}=host.getBoundingClientRect();
     if(!width||!height)return;
@@ -380,18 +371,8 @@ export function stationFlight(button) {
     const reach=camera.position.length();
     markers.forEach((m,i)=>{
       const {anchor,label}=m;
-      // Front docks read larger and brighter; far docks recede. Labels bob with their beacon.
       const near=THREE.MathUtils.clamp(1-(camera.position.distanceTo(anchor)-(reach-34))/68,0,1);
-      point.copy(anchor);point.y+=7+Math.sin(clock*1.3+i*1.7)*.7;point.project(camera);
-      const hidden=!compact.matches&&(emerge>.15||focus.amount>.2||Math.abs(point.x)>.96||Math.abs(point.y)>.91);
-      if(label.hidden!==hidden)label.hidden=hidden;
-      if(!hidden&&!compact.matches){
-        // Only touch styles that changed, so an idle orbit does not restyle every frame.
-        const pos=((point.x+1)*.5*hostWidth).toFixed(1)+'px '+((1-point.y)*.5*hostHeight).toFixed(1)+'px',depth=near.toFixed(2),layer=String(1+Math.round(near*10));
-        if(m.pos!==pos){m.pos=pos;label.style.translate=pos;}
-        if(m.depth!==depth){m.depth=depth;label.style.setProperty('--near',depth);}
-        if(m.layer!==layer){m.layer=layer;label.style.zIndex=layer;}
-      }
+      if (label.hidden) label.hidden=false;
       const beat=(clock*.45+m.phase)%1;
       m.pulse.scale.setScalar(1+beat*1.5);m.pulse.material.opacity=(1-beat)*.75;
       m.beam.material.uniforms.clock.value=clock+i;
@@ -413,13 +394,20 @@ export function stationFlight(button) {
     renderer.setClearColor(0x03050b,shared?0:1);
     canvas.hidden=low;hero.classList.toggle('static-view',low);
     if(low)hero.classList.remove('in-flight');
-    button.hidden=true;
+    menu.hidden=low;
+    button.hidden=low || motion.matches;
+    button.textContent=paused?'Resume orbit':'Pause orbit';
+    button.removeAttribute('aria-pressed');
+    hero.closest('details').classList.toggle('orbit-paused',paused);
     if(low)markers.forEach(m=>m.label.hidden=true);
     const bounds=host.getBoundingClientRect();visible=!main.hidden&&bounds.bottom>0&&bounds.top<innerHeight&&!document.body.classList.contains("warp-active");
     if(!low&&!document.hidden&&visible){resize();frame=requestAnimationFrame(draw);}
   }
-  // The title burns away over the station: swoop down into orbit as it clears.
-  addEventListener('universe:emerge',()=>{emerge=1;markers.forEach((m,i)=>m.decode(1900+i*140));});
+  button.addEventListener('click',()=>{
+    paused=!paused;
+    sync();
+    hero.closest('details').dispatchEvent(new Event('orbit-change'));
+  });
   new MutationObserver(sync).observe(entrance,{attributes:true,attributeFilter:['hidden']});
   const observer=new ResizeObserver(sync);observer.observe(hero);observer.observe(entrance);
   const intersection=new IntersectionObserver(sync);intersection.observe(hero);intersection.observe(entrance);
