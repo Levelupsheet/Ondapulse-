@@ -32,6 +32,19 @@ export function validateManifest(m){
  return m
 }
 const stats={guard:[44,2.35,1.9,9],sentry:[35,1.33,8,8],elite:[118,2.2,2.9,15],keeper:[550,2.45,6.4,24]}
+// The Relay Keeper of Kestrel IX (web directive V1.8, section 3). A fixed, learnable
+// cycle: two slams on the pilot's position, then a lance down the line from the
+// Keeper through the pilot, then it vents. Backing straight away from a lance is
+// caught; a side step clears it. While it vents it neither moves nor attacks and
+// takes more damage. All times are simulation ticks at HZ; all sizes are metres.
+export const KEEPER=Object.freeze({
+ hp:1.8,                      // health against the shared keeper row
+ cycle:Object.freeze(['slam','slam','lance']),
+ lead:31,                     // warning to release, every attack
+ lance:Object.freeze({r:1.8,step:3.2,reach:[-1,0,1,2]}), // circle centres from the pilot along the line
+ vent:Object.freeze([54,42]), // phase 1, phase 2
+ exposed:1.5                  // damage multiplier while venting
+})
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 export const REST={x:0,z:0,buttons:0}
@@ -72,16 +85,17 @@ function pickup(s,i){
  s.loot.push(i);event(s,'salvage',s.player.x,s.player.z,1.4,24)
 }
 function attack(s,e,n){
+ if(e.open>s.tick)n=Math.round(n*KEEPER.exposed)
  e.hp=Math.max(0,e.hp-n);e.hit=s.tick+4
  if(e.type==='keeper'&&e.hp<=e.max*.5&&e.phase===1&&e.hp){
-  e.phase=2;e.warn=null;e.next=s.tick+23
+  e.phase=2;e.warn=null;e.next=s.tick+23;e.open=0
   event(s,'shift',e.x,e.z,5,24)
   for(const dx of [-3,3])spawn(s,'guard',clamp(e.x+dx,-12,12),e.z)
  }
 }
 function spawn(s,type,x,z){
  const zone=worldFor(s.stage),variant=worlds.indexOf(zone)
- const hp=Math.round(stats[type][0]*(type==='keeper'?1+Math.min(.8,((s.stage||1)-1)*.09):1))
+ const hp=Math.round(stats[type][0]*(type==='keeper'?(variant===0?KEEPER.hp:1)*(1+Math.min(.8,((s.stage||1)-1)*.09)):1))
 
  const unit={stage:s.stage,variant,id:++s.serial,type,x,z,hp,max:hp,phase:1,next:s.tick+24,hit:0,warn:null}
  // A second-phase reinforcement can be called beside any column.
@@ -98,18 +112,30 @@ function enemyTurn(s,e){
  const p=s.player,d=dist(p,e),boss=e.type==='keeper'
  const [,base,reach,dmg]=stats[e.type]
  const speed=base+(e.variant===2?.85:0),range=reach+(e.variant===1?2:0)
+ if(e.open>s.tick)return
  if(e.warn){
   const w=e.warn
   if(s.tick>=w.at){
    if(e.variant===2&&e.type!=='sentry'){
     for(let i=0;i<10;i++)move(e,(w.areas[0].x-e.x)*.16,(w.areas[0].z-e.z)*.16,boss?1:.49)
    }
+   // `hit` on the impact events tells a release that hurt someone from one that missed.
+   const before=p.hp+(s.ally?.hp||0)
    if(w.areas.some(a=>dist(a,p)<=a.r))hurt(s,dmg)
    if(s.ally&&w.areas.some(a=>dist(a,s.ally)<=a.r)){
     const primary=s.player;s.player=s.ally;hurt(s,dmg);s.player=primary
    }
-   for(const a of w.areas)event(s,'impact',a.x,a.z,a.r,12)
+   const struck=p.hp+(s.ally?.hp||0)<before
+   for(const a of w.areas){event(s,'impact',a.x,a.z,a.r,12);if(struck&&s.events.at(-1)?.kind==='impact')s.events.at(-1).hit=true}
    e.next=s.tick+(boss?(e.phase===2?14:27):42);e.warn=null
+   if(boss&&e.variant===0){
+    e.n=(e.n||0)+1
+    if(e.n%KEEPER.cycle.length===0&&s.phase!=='failed'){
+     const rest=KEEPER.vent[e.phase===2?1:0]
+     e.open=s.tick+rest;e.next=s.tick+rest
+     event(s,'vent',e.x,e.z,2,rest)
+    }
+   }
   }
  }else if(d>range*.83||!walkable(e,p,0)){
   // Move around the column before winding up. Once telegraphed, the ground
@@ -123,8 +149,12 @@ function enemyTurn(s,e){
   if(dist(old,e)<.016)move(e,z,-x,boss?1:.49)
  }else if(s.tick>=e.next){
   const r=boss?2.6:e.type==='elite'?2.1:1.52
-  const areas=[{x:p.x,z:p.z,r}]
-  if(e.variant===1){
+  let areas=[{x:p.x,z:p.z,r}]
+  const kind=boss&&e.variant===0?KEEPER.cycle[(e.n||0)%KEEPER.cycle.length]:null
+  if(kind==='lance'){
+   const ux=(p.x-e.x)/(d||1),uz=(p.z-e.z)/(d||1),L=KEEPER.lance
+   areas=L.reach.map(k=>({x:p.x+ux*k*L.step,z:p.z+uz*k*L.step,r:L.r}))
+  }else if(e.variant===1){
    // Frost barrages cut across the current heading.
    const a=p.yaw,span=boss?3.6:2.4
    for(const side of [-1,1])areas.push({x:p.x+side*span*Math.cos(a),z:p.z-side*span*Math.sin(a),r:r*.87})
@@ -135,7 +165,7 @@ function enemyTurn(s,e){
   if(boss&&e.phase===2&&Math.hypot(p.x-e.x,p.z-e.z)>3.5)areas.push({x:e.x,z:e.z,r:3.2})
   if(e.phase===2)for(const offset of [-3.7,3.7])areas.push({x:p.x+offset,z:p.z-1,r:2.25})
   }
-  e.warn={at:s.tick+(e.variant===1?29:boss?31:24),areas}
+  e.warn={at:s.tick+(e.variant===1?29:boss?KEEPER.lead:24),areas,...(kind?{kind}:{})}
  }
 }
 // The floor is convex except for the authored circular obstacles. Test the

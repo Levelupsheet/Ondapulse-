@@ -7,6 +7,7 @@ import {RULES_VERSION,enableEncounters} from '../../server/abyss-simulation.js'
 import {expeditionInProgress} from '../../server/abyss-lifecycle.js'
 import {OUTPOST} from '../../server/expedition-sim.js'
 import {advanceAuthority} from '../../server/abyss-authority.js'
+import {pilot} from '../../test/pilot.js'
 
 test('real PostgreSQL transactions · session isolation, checkpoint, rollback, retry, return to flight',async t=>{
  const db=new PGlite()
@@ -53,10 +54,8 @@ test('real PostgreSQL transactions · session isolation, checkpoint, rollback, r
  now+=12000
  assert((await command('resume')).data.paused)
  let g=(await command('activate')).data.state,seq=1,retried=false
- while(seq<700&&g.phase!=='extracted'){
-  const returning=g.phase==='return',p=g.player,target=returning?(g.shard||g.pad):g.enemies[0]||p
-  const dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz),m=d>(returning?1:3)?1/d:0
-  const body={seq:++seq,input:{x:dx*m,z:dz*m,buttons:13}}
+ while(seq<1200&&g.phase!=='extracted'){
+  const body={seq:++seq,input:pilot(g)}
   now+=100
   if(g.progress>=87&&!retried){
    fail=true

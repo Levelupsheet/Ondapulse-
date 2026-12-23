@@ -1,0 +1,16 @@
+keeper in {"phase": "active", "tick": 296, "hp": 120, "k": {"hp": 1257, "max": 1257, "ph": 1, "n": 0, "kind": null, "left": null, "open": 0}, "ev": []}
+p1-slam-warning {"phase": "active", "tick": 369, "hp": 120, "k": {"hp": 1159, "max": 1257, "ph": 1, "n": 0, "kind": "slam", "left": 17, "open": 0}, "ev": []}
+p1-slam-release {"phase": "active", "tick": 383, "hp": 120, "k": {"hp": 1137, "max": 1257, "ph": 1, "n": 0, "kind": "slam", "left": 3, "open": 0}, "ev": []}
+p1-lance-warning {"phase": "active", "tick": 485, "hp": 120, "k": {"hp": 1016, "max": 1257, "ph": 1, "n": 2, "kind": "lance", "left": 17, "open": 0}, "ev": []}
+p1-lance-release {"phase": "active", "tick": 499, "hp": 120, "k": {"hp": 994, "max": 1257, "ph": 1, "n": 2, "kind": "lance", "left": 3, "open": 0}, "ev": []}
+p1-vent {"phase": "active", "tick": 502, "hp": 120, "k": {"hp": 994, "max": 1257, "ph": 1, "n": 3, "kind": null, "left": null, "open": 54}, "ev": [[502, false], [502, false], [502, false], [502, false]]}
+p2-lance-warning {"phase": "active", "tick": 742, "hp": 120, "k": {"hp": 526, "max": 1257, "ph": 2, "n": 5, "kind": "lance", "left": 17, "open": 0}, "ev": []}
+p2-lance-release {"phase": "active", "tick": 757, "hp": 120, "k": {"hp": 515, "max": 1257, "ph": 2, "n": 5, "kind": "lance", "left": 2, "open": 0}, "ev": []}
+p2-vent {"phase": "active", "tick": 760, "hp": 120, "k": {"hp": 504, "max": 1257, "ph": 2, "n": 6, "kind": null, "left": null, "open": 41}, "ev": [[759, false], [759, false], [759, false], [759, false]]}
+p2-slam-warning {"phase": "active", "tick": 820, "hp": 120, "k": {"hp": 414, "max": 1257, "ph": 2, "n": 6, "kind": "slam", "left": 18, "open": 0}, "ev": []}
+p2-slam-release {"phase": "active", "tick": 836, "hp": 120, "k": {"hp": 392, "max": 1257, "ph": 2, "n": 6, "kind": "slam", "left": 2, "open": 0}, "ev": []}
+keeper down after 24.7 s
+down {"phase": "return", "tick": 1038, "hp": 120, "k": null, "ev": []}
+extracted {"phase": "extracted", "tick": 1240, "hp": 120, "k": null, "ev": []}
+extracted hp 120
+RESULT shots ['down', 'extracted', 'p1-lance-release', 'p1-lance-warning', 'p1-slam-release', 'p1-slam-warning', 'p1-vent', 'p2-lance-release', 'p2-lance-warning', 'p2-slam-release', 'p2-slam-warning', 'p2-vent'] impact groups hit 0 miss 13 errors []

@@ -4,13 +4,8 @@ import {startAuthority,advanceAuthority} from '../server/abyss-authority.js'
 import {enableEncounters} from '../server/abyss-simulation.js'
 import {parseExpedition,operatePlanet} from '../server/expedition.js'
 import {recoverySite,validateManifest,OUTPOST,expedition,stepExpedition} from '../server/expedition-sim.js'
-export function pilot(g){
- const p=g.player
- const target=g.phase==='return'?(g.shard||g.pad):g.enemies[0]??p
- const dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz)
- const m=d>(g.phase==='return'?1:3)?1/d:0
- return {x:dx*m,z:dz*m,buttons:13}
-}
+import {pilot} from './pilot.js'
+export {pilot}
 test('content validation and controlled inputs',()=>{
  assert.throws(()=>validateManifest({...OUTPOST,version:8}))
  const id=startAuthority(1).runId
