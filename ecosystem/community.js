@@ -305,3 +305,38 @@ watchPanel($('universe'), () => {
     $('faction-state').textContent = 'Faction standings unavailable.';
   });
 });
+
+watchPanel($('exchange'), () => {
+  $('badge-state').textContent = 'Loading badges…';
+  document.querySelector('.award-grid').replaceChildren();
+}, async current => {
+  const status = $('badge-state');
+  try {
+    const data = await read('community/leaderboard');
+    if (!current()) return;
+    if (!validBoard(data)) throw Error();
+    const {me, awards} = data;
+    const next = awards.find(award => !award.earned);
+    status.textContent = !me ? 'Log in to see your progress.' : !next ? 'All three badges unlocked.' :
+      'Next badge · '+next.name+' · '+format(me.days)+' of '+next.days+' activity '+(next.days === 1 ? 'day' : 'days');
+    for (const award of awards) {
+      const card = element('article');
+      const medal = element('span',award.days);
+      medal.setAttribute('aria-hidden','true');
+      card.append(medal,element('h3',award.name));
+      if (award.earned) card.className = 'earned';
+      const goal = award.days + (award.days === 1 ? ' day' : ' days');
+      line(card,award.earned ? 'Unlocked · '+goal : me ? me.days+' / '+goal : goal);
+      if (me) {
+        const bar = element('progress');
+        bar.max = award.days;
+        bar.value = Math.min(me.days,award.days);
+        bar.setAttribute('aria-label',award.name+' activity days');
+        card.append(bar);
+      }
+      document.querySelector('.award-grid').append(card);
+    }
+  } catch {
+    if (current()) status.textContent = 'Badges and progress unavailable. Try again later.';
+  }
+});

@@ -9,7 +9,7 @@
     <div class="panel rewards-points">
       <div><small>SheeT Points</small><strong id="points-balance">— SP</strong><span id="earned-balance"></span></div>
       <div><p id="reward-status" role="status">Loading rewards…</p>
-        <a id="reward-signin" class="action primary" href="<!--broker-->api/auth/google?return=universe" hidden>Log in with Google</a>
+        <a id="reward-signin" class="action primary" href="<!--broker-->api/auth/google?return=rewards" hidden>Log in with Google</a>
       </div>
     </div>
     <button id="recover-reward" class="reward-secondary" hidden>Recover pending redemption</button><div class="reward-shop">
@@ -17,8 +17,15 @@
 <article class="shop-card onda"><span class="shop-icon">∿</span><p class="kicker">OndaSheeT</p><h2>Alpha research pass</h2><p>24-hour access to available cached research.</p><div class="shop-bottom"><strong id="alpha-price">30 SP</strong><button id="buy-alpha" disabled>Unavailable</button></div><button class="reward-secondary" id="open-research" hidden>View unlocked research</button><small id="alpha-status"></small></article>
 </div>
 <section id="research-results" hidden><h2>OndaSheeT research</h2><div id="research-content"></div></section><details class="reward-receipts"><summary>Redemption confirmation</summary><p id="receipt">Your successful unlocks will appear here.</p></details>
-    <!-- Contract placeholder. Do not advertise activity thresholds or fabricate progress. -->
-    <p class="reward-note">Participation badges and progress are unavailable.</p>
+    <section id="badges" class="panel" aria-labelledby="badge-heading">
+      <p class="kicker">Free to earn</p>
+      <h2 id="badge-heading">Participation badges</h2>
+      <p>Log in and visit the hub or start an Abyss flight. Each UTC day counts once, even if you lose. No streak required.</p>
+      <p id="badge-state" role="status">Loading badges…</p>
+      <div class="award-grid"></div>
+      <p class="reward-note">Badges are cosmetic. They have no effect on SheeT Points, giveaway entries or odds.</p>
+      <a class="badge-link" href="/#standings">View community standings →</a>
+    </section>
   </section>
   <section id="my-entries" role="tabpanel" tabindex="0" aria-labelledby="entries-tab" hidden>
     <div class="panel entries-panel">

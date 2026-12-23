@@ -26,7 +26,7 @@ export function renderPage(page, html, {origin, links}) {
   </nav>
 ${hub ? '<a href="/#entrance" id="replay">Replay entrance ↑</a>' : ''}
 </footer>`;
-  const callback = page === 'sweepstakes' ? 'giveaway' : 'universe';
+  const callback = page === 'sweepstakes' ? 'giveaway' : page === 'rewards' ? 'rewards' : 'universe';
   const google = links.onda ? `<a class="sheet-central-login" href="${links.onda}api/auth/google?return=${callback}">Continue with Google</a>` : '';
   const account = `<dialog id="login-dialog" aria-labelledby="login-title">
   <form method="dialog"><button aria-label="Close">Close</button></form>

@@ -905,3 +905,14 @@ body.inside.portal.privacy main {max-width:56rem}
   .leaderboards {grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem}
   .leaderboards section {display:grid;grid-template-rows:auto 1fr auto;align-items:start}
 }
+
+/* Participation badges */
+#badges {margin-block:1.5rem;scroll-margin-top:1rem}
+#badge-state {color:var(--space-ice);font-weight:650}
+.award-grid {display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
+.award-grid article {background:#111e35;border:1px solid var(--rim);border-radius:1rem;padding:1rem}
+.award-grid article.earned {border-color:var(--space-ice);background:linear-gradient(135deg,#173952,#121d36)}
+.award-grid article span {display:grid;place-items:center;float:right;width:2.5rem;height:2.9rem;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#33365a;color:#e5e8ff;font-weight:800}
+.award-grid .earned span {color:#091225;background:linear-gradient(135deg,#eaffff,#5fd4ff 65%,#a797ff)}
+.award-grid article h3 {font-size:1.1rem;margin:0}
+.award-grid article p {font-size:.9rem;margin:.4rem 0 1rem}
