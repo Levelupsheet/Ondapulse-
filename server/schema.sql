@@ -421,3 +421,26 @@ CREATE TABLE IF NOT EXISTS sheet_abyss_guests (
  expires_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sheet_abyss_guest_expiry ON sheet_abyss_guests(expires_at);
+
+-- Shared faction progress (web directive V1.6, 0.7). Additive: no existing row changes.
+-- A pilot's membership is `progression.faction` on sheet_abyss_profiles. Lifetime FXP
+-- per faction lives here; level and civilization type are derived, never stored.
+CREATE TABLE IF NOT EXISTS sheet_abyss_faction_totals (
+ faction text PRIMARY KEY CHECK(faction IN ('concord','dominion')),
+ fxp bigint NOT NULL DEFAULT 0 CHECK(fxp>=0),
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+-- One immutable line per extracted crystal settlement. The key makes a retry a no-op.
+CREATE TABLE IF NOT EXISTS sheet_abyss_faction_ledger (
+ settlement_key text PRIMARY KEY,
+ subject text NOT NULL REFERENCES sheet_identity_profiles(subject) ON DELETE CASCADE,
+ faction text NOT NULL CHECK(faction IN ('concord','dominion')),
+ kind text NOT NULL,
+ stage integer NOT NULL CHECK(stage>=1),
+ crystals integer NOT NULL CHECK(crystals>=1),
+ fxp integer NOT NULL CHECK(fxp>=1),
+ rules_version integer NOT NULL,
+ earned_at timestamptz NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sheet_abyss_faction_ledger_subject ON sheet_abyss_faction_ledger(subject,created_at DESC);

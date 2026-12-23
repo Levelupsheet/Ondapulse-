@@ -45,14 +45,19 @@ export function launch(progress,ship,fresh=false){
  return h.disabled?{ship:{shipNum:1,color:'red'},...supplies,loaner:true,stage:1,level:1,gear:0,warp}
                   :{ship,...(progress?.upgrades?{blaster:progress.upgrades.blaster||0}:{}),...(h.chrono?{chrono:true}:{}),...supplies,...(wearTicks?{wearTicks}:{}),damage:h.damage,loaner:false,gear:h.gear,stage:fresh?1:h.stage,level:h.level,warp};
 }
+// A ship pulled into a singularity is gone for good (owner rule, 23 December 2026):
+// the hull and everything held are lost, whatever status the flight then ends with.
+// The pilot rolls a free replacement that keeps the lost hull's checkpoint stage.
+export const shipLost=s=>s.status!=='extracted'&&(!!s.collapse||!!s.encounter&&!s.encounter.repairable&&s.status==='death');
 export function settle(progress,{ship,loaner,boughtWarps=0,simulation:s}){
- if(s.status!=='death')progress.shards+=s.loot;
+ const lost=shipLost(s);
+ if(s.status!=='death'&&!lost)progress.shards+=s.loot;
  if(s.status!=='death'&&boughtWarps)progress.warps=Math.min(WARP_CAP,ownedWarps(progress)+Math.min(boughtWarps,s.warp||0));
  if(s.chargers)progress.chargers=Math.min(CHARGER_CAP,ownedChargers(progress)+s.chargers);
  if(loaner)return;
  const h=hull(progress,ship);
  progress.hulls[key(ship)]={
-  ...(s.encounter&&!s.encounter.repairable&&s.status==='death'?{destroyed:true}:{}),
+  ...(lost?{destroyed:true}:{}),
   ...(s.chrono&&s.status!=='death'?{chrono:true}:{}),
   xp:h.xp+rewardPoints(s),
   repairs:h.repairs,

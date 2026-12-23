@@ -4,6 +4,21 @@ Started 23 December 2026 (Claude). This is an engineering record, not legal clea
 the licence text or store listing has been read by the owner or counsel and recorded here. Nothing was exported,
 converted or copied out of the Unreal project to write this file; it was read in place.
 
+## Owner statement, 23 December 2026
+
+The owner stated: "assets are license approved and can be used for the web app." Recorded as the owner's
+decision for the purchased Fab and Marketplace packs in the table below; rows marked **Unknown** may now be
+converted for the browser game. This file still makes no legal-clearance claim of its own. Two limits remain,
+because the owner's approval cannot change them:
+
+- **Epic-published content stays out** (Paragon, Lyra art, Mannequins, templates, Niagara Examples, Soul samples).
+  Epic's content licence limits it to Unreal Engine products whoever approves its use.
+- **No pack file is committed to these two repositories while they are public.** A file in a public repository is
+  redistributed as a raw asset to anyone. Converted files go to a private store that the deploy step reads, or the
+  repositories are made private first. Owner to choose.
+
+Every converted file gets a row here: source pack, source path, what was changed, output file.
+
 ## Two blockers that apply to every licensed pack
 
 1. **Both web repositories are public.** Licensed source files (meshes, textures, animations, audio) cannot be

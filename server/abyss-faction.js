@@ -1,6 +1,15 @@
 // Shared faction progress for SheeTy Abyss (web directive V1.6, sections 0.7 and 0.8).
-// Pure rules only: no storage, no faction names and no membership live here. A boss
+// Pure rules only: storage and membership live in abyss-faction-store.js. A boss
 // crystal's weight is faction experience (FXP). It is not shards, SP or carry weight.
+//
+// Two rival factions, as the owner asked on 23 December 2026 (two sides a pilot picks
+// between, in the manner of a two-faction online game). The names are SheeTy's own and
+// match Abyss: Ascension (EAbyssFaction::Concord, ::Dominion). Ids are stored; never rename one.
+export const FACTIONS=Object.freeze([
+ Object.freeze({id:'concord',name:'The Concord',creed:'Survival through shared stewardship. What the Abyss yields belongs to everyone who crosses it.'}),
+ Object.freeze({id:'dominion',name:'The Dominion',creed:'Survival through strength and command. The Abyss answers to those who can hold it.'})
+])
+export const factionById=id=>FACTIONS.find(f=>f.id===id)||null
 //
 // Units: FXP are whole numbers. A level threshold is the FXP needed to go from
 // level L to L+1 (incremental, not cumulative). Levels start at 1 with 0 FXP.
@@ -81,6 +90,10 @@ export function contribution(subject,faction,receipt,stage){
  return Object.freeze({key:'ground:'+receipt.id+':'+subject,subject,faction,kind:'ground',stage,crystals:receipt.shards,fxp,rules:FACTION_RULES.version,at:receipt.at})
 }
 // Dense ranking with shared ranks for equal totals and a stable order by name.
+// Every faction appears, with zero when it has no ledger line yet.
+export function board(totals){
+ return standings(FACTIONS.map(f=>({id:f.id,total:totals[f.id]||0}))).map(r=>({...r,name:factionById(r.id).name}))
+}
 export function standings(rows){
  const sorted=[...rows].sort((a,b)=>b.total-a.total||String(a.id).localeCompare(String(b.id)))
  let rank=0,last=null

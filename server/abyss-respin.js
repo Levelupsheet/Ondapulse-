@@ -91,7 +91,9 @@ async function inFlight(db,subject) {
 
 // Every new hull starts fresh. Archive the last record under each of the 15
 // catalog keys without carrying a retired hull's reward onto a fresh roll.
-async function installShip(db,subject,ship,removed) {
+// `checkpoint` is the stage a destroyed hull had secured by extraction: its free
+// replacement continues there. A bought respin passes none and starts at stage 1.
+async function installShip(db,subject,ship,removed,checkpoint=1) {
  const row=(await db.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0];
  const progress=row.progression;
  if(removed){
@@ -109,6 +111,7 @@ async function installShip(db,subject,ship,removed) {
    progress.retired[key]={...progress.hulls[key],chrono:false};
    delete progress.hulls[key];
   }
+  if(Number.isSafeInteger(checkpoint)&&checkpoint>1)progress.hulls[ship.shipNum+'-'+ship.color]={stage:checkpoint,saved:true};
  }
  await db.query('INSERT INTO sheet_abyss_owned_ships(subject,ship_number,color) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[subject,ship.shipNum,ship.color]);
  await db.query('UPDATE sheet_abyss_profiles SET ship_number=$2,color=$3,progression=$4::jsonb,updated_at=now() WHERE subject=$1',[subject,ship.shipNum,ship.color,progress?JSON.stringify(progress):null]);
@@ -127,7 +130,9 @@ export async function replaceDestroyed(pool,subject,oldShip){
   }
   const ship=chooseUnowned(ships,randomInt,FREE_WEIGHTS);
   if(!ship)return reply(409,{error:'No eligible hulls.'});
-  await installShip(db,subject,ship,oldShip);
-  return reply(200,{ship});
+  const wreck=row.progression.hulls[oldShip.shipNum+'-'+oldShip.color];
+  const stage=(wreck.saved??wreck.stage>1)?Math.max(1,Math.floor(wreck.stage||1)):1;
+  await installShip(db,subject,ship,oldShip,stage);
+  return reply(200,{ship,stage});
  });
 }

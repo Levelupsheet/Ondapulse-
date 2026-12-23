@@ -8,6 +8,7 @@ import {RESPIN_PRICE,replaceDestroyed,respinsEnabled,respinOperation,recoverResp
 import {closeAbyssSession} from './abyss-lifecycle.js';
 import {authorityEnabled,authorityOperation} from './abyss-authority-store.js';
 import {sellShards,rewardsEnabled,rewardReceipt,rewardBalance,retryRewards} from './abyss-rewards.js';
+import {factionsEnabled,factionBoard,joinFaction,membership} from './abyss-faction-store.js';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 const token = () => randomBytes(32).toString('base64url');
 const hash = value => createHash('sha256').update(value).digest('base64url');
@@ -112,6 +113,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
   const earn=rewardsEnabled(env,ledger);
   const respin=respinsEnabled(env,earn);
   const stagingPay=stagingPayBridge(env,google,pool);
+  const factions=factionsEnabled(env);
   return async function handle(req,res,url) {
     const path=url.pathname,method=req.method;
     if(path.startsWith('/api/auth/sheet/pay/'))return stagingPay(req,res,url,body);
@@ -132,6 +134,14 @@ export function sheetIdentity(pool,google,env,ledger=null) {
         if(method==='POST'){const result=await redeemReward(pool,ledger,session.subject,env,respin,await body(req));return answer(result.status,result.data);}
         return answer(405,{error:'Method not allowed'});
       }catch{return answer(503,{error:'Reward service unavailable. Retry the same redemption if pending.'});}
+    }
+    // Public faction standings for the game hub and the main site. Totals only: no account data.
+    if(path==='/api/auth/sheet/abyss-factions'&&method==='GET'){
+      if(!factions)return reply(res,404,{error:'Unavailable'});
+      const requested=req.headers.origin;
+      const open=[sheetPortalOrigin(origin),sheetApplicationOrigin(origin,'abyss'),...(origin==='https://onda.sheethole.net'?['https://sheethole.net']:[])].includes(requested);
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'public, max-age=30','X-Content-Type-Options':'nosniff','Vary':'Origin',...(open?{'Access-Control-Allow-Origin':requested}:{})});
+      return res.end(JSON.stringify(await factionBoard(pool)));
     }
     if(path==='/api/auth/sheet/status'&&method==='GET'){
       const allowed=[sheetPortalOrigin(origin),...(origin==='https://onda.sheethole.net'?['https://sheethole.net']:[])];
@@ -237,6 +247,11 @@ export function sheetIdentity(pool,google,env,ledger=null) {
           const bought=await buyWarpSelected(pool,subject,charger);
           return bought?reply(res,200,bought):reply(res,409,{error:charger?'Return to the hangar with '+CHARGER_PRICE+' shards and a free shield slot (max 3).':'Need '+WARP_PRICE+' shards and a free warp slot (max 3).'});
         }
+        if(input?.action==='joinFaction'&&Object.keys(input).length===2&&typeof input.faction==='string'){
+          if(!factions)return reply(res,503,{error:'Factions are not open yet'});
+          const result=await joinFaction(pool,subject,input.faction);
+          return reply(res,result.status,result.data);
+        }
         if(input?.action==='salvageHull'&&Object.keys(input).length===2&&validShip(input.ship)){
           if(!earn)return reply(res,503,{error:'Hangar unavailable'});
           const result=await replaceDestroyed(pool,subject,input.ship);
@@ -256,7 +271,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       const ship=(await pool.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
       const pending=(await pool.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0];
       const profile=(await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[subject])).rows[0];
-      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,warps:ownedWarps(ship?.progression),warpPrice:WARP_PRICE,chargers:ownedChargers(ship?.progression),chargerPrice:CHARGER_PRICE,...(earn&&ship?{workshop:workshop(ship.progression)}:{}),ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),...(process.env.ABYSS_ENCOUNTERS_V2==='1'?{encounters:true}:{}),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
+      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,warps:ownedWarps(ship?.progression),warpPrice:WARP_PRICE,chargers:ownedChargers(ship?.progression),chargerPrice:CHARGER_PRICE,...(earn&&ship?{workshop:workshop(ship.progression)}:{}),ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),...(process.env.ABYSS_ENCOUNTERS_V2==='1'?{encounters:true}:{}),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,rewardsEnabled:earn,...(factions?{faction:membership(ship?.progression),factions:await factionBoard(pool)}:{}),...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
     }
     return reply(res,404,{error:'Unavailable'});
   };

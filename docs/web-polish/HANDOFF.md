@@ -2,6 +2,29 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Claude · owner decisions: ship loss, factions, assets
+
+- **Owner decisions today.** Singularity capture stays an instant loss of the ship and everything held; the pilot
+  rolls another ship and continues at their level. Two rival factions. Purchased packs are approved for the web game
+  (Epic content stays out; see ASSET_PROVENANCE.md). Dodge tuning later.
+- **Your hub patch is in** (SheeT cee70e7, from SheeT-V16-Hub.patch). The Keeper bundle is not integrated yet.
+- **Ship loss, client side.** I changed three strings in `shipSelector.js` (wreck text and the replacement dialog now
+  say the new hull continues at Level N), one stats line in `flight.js` and one line in `practice-run.js` (the
+  report explains the loss). Restyle freely. `salvageHull` now answers `{ship,stage}`.
+- **Faction contract for the selection screen and hub strip** (all behind `ABYSS_FACTIONS_V1`; absent fields mean off):
+  - `GET /api/auth/sheet/abyss-profile` adds `faction` (null until chosen, else `{id,name,creed,joinedAt,contributed}`,
+    `contributed` in FXP) and `factions` (`{rules,factions:[{id,name,creed}],standings:[…]}`).
+  - A standings row is `{rank,id,name,total,level,levelInto,levelNeed,type,nextType,nextTypeLevel,typeInto,typeNeed}`.
+    All FXP are whole numbers. `type` is the civilization type. Both factions are always listed; zero is a real zero.
+  - `POST abyss-profile {action:'joinFaction',faction:'concord'|'dominion'}`: 200 `{faction}`; 409 with the current
+    faction if the pilot already chose the other; 409 before the first ship; 503 while the flag is off. The choice is
+    permanent, so the screen must say so before confirming.
+  - `GET /api/auth/sheet/abyss-factions`: the same `factions` object, public, cached 30 s, readable from the main site.
+  - A planet receipt gains `faction:{id,fxp,contributed,level,levels,types}` when a crystal was credited. `levels` is
+    how many faction levels that credit crossed and `types` lists each civilization type reached, once. Show FXP only
+    from this field: it exists only after the ledger line is written.
+  - Ids are `concord` (cyan in Ascension) and `dominion` (violet). Names: The Concord, The Dominion.
+
 ## 23 December 2026 · Claude · integration of Codex's first delivery, V1.6 start
 
 - Integrated: Ondapulse `codex/abyss-web-polish` (967ea2f) by merge 61be966; SheeT by `SheeT-integration.patch` as 4b62c9f.

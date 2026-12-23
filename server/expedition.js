@@ -3,6 +3,7 @@ import {worldFor,HZ,expedition,controls,REST,stepExpedition} from './expedition-
 import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
 import {extractionOpen,leaveOrbit,NEUTRAL_INPUT,RULES_VERSION,TICK_HZ} from './abyss-simulation.js'
 import {saveProgress} from './abyss-progress.js'
+import {factionsEnabled,settleContribution} from './abyss-faction-store.js'
 
 export const PLANET_GRACE=90000
 const ok=data=>({status:200,data}),reject=(status=409)=>({status,data:{error:'Expedition unavailable'}})
@@ -112,7 +113,14 @@ export async function planetOperation(db,subject,hash,body,now){
  const inventory=profile.progression??{hulls:{},shards:0}
  const result=operatePlanet(run,body,now,inventory)
  if(result.status!==200)return result
- if(!prior&&run.visit?.receipt)await saveProgress(db,subject,inventory)
+ if(!prior&&run.visit?.receipt){
+  // Same transaction as the receipt: the crystal and its faction credit land together or not at all.
+  if(factionsEnabled()){
+   const credit=await settleContribution(db,subject,inventory,run.visit.receipt,run.visit.stage)
+   if(credit)run.visit.receipt.faction=credit
+  }
+  await saveProgress(db,subject,inventory)
+ }
  await db.query("UPDATE sheet_abyss_authoritative_runs SET private_state=$2::jsonb,updated_at=clock_timestamp() WHERE id=$1 AND status='active'",[body.runId,JSON.stringify(run)])
  return result
 }
