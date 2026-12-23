@@ -1,0 +1,68 @@
+60 tick {"stage": 4, "status": "active", "phase": "choice", "loot": 68, "score": 446, "tick": 3631, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d"} flight
+66 LANDED {"stage": 4, "status": "active", "phase": "choice", "loot": 69, "score": 446, "tick": 3981, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d planet-active"}
+66 ground landing e0 hp120
+74 ground active e1 hp120
+75 ground active e0 hp120
+76 ground active e3 hp120
+79 ground active e1 hp120
+80 ground active e0 hp120
+81 ground active e1 hp120
+89 ground active e1 hp96
+94 ground return e0 hp110
+96 ground return e0 hp116
+97 ground return e0 hp120
+101 ground extracted e0 hp120
+108 RETURNED 1 {"stage": 5, "status": "active", "phase": "wave", "loot": 69, "score": 446, "tick": 4046, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d"}
+120 tick {"stage": 5, "status": "active", "phase": "wave", "loot": 89, "score": 590, "tick": 4772, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d"} flight
+163 LANDED {"stage": 5, "status": "active", "phase": "choice", "loot": 446, "score": 1192, "tick": 7313, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d planet-active"}
+163 ground landing e0 hp120
+170 ground active e2 hp120
+172 ground active e1 hp120
+173 ground active e0 hp120
+174 ground active e4 hp120
+176 ground active e3 hp120
+177 ground active e2 hp120
+178 ground active e2 hp112
+179 ground active e1 hp112
+180 ground active e0 hp112
+180 tick {"stage": 5, "status": "active", "phase": "choice", "loot": 446, "score": 1192, "tick": 7313, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d planet-active"} planet
+181 ground active e1 hp112
+182 ground active e1 hp120
+185 ground active e1 hp96
+186 ground active e1 hp72
+188 ground active e1 hp86
+190 ground active e1 hp62
+194 ground return e0 hp76
+196 ground return e0 hp78
+197 ground return e0 hp84
+198 ground return e0 hp88
+199 ground return e0 hp94
+200 ground return e0 hp98
+201 ground extracted e0 hp102
+208 RETURNED 2 {"stage": 6, "status": "active", "phase": "wave", "loot": 446, "score": 1192, "tick": 7364, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d"}
+240 tick {"stage": 6, "status": "active", "phase": "wave", "loot": 543, "score": 1400, "tick": 9296, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d"} flight
+288 LANDED {"stage": 6, "status": "active", "phase": "choice", "loot": 881, "score": 2051, "tick": 12142, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d planet-active"}
+288 ground landing e0 hp120
+295 ground active e3 hp120
+297 ground active e1 hp120
+298 ground active e0 hp120
+300 ground active e3 hp120
+300 tick {"stage": 6, "status": "active", "phase": "choice", "loot": 881, "score": 2051, "tick": 12142, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d planet-active"} planet
+302 ground active e2 hp105
+304 ground active e1 hp90
+305 ground active e0 hp90
+307 ground active e1 hp104
+309 ground active e1 hp110
+310 ground active e1 hp114
+311 ground active e1 hp120
+317 ground active e1 hp96
+319 ground return e0 hp110
+322 ground return e0 hp116
+323 ground return e0 hp120
+327 ground extracted e0 hp120
+334 RETURNED 3 {"stage": 7, "status": "active", "phase": "wave", "loot": 881, "score": 2051, "tick": 12221, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d"}
+--- extraction attempt
+ex 0 {"stage": 7, "status": "active", "phase": "wave", "loot": 881, "score": 2051, "tick": 12254, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d"}  | false
+holding E at {"stage": 7, "status": "active", "phase": "wave", "loot": 881, "score": 2051, "tick": 12254, "extract": null, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d"}  | false
+END {"stage": 7, "status": "extracted", "phase": "wave", "loot": 881, "score": 2075, "tick": 12474, "extract": 12294, "boss": null, "down": 1, "hp": 38, "body": "has-readout ship-confirmed playing stage-3d"}
+RESULT extracted errors []

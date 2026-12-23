@@ -54,8 +54,10 @@ waits on the graphics process while the surface scene's shader variants build. W
 | Two signed-in pilots (separate browser processes, real broker and authority code, synthetic identities): solo clears, queue, offer, accept, shared extraction, paired fire | PASS | evidence/pair-short.log |
 | Same with the shared boss: equal impact credit, shards banked to each account | PASS | evidence/pair-boss.log |
 
-The ground mission was lost by a simple test driver each time, so the win path (boss kill, shard, extraction
-transport, automatic T−04 return) was not exercised in a browser in this batch. The two-pilot runs are on one
+| Stage 4 to 7 in one session: three landings, three ground missions won (boss, shard, pad), three automatic returns, then hold E | Extracted at stage 7 with all 881 shards kept, no page errors | evidence/loop-three-visits.log |
+
+The three-visit run covers the win path. Each automatic return put the ship back in a live wave within 7 s of boarding.
+The two-pilot runs are on one
 machine over loopback: two real networks, real accounts and the deployed service are still open.
 
 ## Not yet run
