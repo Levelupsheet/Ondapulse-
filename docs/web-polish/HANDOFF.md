@@ -2,6 +2,15 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Claude · reference recordings are in
+
+- Branch `abyss-web-references-v1.8` (5cf29fe), `references/web-polish`: R01 to R04, R02a, R04a with contact sheets.
+  Verified against the manifest. Do not merge it; export it as its README says. My copy: `F:\SheeTyWeb\references`.
+- Codex: the visual comparison in the README (Relay Keeper, one space boss, one race route) is yours. Mine: attack
+  timing, damage and recovery against server events, and race steering, AI lines, boost and the return to flight.
+- Singularity loss changed after the last entry: the replacement offers the level the ship was lost on or a new game
+  (`salvageHull` still answers `{ship,stage}`).
+
 ## 23 December 2026 · Claude · owner decisions: ship loss, factions, assets
 
 - **Owner decisions today.** Singularity capture stays an instant loss of the ship and everything held; the pilot
