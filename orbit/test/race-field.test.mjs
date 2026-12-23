@@ -23,15 +23,15 @@ test('released controls never finish, never place, and are sent back to flight s
   const last=Math.max(...g.cars.slice(1).map(c=>c.done))
   assert.ok(released>=last+FIELD_GRACE&&released<last+FIELD_GRACE+1,'stage '+stage+' released at '+released)
   // The old behavior held an idle pilot for the full ten-minute server window.
-  assert.ok(released<180,'stage '+stage+' took '+released)
+  assert.ok(released<200,'stage '+stage+' took '+released)
  }
 })
 
-test('a pilot who holds the throttle and never steers still finishes, last, inside the grace period',()=>{
+test('a pilot who holds the throttle and never steers still finishes inside the grace period, never on the podium',()=>{
  for(const stage of stages){
   const {p,rank,released}=lap(stage,throttle)
   assert.ok(p.done>0&&!released,'stage '+stage)
-  assert.equal(rank,6,'stage '+stage)
+  assert.ok(rank>=4,'stage '+stage+' rank '+rank)
  }
 })
 
@@ -56,4 +56,28 @@ test('the field-home rule leaves a finished or multi-lap race alone',()=>{
  g.t=10+FIELD_GRACE;assert.equal(fieldHome(g),true)
  g.cars[0].done=50;assert.equal(fieldHome(g),false)
  assert.equal(fieldHome({t:999,cars:[{}]}),false)
+})
+
+// Human-like drivers: the rivals' own steering at a given skill, seen late, with a wandering hand.
+// These are models, not people: they show the shape of the field, the owner's play decides the feel.
+function person(skill,lag,noise,boost,seed){
+ let n=seed*7919,queue=[],wob=0
+ const r=()=>((n=Math.imul(1664525,n)+1013904223>>>0)/4294967296)
+ return (g,p)=>{
+  const keep=g.level;g.level=skill;const b=bot(g,p);g.level=keep
+  queue.push(b);const seen=queue.length>lag?queue.shift():queue[0]
+  wob=(wob+(r()-.5)*.2)*.97
+  return [Math.max(-1,Math.min(1,seen[0]+wob*noise*6)),1,0,seen[3]&&r()<boost?1:0,0,seen[5]]
+ }
+}
+test('an ordinary driver races in the pack and can win; a skilled one usually wins; neither is ever last',()=>{
+ let ordinaryWins=0,ordinaryPodiums=0,skilledWins=0,n=0
+ for(const stage of stages)for(const seed of [1,2,3]){
+  const a=lap(stage,person(2.2,10,.14,.6,seed+stage)).rank,b=lap(stage,person(4.2,5,.05,1,seed+stage)).rank
+  assert.ok(a<6&&b<6,'stage '+stage+' ranks '+a+' '+b)
+  n++;ordinaryWins+=a===1;ordinaryPodiums+=a<=3;skilledWins+=b===1
+ }
+ assert.ok(ordinaryPodiums>=n*.6,'ordinary podiums '+ordinaryPodiums+' of '+n)
+ assert.ok(ordinaryWins>=2&&ordinaryWins<=n*.6,'ordinary wins '+ordinaryWins+' of '+n)
+ assert.ok(skilledWins>=n*.5,'skilled wins '+skilledWins+' of '+n)
 })

@@ -142,6 +142,8 @@ export function race(id,laps,mode,level,ships){
  })
  return {c,cars,laps,mode,level,t:0}
 }
+// Embedded race rivals: throttle at level 0, gain per level, loss per grid place, boost reluctance.
+export const FIELD={gas:.915,perLevel:.022,ease:[0,.03,.11,.24,.36],boost:.26}
 export const step=1/60
 export function bot(g,p){
  let {c,level:l,t}=g,near=c.at(p.s+48+p.v*(.13+l*.022)),z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length
@@ -161,7 +163,10 @@ export function bot(g,p){
   if(danger&&d<230)target=z.x>=0?-c.w*.52:c.w*.52
   steer=clamp((target-p.x)*(.116+l*.018)-p.dx*.024+near.k*.75,-1,1)
   const use=!!p.stored&&(p.stored==='EMP'?g.cars.some(q=>q!==p&&q.s>=p.s&&q.s-p.s<265):p.stored==='Aegis'?danger&&d<430:sharp<.55)
-  return [steer,min(1,.90+.025*l+.025*sin(t+p.i)),0,p.e>14&&sharp<.4&&sin(t*.88+p.i)>.24-l*.08,0,use]
+  // Rivals ease off by a fixed amount each, so the field strings out instead of
+  // arriving as one pack. The numbers come from the race's own tuning table.
+  const f=g.field||FIELD,pace=f.gas+f.perLevel*l-f.ease[(p.i+4)%5]
+  return [steer,clamp(pace+.025*sin(t+p.i),.5,1),0,p.e>14&&sharp<.4&&sin(t*.88+p.i)>f.boost-l*.08,0,use]
  }
  return [steer,clamp(.63+l*.084+.041*sin(p.i*12+t*.5)-abs(near.k)*.18,.45,1),sharp>.71&&p.v>218?.52:0,p.e>21+p.i*2&&sharp<.32&&sin(t*1.2+p.i)> .52-l*.12,drift,0]
 }

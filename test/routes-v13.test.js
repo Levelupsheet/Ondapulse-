@@ -85,7 +85,8 @@ test('manual throttle coasts to a stop while the five other racers finish',()=>{
  const idle=unpackDrive(packDrive([0,0,0,0,0,0]))
  assert.equal(idle[1],0)
  const game=rollingGrid(race(0,1,'Quick Race',1,[[2,'red']]),2)
- for(let i=0;i<6000;i++)tick(game,[idle])
+ // The slowest rival of the strung-out field needs a little over 100 s on this course.
+ for(let i=0;i<7800;i++)tick(game,[idle])
  assert.equal(game.cars[0].v,0)
  assert(!game.cars[0].done)
  assert(game.cars.slice(1).every(p=>p.done))

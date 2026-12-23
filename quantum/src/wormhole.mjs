@@ -13,9 +13,11 @@ export function unpackDrive(word){
  if(a<0||a>62||b<0||b>31||c<0)throw Error('Invalid race controls')
  return [(a-31)/31,b/31,(c&15)/15,(c>>4)&1,0,c>>5]
 }
+// Rival skill by stage: a gentler first race and a slower climb to the same ceiling.
+export const rivalLevel=stage=>Math.min(5,1.7+(Math.max(2,stage)-2)*.38)
 export function rollingGrid(game,stage=2){
  game.wormhole=true
- game.level=Math.min(5,1.9+(stage-2)*.42)
+ game.level=rivalLevel(stage)
  const c=game.c=course(game.c.id,619+game.c.id,true)
  c.items=Array.from({length:18},(_,i)=>({
   s:c.length*(i+1)/19,x:((i*5+c.id+1)%3-1)*c.w*.52,
