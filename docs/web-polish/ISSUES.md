@@ -2,7 +2,7 @@
 
 | ID | Priority, state | Owner | Reproduction | Acceptance | Evidence, commit |
 |---|---|---|---|---|---|
-| W-01 | P0 open, partial improvement | Codex (rendering), Claude measured | Defeat the stage 4 boss and land. The picture freezes 0.9 to 3.0 s on entry and about 1.5 s on return. | No frame over 100 ms across ten visits at 1440p on the target desktop. | df83314, VALIDATION.md, evidence/codex/transition-*.json and visits-pacing*.json |
+| W-01 | P0 open, partial improvement | Codex (rendering), Claude measured | Defeat the stage 4 boss and land. The picture freezes 0.9 to 3.0 s on entry and about 1.5 s on return. | No frame over 100 ms across ten visits at 1440p on the target desktop. | df83314 and 491c37e, VALIDATION.md, evidence/codex/transition-*.json and visits-pacing*.json |
 | W-02 | P0 open | Claude | Auto quality at 2560 × 1440 or 3440 × 1440 on a desktop draws flight at 1.3 MP and stretches it. | Auto on a fine-pointer desktop starts at native resolution up to the High budget and still sheds load under measured strain. | flight-budget.js |
 | W-03 | P1 ready for review | Codex | Die on the planet without moving: the camera sinks into the floor behind the "Signal lost" card. | Camera holds a readable view of the pilot on death. | df83314, evidence/codex/lost-*.jpg, orbit/test/presentation.py |
 | W-04 | P1 ready for review | Codex | Hangar at 2560 × 1440: one 450 px card in the centre of the screen. | Desktop hangar uses the available width without stretching phone controls. | SheeT 4bcb5cd, evidence/codex/hangar2-*.jpg |

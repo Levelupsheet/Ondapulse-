@@ -62,3 +62,13 @@ Flight used the same seed and hull with eight seconds alternating left/right. Ra
 **W-01 remains a release blocker.** One paired High 2560×1440 guest replay on the HDR change showed worst loading interval 2,128 → 693 ms, inbound film 384 → 67 ms and play 885 → 125 ms. See transition-before-profile.json and transition-after-profile.json. Entries contain timestamp, mode, outbound flag, film fraction and frame interval. The separate authority tests still reached 993 ms before first entry and 593 ms around the second reload. Parent frame gaps over 50 ms and messages are in visits-pacing*.json. Other test work overlapped parts of the authority checks. These samples do not meet the ten-visit 100 ms gate. Next profile cold CPU pipeline construction, GPU submissions, readback and parent flight restoration independently. Do not reduce the quality budget to mask stalls.
 
 Open checks include WebGPU, real phone thermals, physical controllers, headed browsers, Safari/Firefox, two signed-in live clients, repeated complete runs and the final deployment matrix.
+
+### Follow-up W-01 · 491c37e
+
+Used a local WebGL2 call timer in two fresh Chromium processes. Standalone production planet, stage 1, hull 2, High 2560×1440, through two seconds of play. Summed wall time inside getImageData went from 281 to 45 ms, getProgramParameter from 1,603 to 413 ms. See [before](evidence/codex/gpu0-wide.json) and [after](evidence/codex/gpu4-wide.json). Calls include time waiting for queued GPU work. This is an instrumented diagnostic, separate from the frame interval test.
+
+Preparing visible groups with spatial culling suspended avoids using the previous camera frustum in Three r180 compileAsync. A finally block restores all previously enabled flags. A regression test exercises both driver rejection and recovery. Using software-backed sampling canvases also reduces the cost of obtaining the selected hull pixels. No changes to the 3D buffer budget.
+
+Repeated the [integrated High replay](evidence/codex/transition-final-profile.json) through return to stage 2 and the gate. Maximum observed intervals were 384 ms in loading, 75 ms inbound, 134 ms in combat and 75 ms outbound. First loading sample was 2,128 ms in the original profile. A 420 ms long task remains during startup. One run per revision cannot establish the distribution or pass the ten-cycle criterion. The authority, full guest race/extraction and touch race tests above predate this final shader change.
+
+Rebuilt Orbit and the integrated guest using the production commands above, checked for test hooks and reran orbit/test/presentation.py, including hands-off death, resize and retry. All passed. Orbit TypeScript passed and npm test now passes 19/19 on Node 26.15.

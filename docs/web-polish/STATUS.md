@@ -41,6 +41,8 @@ Both local branches are `codex/abyss-web-polish`. Integration awaits independent
 | Racing | Ondapulse- df83314 | Embed-only signs and instrument layout, single-lap distance, cached pickup plates and gravity well visibility. |
 | Ascent | Ondapulse- 77c9e81 | Extended star field coverage through camera bank. |
 
+A second W-01 pass in 491c37e moves hull sampling off the GPU readback path and prepares visible material groups before the camera changes. The latest replay still exceeds the acceptance limit.
+
 The armour source is `orbit/art/exosuits.py`. Two Blender 5.3.1 bakes produced identical packed output. The geometry change adds 27,448 bytes to plating.ts before compression. Original vector work lives in SheeT src/pickup-icons.js and Orbit src/race-display.ts. No new external assets or runtime dependencies were introduced. Historical art and licences still need the release inventory check.
 
 Earlier repository imagery and gameplay feedback informed these changes. No separately identified owner reference reel or matching approved camera set was available for sign-off. Remaining work includes space boss and ship silhouettes, finish-line presentation, circuit scenery, broader audio and effects review and sustained performance checks.
