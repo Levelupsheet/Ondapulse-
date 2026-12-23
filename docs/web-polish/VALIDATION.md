@@ -2,6 +2,32 @@
 
 Every row says what was run and on what. A row that was not run stays open.
 
+## 23 December · Codex V1.6 Kestrel and checkpoint UI
+
+[Reproduction and limits](KEEPER_V16.md) · [Raw measurements and stills](evidence/keeper/).
+Checked in isolated web worktrees. No account or production writes.
+
+- TypeScript noEmit, Orbit tests 30/30, integrated SheeT tests 94/94. Both production Vite builds succeeded.
+  Checked both hashed LOD assets and worker notice, and no __k9 or window.boundary in guest scripts.
+- Test build practice input through extraction with no page errors, 1366 × 768 WebGL2, 390 × 800 emulated
+  touch WebGL2 and desktop WebGPU. Recorded WebGL2 runs include screenshot overhead. Desktop WebGPU
+  without capture averaged 117.50 fps in play and peaked at 83.5 ms during the boss.
+- Production 1920 × 1080, test hook absent, local guest practice on WebGL2. A fixed input tape timed
+  out with the steering camera. The classic camera returned cargo, then a diagnostic print in the harness
+  failed. Corrected the logger and retested the default camera with a gamepad controller reading only the
+  visible north-up plot. [Fight](evidence/keeper/production.jpg) and [result](evidence/keeper/receipt.jpg)
+  reached Cargo secured with three components and one Sheet Shard. No console or page errors. This is
+  local practice and cannot establish authenticated settlement.
+- A corrupt GLB triggered the previous model with a logged warning and successful extraction. A reduced-motion
+  run exposed 333.9 ms at first appearance. A ground-only preparation pass with a bounded 350 ms wait for
+  the optional skin reduced the measured peak to 91.7 ms in the repeat. Recheck under network delay.
+- Flight UI 70eb7a3. Local Playwright intercepted the profile on loopback with a saved Level 7, a pending
+  Level 8 offer, a fresh hull and a guest for 1440 × 900 and 390 × 800. Saved state and the unbanked
+  offer were distinguished. Escape, New game and cancellation preserved the checkpoint and made zero writes.
+  No live logins, confirmed account resets, guest linking or backend persistence checks in this UI pass.
+- One route on a desktop GPU cannot close W-01, W-19, W-20 or W-21. The owner's reference comparison,
+  real network and physical device checks, creative sign-off and independent review remain required.
+
 ## Frame pacing, first real-GPU measurements
 
 Machine: owner's desktop, NVIDIA GeForce RTX 5060 Ti, 3440 × 1440 at 120 Hz, Windows 11.

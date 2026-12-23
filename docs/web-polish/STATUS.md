@@ -1,6 +1,8 @@
 # Web polish · status
 
-Program: `SHEETY_ABYSS_WEB_FINAL_POLISH_DIRECTIVE.md` (repository root). Started 23 December 2026.
+The [V1.6 directive](../../SHEETY_ABYSS_WEB_FINAL_POLISH_DIRECTIVE_V1.6.md) governs the web program started 23 December 2026.
+
+**Codex · 23 December · pending review.** [Kestrel IX](KEEPER_V16.md) has an original skinned Keeper, two detail levels, motion and event-driven telegraphs, impact and HUD work. See [captures](evidence/keeper/) and [asset intake](ASSET_PROVENANCE.md). The benchmark recordings and physical-device review remain open. Keep this approach confined to the flagship encounter until accepted.
 Older records stay in `docs/abyss/`; this folder is the live record for the finishing program.
 
 ## Source pair at the start
