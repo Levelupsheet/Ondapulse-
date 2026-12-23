@@ -76,6 +76,7 @@ export function galaxyMap(){
   // Phones get fewer particles and a lower render scale so scrolling stays smooth.
   const lite=matchMedia('(pointer: coarse)').matches||innerWidth<760;LITE=lite;
   const quality=document.querySelector('#universe-quality');
+  const map=main.querySelector('.map-toggle');
   const preview=document.querySelector('#project-preview');
   const renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'low-power'});
   const canvas=renderer.domElement;
@@ -257,7 +258,7 @@ export function galaxyMap(){
     let hover=0,target=0;
     art.setAttribute('role','button');art.tabIndex=0;art.removeAttribute('aria-hidden');
     art.setAttribute('aria-label','Explore '+trigger.textContent);
-    const open=()=>trigger.click();
+    const open=()=>{trigger.click();preview.addEventListener('close',()=>art.focus({preventScroll:true}),{once:true});};
     art.addEventListener('click',open);
     art.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
     art.addEventListener('pointerenter',()=>target=1);art.addEventListener('pointerleave',()=>target=0);
@@ -290,7 +291,7 @@ export function galaxyMap(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   }
   function shouldRun(){
-    return !lost&&!main.hidden&&!document.hidden&&quality?.value!=='low';
+    return map.open&&!lost&&!main.hidden&&!document.hidden&&quality?.value!=='low';
   }
   function draw(now){
     frame=0;
@@ -378,6 +379,7 @@ export function galaxyMap(){
     renderer.render(scene,camera);
     if(!still)frame=requestAnimationFrame(draw);
   }
+  map.addEventListener('toggle',wake);
   function wake(){
     if(!shouldRun()){
       cancelAnimationFrame(frame);frame=0;canvas.hidden=true;

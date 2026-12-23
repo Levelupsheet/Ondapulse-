@@ -21,6 +21,7 @@ try:
    p.screenshot(path='/tmp/'+name+'-landing.jpg')
    print(name,'cold load with video blocked, poster OK')
    p.goto(url+'#universe')
+   p.locator('.map-toggle summary').click()
    p.wait_for_selector('.space-3d')
    p.wait_for_selector('.pod-label')
    p.wait_for_timeout(750)

@@ -12,8 +12,33 @@ const links = {
   onda:productLauncher('onda',env.ONDA_LAUNCH_ORIGIN),
   abyss:productLauncher('abyss',env.ABYSS_LAUNCH_ORIGIN),gaming:'/gaming.html',quantum:'/quantum'
 };
-const destinations = [...products, ...futureExperiences, ...games];
-const cards = destinations.map(p=>`<article id="destination-${p.id}" class="card ${p.id}"><div class="scene" aria-hidden="true"><canvas data-scene="${p.id}"></canvas></div><div class="copy"><p class="kicker">${p.role}</p><h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="${p.preview}">${p.name}</button></h3><p>${p.tagline}</p>${links[p.id]?`<a class="launch" href="${links[p.id]}">${p.action} <span>↗</span></a>`:`<small>${p.status}</small>`}</div></article>`).join('');
+const [onda, abyss, gaming] = products;
+const launch = p => links[p.id]
+  ? `<a class="launch" href="${links[p.id]}">${p.action} <span aria-hidden="true">↗</span></a>`
+  : `<small>${p.status}</small>`;
+const cards = [...games,gaming,...futureExperiences,onda].map(p => `
+  <article id="destination-${p.id}" class="card ${p.id}">
+    <div class="scene" aria-hidden="true"><canvas data-scene="${p.id}"></canvas></div>
+    <div class="copy">
+      <p class="kicker">${p.role}</p>
+      <h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="${p.preview}">${p.name}</button></h3>
+      <p>${p.tagline}</p>${launch(p)}
+    </div>
+  </article>`).join('');
+const flagship = `<article class="card abyss" id="destination-abyss">
+  <div class="flight-art" aria-hidden="true">
+    <div class="radar"></div><img src="/dock-shuttle.png" alt="" width="1600" height="1600" decoding="async" fetchpriority="low">
+  </div>
+  <div class="flight-copy">
+    <p class="kicker">Browser game · Space combat</p>
+    <h1>SheeTy <em>Abyss</em></h1>
+    <p>${abyss.tagline}</p>
+    <div class="flight-actions">${launch(abyss)}
+      <button type="button" class="preview-open" aria-label="Mission briefing for SheeTy Abyss" aria-haspopup="dialog" data-preview="${abyss.preview}">Mission briefing</button>
+    </div>
+    <p class="progress-note">Play as a guest. Log in to save your ship.</p>
+  </div>
+</article>`;
 let video='';
 if (env.PORTAL_APPROVED_VIDEO) {
   if(env.PORTAL_VIDEO_RIGHTS_VERIFIED!=='true') throw Error('Video rights verification required');
@@ -59,7 +84,7 @@ const arcClip=creatorConfig.videos.find(v=>v.id==='6FOUe6u3dUA');
 if(arcClip)Object.assign(arcClip,{type:'short',category:'Arc Raiders',featured:true});
 else creatorConfig.videos.unshift({type:'short',id:'6FOUe6u3dUA',title:'Arc Raiders · SheeT Gaming',category:'Arc Raiders',featured:true});
 const template=await readFile(file('template.html'),'utf8');
-await publish('index',template.replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->','<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo).replace('<!--orbit-nodes-->',destinations.map(p=>`<a class="orbit-node orbit-${p.id}" href="#destination-${p.id}"><i aria-hidden="true"></i><span>${p.name}</span></a>`).join('')).replace('<!--products-->',cards).replace('<!--project-faq-->',faqSection()));
+await publish('index',template.replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->','<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo) .replace('<!--flagship-->',flagship).replace('<!--products-->',cards).replace('<!--project-faq-->',faqSection()));
 await publish('gaming', creatorPage(creatorConfig));
 await publish('whitepaper', whitepaperPage(origin));
 
