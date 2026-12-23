@@ -32,17 +32,6 @@ function paint(canvas){
     planet.addColorStop(0,'#bddbff');planet.addColorStop(.4,'#526793');planet.addColorStop(1,'#12172d');
     disk(0,110,113,planet);
     line([[-45,5],[0,-30],[43,7],[5,-3],[0,8],[-5,-3],[-45,5]],'#ae96ff',3);
-  }else if(kind==='nexus'){
-    // Keep the same spiral and core when WebGL is unavailable.
-    c.rotate(-.28);
-    const halo=c.createRadialGradient(0,0,0,0,0,101);
-    halo.addColorStop(0,'#ffffff');halo.addColorStop(.05,'#c3faff');halo.addColorStop(.2,'#5182fc52');halo.addColorStop(1,'#4521a500');
-    disk(0,0,102,halo);
-    c.globalCompositeOperation='lighter';
-    for(let i=0;i<2900;i++){
-      const r=rnd()**1.35, a=i*Math.PI/2+3.45*r+(rnd()-.5)*.54;
-      disk(113*r*Math.cos(a),65*r*Math.sin(a)+(rnd()-.5)*11,.4+rnd()**3*1.12,r<.16?'#e7ffffcc':r<.51?'#62cbff9e':'#a488ff9c');
-    }
   }else if(kind==='quantum'){
     for(let i=0;i<8;i++){
       const r=12+i*i*2.8,x=45-i*7;

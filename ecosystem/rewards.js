@@ -12,7 +12,7 @@ const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString()+' SP':'— SP';
 function render(){
  const balance=catalog?.balance;
  $('recover-reward').hidden=!pending;$('recover-reward').disabled=busy||!catalog;
- $('wallet-balance').textContent=fmt(balance);
+ $('points-balance').textContent=fmt(balance);
  $('earned-balance').textContent=Number.isSafeInteger(catalog?.earned)?'Earned: '+fmt(catalog.earned):'';
  $('ship-status').textContent=catalog?catalog.ownedShipCount+' / 3 ships in hangar':'';
  $('buy-respin').disabled=busy||!catalog?.respinEnabled||catalog.respinPrice!==50||balance<50;
@@ -25,7 +25,7 @@ function render(){
 
 }
 async function refresh(){
- try{const r=await fetch(api,{credentials:'include',cache:'no-store'});if(r.status===401){catalog=null;$('reward-signin').hidden=false;$('reward-status').textContent='Sign in to redeem points.';render();return;}if(!r.ok)throw Error('Rewards service unavailable');catalog=await r.json();$('reward-signin').hidden=true;$('reward-status').textContent='Your shared wallet is connected.';render();}
+ try{const r=await fetch(api,{credentials:'include',cache:'no-store'});if(r.status===401){catalog=null;$('reward-signin').hidden=false;$('reward-status').textContent='Sign in to redeem points.';render();return;}if(!r.ok)throw Error('Rewards service unavailable');catalog=await r.json();$('reward-signin').hidden=true;$('reward-status').textContent='Your rewards are ready.';render();}
  catch(e){catalog=null;$('reward-status').textContent='Rewards service unavailable. Please retry later.';render();}
 }
 function ask(action,selection,title,cost){

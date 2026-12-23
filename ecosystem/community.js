@@ -35,7 +35,7 @@ if($('giveaway-status')){
    $('progress').max=campaign?.target||50;$('progress').value=campaign?.participants||0;$('valid-entries').textContent=campaign?campaign.validEntries+' valid entries':'';
    $('entry-count').textContent=campaign&&d.signedIn?(campaign.entries??0)+' / 1':'—';$('dates').textContent=campaign?'Opens '+date(campaign.startsAt)+' · Review '+date(campaign.reviewAt)+' · Final deadline '+date(campaign.deadline):'Dates will be published with approved rules.';
    $('rules-text').textContent=campaign?.rulesText||'Official Rules are pending legal and owner approval. No drawing is open.';
-   $('signin').hidden=d.signedIn;$('entry-form').hidden=!d.signedIn||!campaign?.accepting||campaign.entries>0;registration(Boolean(campaign?.canReturn));$('entry-email').textContent=d.verifiedEmail?'Verified SheeT ID: '+d.verifiedEmail:'';
+   $('signin').hidden=d.signedIn;$('entry-form').hidden=!d.signedIn||!campaign?.accepting||campaign.entries>0;registration(Boolean(campaign?.canReturn));$('entry-email').textContent=d.verifiedEmail?'Verified email: '+d.verifiedEmail:'';
    if(d.profile){$('entry-state').value=d.profile.state;$('entry-directory').checked=d.profile.anonymousDirectory;$('entry-email-notices').checked=d.profile.emailNotices;$('pref-directory').checked=d.profile.anonymousDirectory;$('pref-email').checked=d.profile.emailNotices;}
    stateStatus();$('wait-form').hidden=!d.signedIn||!d.available||!!campaign||d.waitlisted;$('wait-section').hidden=$('wait-form').hidden;$('wait-count').textContent=d.waitlist==null?'Waitlist unavailable':d.waitlist+' registered expressions of interest';
    $('profile-summary').textContent=d.signedIn?(d.profile?'Registered · '+d.profile.state+', United States':'No sweepstakes profile yet.'):'Sign in to view your own participation.';$('preferences-form').hidden=!d.profile;
@@ -56,6 +56,6 @@ if($('giveaway-status')){
  $('winner-rules').onclick=()=>{ $('winner-dialog').close();openDialog('drawings');const card=$('history-'+selected?.campaignId);card?.querySelector('details')?.setAttribute('open','');card?.scrollIntoView({block:'nearest'});};$('directory-prev').onclick=()=>{page=Math.max(0,page-1);void directory();};$('directory-next').onclick=()=>{page++;void directory();};
  void load();
 }else if(broker&&$('ecosystem-winner-alert')){
- async function winnerAlert(){try{const r=await fetch(api,{credentials:'include',cache:'no-store'});const d=await r.json();const show=r.ok&&d.signedIn&&d.wins?.some(x=>x.claimStatus==='pending');for(const id of ['wallet-winner-alert','ecosystem-winner-alert'])$(id).hidden=!show;}catch{for(const id of ['wallet-winner-alert','ecosystem-winner-alert'])$(id).hidden=true;}}
+ async function winnerAlert(){try{const r=await fetch(api,{credentials:'include',cache:'no-store'});const d=await r.json();const show=r.ok&&d.signedIn&&d.wins?.some(x=>x.claimStatus==='pending');for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=!show;}catch{for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=true;}}
  void winnerAlert();window.addEventListener('focus',winnerAlert);$('login-open')?.addEventListener('click',winnerAlert);
 }

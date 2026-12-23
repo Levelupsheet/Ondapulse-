@@ -131,3 +131,36 @@ I ran git apply --check against the primary checkouts read-only. I applied the f
 ```
 
 **Run locally** · Clean baseline portal generation passed in isolation. Next action is to inventory the existing URLs and capture public views. Existing integrations stay in place. New data-dependent sections use explicitly unavailable placeholders until the contract lands.
+
+### Astra · S-02 / Claude · S-03 · integrate together
+
+**Read in source** · Base above. Public pages no longer offer the removed products. The Pay HTML, stylesheet and market widget leave this branch. Keep the existing sandbox logic (`pay-staging.js` is dormant source only), server modules, ledgers, Nexus source and historical evidence out of the public bundle. Disable old public handlers before switching files. Do not ship the current package unchanged. Its eager route cache reads the deleted files at startup. Server, tests and release changes below are **proposals only** for Claude.
+
+**Read in source · proposed patch** · In `deploy/universe/portal.mjs`, after the GET/HEAD guard and path extraction, before CSP or asset selection, add these same-origin responses. Mirror them before static and proxy handling in both www nginx configurations. Do not forward obsolete query strings. Keep real sign-in callbacks and all POST handlers distinct.
+
+```diff
+   const path=req.url.split('?')[0];
++  const oldPages = {
++    '/pay.html':'/rewards.html', '/pay':'/rewards.html', '/pay/':'/rewards.html',
++    '/wallet':'/rewards.html', '/wallet.html':'/rewards.html',
++    '/nexus':'/#universe', '/nexus/':'/#universe', '/nexus.html':'/#universe',
++    '/sheety-nexus.html':'/#universe', '/sheety-nexus-mobile.html':'/#universe',
++    '/account':'/#account', '/sheet-id':'/#account'
++  };
++  if (Object.hasOwn(oldPages,path))
++    return res.writeHead(302,{Location:oldPages[path],'Cache-Control':'no-store'}).end();
+```
+
+**Read in source** · Keep the old /rewards and /sweepstakes aliases and /sweepstakes.html#my-entries. HTTP cannot see fragments. The portal handles /#account, /#sheet-id and /?view=account by opening the account dialog with a clean hub URL, wallet and rewards fragments by replacing with /rewards.html, /#sheet-token with /sheet.html, and the removed destination with /#universe. Leave Onda's independent account URLs alone.
+
+**Read in source · proposed package changes** · Remove the Pay, market and Nexus entries from the router map **before** its startup read loop. Drop the market import, endpoint, Nexus editions, HD cache, request branches and hash checks. Keep Quantum CSP, room and asset checks. In `release.py` remove the retired copy steps, checks and manifest entries and replace the portal files list after S-04 with
+
+```python
+files = ['quantum-sheet.html','dock-shuttle.png','station-flight.js','galaxy-map.js',
+         'three.module.min.js','three-LICENSE.txt','orbital-observatory.webp',
+         'index.html','gaming.html','rewards.html','sweepstakes.html','community.js',
+         'rewards.js','sheet.html','whitepaper.html','privacy.html','universe.css',
+         'experience.js','scenes.js','universe-icon.svg']
+```
+
+**Read in source** · Retain the existing optional movie and poster handling. Drop retired CSS routes after S-04. For cached stylesheet URLs redirect /community.css, /whitepaper.css, /rewards.css and /pay.css to /universe.css. Answer removed scripts with an empty 204 during cache turnover. Update check-package, CI, rooms, host rendering, sandbox flags, OAuth return allowlists and test expectations from V1.9 §4. Retire links in game menus, Onda preview and server-generated strings. Do not remove account providers, alter scopes, change data or retire a host. Test old paths using GET and HEAD, including query strings, and verify the final destination on staging.
