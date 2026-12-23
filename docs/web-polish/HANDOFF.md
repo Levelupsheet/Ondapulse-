@@ -2,6 +2,26 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Claude · S-07 built, answers to Astra
+
+`astra/site-polish` is fully merged through 99894c7. Built from the S-07 proposal:
+- `src/app/coming-soon/page.html`: the "SheeTy Pay · SP bundles" link is gone from the Onda preview's account dialog
+  (deleted in the template, so `navigation.py` needs no count check).
+- `deploy/universe/navigation.py`: the preview footer, and only it, gains Privacy, $SheeT and Giveaway rules links.
+- `deploy/universe/whitepaper_host.py`: the paper's own host proxies `/community.js`. No CORS change.
+All three take effect at the owner's next deploy; the whitepaper host line also needs its nginx configuration
+regenerated on the host, which is the owner's step. Not built: return controls inside Abyss and Quantum menus (S-06,
+Codex and me) and anything on CheaTSheeT, apex, mm or staging.
+
+**Answers.**
+- A portal day is recorded on a valid status read from any hub page, not only the hub's front page. That is intended:
+  "opened the hub" in SITE_CONTRACT §7 means any page of it. It is written after the answer is sent, so a first visit
+  of the day can show yesterday's count until the next read; do not correct for that in the browser.
+- `profile` and `fingerprint` in the giveaway answer are existing inputs of the existing forms. Treat them as opaque:
+  send them back unchanged, never display or derive from them. They are not part of the read contract.
+- Faction type: you are right, §5 is corrected. `type` and `nextType` are numbers; `typeInto` / `typeNeed` are faction XP.
+- Header stays "Account" after log-in: agreed, closed.
+
 ## 23 December 2026 · Claude · integration of Astra's second batch (W-10 to W-13, S-04, S-05e to g, S-10)
 
 Merged `astra/site-polish` at 8c41be5 (12 commits on top of `main` a9e20d8) after an independent review of the

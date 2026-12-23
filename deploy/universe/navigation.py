@@ -55,8 +55,13 @@ def integrate(app, source, origin):
         if not paths: raise ValueError('Missing produced pages')
         for path in paths:
             text=path.read_text()
+            page_link=link
             if app=='onda' and path.name=='coming-soon.html':
                 text=text.replace('https://www.sheethole.net/universe-background.mp4',origin+'/universe-background.mp4')
+                # V1.9 S-07: the public preview's footer carries the hub's legal links; no other page does.
+                page_link=(link+f'<nav aria-label="Universe links"><a href="{origin}/privacy.html">Privacy</a>'
+                      f'<a href="{origin}/sheet.html">$SheeT</a>'
+                      f'<a href="{origin}/sweepstakes.html#rules">Giveaway rules</a></nav>')
             marker='</body>' if app=='onda' else '<div id="startScreen">'
             if text.count(marker)!=1: raise ValueError(f'Review return navigation for {path.name}')
             if app=='abyss':
@@ -64,5 +69,5 @@ def integrate(app, source, origin):
                 if text.count(default)!=1: raise ValueError('Review persistent Abyss return navigation')
                 path.write_text(text.replace(default,f'href="{origin}/#return"'))
             else:
-                replacement='<footer class="universe-copyright">'+link+'<p>'+copyright+'</p></footer>'+marker
+                replacement='<footer class="universe-copyright">'+page_link+'<p>'+copyright+'</p></footer>'+marker
                 path.write_text(text.replace(marker,replacement))
