@@ -1,3 +1,4 @@
+import {renderPage} from './shell.mjs';
 import {readFile,writeFile,copyFile,rm} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -42,24 +43,28 @@ if (env.PORTAL_UNIVERSE_VIDEO) {
   else await rm(still,{force:true});
   universeVideo='<div class="observatory-sky" aria-hidden="true"><video id="universe-video" data-src="/universe-background.mp4" muted loop playsinline preload="none" tabindex="-1"></video><canvas class="sky-composite" hidden></canvas></div>';
 }
-const signInLinks = [
-  links.onda && `<a class="sheet-central-login" href="${links.onda}api/auth/google?return=universe"><span class="provider-g" aria-hidden="true">G</span> <span>Continue with Google</span><span aria-hidden="true">↗</span></a>`,
-].filter(Boolean).join(' ');
+const origin = env.PORTAL_ORIGIN || 'https://www.sheethole.net';
+if (!['https://www.sheethole.net','https://www-staging.sheethole.net'].includes(origin)) {
+  throw Error('Unexpected portal origin');
+}
+if (origin === 'https://www.sheethole.net' && [links.onda,links.abyss].some(url => url?.includes('-staging.'))) {
+  throw Error('Production cannot link to staging');
+}
+async function publish(page, html) {
+  await writeFile(file(page+'.html'), renderPage(page,html,{origin,links}));
+}
 const creatorConfig=JSON.parse(env.PORTAL_CREATOR_JSON || '{}');
 if(!Array.isArray(creatorConfig.videos))creatorConfig.videos=[];
 const arcClip=creatorConfig.videos.find(v=>v.id==='6FOUe6u3dUA');
 if(arcClip)Object.assign(arcClip,{type:'short',category:'Arc Raiders',featured:true});
 else creatorConfig.videos.unshift({type:'short',id:'6FOUe6u3dUA',title:'Arc Raiders · SheeT Gaming',category:'Arc Raiders',featured:true});
 const template=await readFile(file('template.html'),'utf8');
-await writeFile(file('index.html'),template.replace('<!--login-options-->',signInLinks).replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->','<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo).replace('<!--orbit-nodes-->',destinations.map(p=>`<a class="orbit-node orbit-${p.id}" href="#destination-${p.id}"><i aria-hidden="true"></i><span>${p.name}</span></a>`).join('')).replace('<!--products-->',cards).replace('<!--project-faq-->',faqSection()));
-await writeFile(file('gaming.html'),creatorPage(creatorConfig));
-
-
-await writeFile(file('whitepaper.html'),whitepaperPage(env.PORTAL_ORIGIN || 'https://www.sheethole.net'));
-
-const rewards=await readFile(file('rewards-template.html'),'utf8');
-await writeFile(file('rewards.html'),rewards.replace('<!--page-backdrop-->',pageBackdrop).replaceAll('<!--broker-->',links.onda||'').replaceAll('<!--abyss-->',links.abyss||''));
-
+await publish('index',template.replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->','<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo).replace('<!--orbit-nodes-->',destinations.map(p=>`<a class="orbit-node orbit-${p.id}" href="#destination-${p.id}"><i aria-hidden="true"></i><span>${p.name}</span></a>`).join('')).replace('<!--products-->',cards).replace('<!--project-faq-->',faqSection()));
+await publish('gaming', creatorPage(creatorConfig));
+await publish('whitepaper', whitepaperPage(origin));
 
 const stateOptions='AL:Alabama|AK:Alaska|AZ:Arizona|AR:Arkansas|CA:California|CO:Colorado|CT:Connecticut|DE:Delaware|FL:Florida|GA:Georgia|HI:Hawaii|ID:Idaho|IL:Illinois|IN:Indiana|IA:Iowa|KS:Kansas|KY:Kentucky|LA:Louisiana|ME:Maine|MD:Maryland|MA:Massachusetts|MI:Michigan|MN:Minnesota|MS:Mississippi|MO:Missouri|MT:Montana|NE:Nebraska|NV:Nevada|NH:New Hampshire|NJ:New Jersey|NM:New Mexico|NY:New York|NC:North Carolina|ND:North Dakota|OH:Ohio|OK:Oklahoma|OR:Oregon|PA:Pennsylvania|RI:Rhode Island|SC:South Carolina|SD:South Dakota|TN:Tennessee|TX:Texas|UT:Utah|VT:Vermont|VA:Virginia|WA:Washington|WV:West Virginia|WI:Wisconsin|WY:Wyoming'.split('|').map(x=>{const [code,name]=x.split(':');return '<option value="'+code+'">'+name+'</option>';}).join('');
-await writeFile(file('sweepstakes.html'),(await readFile(file('sweepstakes-template.html'),'utf8')).replace('<!--page-backdrop-->',pageBackdrop).replaceAll('<!--states-->',stateOptions).replaceAll('<!--broker-->',links.onda||''));
+for (const page of ['rewards','sweepstakes','privacy','sheet']) {
+  const source = await readFile(file(page+'-template.html'),'utf8');
+  await publish(page,source.replace('<!--states-->',stateOptions).replace('<!--page-backdrop-->',pageBackdrop));
+}

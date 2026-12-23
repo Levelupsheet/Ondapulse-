@@ -18,7 +18,14 @@ if($('giveaway-status')){
  let campaign=null,busy=false,returning=false,selected=null,page=0,opened=new Set(),requestId=null;
  const openDialog=id=>{const dialog=$(id);if(dialog&&!dialog.open)dialog.showModal();};
  for(const b of document.querySelectorAll('[data-dialog]'))b.addEventListener('click',()=>openDialog(b.dataset.dialog));
- if(location.hash==='#my-entries')openDialog('my-entries');
+ function openBookmark(){
+   if(['#my-entries','#rules'].includes(location.hash))openDialog(location.hash.slice(1));
+ }
+ openBookmark();
+ window.addEventListener('hashchange',openBookmark);
+ document.querySelector('.site-links a[href$="#rules"]')?.addEventListener('click',event=>{
+   if(!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){event.preventDefault();openDialog('rules');}
+ });
  function stateStatus(){const state=$('entry-state').value,eligible=campaign?.jurisdictions||['VA'];const denied=!returning&&state&&!eligible.includes(state);$('entry-state-status').textContent=denied?'This state is not eligible for the current campaign.':!returning&&state?'Residence selected. Eligibility is subject to the Official Rules.':'';$('entry-form').querySelector('button[type=submit]').disabled=Boolean(denied);}
  $('entry-state').addEventListener('change',stateStatus);
  function registration(mode){returning=mode;$('registration-fields').hidden=mode;$('registration-fields').disabled=mode;$('returning-entry').hidden=!mode;stateStatus();}
@@ -58,4 +65,61 @@ if($('giveaway-status')){
 }else if(broker&&$('ecosystem-winner-alert')){
  async function winnerAlert(){try{const r=await fetch(api,{credentials:'include',cache:'no-store'});const d=await r.json();const show=r.ok&&d.signedIn&&d.wins?.some(x=>x.claimStatus==='pending');for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=!show;}catch{for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=true;}}
  void winnerAlert();window.addEventListener('focus',winnerAlert);$('login-open')?.addEventListener('click',winnerAlert);
+}
+
+// Move the existing account read into the shared shell. No new account fields.
+const login = $('login-dialog');
+const opener = $('login-open');
+if (login && opener) {
+  const hub = $('universe');
+  let pending;
+  function renderAccount(data, unavailable = false) {
+    const signedIn = data?.signedIn === true;
+    const name = typeof data?.displayName === 'string' && data.displayName.trim().slice(0,100);
+    const points = data?.pointsBalance;
+    opener.textContent = $('login-title').textContent = signedIn ? 'Account' : 'Log in';
+    $('account-status').textContent = unavailable ? 'Account unavailable. You can still play as a guest.'
+      : signedIn ? '' : 'Log in with Google to save your ship and view SheeT Points.';
+    $('account-summary').hidden = !signedIn;
+    $('account-name').textContent = signedIn ? name || 'Account' : '';
+    $('account-balance').textContent = signedIn && Number.isSafeInteger(points) && points >= 0
+      ? points.toLocaleString() + ' SP' : 'Unavailable';
+    login.querySelector('.login-options').hidden = signedIn || !broker;
+    $('sheet-signout').hidden = !signedIn;
+    if (broker) $('sheet-signout').action = broker + 'api/auth/logout?return=universe';
+    for (const link of document.querySelectorAll('[data-play],.abyss .launch')) {
+      link.dataset.guestHref ||= link.href;
+      link.href = signedIn ? new URL('/api/sheet/login',link.dataset.guestHref).href : link.dataset.guestHref;
+    }
+  }
+  function refreshAccount() {
+    if (hub?.hidden || document.hidden || pending) return;
+    if (!broker) return renderAccount(null,true);
+    const controller = new AbortController();
+    const timer = setTimeout(()=>controller.abort(),9000);
+    pending = fetch(broker+'api/auth/sheet/status',{
+      credentials:'include',cache:'no-store',signal:controller.signal
+    }).then(async response=>{
+      if(!response.ok) throw Error();
+      const data = await response.json();
+      if(typeof data?.signedIn !== 'boolean') throw Error();
+      renderAccount(data);
+    }).catch(()=>renderAccount(null,true)).finally(()=>{
+      clearTimeout(timer);
+      pending = null;
+    });
+  }
+  opener.addEventListener('click',event=>{
+    if(event.metaKey||event.altKey||event.ctrlKey||event.shiftKey)return;
+    event.preventDefault();
+    opener.focus({preventScroll:true});
+    login.showModal();
+    login.scrollTop=0;
+    refreshAccount();
+  });
+  login.addEventListener('close',()=>opener.focus({preventScroll:true}));
+  document.addEventListener('universe:account',refreshAccount);
+  document.addEventListener('visibilitychange',refreshAccount);
+  window.addEventListener('pageshow',refreshAccount);
+  if(!hub)refreshAccount();
 }

@@ -190,7 +190,6 @@ document.querySelectorAll('.launch,[data-return]').forEach(link=>link.addEventLi
   if(!document.body.classList.contains('launching')) animateExit(link,link.closest('article') || document.body);
 }));
 const login = document.querySelector('#login-dialog');
-if(login) document.querySelectorAll('#login-open,[data-login-open]').forEach(button=>button.addEventListener('click',()=>{login.showModal();login.scrollTop=0;}));
 const preview = document.querySelector('#project-preview');
 if (preview) {
   document.querySelectorAll('.orbit-node').forEach(node => {
@@ -365,34 +364,9 @@ if(intro){
   video?.addEventListener('pause',syncVideoVisibility);
   video?.addEventListener('error',()=>{video.classList.remove('playing','has-frame');fallback();});
   try { remember.checked=localStorage.getItem('sheety-skip')==='yes'; } catch {}
-  async function refreshSheetLogin(){
-    const origin=main.dataset.sheetBroker;
-    if(!origin)return;
-    try{
-      const response=await fetch(origin+'api/auth/sheet/status',{credentials:'include',cache:'no-store'});
-      if(!response.ok)throw Error();
-      const {signedIn,displayName,pointsBalance}=await response.json();
-      const balance=signedIn&&Number.isSafeInteger(pointsBalance)&&pointsBalance>=0?pointsBalance.toLocaleString()+' SP':'— SP';
-      const name=typeof displayName==='string' && displayName.trim() ? displayName.trim().slice(0,100) : 'Account';
-      document.querySelector('#login-open').textContent=login.querySelector('#login-title').textContent=signedIn?'Account':'Log in';
-      login.querySelector('#account-status').textContent=signedIn?'':'Log in with Google to save your ship and view SheeT Points.';
-      login.querySelector('#account-summary').hidden=!signedIn;
-      login.querySelector('#account-name').textContent=signedIn?name:'';
-      login.querySelector('#account-balance').textContent=balance;
-      login.querySelector('.login-options').hidden=!!signedIn;
-      const signout=login.querySelector('#sheet-signout');
-      signout.hidden=!signedIn;
-      signout.action=origin+'api/auth/logout?return=universe';
-      const routes={onda:'',abyss:'api/sheet/login'};
-      for(const [app,path] of Object.entries(routes)){
-        const link=main.querySelector('.'+app+' .launch');
-        if(link){link.dataset.guestHref ||= link.href;link.href=signedIn?new URL('/'+path,link.href).href:link.dataset.guestHref;}
-      }
-    }catch{ login.querySelector('#account-status').textContent='Account unavailable. Try again later.'; }
+  function refreshSheetLogin(){
+    document.dispatchEvent(new Event('universe:account'));
   }
-  window.addEventListener('pageshow',()=>{if(!main.hidden)refreshSheetLogin();});
-  document.querySelector('#login-open')?.addEventListener('click',refreshSheetLogin);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!main.hidden)refreshSheetLogin();});
   function reveal(focus=true){
     clearTimeout(timer);
     intro.classList.remove('entering');
