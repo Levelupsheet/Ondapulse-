@@ -1,0 +1,248 @@
+{
+ "menu": {
+  "frames": 480,
+  "fps": 119.8,
+  "p50": 8.3,
+  "p95": 8.4,
+  "p99": 8.5,
+  "max": 8.5,
+  "over25": 0,
+  "over50": 0,
+  "draws": 0,
+  "drawsMax": 0,
+  "long": 0,
+  "longMax": 0,
+  "heapMB": 11,
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "dpr": 1,
+  "body": "",
+  "canvas": [
+   [
+    "dock-wall",
+    1080,
+    600,
+    436,
+    316
+   ],
+   [
+    "contacts",
+    480,
+    396,
+    0,
+    0
+   ],
+   [
+    "gameCanvas3d",
+    300,
+    150,
+    0,
+    0
+   ],
+   [
+    "gameCanvas",
+    300,
+    150,
+    2560,
+    1440
+   ],
+   [
+    "",
+    300,
+    150,
+    0,
+    0
+   ]
+  ]
+ },
+ "play": [
+  {
+   "frames": 1185,
+   "fps": 116.1,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 175.2,
+   "over25": 2,
+   "over50": 2,
+   "draws": 32,
+   "drawsMax": 58,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 13,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1517,
+     853,
+     2560,
+     1440
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     2560,
+     1440
+    ],
+    [
+     "",
+     2560,
+     1440,
+     0,
+     0
+    ],
+    [
+     "rift",
+     300,
+     150,
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "frames": 1225,
+   "fps": 119.7,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 16.6,
+   "over25": 0,
+   "over50": 0,
+   "draws": 34,
+   "drawsMax": 65,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 16,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1517,
+     853,
+     2560,
+     1440
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     2560,
+     1440
+    ],
+    [
+     "",
+     2560,
+     1440,
+     0,
+     0
+    ],
+    [
+     "rift",
+     300,
+     150,
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "frames": 1229,
+   "fps": 119.8,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 8.5,
+   "over25": 0,
+   "over50": 0,
+   "draws": 37,
+   "drawsMax": 70,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 19,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1517,
+     853,
+     2560,
+     1440
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     2560,
+     1440
+    ],
+    [
+     "",
+     2560,
+     1440,
+     0,
+     0
+    ],
+    [
+     "rift",
+     300,
+     150,
+     0,
+     0
+    ]
+   ]
+  }
+ ],
+ "errors": [
+  "console:Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+ ]
+}

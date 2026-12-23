@@ -1,0 +1,908 @@
+{
+ "menu": {
+  "frames": 479,
+  "fps": 119.8,
+  "p50": 8.3,
+  "p95": 8.4,
+  "p99": 8.5,
+  "max": 8.5,
+  "over25": 0,
+  "over50": 0,
+  "draws": 0,
+  "drawsMax": 0,
+  "long": 0,
+  "longMax": 0,
+  "heapMB": 10,
+  "sim": null,
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "dpr": 1,
+  "body": "",
+  "canvas": [
+   [
+    "dock-wall",
+    1080,
+    600,
+    436,
+    314
+   ],
+   [
+    "contacts",
+    480,
+    396,
+    0,
+    0
+   ],
+   [
+    "gameCanvas3d",
+    300,
+    150,
+    0,
+    0
+   ],
+   [
+    "gameCanvas",
+    300,
+    150,
+    1920,
+    1080
+   ],
+   [
+    "",
+    300,
+    150,
+    0,
+    0
+   ]
+  ]
+ },
+ "play": [
+  {
+   "frames": 1180,
+   "fps": 118,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 150.2,
+   "over25": 1,
+   "over50": 1,
+   "draws": 31,
+   "drawsMax": 45,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 16,
+   "sim": [
+    4,
+    "active",
+    "",
+    1,
+    19
+   ],
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1920,
+     1080,
+     1920,
+     1080
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     1920,
+     1080
+    ],
+    [
+     "",
+     1920,
+     1080,
+     0,
+     0
+    ],
+    [
+     "rift",
+     300,
+     150,
+     0,
+     0
+    ]
+   ],
+   "where": "flight"
+  },
+  {
+   "frames": 1199,
+   "fps": 119.8,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 9.6,
+   "over25": 0,
+   "over50": 0,
+   "draws": 40,
+   "drawsMax": 47,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 13,
+   "sim": [
+    4,
+    "active",
+    "",
+    0,
+    6
+   ],
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1920,
+     1080,
+     1920,
+     1080
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     1920,
+     1080
+    ],
+    [
+     "",
+     1920,
+     1080,
+     0,
+     0
+    ],
+    [
+     "rift",
+     300,
+     150,
+     0,
+     0
+    ]
+   ],
+   "where": "flight"
+  },
+  {
+   "frames": 1198,
+   "fps": 119.8,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 8.5,
+   "over25": 0,
+   "over50": 0,
+   "draws": 37,
+   "drawsMax": 47,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 14,
+   "sim": [
+    4,
+    "active",
+    "",
+    2,
+    19
+   ],
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1920,
+     1080,
+     1920,
+     1080
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     1920,
+     1080
+    ],
+    [
+     "",
+     1920,
+     1080,
+     0,
+     0
+    ],
+    [
+     "rift",
+     300,
+     150,
+     0,
+     0
+    ]
+   ],
+   "where": "flight"
+  },
+  {
+   "frames": 1189,
+   "fps": 118.8,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 91.9,
+   "over25": 1,
+   "over50": 1,
+   "draws": 36,
+   "drawsMax": 102,
+   "long": 1,
+   "longMax": 98,
+   "heapMB": 17,
+   "sim": [
+    4,
+    "active",
+    "veil",
+    0,
+    47
+   ],
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1920,
+     1080,
+     1920,
+     1080
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     1920,
+     1080
+    ],
+    [
+     "",
+     1920,
+     1080,
+     0,
+     0
+    ],
+    [
+     "rift",
+     300,
+     150,
+     0,
+     0
+    ]
+   ],
+   "where": "flight"
+  },
+  {
+   "frames": 1198,
+   "fps": 119.8,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 8.5,
+   "over25": 0,
+   "over50": 0,
+   "draws": 34,
+   "drawsMax": 83,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 17,
+   "sim": [
+    4,
+    "active",
+    "graviton",
+    0,
+    53
+   ],
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1920,
+     1080,
+     1920,
+     1080
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     1920,
+     1080
+    ],
+    [
+     "",
+     1920,
+     1080,
+     0,
+     0
+    ],
+    [
+     "rift",
+     300,
+     150,
+     0,
+     0
+    ]
+   ],
+   "where": "flight"
+  },
+  {
+   "frames": 1165,
+   "fps": 116.4,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 208.6,
+   "over25": 3,
+   "over50": 2,
+   "draws": 36,
+   "drawsMax": 47,
+   "long": 1,
+   "longMax": 209,
+   "heapMB": 19,
+   "sim": [
+    4,
+    "active",
+    "",
+    0,
+    0
+   ],
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d approaching",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1920,
+     1080,
+     1920,
+     1080
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     1920,
+     1080
+    ],
+    [
+     "",
+     1920,
+     1080,
+     0,
+     0
+    ],
+    [
+     "rift",
+     300,
+     150,
+     0,
+     0
+    ]
+   ],
+   "where": "flight"
+  },
+  {
+   "frames": 652,
+   "fps": 82.3,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 66.7,
+   "max": 1518.7,
+   "over25": 10,
+   "over50": 9,
+   "draws": 0,
+   "drawsMax": 0,
+   "long": 4,
+   "longMax": 359,
+   "heapMB": 58,
+   "sim": null,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "",
+   "canvas": [
+    [
+     "",
+     1651,
+     928,
+     1920,
+     1080
+    ]
+   ],
+   "where": "planet.html?stage=4&hull"
+  },
+  {
+   "frames": 1146,
+   "fps": 111,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 450.5,
+   "over25": 5,
+   "over50": 5,
+   "draws": 0,
+   "drawsMax": 0,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 63,
+   "sim": null,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "",
+   "canvas": [
+    [
+     "",
+     1920,
+     1080,
+     1920,
+     1080
+    ]
+   ],
+   "where": "planet.html?stage=4&hull"
+  },
+  {
+   "frames": 1184,
+   "fps": 119.8,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 8.5,
+   "over25": 0,
+   "over50": 0,
+   "draws": 0,
+   "drawsMax": 0,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 57,
+   "sim": null,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "",
+   "canvas": [
+    [
+     "",
+     1920,
+     1080,
+     1920,
+     1080
+    ]
+   ],
+   "where": "planet.html?stage=4&hull"
+  },
+  {
+   "frames": 1172,
+   "fps": 118.4,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 125.2,
+   "over25": 1,
+   "over50": 1,
+   "draws": 0,
+   "drawsMax": 0,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 54,
+   "sim": null,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "hurt",
+   "canvas": [
+    [
+     "",
+     1920,
+     1080,
+     1920,
+     1080
+    ]
+   ],
+   "where": "planet.html?stage=4&hull"
+  },
+  {
+   "frames": 1186,
+   "fps": 119.7,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 16.8,
+   "over25": 0,
+   "over50": 0,
+   "draws": 0,
+   "drawsMax": 0,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 73,
+   "sim": null,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "",
+   "canvas": [
+    [
+     "",
+     1920,
+     1080,
+     1920,
+     1080
+    ]
+   ],
+   "where": "planet.html?stage=4&hull"
+  },
+  {
+   "frames": 6778,
+   "fps": 112.6,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 1518.7,
+   "over25": 21,
+   "over50": 18,
+   "draws": 0,
+   "drawsMax": 50,
+   "long": 4,
+   "longMax": 359,
+   "heapMB": 62,
+   "sim": [
+    5,
+    "active",
+    "",
+    5,
+    16
+   ],
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1920,
+     1080,
+     1920,
+     1080
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     1920,
+     1080
+    ],
+    [
+     "",
+     1920,
+     1080,
+     0,
+     0
+    ],
+    [
+     "rift",
+     768,
+     768,
+     0,
+     0
+    ]
+   ],
+   "where": "flight"
+  },
+  {
+   "frames": 1198,
+   "fps": 119.8,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 8.7,
+   "over25": 0,
+   "over50": 0,
+   "draws": 47,
+   "drawsMax": 142,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 69,
+   "sim": [
+    5,
+    "active",
+    "",
+    0,
+    33
+   ],
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1920,
+     1080,
+     1920,
+     1080
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     1920,
+     1080
+    ],
+    [
+     "",
+     1920,
+     1080,
+     0,
+     0
+    ],
+    [
+     "rift",
+     768,
+     768,
+     0,
+     0
+    ]
+   ],
+   "where": "flight"
+  },
+  {
+   "frames": 1199,
+   "fps": 119.8,
+   "p50": 8.3,
+   "p95": 8.4,
+   "p99": 8.5,
+   "max": 8.5,
+   "over25": 0,
+   "over50": 0,
+   "draws": 46,
+   "drawsMax": 64,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 66,
+   "sim": [
+    5,
+    "active",
+    "",
+    2,
+    60
+   ],
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1920,
+     1080,
+     1920,
+     1080
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     1920,
+     1080
+    ],
+    [
+     "",
+     1920,
+     1080,
+     0,
+     0
+    ],
+    [
+     "rift",
+     768,
+     768,
+     0,
+     0
+    ]
+   ],
+   "where": "flight"
+  },
+  {
+   "frames": 1197,
+   "fps": 119.8,
+   "p50": 8.3,
+   "p95": 8.5,
+   "p99": 8.5,
+   "max": 8.5,
+   "over25": 0,
+   "over50": 0,
+   "draws": 42,
+   "drawsMax": 79,
+   "long": 0,
+   "longMax": 0,
+   "heapMB": 64,
+   "sim": [
+    5,
+    "active",
+    "",
+    4,
+    18
+   ],
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "body": "has-readout ship-confirmed playing stage-3d",
+   "canvas": [
+    [
+     "dock-wall",
+     1080,
+     600,
+     0,
+     0
+    ],
+    [
+     "contacts",
+     480,
+     396,
+     234,
+     193
+    ],
+    [
+     "gameCanvas3d",
+     1920,
+     1080,
+     1920,
+     1080
+    ],
+    [
+     "gameCanvas",
+     300,
+     150,
+     1920,
+     1080
+    ],
+    [
+     "",
+     1920,
+     1080,
+     0,
+     0
+    ],
+    [
+     "rift",
+     768,
+     768,
+     0,
+     0
+    ]
+   ],
+   "where": "flight"
+  }
+ ],
+ "errors": [
+  "console:Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+ ]
+}
