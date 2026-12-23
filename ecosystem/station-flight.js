@@ -2,7 +2,7 @@ import * as THREE from './three.module.min.js';
 
 export function stationFlight(button) {
   const hero = button.closest('.observatory');
-  const destinations=[...hero.closest('main').querySelectorAll('.grid .preview-open')];
+  const destinations=[...hero.closest('main').querySelectorAll('.card .preview-open')];
   const renderer = new THREE.WebGLRenderer({alpha:true,antialias:!matchMedia("(pointer: coarse)").matches, powerPreference:'low-power'});
   const canvas = renderer.domElement;
   canvas.className = 'station-view';
@@ -284,7 +284,7 @@ export function stationFlight(button) {
     const target=new THREE.Mesh(new THREE.CylinderGeometry(6.3,6.3,8,12),new THREE.MeshBasicMaterial({visible:false}));
     target.position.copy(anchor);target.position.y=0;scene.add(target);hitTargets.push(target);
     const label=document.createElement('button');
-    const name=trigger.getAttribute('aria-label')||trigger.textContent;
+    const name=trigger.closest('article').querySelector('h1')?.textContent||trigger.textContent;
     label.type='button';label.className='pod-label';label.setAttribute('aria-label',name);
     // Anchored at the corner and moved with translate, so following the orbit never relayouts.
     label.style.left=label.style.top='0';
@@ -404,7 +404,7 @@ export function stationFlight(button) {
   canvas.addEventListener('webglcontextrestored',()=>{lost=false;bufferWidth=bufferHeight=0;sync();});
   function sync(){
     cancelAnimationFrame(frame);previous=0;
-    const low=lost||quality?.value==='low';
+    const low=lost||quality?.value==='low'||!hero.closest('details').open;
     host=hero;
     if(canvas.parentElement!==host)host.prepend(canvas);
     // With the page-wide space backdrop running, draw over it rather than a second sky.
@@ -424,6 +424,7 @@ export function stationFlight(button) {
   const observer=new ResizeObserver(sync);observer.observe(hero);observer.observe(entrance);
   const intersection=new IntersectionObserver(sync);intersection.observe(hero);intersection.observe(entrance);
   motion.addEventListener('change',()=>{paused=motion.matches;sync();});
+  hero.closest('details').addEventListener('toggle',sync);
   quality?.addEventListener('change',sync);
   document.addEventListener('visibilitychange',sync);
   new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});

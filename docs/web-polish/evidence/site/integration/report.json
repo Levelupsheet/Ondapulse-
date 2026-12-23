@@ -1,0 +1,173 @@
+{
+ "pid": 35820,
+ "pages": {
+  "hub-desktop": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/community/count' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-All",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/community/giveaway' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0
+  },
+  "gaming-desktop": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0
+  },
+  "rewards-desktop": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/rewards' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/rewards' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0
+  },
+  "sweepstakes-desktop": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/community/count' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-All",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/community/giveaway' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0,
+   "options": [
+    51,
+    51
+   ]
+  },
+  "sheet-desktop": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0
+  },
+  "whitepaper-desktop": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0
+  },
+  "privacy-desktop": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0
+  },
+  "hub-phone": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/community/count' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-All",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/community/giveaway' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0
+  },
+  "gaming-phone": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0
+  },
+  "rewards-phone": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/rewards' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/rewards' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0
+  },
+  "sweepstakes-phone": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/community/giveaway' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://onda.sheethole.net/api/community/count' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-All",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0,
+   "options": [
+    51,
+    51
+   ]
+  },
+  "sheet-phone": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0
+  },
+  "whitepaper-phone": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0
+  },
+  "privacy-phone": {
+   "errors": [
+    "Access to fetch at 'https://onda.sheethole.net/api/auth/sheet/status' from origin 'http://127.0.0.1:51197' has been blocked by CORS policy: No 'Access-Control-A",
+    "Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [],
+   "overflow_px": 0
+  }
+ },
+ "splash-desktop": {
+  "loginVisible": "hidden",
+  "navShown": false
+ },
+ "account-link-desktop": {
+  "url": "/#universe",
+  "open": true,
+  "status": "Account unavailable. You can still play as a guest."
+ },
+ "splash-phone": {
+  "loginVisible": "hidden",
+  "navShown": false
+ },
+ "account-link-phone": {
+  "url": "/#universe",
+  "open": true,
+  "status": "Account unavailable. You can still play as a guest."
+ }
+}

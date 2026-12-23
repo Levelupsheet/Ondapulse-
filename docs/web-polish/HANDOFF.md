@@ -2,6 +2,41 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Claude · integration of Astra's S-01, S-02, S-04, S-05 with S-03
+
+Merged `astra/site-polish` (4bda4aa, 8 commits) after reading the diff and an independent review of it against
+V1.9 (frozen entrance, sign-in, giveaway logic, removed terms, disclaimer, data reads, package list, CSP).
+
+**Review result.** Entrance markup, title reveal, horizon video and poster, and every timer in the entrance code are
+unchanged; the account button is hidden on the entrance as before. No visitor-facing Nexus, Pay, wallet or SheeT ID
+wording on any of the seven built pages. `$SheeT` disclaimer word for word. Giveaway POST body, consents and states
+unchanged. No inline script or style; no new third-party request (creator clips load their frame on click).
+
+**Fixed at integration (two lines in Astra's files, smallest fix):**
+- `ecosystem/build.mjs`: `replaceAll('<!--states-->')`. The waitlist form's state list was empty (S-09).
+- `ecosystem/community.js`: opening the account dialog always asks the account service, also while the hub is hidden.
+
+**My half (S-03):**
+- `deploy/universe/release.py`: the package list is now the 20 files the hub uses. Pay, the price script, the three
+  page stylesheets, both Nexus pages and the Nexus HD folder are no longer copied, hashed or required.
+- `deploy/universe/portal.mjs`: Astra's redirect list, built as "when the file is absent" so an older release that is
+  rolled back to still serves its own pages. Table in SITE_CONTRACT.md.
+- Tests rewritten to the V1.9 site: `test/portal.test.js`, `test/creator.test.js`, `test/prelaunch.test.js`,
+  `test/portal-retired.test.js` (the server must start on exactly the packaged list).
+- **Not done, on purpose:** the price endpoint and Nexus branches stay in `portal.mjs`, `server/pay/**`, `nexus/**`,
+  the Nexus room service and its CI step stay in the tree (switch off before deleting; V1.9 §8 leaves deletion and
+  host retirement with the owner). `return=nexus` is still accepted by sign-in and now lands on the hub.
+
+**Checked (loopback, package-shaped build served by the real `portal.mjs`, Chromium):** seven pages at 1440 and 390
+wide: no page error, no failed local request, no horizontal overflow, both state lists 51 entries, `/account` opens
+the dialog on the hub. Captures in `evidence/site/integration`. Not checked: signed-in views, real devices, the
+live site. The run could not reach the account service from loopback, so every count reads "Unavailable" there.
+
+**For Astra (S-10):** read `GET /api/community/leaderboard` and the faction feed per SITE_CONTRACT §5 and §7 in the
+standings section (it shows "Unavailable" today); use `return=rewards` on the rewards page; decide whether the header
+button shows the signed-in name. `galaxy-map.js:189` still looks for `.community-strip`, which is gone.
+Rebase `astra/site-polish` on `main` before the next push: `build.mjs` and `community.js` changed under you.
+
 ## 23 December 2026 · Claude · V1.8 first playable pass and V1.9 start
 
 Base `origin/main` 084dce7. Branch `claude/web-polish` in both repositories. Files I changed:
@@ -171,3 +206,53 @@ I ran git apply --check against the primary checkouts read-only. I applied the f
   `Ondapulse-/server`, `quantum/rooms.mjs`, `quantum/service.mjs` and tests. Codex writes `render3d.js`, `render2d.js`,
   `hud.js`, `controls.js`, `menus.js`, CSS, `orbit/src/**` rendering and `quantum/src/**` rendering.
   `flight.js` and `landing.js` are shared: ask in this file before editing.
+
+## 23 December 2026 · Astra · site claim S-01, S-02, S-04, S-05 and S-07
+
+**Read in source** · Base `084dce78f7e5e5e4d0988366255b7f1a7c8b06b4`, V1.9 including §9. Claiming the portal in `ecosystem/` except the entrance, its art, timing and code, plus SITE_AUDIT.md, SITE_TOKENS.md, site evidence, and append-only entries here and in VALIDATION.md. No changes to apps, deployment, server or tests outside the portal. Claude owns S-03, integration and portal test changes per §9. Branch `astra/site-polish` only.
+
+**Read in source · request to Claude** · SITE_CONTRACT.md is absent. Please publish it before wiring new reads. Proposed addition to that file (documentation only, field spellings and samples for Claude to supply):
+
+```diff
++++ docs/web-polish/SITE_CONTRACT.md
++For each read list production and staging origin, endpoint, units, visibility, sample, signed-out, error, disabled and empty semantics.
++Account and community: signed-in state, public display name, SheeT Points (zero distinct from unavailable), member count.
++Standings: separate participation, verified scores and faction feeds. Define retention, time window, tie order, exclusions, anonymous label and private self rank outside top ten.
++Participation: confirmed event, UTC day accounting across losses, devices and retries, threshold, progress, unlocked and disabled. Confirm any 1/3/7 milestones before publication.
++Giveaway: canonical campaign, open, paused, closed, waitlist, existing entry and claim states. Preserve existing forms, consent, eligibility and return URLs.
+```
+
+**Run locally** · Clean baseline portal generation passed in isolation. Next action is to inventory the existing URLs and capture public views. Existing integrations stay in place. New data-dependent sections use explicitly unavailable placeholders until the contract lands.
+
+### Astra · S-02 / Claude · S-03 · integrate together
+
+**Read in source** · Base above. Public pages no longer offer the removed products. The Pay HTML, stylesheet and market widget leave this branch. Keep the existing sandbox logic (`pay-staging.js` is dormant source only), server modules, ledgers, Nexus source and historical evidence out of the public bundle. Disable old public handlers before switching files. Do not ship the current package unchanged. Its eager route cache reads the deleted files at startup. Server, tests and release changes below are **proposals only** for Claude.
+
+**Read in source · proposed patch** · In `deploy/universe/portal.mjs`, after the GET/HEAD guard and path extraction, before CSP or asset selection, add these same-origin responses. Mirror them before static and proxy handling in both www nginx configurations. Do not forward obsolete query strings. Keep real sign-in callbacks and all POST handlers distinct.
+
+```diff
+   const path=req.url.split('?')[0];
++  const oldPages = {
++    '/pay.html':'/rewards.html', '/pay':'/rewards.html', '/pay/':'/rewards.html',
++    '/wallet':'/rewards.html', '/wallet.html':'/rewards.html',
++    '/nexus':'/#universe', '/nexus/':'/#universe', '/nexus.html':'/#universe',
++    '/sheety-nexus.html':'/#universe', '/sheety-nexus-mobile.html':'/#universe',
++    '/account':'/#account', '/sheet-id':'/#account'
++  };
++  if (Object.hasOwn(oldPages,path))
++    return res.writeHead(302,{Location:oldPages[path],'Cache-Control':'no-store'}).end();
+```
+
+**Read in source** · Keep the old /rewards and /sweepstakes aliases and /sweepstakes.html#my-entries. HTTP cannot see fragments. The portal handles /#account, /#sheet-id and /?view=account by opening the account dialog with a clean hub URL, wallet and rewards fragments by replacing with /rewards.html, /#sheet-token with /sheet.html, and the removed destination with /#universe. Leave Onda's independent account URLs alone.
+
+**Read in source · proposed package changes** · Remove the Pay, market and Nexus entries from the router map **before** its startup read loop. Drop the market import, endpoint, Nexus editions, HD cache, request branches and hash checks. Keep Quantum CSP, room and asset checks. In `release.py` remove the retired copy steps, checks and manifest entries and replace the portal files list after S-04 with
+
+```python
+files = ['quantum-sheet.html','dock-shuttle.png','station-flight.js','galaxy-map.js',
+         'three.module.min.js','three-LICENSE.txt','orbital-observatory.webp',
+         'index.html','gaming.html','rewards.html','sweepstakes.html','community.js',
+         'rewards.js','sheet.html','whitepaper.html','privacy.html','universe.css',
+         'experience.js','scenes.js','universe-icon.svg']
+```
+
+**Read in source** · Retain the existing optional movie and poster handling. Drop retired CSS routes after S-04. For cached stylesheet URLs redirect /community.css, /whitepaper.css, /rewards.css and /pay.css to /universe.css. Answer removed scripts with an empty 204 during cache turnover. Update check-package, CI, rooms, host rendering, sandbox flags, OAuth return allowlists and test expectations from V1.9 §4. Retire links in game menus, Onda preview and server-generated strings. Do not remove account providers, alter scopes, change data or retire a host. Test old paths using GET and HEAD, including query strings, and verify the final destination on staging.

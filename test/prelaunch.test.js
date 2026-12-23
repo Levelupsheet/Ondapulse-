@@ -15,10 +15,14 @@ test('historical replay compares four assets, reserves cash and preserves sample
  assert.ok(frames.every(f=>f.values.length===4&&f.values.every(v=>Number.isFinite(v)&&v>0)));
 });
 test('portal sign-out is signed-in only and restricted to trusted origins',async()=>{
- const template=await read('ecosystem/template.html'),js=await read('ecosystem/experience.js'),google=await read('server/google.js');
+ // The account dialog is shared by every page since V1.9: markup in shell.mjs, behaviour in community.js.
+ const template=await read('ecosystem/shell.mjs'),js=await read('ecosystem/community.js'),google=await read('server/google.js');
  assert.match(template,/id="sheet-signout" method="post" hidden/);
- assert.match(js,/signout.hidden=!signedIn/);
+ assert.match(js,/\$\('sheet-signout'\)\.hidden = !signedIn/);
  assert.match(js,/api\/auth\/logout\?return=universe/);
+ // A signed-in player's Play link goes through the game's own hand-off, and the dialog asks even from the entrance.
+ assert.match(js,/new URL\('\/api\/sheet\/login',link\.dataset\.guestHref\)/);
+ assert.match(js,/refreshAccount\(true\)/);
  assert.match(google,/req.method === 'POST'.*isPortalLogoutOrigin/);
  assert.match(google,/DELETE FROM account_sessions WHERE token_hash/);
  assert.match(google,/cookie\(sessionCookie, '', 0\)/);
@@ -78,4 +82,4 @@ test('server ship roll uses weighted randomness and rejects arbitrary ship claim
 });
 
 
-test('checkout return opens account without splash or inferring a payment receipt',async()=>{const js=await read('ecosystem/experience.js'),html=await read('ecosystem/template.html');assert.match(js,/returnParams.get\('view'\)==='account'/);assert.match(js,/openAccountReturn\(checkout\)/);assert.match(js,/history.replaceState\(null,'','\/#account'\)/);assert.match(js,/hideTransit\(\);reveal\(false\)/);assert.match(js,/test SP never appear in your real account/);assert.match(html,/id="sandbox-return-note"/);});
+test('account return opens the account dialog without the splash, and nothing reads a payment receipt',async()=>{const js=await read('ecosystem/experience.js'),html=await read('ecosystem/template.html');assert.match(js,/returnParams.get\('view'\)==='account'/);assert.match(js,/openAccountReturn\(\)/);assert.match(js,/history.replaceState\(null,'','\/#universe'\)/);assert.match(js,/hideTransit\(\);reveal\(false\)/);assert.doesNotMatch(js+html,/sandbox-return-note|checkout/);});

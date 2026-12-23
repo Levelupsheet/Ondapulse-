@@ -45,3 +45,24 @@ test('without the Pay and Nexus files the server starts and their addresses redi
   for(const path of ['/','/sheet.html','/community.css','/quantum','/rewards','/sweepstakes','/privacy.html'])assert.equal((await p.get(path)).status,200,path)
  }finally{await p.stop()}
 })
+// The release packager and the server must agree: the server has to start on exactly the files the package holds.
+test('the server starts on the packaged file list and serves every page of the hub',async()=>{
+ const list=(await readFile(new URL('../deploy/universe/release.py',import.meta.url),'utf8')).match(/files=\['quantum-sheet\.html'[^\]]*\]/)[0]
+ const packaged=[...list.matchAll(/'([^']+)'/g)].map(m=>m[1])
+ for(const name of ['pay.html','pay.css','sheet-market.js','community.css','rewards.css','whitepaper.css','sheety-nexus.html','sheety-nexus-mobile.html','nexus-hd','pay-staging.js'])assert.ok(!packaged.includes(name),name)
+ const dir=await mkdtemp(join(tmpdir(),'portal-pack-')),port=await freePort()
+ for(const name of ['portal.mjs','sheet-market.mjs'])await copyFile(join(src,name),join(dir,name))
+ for(const name of packaged)await writeFile(join(dir,name),name.endsWith('.html')?'<!doctype html><title>'+name+'</title>':'')
+ const child=spawn(process.execPath,['portal.mjs'],{cwd:dir,env:{...process.env,PORT:String(port)},stdio:'ignore'})
+ const get=path=>fetch('http://127.0.0.1:'+port+path,{redirect:'manual'})
+ try{
+  let up=false
+  for(let i=0;i<100&&!up;i++){try{await get('/');up=true}catch{await new Promise(r=>setTimeout(r,50))}}
+  assert.ok(up,'the hub server did not start on the packaged files')
+  for(const path of ['/','/gaming.html','/rewards.html','/sweepstakes.html','/privacy.html','/sheet.html','/whitepaper.html','/quantum','/universe.css','/community.js','/experience.js','/rewards.js','/scenes.js','/galaxy-map.js','/station-flight.js','/three.module.min.js','/universe-icon.svg','/dock-shuttle.png','/orbital-observatory.webp'])
+   assert.equal((await get(path)).status,200,path)
+  for(const [path,to] of [['/pay.html','/rewards.html'],['/nexus','/#universe'],['/community.css','/universe.css'],['/rewards.css','/universe.css'],['/whitepaper.css','/universe.css']])
+   assert.equal((await get(path)).headers.get('location'),to,path)
+  assert.equal((await get('/sheet-market.js')).status,204)
+ }finally{child.kill();await new Promise(r=>child.once('exit',r));await rm(dir,{recursive:true,force:true})}
+})

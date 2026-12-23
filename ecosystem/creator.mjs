@@ -18,7 +18,23 @@ function videoCard(v,name) {
   if (!v.title) throw Error('Video title required');
   if (!categories.includes(v.category)) throw Error('Invalid creator category');
   const original=['youtube','short'].includes(v.type)?'https://www.youtube.com/watch?v='+v.id:v.type==='playlist'?'https://www.youtube.com/playlist?list='+v.id:null;
-  return '<figure class="creator-video '+(['short','tiktok'].includes(v.type)?'vertical':'wide')+'"><div class="video-frame"><iframe loading="lazy" title="'+safe(v.title)+'" src="'+url+'" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe></div><figcaption><span class="game-tag">'+safe(v.category)+'</span><strong>'+safe(v.title)+'</strong><span class="creator-byline">'+safe(name)+' · '+(v.type==='short'?'YouTube Short':v.type==='tiktok'?'TikTok':v.type==='playlist'?'Playlist':'YouTube video')+'</span>'+(original?'<a href="'+original+'" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a>':'')+'</figcaption></figure>';
+  const type = v.type==='short'?'YouTube Short':v.type==='tiktok'?'TikTok':v.type==='playlist'?'Playlist':'YouTube video';
+  const platform = v.type==='tiktok'?'TikTok':'YouTube';
+  return `<figure class="clip ${['short','tiktok'].includes(v.type)?'vertical':'wide'}">
+    <div class="clip-media">
+      <button type="button" class="clip-play" data-src="${url}" data-title="${safe(v.title)}" aria-label="Load video on ${platform} · ${safe(v.title)}">
+        <span class="play-symbol" aria-hidden="true">▶</span>
+        <span>Load video</span>
+      </button>
+    </div>
+    <figcaption>
+      <span class="kicker">${safe(v.category)}</span>
+      <h3>${safe(v.title)}</h3>
+      <p>${safe(name)} · ${type}</p>
+      <span class="clip-status" role="status">Loading the player connects to ${platform}.</span>
+      ${original ? `<a class="action" href="${original}" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a>` : ''}
+    </figcaption>
+  </figure>`;
 }
 export function creatorPage(config = {}) {
   // Additional public profiles are explicitly configured by the operator.
@@ -39,7 +55,31 @@ export function creatorPage(config = {}) {
   const groups=categories.slice(1).map(category=>({category,items:videos.filter(({v})=>v.category===category&&!v.featured)}));
   const shelves=[{category:'Featured',items:featured},...groups].filter(g=>g.items.length);
   const cards=creators.map(c=>'<article class="creator-profile"><div class="creator-avatar">'+(c.owner?'<img src="/universe-icon.svg" alt="" width="48" height="48">':safe(c.name.trim().slice(0,1).toUpperCase()))+'</div><div class="creator-profile-copy"><span class="creator-byline">'+(c.owner?'Founder · Gaming creator':'Gaming creator')+'</span><h3>'+safe(c.name)+'</h3><div class="creator-follow">'+socialLinks(c)+'</div></div></article>').join('');
-  const gameLinks=categories.slice(1).map(c=>'<span class="game-tag">'+safe(c)+'</span>').join('');
-  const sections=shelves.map(({category,items})=>'<section class="creator-shelf" id="'+slug(category)+'"><div class="creator-section-head"><div><p class="kicker">'+(category==='Featured'?'Spotlight':'Game highlights')+'</p><h2>'+safe(category)+'</h2></div><span class="creator-count">'+items.length+' '+(items.length===1?'clip':'clips')+'</span></div><div class="creator-video-grid">'+items.map(({v,name})=>videoCard(v,name)).join('')+'</div></section>').join('');
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SheeT Gaming · Creator Corner</title><link rel="icon" href="/universe-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/universe.css"><script type="module" src="/experience.js"></script></head><body class="creator"><header><a class="brand" data-return href="/#return">← Return to Universe</a><span class="creator-header-label">SheeT Gaming</span></header><main><div class="creator-hero"><div class="creator-hero-copy"><p class="kicker">SheeTy Universe / Creator Corner</p><h1>SheeT <em>Gaming.</em></h1><p>Clutch moments. Insane plays. Unfiltered gaming.</p><a class="enter" href="#'+(featured.length?'featured':'creators')+'">Explore highlights ↘</a></div><div class="creator-hero-art" aria-hidden="true"><span></span><span></span><img src="/universe-icon.svg" width="120" height="120" alt=""></div><div class="creator-game-tags">'+gameLinks+'</div></div><section id="creators" class="creator-roster"><div class="creator-section-head"><div><p class="kicker">The community</p><h2>Meet the creators</h2></div></div><div class="creator-profile-grid">'+cards+'</div></section>'+sections+'</main><footer><span>© 2026 SheeTy Universe. All rights reserved.</span><a href="/#return" data-return>Return to Universe ↗</a></footer><div id="universe-transit" class="horizon-loader transit-loader" role="status" aria-live="polite" hidden><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span data-transit-message>Entering your experience…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div></body></html>';
+  const sections=shelves.map(({category,items})=>`
+    <section class="shelf" id="${slug(category)}">
+      <h2>${safe(category)} <small>${items.length} ${items.length===1?'clip':'clips'}</small></h2>
+      <div class="clip-list">${items.map(({v,name})=>videoCard(v,name)).join('')}</div>
+    </section>`).join('');
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>SheeT Gaming · Creator Corner</title>
+  <link rel="icon" href="/universe-icon.svg"><link rel="stylesheet" href="/universe.css">
+  <!--site-module-->
+</head>
+<body data-broker="<!--broker-->" class="inside portal creator">
+<!--site-header-->
+<main>
+  <p class="kicker">SheeT Gaming</p>
+  <h1>Creator Corner</h1>
+  ${sections || '<p class="panel">No clips are available yet.</p>'}
+  <section id="creators">
+    <h2>Meet the creators</h2>
+    <div class="creator-profile-grid">${cards}</div>
+  </section>
+</main>
+<!--site-footer-->
+</body>
+</html>`;
 }

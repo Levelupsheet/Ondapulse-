@@ -1,7 +1,38 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>SheeT Rewards · SheeTy Universe</title><link rel="icon" href="/universe-icon.svg"><link rel="stylesheet" href="/universe.css"><link rel="stylesheet" href="/rewards.css"><link rel="stylesheet" href="/community.css"><script type="module" src="/community.js"></script><script type="module" src="/rewards.js"></script></head><body class="rewards-page" data-broker="<!--broker-->" data-abyss="<!--abyss-->"><!--page-backdrop--><header><a class="brand" href="/#return"><img class="universe-emblem" src="/universe-icon.svg" alt="">SheeTy <b>Universe</b></a></header><main><div class="rewards-intro"><div><p class="kicker">Shared economy · SheeT ID</p><h1>Rewards Exchange</h1><p>Unlock rewards across the Universe.</p><p class="community-stat"><strong data-community-counter>—</strong><small>registered Universe members</small></p></div><div class="rewards-wallet"><small>Available balance</small><strong id="wallet-balance">— SP</strong><span id="earned-balance"></span><a id="reward-signin" href="<!--broker-->api/auth/google?return=universe" hidden>Sign in with Google</a></div></div><p><a href="/pay.html">SP bundles · SheeTy Pay ↗</a></p><p id="reward-status" role="status" aria-live="polite">Loading your wallet…</p><button id="recover-reward" class="reward-secondary" hidden>Recover pending redemption</button><div class="reward-shop">
-<article class="shop-card abyss"><span class="shop-icon">◈</span><p class="kicker">SheeTy Abyss</p><h2>Boosted ship roll</h2><p>Rare or better has a 61.9% chance with all tiers available. A full hangar requires choosing a ship to replace.</p><div class="shop-bottom"><strong>50 SP</strong><button id="buy-respin" disabled>Redeem ship</button></div><small id="ship-status"></small></article>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>SheeT Rewards · SheeTy Universe</title><link rel="icon" href="/universe-icon.svg"><link rel="stylesheet" href="/universe.css"><script type="module" src="/rewards.js"></script><!--site-module--></head><body class="inside portal rewards-page" data-broker="<!--broker-->" data-abyss="<!--abyss-->"><!--page-backdrop--><!--site-header--><main>
+  <p class="kicker">SheeTy Universe</p>
+  <h1>Rewards</h1>
+  <div class="reward-tabs" role="tablist" aria-label="Rewards">
+    <a href="#exchange" id="exchange-tab" role="tab" aria-controls="exchange" aria-selected="true">Rewards Exchange</a>
+    <a href="#my-entries" id="entries-tab" role="tab" aria-controls="my-entries" aria-selected="false" tabindex="-1">My giveaway entries</a>
+  </div>
+  <section id="exchange" role="tabpanel" tabindex="0" aria-labelledby="exchange-tab">
+    <div class="panel rewards-points">
+      <div><small>SheeT Points</small><strong id="points-balance">— SP</strong><span id="earned-balance"></span></div>
+      <div><p id="reward-status" role="status">Loading rewards…</p>
+        <a id="reward-signin" class="action primary" href="<!--broker-->api/auth/google?return=universe" hidden>Log in with Google</a>
+      </div>
+    </div>
+    <button id="recover-reward" class="reward-secondary" hidden>Recover pending redemption</button><div class="reward-shop">
+<article class="shop-card abyss"><span class="shop-icon">◈</span><p class="kicker">SheeTy Abyss</p><h2>Boosted ship roll</h2><p>If your hangar is full, choose which ship to replace before confirming.</p><div class="shop-bottom"><strong>50 SP</strong><button id="buy-respin" disabled>Redeem ship</button></div><small id="ship-status"></small></article>
 <article class="shop-card onda"><span class="shop-icon">∿</span><p class="kicker">OndaSheeT</p><h2>Alpha research pass</h2><p>24-hour access to available cached research.</p><div class="shop-bottom"><strong id="alpha-price">30 SP</strong><button id="buy-alpha" disabled>Unavailable</button></div><button class="reward-secondary" id="open-research" hidden>View unlocked research</button><small id="alpha-status"></small></article>
-<article class="shop-card sweep"><div><h2>Community giveaway</h2><p>Free entry · no SP required</p></div><a href="/sweepstakes.html">View giveaway ↗</a></article></div>
-<section id="research-results" hidden><h2>OndaSheeT research</h2><div id="research-content"></div></section><details class="reward-receipts"><summary>Redemption confirmation</summary><p id="receipt">Your successful unlocks will appear here.</p></details></main><footer><span>© 2026 SheeTy Universe. All rights reserved.</span></footer>
-<dialog id="confirm-reward"><form method="dialog"><button value="cancel">Cancel</button></form><p class="kicker">Confirm redemption</p><h2 id="confirm-title"></h2><p id="confirm-description"></p><label id="replacement-label" hidden>Choose a ship to replace<select id="replacement-ship"><option value="">Select ship</option></select></label><div id="roll-preview" hidden role="status" aria-live="polite"></div><button id="confirm-purchase" type="button">Confirm redemption</button></dialog></body></html>
+</div>
+<section id="research-results" hidden><h2>OndaSheeT research</h2><div id="research-content"></div></section><details class="reward-receipts"><summary>Redemption confirmation</summary><p id="receipt">Your successful unlocks will appear here.</p></details>
+    <!-- Contract placeholder. Do not advertise activity thresholds or fabricate progress. -->
+    <p class="reward-note">Participation badges and progress are unavailable.</p>
+  </section>
+  <section id="my-entries" role="tabpanel" tabindex="0" aria-labelledby="entries-tab" hidden>
+    <div class="panel entries-panel">
+      <p class="kicker">Giveaway history</p>
+      <h2>My giveaway entries</h2>
+      <!-- No new reads until SITE_CONTRACT.md. The existing dialog owns personal records. -->
+      <p>View your entries, confirmations and prize notices on the giveaway page.</p>
+      <a class="action primary" href="/sweepstakes.html#my-entries">Open my entries ↗</a>
+    </div>
+  </section>
+  <div class="panel giveaway-invite">
+    <div><h2>Community giveaway</h2><p>Entry is free. Signing in alone does not enter you.</p></div>
+    <a class="action" href="/sweepstakes.html">Check giveaway status ↗</a>
+  </div>
+</main><!--site-footer-->
+<dialog id="confirm-reward" aria-labelledby="confirm-title"><form method="dialog"><button value="cancel">Cancel</button></form><p class="kicker">Confirm redemption</p><h2 id="confirm-title"></h2><p id="confirm-description"></p><label id="replacement-label" hidden>Choose a ship to replace<select id="replacement-ship"><option value="">Select ship</option></select></label><div id="roll-preview" hidden role="status" aria-live="polite"></div><button id="confirm-purchase" type="button">Confirm redemption</button></dialog></body></html>
 

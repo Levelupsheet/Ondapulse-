@@ -174,7 +174,7 @@ function returningToUniverse(){
 function animateExit(link, element) {
   document.body.classList.add('launching');
   const card=element.closest('.card');
-  const title=card?.querySelector('.preview-open')?.textContent;
+  const title=card?.querySelector('h1, .preview-open')?.textContent;
   const duration=reduced.matches?0:card?1000:motionDuration(900,520);
   showTransit(title?'Entering '+title+'…':'Returning to the Universe…');
   if(card && duration)dispatchEvent(new CustomEvent('universe:launch',{detail:{id:card.id.slice(12),duration}}));
@@ -184,15 +184,12 @@ function animateExit(link, element) {
     transitTimer=setTimeout(hideTransit,9000);
   },duration);
 }
-document.querySelectorAll('.launch,[data-return]').forEach(link=>link.addEventListener('click',e=>{
+document.querySelectorAll('.grid .launch,[data-return]').forEach(link=>link.addEventListener('click',e=>{
   if(e.altKey || e.ctrlKey || e.shiftKey || e.metaKey || e.button!==0) return;
   e.preventDefault();
   if(!document.body.classList.contains('launching')) animateExit(link,link.closest('article') || document.body);
 }));
 const login = document.querySelector('#login-dialog');
-const rewards=document.querySelector('#rewards-dialog');let returnToWallet=false;
-if(rewards){document.querySelectorAll('[data-rewards-open]').forEach(button=>button.addEventListener('click',()=>{returnToWallet=!!login?.open;if(returnToWallet)login.close();rewards.showModal();rewards.scrollTop=0;}));rewards.addEventListener('close',()=>{if(returnToWallet){returnToWallet=false;login.showModal();}});}
-if(login) document.querySelectorAll('#login-open,[data-login-open]').forEach(button=>button.addEventListener('click',()=>{login.showModal();login.scrollTop=0;}));
 const preview = document.querySelector('#project-preview');
 if (preview) {
   document.querySelectorAll('.orbit-node').forEach(node => {
@@ -209,22 +206,18 @@ if (preview) {
     button.addEventListener('click', () => {
       const card = button.closest('.card');
       preview.querySelector('#preview-role').textContent = card.querySelector('.kicker').textContent;
-      preview.querySelector('#preview-title').textContent = button.textContent;
+      preview.querySelector('#preview-title').textContent = card.querySelector('h1')?.textContent || button.textContent;
       preview.querySelector('#preview-detail').textContent = button.dataset.preview;
       const action = card.querySelector('.launch,small').cloneNode(true);
-      if (action.matches('a')) action.addEventListener('click', event => {
+      if (action.matches('a') && !card.classList.contains('abyss')) action.addEventListener('click', event => {
         if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || event.button !== 0) return;
         event.preventDefault();
         preview.close();
         animateExit(action, card);
       });
       preview.querySelector('#preview-action').replaceChildren(action);
-      const nexus=card.classList.contains('nexus');
-      preview.dataset.project=nexus?'nexus':'';
-      preview.querySelector('#preview-galaxy').hidden=!nexus;
       preview.showModal();
       preview.scrollTop=0;
-      if(nexus)drawScenes();
     });
   }
 }
@@ -371,42 +364,9 @@ if(intro){
   video?.addEventListener('pause',syncVideoVisibility);
   video?.addEventListener('error',()=>{video.classList.remove('playing','has-frame');fallback();});
   try { remember.checked=localStorage.getItem('sheety-skip')==='yes'; } catch {}
-  async function refreshSheetLogin(){
-    const origin=main.dataset.sheetBroker;
-    if(!origin)return;
-    try{
-      const response=await fetch(origin+'api/auth/sheet/status',{credentials:'include',cache:'no-store'});
-      if(!response.ok)return;
-      const {signedIn,displayName,pointsBalance}=await response.json();
-      const balance=signedIn&&Number.isSafeInteger(pointsBalance)&&pointsBalance>=0?pointsBalance.toLocaleString()+' SP':'— SP';
-      const rewardBalance=rewards?.querySelector('#rewards-balance');if(rewardBalance)rewardBalance.textContent=balance;
-      const button=document.querySelector('#login-open');
-      button.replaceChildren();
-      if(signedIn){
-        const name=typeof displayName==='string' && displayName.trim() ? displayName.trim().slice(0,100) : 'Account';
-        const avatar=document.createElement('span');
-        avatar.className='account-avatar';avatar.setAttribute('aria-hidden','true');
-        avatar.textContent=name.split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
-        const label=document.createElement('span');label.className='account-name';label.textContent=name;
-        const sp=document.createElement('span');sp.className='account-sp';sp.textContent=balance;
-        button.append(avatar,label,sp);button.setAttribute('aria-label','Account menu for '+name+', '+balance);
-        const wallet=login?.querySelector('#sheet-wallet');if(wallet){wallet.hidden=false;wallet.querySelector('#sheet-wallet-name').textContent=name;wallet.querySelector('#sheet-wallet-balance').textContent=balance;}
-      }else{button.textContent='Log in ↗';button.removeAttribute('aria-label');const wallet=login?.querySelector('#sheet-wallet');if(wallet)wallet.hidden=true;}
-      const signout=login?.querySelector('#sheet-signout');
-      if(signout){signout.hidden=!signedIn;signout.action=origin+'api/auth/logout?return=universe';}
-      const primary=login?.querySelector('.sheet-central-login');
-      if(primary){primary.querySelector('span:nth-child(2)').textContent=signedIn?'Google · Connected':'Continue with Google';if(signedIn){primary.removeAttribute('href');primary.setAttribute('aria-disabled','true');}else{primary.href=origin+'api/auth/google?return=universe';primary.removeAttribute('aria-disabled');}}
-      const routes={onda:'',abyss:'api/sheet/login'};
-      for(const [app,path] of Object.entries(routes)){
-        const link=main.querySelector('.'+app+' .launch');
-        if(link){link.dataset.guestHref ||= link.href;link.href=signedIn?new URL('/'+path,link.href).href:link.dataset.guestHref;}
-      }
-    }catch{ /* Guest navigation remains usable. */ }
+  function refreshSheetLogin(){
+    document.dispatchEvent(new Event('universe:account'));
   }
-  window.addEventListener('pageshow',()=>{if(!main.hidden)refreshSheetLogin();});
-  document.querySelector('#login-open')?.addEventListener('click',refreshSheetLogin);
-  document.querySelectorAll('[data-rewards-open]').forEach(button=>button.addEventListener('click',refreshSheetLogin));
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!main.hidden)refreshSheetLogin();});
   function reveal(focus=true){
     clearTimeout(timer);
     intro.classList.remove('entering');
@@ -445,19 +405,39 @@ if(intro){
   for(const selector of ['.target','.enter'])intro.querySelector(selector).addEventListener('click',e=>{e.preventDefault();enter();});
   document.querySelector('#replay').addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'','#entrance');showEntrance();if(e.detail===0)intro.querySelector('.enter').focus({preventScroll:true});});
   remember.addEventListener('change',()=>{try{localStorage.setItem('sheety-skip',remember.checked?'yes':'no');}catch{}});
-  function openAccountReturn(checkout){
+  function showStandings(){
+    if(main.hidden)reveal(false);
+    const section=document.getElementById('standings');
+    section.focus({preventScroll:true});
+    section.scrollIntoView({block:'start'});
+  }
+  function openAccountReturn(){
+    history.replaceState(null,'','/#universe');
     hideTransit();reveal(false);
-    const note=login?.querySelector('#sandbox-return-note');
-    if(note){note.hidden=!['sandbox-return','sandbox-cancel'].includes(checkout);note.textContent=checkout==='sandbox-return'?'Returned from PayPal Sandbox. Payment verification is separate; test SP never appear in your real account.':checkout==='sandbox-cancel'?'Returned from a cancelled sandbox checkout. No payment status is inferred from this page.':'';}
+    document.getElementById('login-open').focus({preventScroll:true});
     if(login&&!login.open){login.showModal();login.scrollTop=0;}
   }
-  window.addEventListener('hashchange',()=>{if(location.hash==='#account'){openAccountReturn();return;}if(location.hash.startsWith('#destination-')){reveal(false);document.getElementById(location.hash.slice(1))?.scrollIntoView();return;}if(location.hash==='#entrance')showEntrance();else {const returning=location.hash==='#return';if(returning)history.replaceState(null,'','#universe');reveal();if(returning)returningToUniverse();}});
+  // Fragments never reach the HTTP redirect table. No callback parameters are forwarded.
+  function legacyTarget(){
+    const key=location.hash.slice(1).toLowerCase();
+    if(['account','sheet-id'].includes(key)){openAccountReturn();return true;}
+    if(['wallet','sheet-wallet','wallet-rewards-open','rewards','rewards-dialog','pay'].includes(key)){
+      location.replace('/rewards.html');return true;
+    }
+    if(key==='sheet-token'){location.replace('/sheet.html');return true;}
+    if(['destination-nexus','nexus'].includes(key)){
+      history.replaceState(null,'','/#universe');reveal();return true;
+    }
+    return false;
+  }
+  window.addEventListener('hashchange',()=>{if(legacyTarget())return;if(location.hash==='#standings'){showStandings();return;}if(location.hash.startsWith('#destination-')){reveal(false);document.getElementById(location.hash.slice(1))?.scrollIntoView();return;}if(location.hash==='#entrance')showEntrance();else {const returning=location.hash==='#return';if(returning)history.replaceState(null,'','#universe');reveal();if(returning)returningToUniverse();}});
   reduced.addEventListener('change',()=>{if(reduced.matches){settleEntrance();video?.pause();universeVideo?.pause();video?.classList.remove('playing','has-frame','pixel-reveal','has-poster');universeVideo?.classList.remove('playing','has-frame');if(intro.classList.contains('entering'))enter(true);}else {startVideo();startUniverseVideo();}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(videoLoadTimer);clearTimeout(firstFrameTimer);videoLoadTimer=firstFrameTimer=undefined;video?.pause();universeVideo?.pause();}else{startVideo();startUniverseVideo();}});
   const isReturning=location.hash==='#return' || (location.hash==='#universe' && performance.getEntriesByType('navigation')[0]?.type==='back_forward');
   const returnParams=new URLSearchParams(location.search);
-  if(returnParams.get('view')==='account'){const checkout=returnParams.get('checkout');history.replaceState(null,'','/#account');openAccountReturn(checkout);}
-  else if(location.hash==='#account')openAccountReturn();
+  if(returnParams.get('view')==='account')openAccountReturn();
+  else if(legacyTarget()){ /* already routed */ }
+  else if(location.hash==='#standings')showStandings();
   else if(isReturning){history.replaceState(null,'','#universe');reveal(false);returningToUniverse();}
   else if(location.hash.startsWith('#destination-')){reveal(false);document.getElementById(location.hash.slice(1))?.scrollIntoView();}
   else if(location.hash==='#universe'||(remember.checked && location.hash!=='#entrance'))reveal(false);else showEntrance();
@@ -539,18 +519,16 @@ if (orbitalCanvas) {
 
 const flightSwitch = document.querySelector('.flight-switch');
 if (flightSwitch) {
-  // Defer both heavy renderers until the portal is visible.
-  function prepareOrbit(){
-  import('./galaxy-map.js').then(({galaxyMap})=>galaxyMap()).catch(()=>document.body.classList.remove('space-3d'));
-  import('./station-flight.js').then(({stationFlight})=>stationFlight(flightSwitch)).catch(()=>{
-    flightSwitch.hidden=true;
-    flightSwitch.closest('.observatory').classList.add('static-view');
-    document.querySelector('.flight-status').textContent='Explore destinations below.';
+  // The launch and fallback artwork work without either optional WebGL renderer.
+  const map=flightSwitch.closest('details');
+  map.addEventListener('toggle',function prepareOrbit(){
+    if(!map.open)return;
+    map.removeEventListener('toggle',prepareOrbit);
+    import('./galaxy-map.js').then(({galaxyMap})=>galaxyMap()).catch(()=>document.body.classList.remove('space-3d'));
+    import('./station-flight.js').then(({stationFlight})=>stationFlight(flightSwitch)).catch(()=>{
+      flightSwitch.hidden=true;
+      flightSwitch.closest('.observatory').classList.add('static-view');
+      document.querySelector('.flight-status').textContent='3D view unavailable. Use the links above.';
+    });
   });
-  }
-  if(!main.hidden)prepareOrbit();
-  else {
-    const watch=new MutationObserver(()=>{if(!main.hidden){watch.disconnect();prepareOrbit();}});
-    watch.observe(main,{attributes:true,attributeFilter:['hidden']});
-  }
 }

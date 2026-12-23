@@ -18,7 +18,14 @@ if($('giveaway-status')){
  let campaign=null,busy=false,returning=false,selected=null,page=0,opened=new Set(),requestId=null;
  const openDialog=id=>{const dialog=$(id);if(dialog&&!dialog.open)dialog.showModal();};
  for(const b of document.querySelectorAll('[data-dialog]'))b.addEventListener('click',()=>openDialog(b.dataset.dialog));
- if(location.hash==='#my-entries')openDialog('my-entries');
+ function openBookmark(){
+   if(['#my-entries','#rules'].includes(location.hash))openDialog(location.hash.slice(1));
+ }
+ openBookmark();
+ window.addEventListener('hashchange',openBookmark);
+ document.querySelector('.site-links a[href$="#rules"]')?.addEventListener('click',event=>{
+   if(!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){event.preventDefault();openDialog('rules');}
+ });
  function stateStatus(){const state=$('entry-state').value,eligible=campaign?.jurisdictions||['VA'];const denied=!returning&&state&&!eligible.includes(state);$('entry-state-status').textContent=denied?'This state is not eligible for the current campaign.':!returning&&state?'Residence selected. Eligibility is subject to the Official Rules.':'';$('entry-form').querySelector('button[type=submit]').disabled=Boolean(denied);}
  $('entry-state').addEventListener('change',stateStatus);
  function registration(mode){returning=mode;$('registration-fields').hidden=mode;$('registration-fields').disabled=mode;$('returning-entry').hidden=!mode;stateStatus();}
@@ -35,7 +42,7 @@ if($('giveaway-status')){
    $('progress').max=campaign?.target||50;$('progress').value=campaign?.participants||0;$('valid-entries').textContent=campaign?campaign.validEntries+' valid entries':'';
    $('entry-count').textContent=campaign&&d.signedIn?(campaign.entries??0)+' / 1':'—';$('dates').textContent=campaign?'Opens '+date(campaign.startsAt)+' · Review '+date(campaign.reviewAt)+' · Final deadline '+date(campaign.deadline):'Dates will be published with approved rules.';
    $('rules-text').textContent=campaign?.rulesText||'Official Rules are pending legal and owner approval. No drawing is open.';
-   $('signin').hidden=d.signedIn;$('entry-form').hidden=!d.signedIn||!campaign?.accepting||campaign.entries>0;registration(Boolean(campaign?.canReturn));$('entry-email').textContent=d.verifiedEmail?'Verified SheeT ID: '+d.verifiedEmail:'';
+   $('signin').hidden=d.signedIn;$('entry-form').hidden=!d.signedIn||!campaign?.accepting||campaign.entries>0;registration(Boolean(campaign?.canReturn));$('entry-email').textContent=d.verifiedEmail?'Verified email: '+d.verifiedEmail:'';
    if(d.profile){$('entry-state').value=d.profile.state;$('entry-directory').checked=d.profile.anonymousDirectory;$('entry-email-notices').checked=d.profile.emailNotices;$('pref-directory').checked=d.profile.anonymousDirectory;$('pref-email').checked=d.profile.emailNotices;}
    stateStatus();$('wait-form').hidden=!d.signedIn||!d.available||!!campaign||d.waitlisted;$('wait-section').hidden=$('wait-form').hidden;$('wait-count').textContent=d.waitlist==null?'Waitlist unavailable':d.waitlist+' registered expressions of interest';
    $('profile-summary').textContent=d.signedIn?(d.profile?'Registered · '+d.profile.state+', United States':'No sweepstakes profile yet.'):'Sign in to view your own participation.';$('preferences-form').hidden=!d.profile;
@@ -56,6 +63,84 @@ if($('giveaway-status')){
  $('winner-rules').onclick=()=>{ $('winner-dialog').close();openDialog('drawings');const card=$('history-'+selected?.campaignId);card?.querySelector('details')?.setAttribute('open','');card?.scrollIntoView({block:'nearest'});};$('directory-prev').onclick=()=>{page=Math.max(0,page-1);void directory();};$('directory-next').onclick=()=>{page++;void directory();};
  void load();
 }else if(broker&&$('ecosystem-winner-alert')){
- async function winnerAlert(){try{const r=await fetch(api,{credentials:'include',cache:'no-store'});const d=await r.json();const show=r.ok&&d.signedIn&&d.wins?.some(x=>x.claimStatus==='pending');for(const id of ['wallet-winner-alert','ecosystem-winner-alert'])$(id).hidden=!show;}catch{for(const id of ['wallet-winner-alert','ecosystem-winner-alert'])$(id).hidden=true;}}
+ async function winnerAlert(){try{const r=await fetch(api,{credentials:'include',cache:'no-store'});const d=await r.json();const show=r.ok&&d.signedIn&&d.wins?.some(x=>x.claimStatus==='pending');for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=!show;}catch{for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=true;}}
  void winnerAlert();window.addEventListener('focus',winnerAlert);$('login-open')?.addEventListener('click',winnerAlert);
+}
+
+// Move the existing account read into the shared shell. No new account fields.
+const login = $('login-dialog');
+const opener = $('login-open');
+if (login && opener) {
+  const hub = $('universe');
+  let pending;
+  function renderAccount(data, unavailable = false) {
+    const signedIn = data?.signedIn === true;
+    const name = typeof data?.displayName === 'string' && data.displayName.trim().slice(0,100);
+    const points = data?.pointsBalance;
+    opener.textContent = $('login-title').textContent = signedIn ? 'Account' : 'Log in';
+    $('account-status').textContent = unavailable ? 'Account unavailable. You can still play as a guest.'
+      : signedIn ? '' : 'Log in with Google to save your ship and view SheeT Points.';
+    $('account-summary').hidden = !signedIn;
+    $('account-name').textContent = signedIn ? name || 'Account' : '';
+    $('account-balance').textContent = signedIn && Number.isSafeInteger(points) && points >= 0
+      ? points.toLocaleString() + ' SP' : 'Unavailable';
+    login.querySelector('.login-options').hidden = signedIn || !broker;
+    $('sheet-signout').hidden = !signedIn;
+    if (broker) $('sheet-signout').action = broker + 'api/auth/logout?return=universe';
+    for (const link of document.querySelectorAll('[data-play],.abyss .launch')) {
+      link.dataset.guestHref ||= link.href;
+      link.href = signedIn ? new URL('/api/sheet/login',link.dataset.guestHref).href : link.dataset.guestHref;
+    }
+  }
+  // Opening the dialog always asks, also from the entrance while the hub is still hidden.
+  function refreshAccount(asked) {
+    if ((hub?.hidden && asked !== true) || document.hidden || pending) return;
+    if (!broker) return renderAccount(null,true);
+    const controller = new AbortController();
+    const timer = setTimeout(()=>controller.abort(),9000);
+    pending = fetch(broker+'api/auth/sheet/status',{
+      credentials:'include',cache:'no-store',signal:controller.signal
+    }).then(async response=>{
+      if(!response.ok) throw Error();
+      const data = await response.json();
+      if(typeof data?.signedIn !== 'boolean') throw Error();
+      renderAccount(data);
+    }).catch(()=>renderAccount(null,true)).finally(()=>{
+      clearTimeout(timer);
+      pending = null;
+    });
+  }
+  opener.addEventListener('click',event=>{
+    if(event.metaKey||event.altKey||event.ctrlKey||event.shiftKey)return;
+    event.preventDefault();
+    opener.focus({preventScroll:true});
+    login.showModal();
+    login.scrollTop=0;
+    refreshAccount(true);
+  });
+  login.addEventListener('close',()=>opener.focus({preventScroll:true}));
+  document.addEventListener('universe:account',refreshAccount);
+  document.addEventListener('visibilitychange',refreshAccount);
+  window.addEventListener('pageshow',refreshAccount);
+  if(!hub)refreshAccount();
+}
+
+// Only contact a configured media provider after the viewer requests that clip.
+for (const button of document.querySelectorAll('.clip-play')) {
+  button.addEventListener('click',()=>{
+    const status=button.closest('figure').querySelector('.clip-status');
+    const player=document.createElement('iframe');
+    player.title=button.dataset.title;
+    player.allow='encrypted-media; fullscreen; picture-in-picture';
+    player.allowFullscreen=true;
+    player.src=button.dataset.src;
+    status.textContent='Loading player…';
+    const slow=setTimeout(()=>status.textContent='Player unavailable or slow to respond. Try again later.',10000);
+    player.addEventListener('load',()=>{
+      clearTimeout(slow);
+      status.textContent='If the player is blocked, check your browser settings.';
+    },{once:true});
+    button.replaceWith(player);
+    player.focus();
+  },{once:true});
 }

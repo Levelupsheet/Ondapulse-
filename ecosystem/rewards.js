@@ -1,4 +1,33 @@
 const $=id=>document.getElementById(id);
+const tabs = [...document.querySelectorAll('[role=tab]')];
+function selectTab(focus = false) {
+  const active = tabs.find(tab=>tab.hash===location.hash) || tabs[0];
+  for (const tab of tabs) {
+    const selected = tab===active;
+    tab.tabIndex = selected ? 0 : -1;
+    tab.setAttribute('aria-selected',String(selected));
+    $(tab.getAttribute('aria-controls')).hidden = !selected;
+  }
+  if(focus)active.focus({preventScroll:true});
+}
+function activate(tab, replace=false) {
+  if(location.hash!==tab.hash)history[replace?'replaceState':'pushState'](null,'',tab.hash);
+  selectTab(true);
+}
+for (const tab of tabs) {
+  tab.addEventListener('click',event=>{
+    if(event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
+    event.preventDefault();
+    activate(tab);
+  });
+  tab.addEventListener('keydown',event=>{
+    const next={ArrowLeft:tabs[1-tabs.indexOf(tab)],ArrowRight:tabs[1-tabs.indexOf(tab)],
+      Home:tabs[0],End:tabs[1],' ':tab}[event.key];
+    if(next){event.preventDefault();activate(next,true);}
+  });
+}
+window.addEventListener('hashchange',()=>selectTab());
+selectTab();
 const broker=document.body.dataset.broker;
 const api=broker+'api/auth/sheet/rewards';
 let catalog=null,busy=false,pending=null,lastAction=null;
@@ -12,7 +41,7 @@ const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString()+' SP':'— SP';
 function render(){
  const balance=catalog?.balance;
  $('recover-reward').hidden=!pending;$('recover-reward').disabled=busy||!catalog;
- $('wallet-balance').textContent=fmt(balance);
+ $('points-balance').textContent=fmt(balance);
  $('earned-balance').textContent=Number.isSafeInteger(catalog?.earned)?'Earned: '+fmt(catalog.earned):'';
  $('ship-status').textContent=catalog?catalog.ownedShipCount+' / 3 ships in hangar':'';
  $('buy-respin').disabled=busy||!catalog?.respinEnabled||catalog.respinPrice!==50||balance<50;
@@ -25,8 +54,11 @@ function render(){
 
 }
 async function refresh(){
- try{const r=await fetch(api,{credentials:'include',cache:'no-store'});if(r.status===401){catalog=null;$('reward-signin').hidden=false;$('reward-status').textContent='Sign in to redeem points.';render();return;}if(!r.ok)throw Error('Rewards service unavailable');catalog=await r.json();$('reward-signin').hidden=true;$('reward-status').textContent='Your shared wallet is connected.';render();}
- catch(e){catalog=null;$('reward-status').textContent='Rewards service unavailable. Please retry later.';render();}
+ try{const r=await fetch(api,{credentials:'include',cache:'no-store'});if(r.status===401){catalog=null;$('reward-signin').hidden=false;$('reward-status').textContent='Sign in to redeem points.';render();return;}if(!r.ok)throw Error('Rewards service unavailable');catalog=await r.json();
+ if(!Number.isSafeInteger(catalog?.balance)||catalog.balance<0)throw Error();
+ $('reward-signin').hidden=true;
+ $('reward-status').textContent=catalog.balance===0?'No points yet.':!catalog.respinEnabled&&!catalog.alphaEnabled?'No rewards are currently available.':'Choose a reward to review before confirming.';render();}
+ catch(e){catalog=null;$('reward-signin').hidden=true;$('reward-status').textContent='Rewards service unavailable. Please retry later.';render();}
 }
 function ask(action,selection,title,cost){
  if(busy)return;
@@ -61,7 +93,7 @@ $('open-research').addEventListener('click',async()=>{
  const r=await fetch(api+'/research',{credentials:'include',cache:'no-store'});if(!r.ok){$('reward-status').textContent='Research pass unavailable.';return;}
  const data=await r.json(),out=$('research-content');out.replaceChildren();
  for(const item of data.briefs){const card=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('pre');h.textContent=item.asset_id+' · '+new Date(item.generated_at).toLocaleString();p.textContent=JSON.stringify(item.brief,null,2);card.append(h,p);out.append(card);}
- $('research-results').hidden=false;$('research-results').scrollIntoView({behavior:'smooth'});
+ $('research-results').hidden=false;$('research-results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 });
 render();refresh();window.addEventListener('pageshow',refresh);
 

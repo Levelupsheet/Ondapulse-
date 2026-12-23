@@ -1,12 +1,12 @@
 import os,subprocess
 from playwright.sync_api import sync_playwright
 url='http://127.0.0.1:4668/'
-# Run from a packaged portal directory containing both game distributions.
+# Run from a packaged portal directory containing the race distribution.
 server=subprocess.Popen(['node','portal.mjs'],env=dict(os.environ,PORT='4668'))
 try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_BIN','/tmp/chromium'),args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-  for name,w,h,dest in [('phone',390,844,'nexus'),('desktop',1140,700,'quantum')]:
+  for name,w,h,dest in [('phone',390,844,'quantum'),('desktop',1140,700,'quantum')]:
    p=b.new_page(viewport={'width':w,'height':h},is_mobile=w<500,has_touch=w<500)
    p.set_default_timeout(60000)
    errors=[]
@@ -21,22 +21,22 @@ try:
    p.screenshot(path='/tmp/'+name+'-landing.jpg')
    print(name,'cold load with video blocked, poster OK')
    p.goto(url+'#universe')
+   p.locator('.map-toggle summary').click()
    p.wait_for_selector('.space-3d')
    p.wait_for_selector('.pod-label')
    p.wait_for_timeout(750)
    assert not p.locator('[href*="cheat.sheethole.net"]').count()
-   assert p.locator('.pod-label').count()==6 and p.locator('.card').count()==6
+   assert p.locator('.pod-label').count()==5 and p.locator('.card').count()==5
    p.screenshot(path='/tmp/'+name+'-station.jpg')
    p.evaluate("document.querySelector('#destination-quantum').scrollIntoView({block:'center',behavior:'instant'})")
    p.wait_for_timeout(600)
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
    p.screenshot(path='/tmp/'+name+'-destinations.jpg')
-   print(name,'six destinations, no horizontal overflow')
+   print(name,'five destinations, no horizontal overflow')
    p.locator('#destination-'+dest+' .launch').evaluate('a=>a.click()')
    p.wait_for_selector('.warp-active',state='attached')
    print(name,'warp activated')
    p.wait_for_url(url+dest,wait_until='domcontentloaded',timeout=90000)
-   if dest=='nexus':p.wait_for_selector('.roster button')
    print('opened',p.url,p.title(),errors)
    assert not errors
    p.close()

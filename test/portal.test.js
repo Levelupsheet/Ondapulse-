@@ -1,36 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { productLauncher, products, services } from '../ecosystem/registry.mjs';
+import { productLauncher, products, games } from '../ecosystem/registry.mjs';
 test('portal launchers only allow the matching active product origin', () => {
   assert.equal(productLauncher('abyss', 'https://abyss.sheethole.net'), 'https://abyss.sheethole.net/');
   assert.throws(() => productLauncher('cheat', 'https://cheat.sheethole.net'));
   assert.throws(() => productLauncher('onda', 'https://abyss.sheethole.net'));
 });
-test('registry has three distinct products and three condensed service descriptions', () => {
+// Master directive V1.9, decisions D4 to D7: SheeTy Nexus, SheeTy Pay, the wallet and the SheeT ID name are gone.
+test('registry has three distinct products, one race, and none of the retired destinations', async () => {
   assert.equal(new Set(products.map(product => product.id)).size, 3);
-  assert.equal(services.filter(([, text]) => text.length > 0).length, 3);
-  assert.deepEqual(services.map(([name])=>name), ['SheeT Wallet & Rewards','SheeT Plus & AI','$SheeT']);
+  assert.deepEqual(games.map(game => game.id), ['quantum']);
+  const registry = await import('../ecosystem/registry.mjs');
+  assert.equal(registry.services, undefined);
+  assert.doesNotMatch(JSON.stringify([products, games, registry.futureExperiences]), /nexus|wallet|sheety pay|sheet id/i);
 });
 
-test('production portal generates visible login modal and current destinations plus configured creator Short', async () => {
-  const {mkdtemp,cp,readFile,rm}=await import('node:fs/promises');
+const retiredTerms = /Nexus|SheeTy Pay|SheeT Wallet|wallet|marketplace|SheeT ID/i;
+test('production portal: direct launch, account dialog, current destinations, and no retired term on any page', async () => {
+  const {mkdtemp,cp,readFile,rm,readdir}=await import('node:fs/promises');
   const {tmpdir}=await import('node:os');const {join}=await import('node:path');
   const {execFileSync}=await import('node:child_process');
   const dir=await mkdtemp(join(tmpdir(),'sheety-portal-'));
   try{
     await cp(new URL('../ecosystem/',import.meta.url),dir,{recursive:true});
     execFileSync(process.execPath,['build.mjs'],{cwd:dir,env:{...process.env,PORTAL_ORIGIN:'https://www.sheethole.net',EDUCATION_ORIGIN:'https://cheat.sheethole.net',ONDA_LAUNCH_ORIGIN:'https://onda.sheethole.net',ABYSS_LAUNCH_ORIGIN:'https://abyss.sheethole.net',PORTAL_CREATOR_JSON:'{}',PORTAL_APPROVED_VIDEO:'',PORTAL_UNIVERSE_VIDEO:''}});
-    const html=await readFile(join(dir,'index.html'),'utf8');
+    const page=name=>readFile(join(dir,name+'.html'),'utf8');
+    const names=['index','gaming','rewards','sweepstakes','privacy','sheet','whitepaper'];
+    const pages=Object.fromEntries(await Promise.all(names.map(async name=>[name,await page(name)])));
+    const html=pages.index;
     const launchTargets={
       onda:'https://onda.sheethole.net/',
-      abyss:'https://abyss.sheethole.net/', gaming:'/gaming.html',quantum:'/quantum',nexus:'/nexus'
+      abyss:'https://abyss.sheethole.net/', gaming:'/gaming.html',quantum:'/quantum'
     };
     for (const destination of [...Object.keys(launchTargets),'ascension']) {
       const parts=html.split('id="destination-'+destination+'"');
       assert.equal(parts.length,2,'Expected one card for '+destination);
       const card=parts[1].split('</article>')[0];
-      assert.ok(card.includes('data-scene="'+destination+'"'),destination);
-      assert.match(card,/class="preview-open" aria-haspopup="dialog" data-preview="[^"]+"/);
       if(launchTargets[destination]){
         assert.ok(card.includes('class="launch" href="'+launchTargets[destination]+'"'),destination);
       }else{
@@ -38,60 +43,69 @@ test('production portal generates visible login modal and current destinations p
         assert.doesNotMatch(card,/class="launch"/);
       }
     }
+    assert.equal(html.split('id="destination-nexus"').length,1);
+    // Every page: one shared header and account dialog, no retired wording anywhere a visitor can read,
+    // no page-specific stylesheet, no link to a retired address, no link to staging.
+    for(const [name,text] of Object.entries(pages)){
+      const visible=text.replace(/<script[\s\S]*?<\/script>/g,'').replace(/\s(?:id|class|for|name|data-[\w-]+)="[^"]*"/g,'');
+      assert.doesNotMatch(visible,retiredTerms,name);
+      assert.doesNotMatch(text,/href="[^"]*(?:\/pay\.html|\/nexus|pay\.css|community\.css|rewards\.css|whitepaper\.css)/,name);
+      assert.doesNotMatch(text,/-staging\.sheethole\.net/,name);
+      assert.doesNotMatch(text,/cheatsheet|destination-cheat|cheat[.]sheethole/i,name);
+      assert.ok(text.includes('/universe.css'),name);
+      assert.equal((text.match(/id="login-open"/g)||[]).length,1,name);
+      assert.match(text,/© 2026 SheeTy Universe/,name);
+      assert.doesNotMatch(text,/<script(?![^>]*\bsrc=)[^>]*>/,name+' has an inline script');
+      assert.doesNotMatch(text,/\sstyle="/,name+' has an inline style');
+    }
+    for(const file of await readdir(dir))assert.doesNotMatch(file,/^(?:pay\.html|pay\.css|sheet-market\.js|community\.css|rewards\.css|whitepaper\.css)$/);
     assert.match(html,/id="universe-quality"/);
     assert.match(html,/class="observatory"/);
-    assert.doesNotMatch(html,/six-stage guest campaign|Guest play and Creator Corner/i);
     assert.match(html,/Fly solo as a guest/);
     assert.match(html,/id="project-preview"/);
-    assert.doesNotMatch(html,/style="--slot:/);
-    const gaming=await readFile(join(dir,'gaming.html'),'utf8');
-    const rewards=await readFile(join(dir,'rewards.html'),'utf8');
-    assert.match(rewards,/data-community-counter/);
-    assert.match(rewards,/Rewards Exchange/);assert.match(rewards,/buy-respin/);assert.doesNotMatch(rewards,/buy-bank/);assert.match(rewards,/sweepstakes.html/);assert.doesNotMatch(rewards,/buy-ticket|1,000 SP/);assert.match(html,/data-community-counter/);const giveaway=await readFile(join(dir,"sweepstakes.html"),"utf8");assert.match(giveaway,/NO PURCHASE NECESSARY/);assert.match(giveaway,/id="entry-form" hidden/);assert.match(giveaway,/<dialog class="community-dialog" id="rules"/);assert.equal((giveaway.match(/<option value="[A-Z]{2}">/g)||[]).length,100);assert.doesNotMatch(html,/class="community-link"/);assert.equal((html.match(/href="\/sweepstakes.html"/g)||[]).length,1);assert.match(rewards,/https:\/\/onda\.sheethole\.net\//);assert.match(html,/href="\/rewards.html"/);
-    const paper=await readFile(join(dir,'whitepaper.html'),'utf8');
+    assert.match(html,/data-play/);
     assert.match(html,/<section class="universe-faq"/);
-    assert.match(html,/<details class="faq-expand">/);
-    assert.match(html,/id="rewards-dialog"/);
-    assert.match(html,/Browse SP rewards/);
-    assert.match(rewards,/50 SP/);assert.doesNotMatch(rewards,/Open hangar|Open CheaTSheeT/);
     assert.match(html,/href="\/whitepaper.html"/);
-    assert.match(paper,/Whitepaper · SheeTy Universe/);
-    assert.match(paper,/https:\/\/www\.sheethole\.net\/#return/);
-    assert.match(paper,/Launched on Base · payments disabled/);
-    assert.match(paper,/not cash-redeemable balances|cash-redeemable balances/);
-    assert.match(paper,/<nav class="paper-contents"/);
-    assert.equal((paper.match(/<p class="kicker">Chapter /g)||[]).length,12);
-    assert.match(paper,/Version 1.1/);assert.match(paper,/SheeTy Sweepstakes — Community Engagement &amp; Promotional Rewards/);assert.match(paper,/No purchase is necessary/);
+    assert.match(html,/href="\/sheet.html"/);
     assert.match(html,/<button class="login-button" id="login-open"/);
     assert.ok(html.includes('src="/universe-icon.svg"'));
-    assert.match(html,/<footer class="site-footer"><span class="site-copyright">© 2026 SheeTy Universe\. All rights reserved\.<\/span>/);
     assert.match(html,/<aside class="token-disclaimer"[^>]*>/);
-    assert.ok(html.includes('$SheeT is a meme coin with no intrinsic value or expectation of financial return. There is no formal team or roadmap. Not financial advice. Always DYOR.'));
-    const section=html.slice(html.indexOf('<section class="services"'),html.indexOf('<aside class="token-disclaimer"'));
-    assert.equal((section.match(/<details(?:\s|>)/g)||[]).length,3);
-    assert.doesNotMatch(section,/<summary>SheeT ID<\/summary>/);
-    assert.match(section,/<details id="sheet-token"><summary>\$SheeT<\/summary>/);
-    assert.match(section,/Contract address \(CA\)/);
-    assert.match(section,/0xe2a762499bC8553C9103314d19D4a16a8A9aCccc/);
-    assert.match(section,/href="\/sheet.html"/);
-    assert.match(gaming,/© 2026 SheeTy Universe/);
+    const disclaimer='$SheeT is a meme coin with no intrinsic value or expectation of financial return. There is no formal team or roadmap. Not financial advice. Always DYOR.';
+    assert.ok(html.includes(disclaimer));assert.ok(pages.sheet.includes(disclaimer));
+    assert.match(pages.sheet,/0xe2a762499bC8553C9103314d19D4a16a8A9aCccc/);
     assert.match(html,/<dialog id="login-dialog"/);
     assert.match(html,/id="universe-transit"/);
     assert.match(html,/Preview · Coming soon/);
-    assert.match(gaming,/href="\/#return"/);
     assert.match(html,/api\/auth\/google\?return=universe/);
-    const modal=html.slice(html.indexOf('<dialog id="login-dialog"'),html.indexOf('</dialog>'));
-    assert.match(modal,/id="sheet-wallet-balance"/);
-    assert.match(modal,/X \/ Twitter/);
-    assert.match(modal,/Coming soon/);
+    const modal=html.slice(html.indexOf('<dialog id="login-dialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="login-dialog"')));
+    assert.match(modal,/id="account-balance"/);
+    assert.match(modal,/id="sheet-signout" method="post" hidden/);
+    assert.match(modal,/SheeT Points/);
     assert.doesNotMatch(modal,/class="product-login/);
     assert.match(html,/data-sheet-broker="https:\/\/onda\.sheethole\.net\/"/);
-    assert.doesNotMatch(html+rewards+paper,/cheatsheet|destination-cheat|cheat[.]sheethole/i);
     assert.match(html,/Continue with Google/);
+    // Standings are shown as unavailable until the hub reads the contract; never sample players.
+    assert.match(html,/id="standings"/);
+    assert.doesNotMatch(html,/Pilot \d{3}/);
+    const rewards=pages.rewards,giveaway=pages.sweepstakes,paper=pages.whitepaper,gaming=pages.gaming;
+    assert.match(rewards,/Rewards Exchange/);assert.match(rewards,/buy-respin/);assert.doesNotMatch(rewards,/buy-bank/);assert.match(rewards,/sweepstakes.html/);assert.doesNotMatch(rewards,/buy-ticket|1,000 SP/);
+    assert.match(rewards,/50 SP/);assert.doesNotMatch(rewards,/Open hangar|Open CheaTSheeT/);
+    // Giveaway: restyle only. Both forms keep the full state list, and the rules text is intact.
+    assert.match(giveaway,/NO PURCHASE NECESSARY/);assert.match(giveaway,/id="entry-form" hidden/);assert.match(giveaway,/id="wait-form" hidden/);
+    assert.doesNotMatch(giveaway,/<!--states-->/);
+    const options=select=>(giveaway.split('id="'+select+'"')[1].split('</select>')[0].match(/<option/g)||[]).length;
+    assert.equal(options('entry-state'),options('wait-state'));assert.ok(options('entry-state')>=50,'state list '+options('entry-state'));
+    assert.match(giveaway,/api\/auth\/google\?return=giveaway/);
+    assert.match(paper,/Whitepaper · SheeTy Universe/);
+    assert.match(paper,/https:\/\/www\.sheethole\.net\/#return/);
+    assert.match(paper,/<nav class="paper-contents"/);
+    assert.equal((paper.match(/<p class="kicker">Chapter /g)||[]).length,12);
+    assert.match(paper,/Version 1.1/);assert.match(paper,/SheeTy Sweepstakes — Community Engagement &amp; Promotional Rewards/);assert.match(paper,/No purchase is necessary/);
     assert.match(gaming,/Arc Raiders · SheeT Gaming/);
-    assert.equal((gaming.match(/youtube-nocookie\.com\/embed\/6FOUe6u3dUA/g)||[]).length,1);
     assert.match(gaming,/Meet the creators/);
-    assert.match(gaming,/youtube-nocookie\.com\/embed\/6FOUe6u3dUA/);
+    // Creator clips load their player only when asked: no frame in the page, one play control per clip.
+    assert.doesNotMatch(gaming,/<iframe/);
+    assert.equal((gaming.match(/data-src="https:\/\/www\.youtube-nocookie\.com\/embed\/6FOUe6u3dUA"/g)||[]).length,1);
     assert.match(gaming,/youtube\.com\/watch\?v=6FOUe6u3dUA/);
   }finally{await rm(dir,{recursive:true,force:true});}
 });

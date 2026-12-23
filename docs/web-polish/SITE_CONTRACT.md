@@ -135,9 +135,15 @@ host configuration and list each one here when it is built, so no removed addres
 
 | Removed | Goes to | Built |
 |---|---|---|
-| `/pay.html`, `/pay` | `/` (302) | Built in `deploy/universe/portal.mjs`; takes effect when the file leaves the release package |
-| `/nexus`, `/nexus/…`, `/nexus-hd/…` | `/` (302) | Same |
-| `/pay-staging.js` | 404 | Same |
+| `/pay.html`, `/pay`, `/pay/`, `/wallet`, `/wallet.html` | `/rewards.html` (302) | Built in `deploy/universe/portal.mjs`; the release package no longer holds the page, so it applies from the next deploy |
+| `/nexus`, `/nexus/…`, `/nexus.html`, `/sheety-nexus.html`, `/sheety-nexus-mobile.html`, `/nexus-hd/…` | `/#universe` (302) | Same |
+| `/account`, `/sheet-id` | `/#account` (302) | Same; always on |
+| `/pay.css`, `/community.css`, `/rewards.css`, `/whitepaper.css` | `/universe.css` (302) | Same |
+| `/pay-staging.js`, `/sheet-market.js` | 204, empty | Same |
+
+All redirects are `Cache-Control: no-store`, answer GET and HEAD only, and never carry the old query string.
+The same list is not yet in the two `www` nginx configurations: those are on the host and wait for the owner
+(a path the hub server handles itself needs no nginx rule as long as nginx still proxies it to the hub).
 
 Fragments such as `/#account` never reach the server: Astra maps those in the browser.
 
