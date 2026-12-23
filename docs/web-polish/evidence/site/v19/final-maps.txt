@@ -1,0 +1,4 @@
+390 ['SheeTy Abyss', 'Quantum SheeT', 'SheeT Gaming', 'Ascension', 'OndaSheeT'] [[161, 44], [161, 44], [161, 44], [161, 44], [329, 44]] []
+PASS 390 pause focus resume close
+1440 ['SheeTy Abyss', 'Quantum SheeT', 'SheeT Gaming', 'Ascension', 'OndaSheeT'] [[195, 44], [195, 44], [195, 44], [195, 44], [195, 44]] []
+PASS 1440 pause focus resume close
