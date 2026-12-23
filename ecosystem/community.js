@@ -1,13 +1,51 @@
 const broker=document.querySelector('[data-sheet-broker]')?.dataset.sheetBroker||document.body.dataset.broker||'';
 const counterEls=[...document.querySelectorAll('[data-community-counter]')];
-async function count(){
- if(!broker||!counterEls.length)return;
- try{const r=await fetch(broker+'api/community/count',{cache:'no-store'});const d=await r.json();if(!r.ok||!Number.isInteger(d.registeredMembers))throw Error();
- for(const label of document.querySelectorAll('[data-member-label]')) label.textContent=d.registeredMembers===1?'registered member':'registered members';
- for(const el of counterEls){const next=d.registeredMembers.toLocaleString();if(el.textContent!==next){el.textContent=next;el.classList.remove('stat-updated');void el.offsetWidth;el.classList.add('stat-updated');}}
- }catch{for(const el of counterEls)el.textContent='Unavailable';}
+const whole = n => Number.isSafeInteger(n) && n >= 0;
+const positive = n => whole(n) && n > 0;
+const format = n => n.toLocaleString('en-US');
+async function read(path, credentials = 'include') {
+  if (!broker) throw Error();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    const response = await fetch(broker + 'api/' + path, {
+      credentials, cache: 'no-store', signal: controller.signal
+    });
+    if (response.status !== 200) throw Error(String(response.status));
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
-void count();const timer=setInterval(()=>{if(!document.hidden)void count();},120000);window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
+
+async function count() {
+  if (!counterEls.length) return;
+  try {
+    const {registeredMembers:n, asOf} = await read('community/count','omit');
+    if (!whole(n) || typeof asOf !== 'string' || !Number.isFinite(Date.parse(asOf))) throw Error();
+    for (const label of document.querySelectorAll('[data-member-label]')) {
+      label.textContent = n === 1 ? 'registered member' : 'registered members';
+    }
+    for (const el of counterEls) {
+      el.parentElement.hidden = false;
+      if (el.textContent === format(n)) continue;
+      el.textContent = format(n);
+      el.classList.remove('stat-updated');
+      void el.offsetWidth;
+      el.classList.add('stat-updated');
+    }
+  } catch {
+    for (const el of counterEls) el.parentElement.hidden = true;
+  }
+}
+if (counterEls.length) {
+  let timer;
+  window.addEventListener('pageshow', () => {
+    void count();
+    timer = setInterval(() => { if (!document.hidden) void count(); }, 120000);
+  });
+  window.addEventListener('pagehide', () => clearInterval(timer));
+}
 const $=id=>document.getElementById(id);
 const date=v=>v?new Date(v).toLocaleString():'—';
 const money=v=>Number.isFinite(v)?'$'+(v/100).toFixed(2):'—';
@@ -70,7 +108,7 @@ if($('giveaway-status')){
 // Move the existing account read into the shared shell. No new account fields.
 const login = $('login-dialog');
 const opener = $('login-open');
-if (login && opener) {
+if (login && opener && (!opener.href || opener.origin === location.origin)) {
   const hub = $('universe');
   let pending;
   function renderAccount(data, unavailable = false) {
@@ -78,12 +116,12 @@ if (login && opener) {
     const name = typeof data?.displayName === 'string' && data.displayName.trim().slice(0,100);
     const points = data?.pointsBalance;
     opener.textContent = $('login-title').textContent = signedIn ? 'Account' : 'Log in';
-    $('account-status').textContent = unavailable ? 'Account unavailable. You can still play as a guest.'
+    $('account-status').textContent = unavailable ? 'Account unavailable. Try again.'
       : signedIn ? '' : 'Log in with Google to save your ship and view SheeT Points.';
     $('account-summary').hidden = !signedIn;
     $('account-name').textContent = signedIn ? name || 'Account' : '';
     $('account-balance').textContent = signedIn && Number.isSafeInteger(points) && points >= 0
-      ? points.toLocaleString() + ' SP' : 'Unavailable';
+      ? format(points) + ' SP' : 'Unavailable';
     login.querySelector('.login-options').hidden = signedIn || !broker;
     $('sheet-signout').hidden = !signedIn;
     if (broker) $('sheet-signout').action = broker + 'api/auth/logout?return=universe';
@@ -95,20 +133,12 @@ if (login && opener) {
   // Opening the dialog always asks, also from the entrance while the hub is still hidden.
   function refreshAccount(asked) {
     if ((hub?.hidden && asked !== true) || document.hidden || pending) return;
-    if (!broker) return renderAccount(null,true);
-    const controller = new AbortController();
-    const timer = setTimeout(()=>controller.abort(),9000);
-    pending = fetch(broker+'api/auth/sheet/status',{
-      credentials:'include',cache:'no-store',signal:controller.signal
-    }).then(async response=>{
-      if(!response.ok) throw Error();
-      const data = await response.json();
-      if(typeof data?.signedIn !== 'boolean') throw Error();
+    pending = read('auth/sheet/status').then(data => {
+      if (typeof data?.signedIn !== 'boolean' ||
+          (data.displayName != null && (typeof data.displayName !== 'string' || data.displayName.length > 100)) ||
+          (data.pointsBalance != null && !whole(data.pointsBalance))) throw Error();
       renderAccount(data);
-    }).catch(()=>renderAccount(null,true)).finally(()=>{
-      clearTimeout(timer);
-      pending = null;
-    });
+    }).catch(() => renderAccount(null,true)).finally(() => { pending = null; });
   }
   opener.addEventListener('click',event=>{
     if(event.metaKey||event.altKey||event.ctrlKey||event.shiftKey)return;

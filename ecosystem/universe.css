@@ -753,6 +753,7 @@ body.inside.creator .shelf h2 {display:flex;align-items:center;justify-content:s
   display:grid;align-items:center;margin:0;gap:1.25rem;padding:clamp(1rem,3vw,2rem);
   background:linear-gradient(125deg,#171e3a,#091326);border:1px solid var(--rim);border-radius:var(--radius);
 }
+.creator .clip {width:100%;min-width:0}
 .clip-media {position:relative;width:100%;aspect-ratio:16/9;margin:auto;border-radius:1rem;overflow:hidden;background:var(--space-night)}
 .clip-media:focus-within {outline:3px solid var(--space-ice);outline-offset:3px}
 .clip-media iframe,body.inside.creator main button.clip-play {
