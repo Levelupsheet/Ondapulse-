@@ -273,3 +273,29 @@ None of these blocks the start. Each has a default that the agents follow until 
 | Q6 | CheaTSheeT (`cheat.sheethole.net`): keep unlisted, redirect to the hub, or retire? | Unlisted, unchanged |
 | Q7 | Rewards Exchange and giveaway: keep both? | Both kept, merged into one page with two tabs |
 | Q8 | Does Astra have write access to the repository, or does it deliver patches? | Patches, until its own access report says otherwise |
+
+## 9. First visit, leaderboards and free participation
+
+Apply these checks to S-01 through S-08 alongside the three start prompts in section 7. The owner wants a new player to feel part of the Universe, launch easily, earn something for participating and find the free giveaway. Keep sections 0–8 in force.
+
+### Integration notes
+
+- **Use this file as the shared V1.9.** [Draft PR #5](https://github.com/Levelupsheet/Ondapulse-/pull/5) at `ed647bee21e5` predates these decisions. Do not merge it as written. It changes the frozen entrance, retains retired branding and leaves Nexus in the release. Review its navigation, leaderboard, badges and giveaway states individually against current `main`. Rebuild compatible pieces under section 1 ownership and rerun the gates.
+- **S-02 and S-03.** Astra supplies the expected portal behaviour and proposed test changes in the handoff. Claude owns edits to `test/portal.test.js` and integrates them with the matching site and route changes. For old bookmarks, Claude handles HTTP paths. Astra maps legacy fragments such as `/#account` to the intended view in the browser because the server never receives the fragment. Test direct visits, reload, Back, focus and sign-in return.
+- **Game references.** Claude and Codex use the existing V1.8 review manifest and checker for the boss and race studies. Keep the footage and extracted frames out of builds, new uploads and Tripo inputs. Record missing references in the handoff.
+
+### Acceptance checks
+
+**W-10 · First flight.** After the unchanged splash, show one clear **Play Abyss** action with a short description of the first mission and what carries over. Match the ship imagery, colours and vocabulary to the hangar so the launch feels continuous. One tap opens the game even while optional scene assets load. Walk a fresh guest through the ship roll, launch, first controllable flight and the single **Return to Universe** control. Check a returning player's save separately. Neither a tour nor giveaway registration may block play.
+
+**W-11 · Leaderboard.** Make standings easy to find from the hub. Show participation separately from best Abyss scores and faction standings. Claude documents the source, time window, tie handling, exclusions and personal rank in `SITE_CONTRACT.md`. Use server-confirmed runs for scores and label their retention window. Use anonymous public labels. Show the signed-in player their own rank even outside the top ten. Test ties, no results, loading, offline and disabled states. Never fill a missing feed with sample players in production.
+
+**W-12 · Participation rewards.** Show the first reward, how to earn it, progress and the unlocked state in Rewards. A player who participates and loses must still qualify. A proposed starting point is cosmetic badges on **1, 3 and 7 distinct signed-in UTC activity days**, with no streak required. Claude verifies qualifying events and retention before promising an unlock. Count each day once across apps, devices and retries. Distinguish a site visit from a played run. Test a loss, repeat visits and the UTC day boundary. Earning a badge costs nothing and leaves SheeT Points, giveaway entries and odds unchanged.
+
+**W-13 · Free giveaway.** Link from the hub and Rewards to the existing giveaway page. For an open campaign, test Google sign-in → return to the giveaway → short existing form → **Enter for free** → server confirmation → **My giveaway entries**. Show another provider only if already configured and verified. Preserve every required eligibility check, notice and consent. Keep optional preferences separate. Sign-in alone never enters a drawing. No purchase, points, badge or win is required. With no open drawing, show the actual status and only offer a free waitlist when available. Label it clearly as interest only. Test cancellation, ineligibility, paused service, duplicate submission and an already-entered account with fixtures or staging. Never submit a live entry as a test.
+
+### Evidence for the owner
+
+Record W-10 through W-13 in `docs/web-polish/VALIDATION.md` using the section 5 verdicts. Include the tested revision, URL, device, steps, expected and observed results, and redacted captures. Identify mocked sign-in separately from a real staging round trip. If a field is missing, log it in the handoff and keep the affected check unverified.
+
+For W-9, distinguish a branch build, a merge and a live release. Claude checks that the portal and service revisions match the intended release. After the owner deploys, verify the served bundle and repeat the safe public navigation checks on the actual hosts. Record the live URL and observation time. If deployment was skipped, say so.
