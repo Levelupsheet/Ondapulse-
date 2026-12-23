@@ -916,3 +916,6 @@ body.inside.portal.privacy main {max-width:56rem}
 .award-grid .earned span {color:#091225;background:linear-gradient(135deg,#eaffff,#5fd4ff 65%,#a797ff)}
 .award-grid article h3 {font-size:1.1rem;margin:0}
 .award-grid article p {font-size:.9rem;margin:.4rem 0 1rem}
+#entry-history article {overflow-wrap:anywhere;border-block-start:1px solid var(--rim);padding:1rem 0}
+#entry-history :is(h3,p) {margin:.25rem 0}
+#entry-history .badge-link {display:flex;width:fit-content}

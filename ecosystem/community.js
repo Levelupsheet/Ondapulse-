@@ -340,3 +340,40 @@ watchPanel($('exchange'), () => {
     if (current()) status.textContent = 'Badges and progress unavailable. Try again later.';
   }
 });
+
+function validEntry(item) {
+  return typeof item?.title === 'string' && item.title.trim() &&
+    typeof item.confirmationId === 'string' && item.confirmationId.trim() &&
+    typeof item.enteredAt === 'string' && Number.isFinite(Date.parse(item.enteredAt)) &&
+    typeof item.eligible === 'boolean';
+}
+watchPanel($('entries-status')?.closest('[role=tabpanel]'), () => {
+  $('entry-history').replaceChildren();
+  $('entries-status').textContent = 'Loading your entries…';
+}, async current => {
+  const status = $('entries-status');
+  try {
+    const data = await read('community/giveaway');
+    if (!current()) return;
+    if (data?.available !== true || typeof data.signedIn !== 'boolean') throw Error();
+    if (!data.signedIn) {
+      status.textContent = 'Log in to see your entries. Signing in alone does not enter you.';
+      const link = element('a','Log in with Google');
+      link.href = broker+'api/auth/google?return=rewards';
+      link.className = 'badge-link';
+      $('entry-history').append(link);
+      return;
+    }
+    if (!Array.isArray(data.myEntries) || !data.myEntries.every(validEntry)) throw Error();
+    status.textContent = data.myEntries.length ? 'Only you can see these confirmations.' : 'No giveaway entries yet.';
+    for (const entry of data.myEntries) {
+      const card = element('article');
+      card.append(element('h3',entry.title));
+      line(card,(entry.eligible ? 'Eligible entry' : 'Excluded') + ' · ' + date(entry.enteredAt));
+      line(card,'Confirmation '+entry.confirmationId);
+      $('entry-history').append(card);
+    }
+  } catch {
+    if (current()) status.textContent = 'Entry history unavailable. Try again later.';
+  }
+});
