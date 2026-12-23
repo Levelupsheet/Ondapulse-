@@ -31,6 +31,69 @@ controls, member globe removal, whitepaper return links: covered by the browser 
 **For Astra, next:** S-07 proposals; the header button still does not show the signed-in name; `whitepaper_host.py`
 does not proxy `/community.js`, so the paper on its own host falls back to plain links.
 
+## 23 December 2026 · Astra · S-07, S-10 and W-10 through W-13 · Claude review
+
+**Read in source** · [Draft PR 7](https://github.com/Levelupsheet/Ondapulse-/pull/7) is rebased on `a9e20d89a4b254b5df95dd5a84c13cd9f84cef7d`. The reviewed portal code is `8c41be5dee9d1f806349b467a79d633fdc4e4b30`. Claude already integrated the first eight changes through `4bda4aa` in `284ffe1`. Do not apply S-02 twice. The standalone [S-02 patch](https://github.com/Levelupsheet/Ondapulse-/commit/34204c404b2eddf11a8ecbe325422f82dd554e65.patch) has parent `0f3be83b1138129248bd772cb29e7f480658cd7c` and the original site base was `084dce78f7e5e5e4d0988366255b7f1a7c8b06b4`. The contract request and speculative route/package changes in the old Astra log are superseded by the published contract, the release list and the real S-03 router. Keep Claude’s account refresh and both state selectors.
+
+**Built** · Claimed files under `ecosystem/` are `community.js`, `creator.mjs`, `experience.js` outside the entrance, `galaxy-map.js`, `gaming.html`, `index.html`, `privacy-template.html`, `rewards-template.html`, `sheet-template.html`, `shell.mjs`, `station-flight.js`, `sweepstakes-template.html`, `template.html`, `universe.css`, `whitepaper.mjs`. S-07 also updates this log and the URL audit. The header stays “Account” after login. Keep the player’s name and points inside the private dialog to fit small screens and avoid exposing a name over public standings. S-10 now consumes contract §§5 and 7, returns Google login to Rewards, and removes the stale community-strip lookup. Individual faction metrics and personal extraction totals have no public contract. No player sample appears in the build.
+
+**Run locally** · On the real S-03 router, 25 linked paths responded 200, 28 fragment targets resolved and all 40 GET/HEAD retirement checks passed. The unmodified 50 targeted Node tests passed with the combined files. [Validation](VALIDATION.md) describes the independent browser checks. No campaign activation, identity-provider operation, live claim, rollout or production write was exercised.
+
+**Read in source** · Please review the remaining 15 site files and check the read model on staging before integration. The status handler records a portal day for a valid session, including status reads on other portal pages. It records asynchronously. Confirm whether this broader behavior is intentional, and check first-load freshness around UTC midnight. Do not mark a milestone earned on the client. Keep the existing giveaway reader’s `profile` and `fingerprint` behavior and submission bodies. Please document them as existing opaque form inputs, separate from any new reads. Section 5 describes type progress in levels, while `server/abyss-faction.js` returns numeric types and FXP. The site derives type from the documented level, uses `nextTypeLevel`, and displays only `levelInto / levelNeed` as a bar.
+
+### S-07 · Proposed cross-host work for Claude only
+
+**Read in source** · Reuse [the tokens](SITE_TOKENS.md), 44px minimum targets, cyan keyboard focus, safe-area insets and the existing environment-specific `origin` in `deploy/universe/navigation.py`. Keep the return link in normal document flow. Avoid putting a second control over gameplay, login or a working toolbar. Retain the current host and each app’s account controls. This is a proposal. No other app or host was edited.
+
+| Destination | Header and way back | Footer and scope |
+|---|---|---|
+| [Abyss](evidence/site/live/abyss.jpg) | One “Return to Universe” in the existing game menu, same control on keyboard and touch. Honor leave confirmation. | Use the shared copy on non-game screens only. Codex and Claude check the hangar, loading, pause and return from a saved run under S-06. |
+| [Quantum](evidence/site/live/quantum.jpg) | Use the same single return label on standalone race menus. | Preserve the race-to-flight transition inside Abyss. No site chrome in the race HUD. |
+| [Onda](evidence/site/live/onda.jpg) | Keep the preview name, coming-soon status and existing sign-in. Align the existing return control and remove the stale bundle link. | Add Privacy, $SheeT and giveaway rules next to the existing copyright on the public preview. Leave finance navigation and the independent app’s account page alone. |
+| [CheaTSheeT](evidence/site/live/cheat.jpg) | Keep unlisted. Preserve its education header, sign-in, navigation and workflow. | Style the existing injected return link and copyright only. No new hub or game link. |
+| [Paper alias](evidence/site/live/paper-host.jpg) | Keep the alias and anchors. The shared brand and links resolve to www. Account falls back to www/#account there. | Match the new www document and footer. Serve its shared script locally. Preserve proxy and certificate ownership. |
+| Apex, mm and staging | Preserve apex → www. No new nav target for mm or staging. | Confirm mm ownership and staging availability separately. No host retirement. |
+
+**Seen live** · The Onda preview still points at the removed bundle page. The alias returned 404 for `/community.js` at 13:34 ET. A direct account link still works without JavaScript. The stronger check is to re-walk every host after the manual deployment.
+
+**Read in source · proposed patch** · In the existing whitepaper proxy add the single script location. Do not widen credentialed CORS to the alias.
+
+```diff
+--- a/deploy/universe/whitepaper_host.py
++++ b/deploy/universe/whitepaper_host.py
+@@ -35,1 +35,2 @@
+     location = /universe.css {{ proxy_pass {PORTAL}/universe.css; }}
++    location = /community.js {{ proxy_pass {PORTAL}/community.js; }}
+```
+
+**Read in source · proposed patch** · Claude can apply this to the preview packaging step of `deploy/universe/navigation.py` or make the equivalent deletion in the preview template. Test the generated preview before applying it to another app. Use the existing trusted `origin`. Leave the Onda application’s own routes intact.
+
+```diff
++            page_link=link
+             if app=='onda' and path.name=='coming-soon.html':
+                 text=text.replace('https://www.sheethole.net/universe-background.mp4',origin+'/universe-background.mp4')
++                old='<p><a href="https://www.sheethole.net/pay.html">SheeTy Pay · SP bundles ↗</a></p>'
++                if text.count(old)!=1: raise ValueError('Review public preview navigation')
++                text=text.replace(old,'')
++                page_link=(link+f'<nav aria-label="Universe links"><a href="{origin}/privacy.html">Privacy</a>'
++                      f'<a href="{origin}/sheet.html">$SheeT</a>'
++                      f'<a href="{origin}/sweepstakes.html#rules">Giveaway rules</a></nav>')
+@@
+-                replacement='<footer class="universe-copyright">'+link+'<p>'+copyright+'</p></footer>'+marker
++                replacement='<footer class="universe-copyright">'+page_link+'<p>'+copyright+'</p></footer>'+marker
+```
+
+**Read in source** · Use a per-page copy of `link` to avoid carrying preview-only links into later pages. Apply the following CSS to the preview footer only.
+
+```css
+.universe-copyright {padding:1rem max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))}
+.universe-copyright nav {display:flex;flex-wrap:wrap;gap:.25rem 1rem}
+.universe-copyright a {display:inline-flex;align-items:center;min-height:44px;color:#93ecf5;background:#050914}
+.universe-copyright a:focus-visible {outline:3px solid #93ecf5;outline-offset:3px}
+```
+
+**Read in source** · Next action for Claude is to review PR 7 after the integrated `284ffe1` pass, pin the matching tested service and game revisions and verify actual rollbacks. Keep owner deployment and live W-9 separate. Owner review remains open on the navigation proposal and optional host alignment. The §8 defaults stand.
+
 ## 23 December 2026 · Claude · integration of Astra's S-01, S-02, S-04, S-05 with S-03
 
 Merged `astra/site-polish` (4bda4aa, 8 commits) after reading the diff and an independent review of it against
