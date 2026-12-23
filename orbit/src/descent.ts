@@ -50,9 +50,12 @@ function orbit(sky:T.Group,albedo:T.Texture,vapor:T.Texture){
  const fire=vec3(3,1.65,.77).mul(distance.mul(-96).exp().mul(3))
   .add(gold.mul(ray.y.sub(sun.y).abs().mul(-480).exp().mul(distance.mul(-12).exp())))
  const edge=gap.mul(-.34).exp().mul(.7).add(gap.mul(-.067).exp().mul(.14))
- dome.colorNode=texture(stars,uv().sub(.5).mul(2.25).add(.5)).rgb.add(ice.mul(edge)).add(corona).add(fire)
+ // Allow the return camera to pitch and bank past the limb on wide screens.
+ // Anchor stars in the original plane coordinates so padding never stretches them.
+ const starUV=positionLocal.xy.div(vec2(1400,700)).mul(2.25).add(.5)
+ dome.colorNode=texture(stars,starUV).rgb.add(ice.mul(edge)).add(corona).add(fire)
  dome.map=stars
- const far=new T.Mesh(new T.PlaneGeometry(1400,700).translate(0,0,-310),dome)
+ const far=new T.Mesh(new T.PlaneGeometry(2800,1400).translate(0,0,-310),dome)
  sky.add(far)
  const mat=new T.MeshBasicNodeMaterial({fog:false,toneMapped:false})
  mat.map=albedo
