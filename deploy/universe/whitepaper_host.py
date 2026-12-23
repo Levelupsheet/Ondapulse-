@@ -33,6 +33,7 @@ def render(cert=None):
     location = /whitepaper.html {{ proxy_pass {PORTAL}/whitepaper.html; }}
     location = /whitepaper.css {{ proxy_pass {PORTAL}/whitepaper.css; }}
     location = /universe.css {{ proxy_pass {PORTAL}/universe.css; }}
+    location = /community.js {{ proxy_pass {PORTAL}/community.js; }}
     location = /universe-icon.svg {{ proxy_pass {PORTAL}/universe-icon.svg; }}
     location / {{ return 404; }}
 }}

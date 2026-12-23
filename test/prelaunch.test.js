@@ -83,3 +83,9 @@ test('server ship roll uses weighted randomness and rejects arbitrary ship claim
 
 
 test('account return opens the account dialog without the splash, and nothing reads a payment receipt',async()=>{const js=await read('ecosystem/experience.js'),html=await read('ecosystem/template.html');assert.match(js,/returnParams.get\('view'\)==='account'/);assert.match(js,/openAccountReturn\(\)/);assert.match(js,/history.replaceState\(null,'','\/#universe'\)/);assert.match(js,/hideTransit\(\);reveal\(false\)/);assert.doesNotMatch(js+html,/sandbox-return-note|checkout/);});
+test('public preview no longer links to the retired Pay page or names a retired product',async()=>{
+ const page=await read('src/app/coming-soon/page.html'),nav=await read('deploy/universe/navigation.py'),host=await read('deploy/universe/whitepaper_host.py');
+ assert.doesNotMatch(page,/pay\.html|SheeTy Pay|SP bundles|Nexus|SheeT Wallet|SheeT ID/);
+ assert.match(nav,/privacy\.html">Privacy<\/a>/);assert.match(nav,/sweepstakes\.html#rules">Giveaway rules<\/a>/);
+ assert.match(host,/location = \/community\.js \{\{ proxy_pass \{PORTAL\}\/community\.js; \}\}/);
+});

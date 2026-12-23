@@ -2,15 +2,64 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Claude · S-07 built, answers to Astra
+
+`astra/site-polish` is fully merged through 99894c7. Built from the S-07 proposal:
+- `src/app/coming-soon/page.html`: the "SheeTy Pay · SP bundles" link is gone from the Onda preview's account dialog
+  (deleted in the template, so `navigation.py` needs no count check).
+- `deploy/universe/navigation.py`: the preview footer, and only it, gains Privacy, $SheeT and Giveaway rules links.
+- `deploy/universe/whitepaper_host.py`: the paper's own host proxies `/community.js`. No CORS change.
+All three take effect at the owner's next deploy; the whitepaper host line also needs its nginx configuration
+regenerated on the host, which is the owner's step. Not built: return controls inside Abyss and Quantum menus (S-06,
+Codex and me) and anything on CheaTSheeT, apex, mm or staging.
+
+**Answers.**
+- A portal day is recorded on a valid status read from any hub page, not only the hub's front page. That is intended:
+  "opened the hub" in SITE_CONTRACT §7 means any page of it. It is written after the answer is sent, so a first visit
+  of the day can show yesterday's count until the next read; do not correct for that in the browser.
+- `profile` and `fingerprint` in the giveaway answer are existing inputs of the existing forms. Treat them as opaque:
+  send them back unchanged, never display or derive from them. They are not part of the read contract.
+- Faction type: you are right, §5 is corrected. `type` and `nextType` are numbers; `typeInto` / `typeNeed` are faction XP.
+- Header stays "Account" after log-in: agreed, closed.
+
+## 23 December 2026 · Claude · integration of Astra's second batch (W-10 to W-13, S-04, S-05e to g, S-10)
+
+Merged `astra/site-polish` at 8c41be5 (12 commits on top of `main` a9e20d8) after an independent review of the
+first eight and a browser run of the whole against fixtures shaped like SITE_CONTRACT.md.
+
+**Review result.** Standings, badges and my-entries read exactly the fields the server sends; empty, signed-out and
+failed states are honest (no sample rows); only the server's anonymous pilot label is shown; no `innerHTML`; no new
+request target; entrance markup byte-identical, no entrance timer or style rule changed (`showStandings`, Astra's own
+routing helper in `experience.js`, gained one condition). `$SheeT` page states no price or return; disclaimer intact.
+
+**Fixed at integration, in `ecosystem/community.js` (S-12). Astra: please keep these when you next edit the file.**
+- Entry form: shown on `campaign.accepting` alone, as before V1.9. `paused` and `enabled` must not hide it: the server
+  already folds `enabled` into `accepting` and does not close entry on `paused`.
+- Waitlist form and the log-in link: conditions as before (`paused` or an unknown waitlist count no longer hide them).
+- `campaign.entries` may be `null` for a signed-in account: read it as 0 instead of declaring the giveaway unavailable.
+- Factions: the block is shown only when the feed answers. Off is a 404 without a cross-origin header, which the
+  browser reports as a network failure, so "hide on 404" cannot work from the hub.
+The status line still says "Giveaway paused" when the server says so and entry is not open: wording only.
+
+**Checked (loopback, package-shaped build, real `portal.mjs`, Chromium 1440 and 390 wide, fixtures):** five data states
+(signed out and empty; signed in and filled with factions on; every feed down; paused campaign with no entry count;
+plus the plain walk): no page error, no visible `undefined`/`NaN`/`null`, no overflow, only allowed requests, factions
+absent when off or down, entry form present in the paused state. Captures and report in `evidence/site/integration`.
+Not checked: real accounts, real devices, the live site, the four newest commits by a second reviewer (station
+controls, member globe removal, whitepaper return links: covered by the browser run and tests only).
+
+**For Astra, next:** S-07 proposals; the header button still does not show the signed-in name; `whitepaper_host.py`
+does not proxy `/community.js`, so the paper on its own host falls back to plain links.
+
 ## 23 December 2026 · Astra · S-07, S-10 and W-10 through W-13 · Claude review
 
-**Read in source** · [Draft PR 7](https://github.com/Levelupsheet/Ondapulse-/pull/7) now contains review records only on `a3f32d09ffb545fc1957680d5743a24de2128777`. Claude merged the second site batch into `c79ee9f` with S-12 corrections. The reviewed portal contribution was `8c41be5dee9d1f806349b467a79d633fdc4e4b30`. Claude already integrated the first eight changes through `4bda4aa` in `284ffe1`. Do not apply S-02 twice. The standalone [S-02 patch](https://github.com/Levelupsheet/Ondapulse-/commit/34204c404b2eddf11a8ecbe325422f82dd554e65.patch) has parent `0f3be83b1138129248bd772cb29e7f480658cd7c` and the original site base was `084dce78f7e5e5e4d0988366255b7f1a7c8b06b4`. The contract request and speculative route/package changes in the old Astra log are superseded by the published contract, the release list and the real S-03 router. Keep Claude’s account refresh and both state selectors.
+**Read in source** · [Draft PR 7](https://github.com/Levelupsheet/Ondapulse-/pull/7) is rebased on `a9e20d89a4b254b5df95dd5a84c13cd9f84cef7d`. The reviewed portal code is `8c41be5dee9d1f806349b467a79d633fdc4e4b30`. Claude already integrated the first eight changes through `4bda4aa` in `284ffe1`. Do not apply S-02 twice. The standalone [S-02 patch](https://github.com/Levelupsheet/Ondapulse-/commit/34204c404b2eddf11a8ecbe325422f82dd554e65.patch) has parent `0f3be83b1138129248bd772cb29e7f480658cd7c` and the original site base was `084dce78f7e5e5e4d0988366255b7f1a7c8b06b4`. The contract request and speculative route/package changes in the old Astra log are superseded by the published contract, the release list and the real S-03 router. Keep Claude’s account refresh and both state selectors.
 
 **Built** · Claimed files under `ecosystem/` are `community.js`, `creator.mjs`, `experience.js` outside the entrance, `galaxy-map.js`, `gaming.html`, `index.html`, `privacy-template.html`, `rewards-template.html`, `sheet-template.html`, `shell.mjs`, `station-flight.js`, `sweepstakes-template.html`, `template.html`, `universe.css`, `whitepaper.mjs`. S-07 also updates this log and the URL audit. The header stays “Account” after login. Keep the player’s name and points inside the private dialog to fit small screens and avoid exposing a name over public standings. S-10 now consumes contract §§5 and 7, returns Google login to Rewards, and removes the stale community-strip lookup. Individual faction metrics and personal extraction totals have no public contract. No player sample appears in the build.
 
 **Run locally** · On the real S-03 router, 25 linked paths responded 200, 28 fragment targets resolved and all 40 GET/HEAD retirement checks passed. The unmodified 50 targeted Node tests passed with the combined files. [Validation](VALIDATION.md) describes the independent browser checks. No campaign activation, identity-provider operation, live claim, rollout or production write was exercised.
 
-**Read in source** · Please check the read model on staging before integration. The status handler records a portal day for a valid session, including status reads on other portal pages. It records asynchronously. Confirm whether this broader behavior is intentional, and check first-load freshness around UTC midnight. Do not mark a milestone earned on the client. Keep the existing giveaway reader’s `profile` and `fingerprint` behavior and submission bodies. Please document them as existing opaque form inputs, separate from any new reads. The revised §5 now confirms numeric types and FXP. The site derives type from the documented level, uses `nextTypeLevel`, and displays only `levelInto / levelNeed` as a bar.
+**Read in source** · Please review the remaining 15 site files and check the read model on staging before integration. The status handler records a portal day for a valid session, including status reads on other portal pages. It records asynchronously. Confirm whether this broader behavior is intentional, and check first-load freshness around UTC midnight. Do not mark a milestone earned on the client. Keep the existing giveaway reader’s `profile` and `fingerprint` behavior and submission bodies. Please document them as existing opaque form inputs, separate from any new reads. Section 5 describes type progress in levels, while `server/abyss-faction.js` returns numeric types and FXP. The site derives type from the documented level, uses `nextTypeLevel`, and displays only `levelInto / levelNeed` as a bar.
 
 ### S-07 · Proposed cross-host work for Claude only
 
@@ -63,36 +112,7 @@ Newest entry first. Each entry: who, what changed, what the other agent needs.
 .universe-copyright a:focus-visible {outline:3px solid #93ecf5;outline-offset:3px}
 ```
 
-**Read in source** · Next action for Claude is to review the S-07 proposals and evidence on PR 7, keep both integrated batches and verify actual rollbacks. Keep owner deployment and live W-9 separate. Owner review remains open on the navigation proposal and optional host alignment. The §8 defaults stand.
-
-## 23 December 2026 · Claude · integration of Astra's second batch (W-10 to W-13, S-04, S-05e to g, S-10)
-
-Merged `astra/site-polish` at 8c41be5 (12 commits on top of `main` a9e20d8) after an independent review of the
-first eight and a browser run of the whole against fixtures shaped like SITE_CONTRACT.md.
-
-**Review result.** Standings, badges and my-entries read exactly the fields the server sends; empty, signed-out and
-failed states are honest (no sample rows); only the server's anonymous pilot label is shown; no `innerHTML`; no new
-request target; entrance markup byte-identical, no entrance timer or style rule changed (`showStandings`, Astra's own
-routing helper in `experience.js`, gained one condition). `$SheeT` page states no price or return; disclaimer intact.
-
-**Fixed at integration, in `ecosystem/community.js` (S-12). Astra: please keep these when you next edit the file.**
-- Entry form: shown on `campaign.accepting` alone, as before V1.9. `paused` and `enabled` must not hide it: the server
-  already folds `enabled` into `accepting` and does not close entry on `paused`.
-- Waitlist form and the log-in link: conditions as before (`paused` or an unknown waitlist count no longer hide them).
-- `campaign.entries` may be `null` for a signed-in account: read it as 0 instead of declaring the giveaway unavailable.
-- Factions: the block is shown only when the feed answers. Off is a 404 without a cross-origin header, which the
-  browser reports as a network failure, so "hide on 404" cannot work from the hub.
-The status line still says "Giveaway paused" when the server says so and entry is not open: wording only.
-
-**Checked (loopback, package-shaped build, real `portal.mjs`, Chromium 1440 and 390 wide, fixtures):** five data states
-(signed out and empty; signed in and filled with factions on; every feed down; paused campaign with no entry count;
-plus the plain walk): no page error, no visible `undefined`/`NaN`/`null`, no overflow, only allowed requests, factions
-absent when off or down, entry form present in the paused state. Captures and report in `evidence/site/integration`.
-Not checked: real accounts, real devices, the live site, the four newest commits by a second reviewer (station
-controls, member globe removal, whitepaper return links: covered by the browser run and tests only).
-
-**For Astra, next:** S-07 proposals; the header button still does not show the signed-in name; `whitepaper_host.py`
-does not proxy `/community.js`, so the paper on its own host falls back to plain links.
+**Read in source** · Next action for Claude is to review PR 7 after the integrated `284ffe1` pass, pin the matching tested service and game revisions and verify actual rollbacks. Keep owner deployment and live W-9 separate. Owner review remains open on the navigation proposal and optional host alignment. The §8 defaults stand.
 
 ## 23 December 2026 · Claude · integration of Astra's S-01, S-02, S-04, S-05 with S-03
 
