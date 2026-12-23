@@ -86,7 +86,7 @@ export function galaxyMap(){
   const scene=new THREE.Scene();
   const gate=launchGate(renderer,new THREE.Camera());
   addEventListener('universe:launch',({detail})=>{
-    if(!shouldRun()||motion.matches)return;
+    if(!shouldRun()||motion.matches||map.classList.contains('orbit-paused'))return;
     gate.start(detail);
     document.body.classList.add('warp-active');
     wake();
@@ -160,10 +160,6 @@ export function galaxyMap(){
     drift.push({mesh:beltMeshes[i%4],slot:BELT/4+Math.floor(i/4),along:random(),x:(random()<.5?-1:1)*(26+random()*90),
       z:-250-random()*320,size:.5+random()*random()*3.6,axis:new THREE.Vector3(random()-.5,random()-.5,random()-.5).normalize(),spin:.1+random()*.5,angle:random()*6,phase:random()*6.28,sway:4+random()*10});
   }
-  const readout=document.createElement('div');readout.className='belt-readout';readout.setAttribute('aria-hidden','true');
-  readout.innerHTML='<span>Crossing the Abyss Belt</span><b>0000</b><small>km to destinations</small>';
-  document.body.append(readout);
-  const readoutValue=readout.querySelector('b');
   let beltTop=0,beltBottom=1,pageEnd=2000;
   // Page positions of everything the sky tracks, measured on layout changes only, so the
   // per-frame loop never reads layout while the page scrolls.
@@ -182,64 +178,6 @@ export function galaxyMap(){
     beltTop=Math.max(0,top-innerHeight*1.05);beltBottom=Math.max(beltTop+200,end-innerHeight*.7);
     pageEnd=Math.max(beltBottom+400,document.documentElement.scrollHeight);
     for(const card of cards)place(card.querySelector('.scene'));
-    if(globe)place(globe.host);
-  }
-
-  // ---------- Holographic globe of registered members ----------
-  const strip=main.querySelector('.community-strip');
-  let globe=null;
-  if(strip){
-    const host=document.createElement('div');host.className='member-globe';
-    host.innerHTML='<p class="globe-caption"><span>Pilots across the Universe</span></p>';
-    strip.before(host);
-    const group=new THREE.Group();scene.add(group);
-    const land=[],golden=Math.PI*(3-Math.sqrt(5));
-    const continent=(x,y,z)=>Math.sin(x*3.1+y*1.7)*.5+Math.sin(y*4.3-z*2.1)*.35+Math.sin(z*5.7+x*2.9)*.25+Math.sin((x+z)*9.1)*.12;
-    for(let i=0;i<3400;i++){
-      const y=1-i/3399*2,r=Math.sqrt(1-y*y),a=i*golden,x=Math.cos(a)*r,z=Math.sin(a)*r;
-      if(continent(x,y,z)>.18)land.push(x,y,z);
-    }
-    const landGeometry=new THREE.BufferGeometry();landGeometry.setAttribute('position',new THREE.Float32BufferAttribute(land,3));
-    const dotMaterial=(color,size)=>new THREE.ShaderMaterial({
-      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-      uniforms:{tint:{value:new THREE.Color(color)},pixelRatio,size:{value:size},clock:{value:0}},
-      vertexShader:`uniform float pixelRatio,size,clock;varying float vFace;
-        void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vFace=dot(normalize(normalMatrix*position),vec3(0.,0.,1.));
-          gl_PointSize=size*pixelRatio*(.65+.35*vFace);gl_Position=projectionMatrix*mv;}`,
-      fragmentShader:`uniform vec3 tint;varying float vFace;
-        void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(tint*smoothstep(.5,.1,d)*(.25+.75*smoothstep(-.2,.6,vFace)),1.);}`
-    });
-    const landDots=new THREE.Points(landGeometry,dotMaterial(0x5fe3f2,2.2));group.add(landDots);
-    const shell=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),new THREE.ShaderMaterial({
-      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-      vertexShader:'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
-      fragmentShader:'varying vec3 vN;varying vec3 vV;void main(){float f=pow(1.-max(dot(vN,vV),0.),2.4);gl_FragColor=vec4(vec3(.25,.75,1.)*f*.9+vec3(.02,.06,.1),1.);}'
-    }));
-    shell.scale.setScalar(1.02);group.add(shell);
-    const ringMaterial=new THREE.MeshBasicMaterial({color:0x7fe6f0,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
-    const rings=[1.32,1.5].map((r,i)=>{const ring=new THREE.Mesh(new THREE.RingGeometry(r,r+.008,128),ringMaterial);ring.rotation.set(Math.PI/2+.32*(i?-1:1),i*.6,0);group.add(ring);return ring;});
-    const members=new THREE.Group();group.add(members);
-    const memberMaterial=dotMaterial(0xffc27a,7);
-    const spikeMaterial=new THREE.LineBasicMaterial({color:0xffb05a,transparent:true,opacity:.75,blending:THREE.AdditiveBlending,depthWrite:false});
-    let shown=-1;
-    function plot(count){
-      count=Math.max(0,Math.min(300,count|0));if(count===shown)return;shown=count;
-      members.clear();if(!count)return;
-      const pos=[],seg=[],pick=seeded(77);
-      for(let i=0;i<count;i++){
-        // Members appear on land, so search seeded points until one lands on a continent.
-        let x=0,y=0,z=1;for(let t=0;t<40;t++){const u=pick()*2-1,a=pick()*Math.PI*2,r=Math.sqrt(1-u*u);x=Math.cos(a)*r;y=u;z=Math.sin(a)*r;if(continent(x,y,z)>.25)break;}
-        pos.push(x*1.01,y*1.01,z*1.01);const h=1.12+pick()*.22;seg.push(x,y,z,x*h,y*h,z*h);
-      }
-      const dots=new THREE.BufferGeometry();dots.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-      const lines=new THREE.BufferGeometry();lines.setAttribute('position',new THREE.Float32BufferAttribute(seg,3));
-      members.add(new THREE.Points(dots,memberMaterial),new THREE.LineSegments(lines,spikeMaterial));
-    }
-    const counter=main.querySelector('[data-community-counter]');
-    const read=()=>{const n=parseInt((counter?.textContent||'').replace(/[^0-9]/g,''),10);if(Number.isFinite(n))plot(n);};
-    read();if(counter)new MutationObserver(read).observe(counter,{childList:true,characterData:true,subtree:true});
-    const pings=[0,1,2].map(()=>{const ping=new THREE.Mesh(new THREE.RingGeometry(.9,1,40),new THREE.MeshBasicMaterial({color:0xffc27a,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));members.parent.add(ping);return ping;});
-    globe={host,group,landDots,memberMaterial,rings,pings,spin:0};
   }
 
   const galaxies=cards.map((card,i)=>{
@@ -274,10 +212,8 @@ export function galaxyMap(){
     if(entry.isIntersecting||(box.height&&box.bottom<0)){entry.target.classList.add('in-view');reveal.unobserve(entry.target);}
   }),{rootMargin:'0px 0px 12% 0px'});
   cards.forEach(card=>reveal.observe(card));
-  for(const section of main.querySelectorAll('.member-globe,.community-strip,.service-navigation,.services,.token-disclaimer,.universe-faq')){section.classList.add('drift-in');reveal.observe(section);}
-  // The globe's panel drifts up into place; re-measure once it settles.
-  globe?.host.addEventListener('transitionend',event=>{if(event.target===globe.host&&event.propertyName==='transform')place(globe.host);});
-  main.querySelectorAll('.service-navigation a,.services details,.faq-list details').forEach((item,i)=>item.style.setProperty('--i',i%8));
+  for(const section of main.querySelectorAll('.token-disclaimer,.universe-faq')){section.classList.add('drift-in');reveal.observe(section);}
+  main.querySelectorAll('.faq-list details').forEach((item,i)=>item.style.setProperty('--i',i%8));
 
   let frame=0,previous=0,clock=0,lastScroll=scrollY,speed=0,active=null;
   preview?.addEventListener('close',()=>{active=null;resize();wake();});
@@ -304,7 +240,7 @@ export function galaxyMap(){
       frame=requestAnimationFrame(draw);
       return;
     }
-    const still=motion.matches;
+    const still=motion.matches||map.classList.contains('orbit-paused');
     clock+=still?0:dt;
     const y=scrollY;
     speed+=(Math.min(1,Math.abs(y-lastScroll)/60)-speed)*.12;lastScroll=y;
@@ -331,26 +267,6 @@ export function galaxyMap(){
       rock.mesh.setMatrixAt(rock.slot,dummy.matrix);
     }
     for(const mesh of beltMeshes)mesh.instanceMatrix.needsUpdate=true;
-    const inBelt=crossing>0&&crossing<1;
-    if(readout.classList.contains('show')!==inBelt)readout.classList.toggle('show',inBelt);
-    if(inBelt){const km=String(Math.round((1-crossing)*4812)).padStart(4,'0');if(readoutValue.textContent!==km)readoutValue.textContent=km;}
-    if(globe){
-      const box=screenBox(globe.host),visible=box.bottom>-60&&box.top<innerHeight+60;
-      globe.group.visible=visible;
-      if(visible){
-        const depth=70,cy=box.top+box.height*.5;
-        ndc.set((box.left+box.width/2)/innerWidth*2-1,1-cy/innerHeight*2,.5).unproject(camera).sub(camera.position).normalize();
-        globe.group.position.copy(camera.position).addScaledVector(ndc,depth/Math.abs(ndc.z||1));
-        const size=Math.min(box.height*.36,box.width*.3)*worldHeight*depth/innerHeight;
-        globe.group.scale.setScalar(size);
-        globe.spin+=dt*(still?0:.18)*(1+speed*2);
-        globe.group.quaternion.copy(camera.quaternion);
-        globe.group.rotateX(.35+(cy/innerHeight-.5)*.5);globe.group.rotateY(globe.spin);
-        globe.landDots.material.uniforms.clock.value=clock;
-        globe.rings.forEach((ring,i)=>{ring.rotation.z=clock*(i?-.12:.09);});
-        globe.pings.forEach((ping,i)=>{const k=(clock*.5+i/3)%1;ping.scale.setScalar(1.05+k*.9);ping.material.opacity=(1-k)*.45;ping.rotation.set(Math.PI/2,0,0);});
-      }
-    }
     for(const g of galaxies){
       const box=screenBox(g.art);
       const visible=box.bottom>-80&&box.top<innerHeight+80;
@@ -380,6 +296,7 @@ export function galaxyMap(){
     if(!still)frame=requestAnimationFrame(draw);
   }
   map.addEventListener('toggle',wake);
+  map.addEventListener('orbit-change',wake);
   function wake(){
     if(!shouldRun()){
       cancelAnimationFrame(frame);frame=0;canvas.hidden=true;

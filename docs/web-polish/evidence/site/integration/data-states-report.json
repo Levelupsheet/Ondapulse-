@@ -1,0 +1,416 @@
+{
+ "out-desktop": {
+  "standings": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "text": "1,873 REGISTERED MEMBERS\n\nCommunity standings\n\nNo standings yet\n\nParticipation\n\nAll-time activity days. Open the hub or start an Abyss flight while signed in. Each UTC day counts once.\n\nNo activity days yet.\n\nAbyss \u00b7 recent best\n\nYour highest server-confirmed score from your last ten finished flights.\n\nNo finished scores yet.\n\nExplore participation badges \u2192"
+  },
+  "rewards": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0
+  },
+  "giveaway": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "forms": {
+    "entry-form": {
+     "hidden": true,
+     "disabled": [
+      false,
+      false
+     ]
+    },
+    "wait-form": {
+     "hidden": true,
+     "disabled": [
+      false
+     ]
+    }
+   }
+  },
+  "errors": [],
+  "not_allowed": [],
+  "requests": {
+   "GET api/auth/sheet/abyss-factions": 1,
+   "GET api/auth/sheet/rewards": 2,
+   "GET api/auth/sheet/status": 3,
+   "GET api/community/count": 2,
+   "GET api/community/giveaway": 2,
+   "GET api/community/leaderboard": 2
+  }
+ },
+ "out-phone": {
+  "standings": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "text": "1,873 REGISTERED MEMBERS\n\nCommunity standings\n\nNo standings yet\n\nParticipation\n\nAll-time activity days. Open the hub or start an Abyss flight while signed in. Each UTC day counts once.\n\nNo activity days yet.\n\nAbyss \u00b7 recent best\n\nYour highest server-confirmed score from your last ten finished flights.\n\nNo finished scores yet.\n\nExplore participation badges \u2192"
+  },
+  "rewards": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0
+  },
+  "giveaway": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "forms": {
+    "entry-form": {
+     "hidden": true,
+     "disabled": [
+      false,
+      false
+     ]
+    },
+    "wait-form": {
+     "hidden": true,
+     "disabled": [
+      false
+     ]
+    }
+   }
+  },
+  "errors": [],
+  "not_allowed": [],
+  "requests": {
+   "GET api/auth/sheet/abyss-factions": 1,
+   "GET api/auth/sheet/rewards": 2,
+   "GET api/auth/sheet/status": 3,
+   "GET api/community/count": 2,
+   "GET api/community/giveaway": 2,
+   "GET api/community/leaderboard": 2
+  }
+ },
+ "in-desktop": {
+  "standings": {
+   "bad_text": [],
+   "faction_words": [
+    "Concord",
+    "Dominion",
+    "Faction",
+    "faction"
+   ],
+   "pilots": [
+    "Pilot 002",
+    "Pilot 004",
+    "Pilot 011",
+    "Pilot 019"
+   ],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "text": "1,873 REGISTERED MEMBERS\n\nCommunity standings\n\nTop ten \u00b7 Equal results share a rank.\n\nParticipation\n\nAll-time activity days. Open the hub or start an Abyss flight while signed in. Each UTC day counts once.\n\nYour rank #14 \u00b7 Days 2\n\nRank\tPilot\tDays\nTie 1\tPilot 004\t7\nTie 1\tPilot 019\t7\n2\tPilot 002\t5\nAbyss \u00b7 recent best\n\nYour highest server-confirmed score from your last ten finished flights.\n\nYour rank #1 \u00b7 Score 90,210\n\nRank\tPilot\tScore\n1\tPilot 011 (you)\t90,210\n2\tPilot 004\t45,100\nExplore participation badges \u2192\nFaction standings\n\nLifetime faction XP from successful extractions\n\n#1 \u00b7 The Dominion\n48,210 FXP\n\nLevel 7 \u00b7 Type I \u00b7 Type II at level 10\n\n1,210 / 9,000 FXP this level\n#2 \u00b7 The Concord\n44,975 FXP\n\nLevel 7 \u00b7 Type I \u00b7 Type II at level 10\n\n975 / 9,000 FXP this level"
+  },
+  "rewards": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0
+  },
+  "giveaway": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "forms": {
+    "entry-form": {
+     "hidden": true,
+     "disabled": [
+      false,
+      false
+     ]
+    },
+    "wait-form": {
+     "hidden": false,
+     "disabled": [
+      false
+     ]
+    }
+   }
+  },
+  "errors": [],
+  "not_allowed": [],
+  "requests": {
+   "GET api/auth/sheet/abyss-factions": 1,
+   "GET api/auth/sheet/rewards": 2,
+   "GET api/auth/sheet/status": 3,
+   "GET api/community/count": 2,
+   "GET api/community/giveaway": 2,
+   "GET api/community/leaderboard": 2
+  }
+ },
+ "in-phone": {
+  "standings": {
+   "bad_text": [],
+   "faction_words": [
+    "Concord",
+    "Dominion",
+    "Faction",
+    "faction"
+   ],
+   "pilots": [
+    "Pilot 002",
+    "Pilot 004",
+    "Pilot 011",
+    "Pilot 019"
+   ],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "text": "1,873 REGISTERED MEMBERS\n\nCommunity standings\n\nTop ten \u00b7 Equal results share a rank.\n\nParticipation\n\nAll-time activity days. Open the hub or start an Abyss flight while signed in. Each UTC day counts once.\n\nYour rank #14 \u00b7 Days 2\n\nRank\tPilot\tDays\nTie 1\tPilot 004\t7\nTie 1\tPilot 019\t7\n2\tPilot 002\t5\nAbyss \u00b7 recent best\n\nYour highest server-confirmed score from your last ten finished flights.\n\nYour rank #1 \u00b7 Score 90,210\n\nRank\tPilot\tScore\n1\tPilot 011 (you)\t90,210\n2\tPilot 004\t45,100\nExplore participation badges \u2192\nFaction standings\n\nLifetime faction XP from successful extractions\n\n#1 \u00b7 The Dominion\n48,210 FXP\n\nLevel 7 \u00b7 Type I \u00b7 Type II at level 10\n\n1,210 / 9,000 FXP this level\n#2 \u00b7 The Concord\n44,975 FXP\n\nLevel 7 \u00b7 Type I \u00b7 Type II at level 10\n\n975 / 9,000 FXP this level"
+  },
+  "rewards": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0
+  },
+  "giveaway": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "forms": {
+    "entry-form": {
+     "hidden": true,
+     "disabled": [
+      false,
+      false
+     ]
+    },
+    "wait-form": {
+     "hidden": false,
+     "disabled": [
+      false
+     ]
+    }
+   }
+  },
+  "errors": [],
+  "not_allowed": [],
+  "requests": {
+   "GET api/auth/sheet/abyss-factions": 1,
+   "GET api/auth/sheet/rewards": 2,
+   "GET api/auth/sheet/status": 3,
+   "GET api/community/count": 2,
+   "GET api/community/giveaway": 2,
+   "GET api/community/leaderboard": 2
+  }
+ },
+ "down-desktop": {
+  "standings": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "text": "Community standings\n\nStandings unavailable. Try again later.\n\nParticipation\n\nAll-time activity days. Open the hub or start an Abyss flight while signed in. Each UTC day counts once.\n\nAbyss \u00b7 recent best\n\nYour highest server-confirmed score from your last ten finished flights.\n\nExplore participation badges \u2192"
+  },
+  "rewards": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0
+  },
+  "giveaway": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "forms": {
+    "entry-form": {
+     "hidden": true,
+     "disabled": [
+      false,
+      false
+     ]
+    },
+    "wait-form": {
+     "hidden": true,
+     "disabled": [
+      false
+     ]
+    }
+   }
+  },
+  "errors": [],
+  "not_allowed": [],
+  "requests": {
+   "GET api/auth/sheet/abyss-factions": 1,
+   "GET api/auth/sheet/rewards": 2,
+   "GET api/auth/sheet/status": 3,
+   "GET api/community/count": 2,
+   "GET api/community/giveaway": 2,
+   "GET api/community/leaderboard": 2
+  }
+ },
+ "down-phone": {
+  "standings": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "text": "Community standings\n\nStandings unavailable. Try again later.\n\nParticipation\n\nAll-time activity days. Open the hub or start an Abyss flight while signed in. Each UTC day counts once.\n\nAbyss \u00b7 recent best\n\nYour highest server-confirmed score from your last ten finished flights.\n\nExplore participation badges \u2192"
+  },
+  "rewards": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0
+  },
+  "giveaway": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "forms": {
+    "entry-form": {
+     "hidden": true,
+     "disabled": [
+      false,
+      false
+     ]
+    },
+    "wait-form": {
+     "hidden": true,
+     "disabled": [
+      false
+     ]
+    }
+   }
+  },
+  "errors": [],
+  "not_allowed": [],
+  "requests": {
+   "GET api/auth/sheet/abyss-factions": 1,
+   "GET api/auth/sheet/rewards": 2,
+   "GET api/auth/sheet/status": 3,
+   "GET api/community/count": 2,
+   "GET api/community/giveaway": 2,
+   "GET api/community/leaderboard": 2
+  }
+ },
+ "paused-desktop": {
+  "standings": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "text": "Community standings\n\nStandings unavailable. Try again later.\n\nParticipation\n\nAll-time activity days. Open the hub or start an Abyss flight while signed in. Each UTC day counts once.\n\nAbyss \u00b7 recent best\n\nYour highest server-confirmed score from your last ten finished flights.\n\nExplore participation badges \u2192"
+  },
+  "rewards": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0
+  },
+  "giveaway": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "forms": {
+    "entry-form": {
+     "hidden": false,
+     "disabled": [
+      false,
+      false
+     ]
+    },
+    "wait-form": {
+     "hidden": true,
+     "disabled": [
+      false
+     ]
+    }
+   }
+  },
+  "errors": [],
+  "not_allowed": [],
+  "requests": {
+   "GET api/auth/sheet/abyss-factions": 1,
+   "GET api/auth/sheet/rewards": 2,
+   "GET api/auth/sheet/status": 3,
+   "GET api/community/count": 2,
+   "GET api/community/directory": 1,
+   "GET api/community/giveaway": 2,
+   "GET api/community/leaderboard": 2
+  }
+ },
+ "paused-phone": {
+  "standings": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "text": "Community standings\n\nStandings unavailable. Try again later.\n\nParticipation\n\nAll-time activity days. Open the hub or start an Abyss flight while signed in. Each UTC day counts once.\n\nAbyss \u00b7 recent best\n\nYour highest server-confirmed score from your last ten finished flights.\n\nExplore participation badges \u2192"
+  },
+  "rewards": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0
+  },
+  "giveaway": {
+   "bad_text": [],
+   "faction_words": [],
+   "pilots": [],
+   "markup_leak": false,
+   "overflow_px": 0,
+   "forms": {
+    "entry-form": {
+     "hidden": false,
+     "disabled": [
+      false,
+      false
+     ]
+    },
+    "wait-form": {
+     "hidden": true,
+     "disabled": [
+      false
+     ]
+    }
+   }
+  },
+  "errors": [],
+  "not_allowed": [],
+  "requests": {
+   "GET api/auth/sheet/abyss-factions": 1,
+   "GET api/auth/sheet/rewards": 2,
+   "GET api/auth/sheet/status": 3,
+   "GET api/community/count": 2,
+   "GET api/community/directory": 1,
+   "GET api/community/giveaway": 2,
+   "GET api/community/leaderboard": 2
+  }
+ }
+}

@@ -1,13 +1,51 @@
 const broker=document.querySelector('[data-sheet-broker]')?.dataset.sheetBroker||document.body.dataset.broker||'';
 const counterEls=[...document.querySelectorAll('[data-community-counter]')];
-async function count(){
- if(!broker||!counterEls.length)return;
- try{const r=await fetch(broker+'api/community/count',{cache:'no-store'});const d=await r.json();if(!r.ok||!Number.isInteger(d.registeredMembers))throw Error();
- for(const label of document.querySelectorAll('[data-member-label]')) label.textContent=d.registeredMembers===1?'registered member':'registered members';
- for(const el of counterEls){const next=d.registeredMembers.toLocaleString();if(el.textContent!==next){el.textContent=next;el.classList.remove('stat-updated');void el.offsetWidth;el.classList.add('stat-updated');}}
- }catch{for(const el of counterEls)el.textContent='Unavailable';}
+const whole = n => Number.isSafeInteger(n) && n >= 0;
+const positive = n => whole(n) && n > 0;
+const format = n => n.toLocaleString('en-US');
+async function read(path, credentials = 'include') {
+  if (!broker) throw Error();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    const response = await fetch(broker + 'api/' + path, {
+      credentials, cache: 'no-store', signal: controller.signal
+    });
+    if (response.status !== 200) throw Error(String(response.status));
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
-void count();const timer=setInterval(()=>{if(!document.hidden)void count();},120000);window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
+
+async function count() {
+  if (!counterEls.length) return;
+  try {
+    const {registeredMembers:n, asOf} = await read('community/count','omit');
+    if (!whole(n) || typeof asOf !== 'string' || !Number.isFinite(Date.parse(asOf))) throw Error();
+    for (const label of document.querySelectorAll('[data-member-label]')) {
+      label.textContent = n === 1 ? 'registered member' : 'registered members';
+    }
+    for (const el of counterEls) {
+      el.parentElement.hidden = false;
+      if (el.textContent === format(n)) continue;
+      el.textContent = format(n);
+      el.classList.remove('stat-updated');
+      void el.offsetWidth;
+      el.classList.add('stat-updated');
+    }
+  } catch {
+    for (const el of counterEls) el.parentElement.hidden = true;
+  }
+}
+if (counterEls.length) {
+  let timer;
+  window.addEventListener('pageshow', () => {
+    void count();
+    timer = setInterval(() => { if (!document.hidden) void count(); }, 120000);
+  });
+  window.addEventListener('pagehide', () => clearInterval(timer));
+}
 const $=id=>document.getElementById(id);
 const date=v=>v?new Date(v).toLocaleString():'—';
 const money=v=>Number.isFinite(v)?'$'+(v/100).toFixed(2):'—';
@@ -16,7 +54,14 @@ const line=(parent,value)=>{const p=document.createElement('p');p.textContent=va
 const button=(parent,label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;parent.append(b);return b;};
 if($('giveaway-status')){
  let campaign=null,busy=false,returning=false,selected=null,page=0,opened=new Set(),requestId=null;
- const openDialog=id=>{const dialog=$(id);if(dialog&&!dialog.open)dialog.showModal();};
+ function openDialog(id) {
+   const dialog = $(id);
+   if (!dialog || dialog.open) return;
+   const trigger = document.activeElement === document.body ?
+     document.querySelector('[data-dialog="'+id+'"]') : document.activeElement;
+   dialog.addEventListener('close',()=>trigger?.focus(),{once:true});
+   dialog.showModal();
+ }
  for(const b of document.querySelectorAll('[data-dialog]'))b.addEventListener('click',()=>openDialog(b.dataset.dialog));
  function openBookmark(){
    if(['#my-entries','#rules'].includes(location.hash))openDialog(location.hash.slice(1));
@@ -31,20 +76,70 @@ if($('giveaway-status')){
  function registration(mode){returning=mode;$('registration-fields').hidden=mode;$('registration-fields').disabled=mode;$('returning-entry').hidden=!mode;stateStatus();}
  async function directory(){
   const root=$('directory-items');root.replaceChildren();$('directory-prev').disabled=true;$('directory-next').disabled=true;if(!campaign){line(root,'No active participant directory.');return;}
-  try{const r=await fetch(broker+'api/community/directory?campaign='+encodeURIComponent(campaign.id)+'&page='+page,{credentials:'include'});if(!r.ok)throw Error();const d=await r.json();line(root,d.participants+' eligible participants · '+d.visible+' opted in');for(const v of d.items)line(root,v.label+' · '+v.entries+' verified entry');$('directory-prev').disabled=page===0;$('directory-next').disabled=(page+1)*25>=d.visible;}catch{line(root,'Directory unavailable.');}
+  try{const r=await fetch(broker+'api/community/directory?campaign='+encodeURIComponent(campaign.id)+'&page='+page,{credentials:'include'});if(r.status!==200)throw Error();const d=await r.json();if(!whole(d?.participants)||!whole(d.visible)||!Array.isArray(d.items)||!d.items.every(v=>typeof v?.label==='string'&&whole(v.entries)))throw Error();line(root,d.participants+' eligible participants · '+d.visible+' opted in');for(const v of d.items)line(root,v.label+' · '+v.entries+' verified entry');$('directory-prev').disabled=page===0;$('directory-next').disabled=(page+1)*25>=d.visible;}catch{line(root,'Directory unavailable.');}
  }
  function showWinner(w){selected=w;$('winner-details').textContent=w.prizeTitle+' · '+money(w.prizeCents)+' · Campaign '+w.campaignId+' · Drawn '+date(w.drawnAt)+' · Claim by '+date(w.claimDeadline);$('winner-support').textContent='Support: '+w.support;$('shipping-fields').hidden=!w.shippingRequired;$('shipping-fields').disabled=!w.shippingRequired;$('claim-form').reset();$('claim-result').textContent='';if(!$('winner-dialog').open)$('winner-dialog').showModal();}
+ function setOverviewVisible(visible) {
+   for (const item of document.querySelectorAll('#overview :is(.prize-hero,.giveaway-grid,#giveaway-goal,#progress,#remaining,#valid-entries,#dates)')) {
+     item.hidden = !visible;
+   }
+ }
+ function unavailable() {
+   campaign = null;
+   setOverviewVisible(false);
+   $('giveaway-status').textContent = 'Giveaway unavailable. Try again later.';
+   $('profile-summary').textContent = 'Participation records unavailable.';
+   $('rules-text').textContent = 'Campaign rules unavailable.';
+   for (const id of ['signin','entry-form','wait-form','wait-section','preferences-form','entries-login']) $(id).hidden = true;
+   for (const id of ['history','winner-history','wins','my-entry-list','notifications','wait-count','entry-email','directory-items']) $(id).replaceChildren();
+   for (const id of ['history','winner-history','directory-items']) line($(id),'Unavailable. Try again later.');
+ }
+ setOverviewVisible(false);
  async function load(){
-  try{const r=await fetch(api,{credentials:'include',cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();if(campaign?.id!==d.campaign?.id){page=0;requestId=null;}campaign=d.campaign;
-   $('giveaway-status').textContent=d.available?(campaign?'Campaign '+(campaign.accepting?'open':'awaiting review'):'The next SheeTy Universe giveaway is coming.'):'Giveaway is awaiting setup and approval.';
-   $('giveaway-prize').textContent=campaign?money(campaign.prizeCents):'$25';$('prize-description').textContent=campaign?.prize?.title?campaign.prize.title+' · '+campaign.prize.description:'Proposed cash giveaway · not yet open';
-   $('giveaway-goal').textContent=(campaign?.target||50)+' Participant Community Goal';$('participants').textContent=campaign?.participants??'—';$('remaining').textContent=campaign?Math.max(0,campaign.target-campaign.participants)+' participants remaining':'No active campaign';
-   $('progress').max=campaign?.target||50;$('progress').value=campaign?.participants||0;$('valid-entries').textContent=campaign?campaign.validEntries+' valid entries':'';
-   $('entry-count').textContent=campaign&&d.signedIn?(campaign.entries??0)+' / 1':'—';$('dates').textContent=campaign?'Opens '+date(campaign.startsAt)+' · Review '+date(campaign.reviewAt)+' · Final deadline '+date(campaign.deadline):'Dates will be published with approved rules.';
-   $('rules-text').textContent=campaign?.rulesText||'Official Rules are pending legal and owner approval. No drawing is open.';
-   $('signin').hidden=d.signedIn;$('entry-form').hidden=!d.signedIn||!campaign?.accepting||campaign.entries>0;registration(Boolean(campaign?.canReturn));$('entry-email').textContent=d.verifiedEmail?'Verified email: '+d.verifiedEmail:'';
+  try {
+   const d = await read('community/giveaway');
+   const c = d?.campaign;
+   if (d?.available !== true || typeof d.signedIn !== 'boolean' ||
+       typeof d.enabled !== 'boolean' || typeof d.paused !== 'boolean' ||
+       (d.signedIn && (!Array.isArray(d.myEntries) || !d.myEntries.every(validEntry))) ||
+       (c !== null && (!c?.id || typeof c.accepting !== 'boolean' || !positive(c.target) ||
+          !whole(c.participants) || !whole(c.validEntries) || !whole(c.prizeCents) ||
+          (c.entries != null && !whole(c.entries)) || !Array.isArray(c.jurisdictions) ||
+          typeof c.rulesText !== 'string' || !c.rulesText.trim()))) throw Error();
+   if (campaign?.id !== c?.id) { page = 0; requestId = null; }
+   campaign = c;
+   setOverviewVisible(Boolean(c));
+   const entered = d.signedIn && c?.entries > 0;
+   // V1.9: entry and waitlist logic is unchanged. `accepting` alone opens entry, as before; the
+   // server does not close entry or the waitlist on `paused`, so the page must not either.
+   const open = c?.accepting === true;
+   $('giveaway-status').textContent = entered ? 'Your entry is confirmed' : open ? 'Campaign open' :
+     d.paused ? 'Giveaway paused' : !c ? 'No active giveaway' :
+     !d.enabled ? 'Entries are closed' : 'Entry is currently closed';
+   if (c) {
+     $('giveaway-prize').textContent = money(c.prizeCents);
+     $('prize-description').textContent = [c.prize?.title,c.prize?.description].filter(Boolean).join(' · ');
+     $('giveaway-goal').textContent = format(c.target)+' participant goal';
+     $('participants').textContent = format(c.participants);
+     $('remaining').textContent = format(Math.max(0,c.target-c.participants))+' participants remaining';
+     $('progress').max = c.target;
+     $('progress').value = c.participants;
+     $('valid-entries').textContent = format(c.validEntries)+' valid entries';
+     $('entry-count').textContent = d.signedIn ? (c.entries ?? 0)+' / 1' : '—';
+     $('dates').textContent = 'Opens '+date(c.startsAt)+' · Review '+date(c.reviewAt)+' · Final deadline '+date(c.deadline);
+   }
+   $('rules-text').textContent = c?.rulesText ?? 'Official Rules are pending legal and owner approval. No drawing is open.';
+   $('signin').hidden = d.signedIn;
+   $('signin').textContent = c ? 'Log in with Google to participate' : 'Log in for the free waitlist';
+   $('entries-login').hidden = d.signedIn;
+   $('entry-form').hidden = !d.signedIn || !open || entered;
+   registration(Boolean(c?.canReturn));
+   $('entry-email').textContent = d.verifiedEmail ? 'Verified email: '+d.verifiedEmail : '';
    if(d.profile){$('entry-state').value=d.profile.state;$('entry-directory').checked=d.profile.anonymousDirectory;$('entry-email-notices').checked=d.profile.emailNotices;$('pref-directory').checked=d.profile.anonymousDirectory;$('pref-email').checked=d.profile.emailNotices;}
-   stateStatus();$('wait-form').hidden=!d.signedIn||!d.available||!!campaign||d.waitlisted;$('wait-section').hidden=$('wait-form').hidden;$('wait-count').textContent=d.waitlist==null?'Waitlist unavailable':d.waitlist+' registered expressions of interest';
+   stateStatus();
+   $('wait-section').hidden = $('wait-form').hidden = !d.signedIn || !!campaign || d.waitlisted;
+   $('wait-count').textContent = campaign ? '' : d.waitlisted ? 'You’re on the waitlist. This records interest only.' :
+      !whole(d.waitlist) ? 'Waitlist unavailable.' : format(d.waitlist)+' expressions of interest. Joining the waitlist does not enter a drawing.';
    $('profile-summary').textContent=d.signedIn?(d.profile?'Registered · '+d.profile.state+', United States':'No sweepstakes profile yet.'):'Sign in to view your own participation.';$('preferences-form').hidden=!d.profile;
    const entries=$('my-entry-list');entries.replaceChildren();for(const item of d.myEntries||[])line(entries,item.title+' · '+date(item.enteredAt)+' · '+(item.eligible?'Eligible entry':'Excluded')+' · Confirmation '+item.confirmationId);if(!entries.children.length)line(entries,'No entries to display.');
    const history=$('history'),winners=$('winner-history');history.replaceChildren();winners.replaceChildren();for(const item of d.history||[]){const card=document.createElement('article');card.id='history-'+item.campaignId;line(card,item.title+' · '+money(item.prizeCents)+' · '+item.status);line(card,'Campaign '+item.campaignId+' · Opened '+date(item.startsAt)+' · Closed '+date(item.closedAt)+' · Drawn '+date(item.drawnAt));line(card,item.participants+' eligible participants · '+item.validEntries+' entries · Rules '+item.rulesVersion);const detail=document.createElement('details'),summary=document.createElement('summary'),rules=document.createElement('pre');summary.textContent='Official Rules '+item.rulesVersion;rules.textContent=item.rulesText;detail.append(summary,rules);card.append(detail);history.append(card);if(item.winner)line(winners,item.winner+' · '+money(item.prizeCents)+' · '+date(item.drawnAt)+' · '+item.claimStatus+' · '+item.fulfillmentStatus);}
@@ -52,8 +147,10 @@ if($('giveaway-status')){
    const notices=$('notifications');notices.replaceChildren();for(const n of d.notices||[]){const p=line(notices,(n.readAt?'Read':'Unread')+' · '+({entry:'Entry confirmed',winner:'Winner alert',claim:'Claim submitted',deadline:'Claim deadline approaching',fulfilled:'Fulfillment updated'}[n.kind]||n.kind)+' · '+date(n.createdAt));if(!n.readAt)button(p,'Mark read',()=>submit({action:'read_notice',noticeId:n.id}));}
    $('wins').replaceChildren();for(const w of d.wins||[]){const p=line($('wins'),w.prizeTitle+' · '+w.claimStatus+' · Claim deadline '+date(w.claimDeadline));if(w.tracking)line(p,w.carrier+' · '+w.tracking+' · Shipped '+date(w.shippedAt));if(w.claimStatus==='pending'){button(p,'Claim prize',()=>showWinner(w));if(!opened.has(w.campaignId)){opened.add(w.campaignId);showWinner(w);}}}
    void directory();
-  }catch{$('giveaway-status').textContent='Service temporarily unavailable; no participation assumed.';$('entry-form').hidden=true;$('wait-form').hidden=true;$('wait-section').hidden=true;}
+  } catch { unavailable(); }
  }
+ window.addEventListener('pageshow',event => { if (event.persisted) void load(); });
+ window.addEventListener('pagehide',unavailable);
  async function submit(data,output=$('form-result')){if(busy)return;busy=true;output.textContent='Submitting…';try{const r=await fetch(api,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await r.json();output.textContent=d.ok?(d.confirmationId?'Entry confirmed · '+d.confirmationId:'Saved.'):d.error||'Not available';await load();return d.ok;}catch{output.textContent='Connection unavailable. Please retry.';}finally{busy=false;}}
  $('edit-registration').onclick=()=>registration(false);
  $('entry-form').addEventListener('submit',e=>{e.preventDefault();if(!campaign)return;requestId??=crypto.randomUUID();void submit({action:'enter',campaignId:campaign.id,requestId,fingerprint:campaign.fingerprint,mode:returning?'returning':'register',networkDisclosureAccepted:$('network-disclosure').checked,...(!returning?{country:'US',state:$('entry-state').value,ageConfirmed:$('entry-age').checked,rulesAccepted:$('entry-rules').checked,privacyAccepted:$('entry-privacy').checked,anonymousDirectory:$('entry-directory').checked,emailNotices:$('entry-email-notices').checked}:{})});});
@@ -63,31 +160,34 @@ if($('giveaway-status')){
  $('winner-rules').onclick=()=>{ $('winner-dialog').close();openDialog('drawings');const card=$('history-'+selected?.campaignId);card?.querySelector('details')?.setAttribute('open','');card?.scrollIntoView({block:'nearest'});};$('directory-prev').onclick=()=>{page=Math.max(0,page-1);void directory();};$('directory-next').onclick=()=>{page++;void directory();};
  void load();
 }else if(broker&&$('ecosystem-winner-alert')){
- async function winnerAlert(){try{const r=await fetch(api,{credentials:'include',cache:'no-store'});const d=await r.json();const show=r.ok&&d.signedIn&&d.wins?.some(x=>x.claimStatus==='pending');for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=!show;}catch{for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=true;}}
+ async function winnerAlert(){try{const d=await read('community/giveaway');const show=d?.available===true&&d.signedIn===true&&d.wins?.some(x=>x.claimStatus==='pending');for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=!show;}catch{for(const id of ['account-winner-alert','ecosystem-winner-alert'])$(id).hidden=true;}}
  void winnerAlert();window.addEventListener('focus',winnerAlert);$('login-open')?.addEventListener('click',winnerAlert);
 }
 
 // Move the existing account read into the shared shell. No new account fields.
 const login = $('login-dialog');
 const opener = $('login-open');
-if (login && opener) {
+if (login && opener && (!opener.href || opener.origin === location.origin)) {
   const hub = $('universe');
-  let pending;
+  let pending, generation = 0;
   function renderAccount(data, unavailable = false) {
     const signedIn = data?.signedIn === true;
     const name = typeof data?.displayName === 'string' && data.displayName.trim().slice(0,100);
     const points = data?.pointsBalance;
     opener.textContent = $('login-title').textContent = signedIn ? 'Account' : 'Log in';
-    $('account-status').textContent = unavailable ? 'Account unavailable. You can still play as a guest.'
+    $('account-status').textContent = unavailable ? 'Account unavailable. Try again.'
       : signedIn ? '' : 'Log in with Google to save your ship and view SheeT Points.';
     $('account-summary').hidden = !signedIn;
     $('account-name').textContent = signedIn ? name || 'Account' : '';
     $('account-balance').textContent = signedIn && Number.isSafeInteger(points) && points >= 0
-      ? points.toLocaleString() + ' SP' : 'Unavailable';
+      ? format(points) + ' SP' : 'Unavailable';
     login.querySelector('.login-options').hidden = signedIn || !broker;
     $('sheet-signout').hidden = !signedIn;
     if (broker) $('sheet-signout').action = broker + 'api/auth/logout?return=universe';
-    for (const link of document.querySelectorAll('[data-play],.abyss .launch')) {
+    const note = hub?.querySelector('.progress-note');
+    if (note) note.textContent = signedIn ? 'You’re logged in. Launch to continue with your account.' :
+      'Play as a guest. Log in to save your ship.';
+    for (const link of document.querySelectorAll('[data-play],.abyss .launch,#preview-action [data-abyss]')) {
       link.dataset.guestHref ||= link.href;
       link.href = signedIn ? new URL('/api/sheet/login',link.dataset.guestHref).href : link.dataset.guestHref;
     }
@@ -95,20 +195,16 @@ if (login && opener) {
   // Opening the dialog always asks, also from the entrance while the hub is still hidden.
   function refreshAccount(asked) {
     if ((hub?.hidden && asked !== true) || document.hidden || pending) return;
-    if (!broker) return renderAccount(null,true);
-    const controller = new AbortController();
-    const timer = setTimeout(()=>controller.abort(),9000);
-    pending = fetch(broker+'api/auth/sheet/status',{
-      credentials:'include',cache:'no-store',signal:controller.signal
-    }).then(async response=>{
-      if(!response.ok) throw Error();
-      const data = await response.json();
-      if(typeof data?.signedIn !== 'boolean') throw Error();
+    const version = ++generation;
+    pending = read('auth/sheet/status').then(data => {
+      if (version !== generation) return;
+      if (typeof data?.signedIn !== 'boolean' ||
+          (data.displayName != null && (typeof data.displayName !== 'string' || data.displayName.length > 100)) ||
+          (data.pointsBalance != null && !whole(data.pointsBalance))) throw Error();
       renderAccount(data);
-    }).catch(()=>renderAccount(null,true)).finally(()=>{
-      clearTimeout(timer);
-      pending = null;
-    });
+    }).catch(() => {
+      if (version === generation) renderAccount(null,true);
+    }).finally(() => { if (version === generation) pending = null; });
   }
   opener.addEventListener('click',event=>{
     if(event.metaKey||event.altKey||event.ctrlKey||event.shiftKey)return;
@@ -121,6 +217,12 @@ if (login && opener) {
   login.addEventListener('close',()=>opener.focus({preventScroll:true}));
   document.addEventListener('universe:account',refreshAccount);
   document.addEventListener('visibilitychange',refreshAccount);
+  window.addEventListener('pagehide',() => {
+    generation++;
+    pending = null;
+    renderAccount(null);
+    $('account-status').textContent = 'Checking your account…';
+  });
   window.addEventListener('pageshow',refreshAccount);
   if(!hub)refreshAccount();
 }
@@ -144,3 +246,206 @@ for (const button of document.querySelectorAll('.clip-play')) {
     player.focus();
   },{once:true});
 }
+
+// SITE_CONTRACT §7. Scores and attendance are independent. Never rank on the client.
+function validBoard(data) {
+  if (!data || !Array.isArray(data.awards) || data.awards.length !== 3) return false;
+  const {me, awards} = data;
+  if (me !== null && (!me || !whole(me.days) || !whole(me.score) ||
+      !(me.days ? positive(me.dayRank) : me.dayRank === null) ||
+      !(me.score ? positive(me.scoreRank) : me.scoreRank === null))) return false;
+  if (!awards.every((a,i) => a?.days === [1,3,7][i] && typeof a.name === 'string' && a.name.trim() &&
+      a.earned === Boolean(me && me.days >= a.days))) return false;
+  return [data.days, data.scores].every(rows => Array.isArray(rows) && rows.length <= 10 &&
+    rows.every((r,i) => positive(r?.value) && typeof r.pilot === 'string' && /^Pilot [0-9]{3,}$/.test(r.pilot) &&
+      typeof r.mine === 'boolean' && (!r.mine || me) && (!i || r.value <= rows[i-1].value) &&
+      r.rank === (i ? rows[i-1].rank + Number(r.value !== rows[i-1].value) : 1)));
+}
+function element(tag, text) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function renderRanks(key, rows, me, rank, value) {
+  const root = $(key+'-board');
+  const unit = key === 'days' ? 'Days' : 'Score';
+  if (me) {
+    const summary = line(root,rank ? 'Your rank #'+format(rank)+' · '+unit+' '+format(value) : 'You’re unranked');
+    summary.className = 'mine';
+  }
+  if (!rows.length) return line(root, key === 'days' ? 'No activity days yet.' : 'No finished scores yet.');
+  const table = element('table');
+  table.setAttribute('aria-labelledby',key+'-title');
+  const header = table.createTHead().insertRow();
+  for (const label of ['Rank','Pilot',unit]) {
+    const th = element('th',label);
+    th.scope = 'col';
+    header.append(th);
+  }
+  const body = table.createTBody();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    const tie = rows.some(other => row !== other && row.rank === other.rank);
+    if (row.mine) tr.className = 'mine';
+    tr.insertCell().textContent = (tie ? 'Tie ' : '') + row.rank;
+    tr.insertCell().textContent = row.pilot + (row.mine ? ' (you)' : '');
+    tr.insertCell().textContent = format(row.value);
+  }
+  root.append(table);
+}
+
+function typeLabel(n) {
+  if (n > 39) return 'Type ' + n;
+  return 'Type ' + 'X'.repeat(Math.floor(n/10)) +
+    ['','I','II','III','IV','V','VI','VII','VIII','IX'][n%10];
+}
+function renderFactions(data) {
+  const rows = data?.standings;
+  if (data?.rules !== 1 || !Array.isArray(rows) || rows.length !== 2 ||
+      !Array.isArray(data.factions) || data.factions.length !== 2 ||
+      !rows.every(r => r?.rules === 1 && whole(r.total) && positive(r.level) &&
+        whole(r.levelInto) && positive(r.levelNeed) && r.levelInto < r.levelNeed &&
+        r.nextTypeLevel === 5*(1+Math.floor(r.level/5)) &&
+        ['concord','dominion'].includes(r.id) && typeof r.name === 'string' && r.name.trim() &&
+        data.factions.some(f => f.id === r.id && f.name === r.name)) ||
+      rows[0].id === rows[1].id || rows[0].total < rows[1].total || rows[0].rank !== 1 ||
+      rows[1].rank !== (rows[0].total === rows[1].total ? 1 : 2)) throw Error();
+  const tie = rows[1].rank === 1;
+  $('faction-state').textContent = !rows[0].total ? 'No contributions yet' :
+    (tie ? 'Tied · ' : '') + 'Lifetime faction XP from successful extractions';
+  for (const row of rows) {
+    const card = element('article');
+    const type = Math.floor(row.level/5);
+    card.append(element('h4',(tie ? '' : '#'+row.rank+' · ') + row.name));
+    card.append(element('strong',format(row.total)+' FXP'));
+    line(card,'Level '+row.level+(type ? ' · '+typeLabel(type) : '')+' · '+typeLabel(type+1)+' at level '+row.nextTypeLevel);
+    const bar = element('progress');
+    bar.max = row.levelNeed;
+    bar.value = row.levelInto;
+    bar.setAttribute('aria-label',row.name+' progress to level '+(row.level+1));
+    card.append(bar,element('small',format(row.levelInto)+' / '+format(row.levelNeed)+' FXP this level'));
+    $('faction-rows').append(card);
+  }
+}
+
+// Refresh on return without letting a previous session's delayed result win.
+function watchPanel(panel, reset, load) {
+  if (!panel) return;
+  let version = 0, active = false;
+  function clear() {
+    version++;
+    active = false;
+    reset();
+  }
+  function refresh() {
+    if (panel.hidden || document.hidden) return clear();
+    if (active) return;
+    active = true;
+    const request = ++version;
+    load(() => request === version);
+  }
+  new MutationObserver(refresh).observe(panel,{attributes:true, attributeFilter:['hidden']});
+  window.addEventListener('pagehide',clear);
+  window.addEventListener('pageshow',refresh);
+  document.addEventListener('visibilitychange',refresh);
+  refresh();
+}
+watchPanel($('universe'), () => {
+  $('board-state').textContent = 'Loading standings…';
+  $('days-board').replaceChildren();
+  $('scores-board').replaceChildren();
+  $('factions').hidden = true;
+  $('faction-rows').replaceChildren();
+}, current => {
+  read('community/leaderboard').then(data => {
+    if (!current()) return;
+    if (!validBoard(data)) throw Error();
+    const {days,scores,me} = data;
+    $('board-state').textContent = days.length || scores.length ? 'Top ten · Equal results share a rank.' : 'No standings yet';
+    renderRanks('days',days,me,me?.dayRank,me?.days);
+    renderRanks('scores',scores,me,me?.scoreRank,me?.score);
+  }).catch(() => {
+    if (current()) $('board-state').textContent = 'Standings unavailable. Try again later.';
+  });
+  read('auth/sheet/abyss-factions','omit').then(data => {
+    if (!current()) return;
+    renderFactions(data);
+    $('factions').hidden = false;
+  }).catch(error => {
+    // Off is a 404 the browser cannot read across origins, so any failure looks the same:
+    // show nothing about factions unless the feed answered.
+    if (current()) $('factions').hidden = true;
+  });
+});
+
+watchPanel($('exchange'), () => {
+  $('badge-state').textContent = 'Loading badges…';
+  document.querySelector('.award-grid').replaceChildren();
+}, async current => {
+  const status = $('badge-state');
+  try {
+    const data = await read('community/leaderboard');
+    if (!current()) return;
+    if (!validBoard(data)) throw Error();
+    const {me, awards} = data;
+    const next = awards.find(award => !award.earned);
+    status.textContent = !me ? 'Log in to see your progress.' : !next ? 'All three badges unlocked.' :
+      'Next badge · '+next.name+' · '+format(me.days)+' of '+next.days+' activity '+(next.days === 1 ? 'day' : 'days');
+    for (const award of awards) {
+      const card = element('article');
+      const medal = element('span',award.days);
+      medal.setAttribute('aria-hidden','true');
+      card.append(medal,element('h3',award.name));
+      if (award.earned) card.className = 'earned';
+      const goal = award.days + (award.days === 1 ? ' day' : ' days');
+      line(card,award.earned ? 'Unlocked · '+goal : me ? me.days+' / '+goal : goal);
+      if (me) {
+        const bar = element('progress');
+        bar.max = award.days;
+        bar.value = Math.min(me.days,award.days);
+        bar.setAttribute('aria-label',award.name+' activity days');
+        card.append(bar);
+      }
+      document.querySelector('.award-grid').append(card);
+    }
+  } catch {
+    if (current()) status.textContent = 'Badges and progress unavailable. Try again later.';
+  }
+});
+
+function validEntry(item) {
+  return typeof item?.title === 'string' && item.title.trim() &&
+    typeof item.confirmationId === 'string' && item.confirmationId.trim() &&
+    typeof item.enteredAt === 'string' && Number.isFinite(Date.parse(item.enteredAt)) &&
+    typeof item.eligible === 'boolean';
+}
+watchPanel($('entries-status')?.closest('[role=tabpanel]'), () => {
+  $('entry-history').replaceChildren();
+  $('entries-status').textContent = 'Loading your entries…';
+}, async current => {
+  const status = $('entries-status');
+  try {
+    const data = await read('community/giveaway');
+    if (!current()) return;
+    if (data?.available !== true || typeof data.signedIn !== 'boolean') throw Error();
+    if (!data.signedIn) {
+      status.textContent = 'Log in to see your entries. Signing in alone does not enter you.';
+      const link = element('a','Log in with Google');
+      link.href = broker+'api/auth/google?return=rewards';
+      link.className = 'badge-link';
+      $('entry-history').append(link);
+      return;
+    }
+    if (!Array.isArray(data.myEntries) || !data.myEntries.every(validEntry)) throw Error();
+    status.textContent = data.myEntries.length ? 'Only you can see these confirmations.' : 'No giveaway entries yet.';
+    for (const entry of data.myEntries) {
+      const card = element('article');
+      card.append(element('h3',entry.title));
+      line(card,(entry.eligible ? 'Eligible entry' : 'Excluded') + ' · ' + date(entry.enteredAt));
+      line(card,'Confirmation '+entry.confirmationId);
+      $('entry-history').append(card);
+    }
+  } catch {
+    if (current()) status.textContent = 'Entry history unavailable. Try again later.';
+  }
+});

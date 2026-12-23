@@ -65,9 +65,9 @@ Build the standings block so that 404 hides it completely. It turns on only afte
  "factions":[{"id":"concord","name":"The Concord","creed":"…"},{"id":"dominion","name":"The Dominion","creed":"…"}],
  "standings":[
   {"rank":1,"id":"dominion","name":"The Dominion","total":48210,"level":7,"levelInto":1210,"levelNeed":9000,
-   "type":"…","nextType":"…","nextTypeLevel":10,"typeInto":2,"typeNeed":5,"rules":1},
+   "type":1,"nextType":2,"nextTypeLevel":10,"typeInto":12210,"typeNeed":61000,"rules":1},
   {"rank":2,"id":"concord","name":"The Concord","total":44975,"level":7,"levelInto":975,"levelNeed":9000,
-   "type":"…","nextType":"…","nextTypeLevel":10,"typeInto":2,"typeNeed":5,"rules":1}]}
+   "type":1,"nextType":2,"nextTypeLevel":10,"typeInto":8975,"typeNeed":61000,"rules":1}]}
 ```
 
 | Field | Unit | Meaning |
@@ -75,7 +75,7 @@ Build the standings block so that 404 hides it completely. It turns on only afte
 | `total` | faction XP, lifetime | Sum of every member's extracted contribution. |
 | `rank` | 1 or 2 | By `total`, highest first. Equal totals share a rank: show a tie, not a leader. |
 | `level`, `levelInto`, `levelNeed` | level; faction XP | Progress bar is `levelInto / levelNeed`. |
-| `type`, `nextType`, `nextTypeLevel`, `typeInto`, `typeNeed` | name; levels | The faction's current tier and the next one. |
+| `type`, `nextType`, `nextTypeLevel`, `typeInto`, `typeNeed` | whole numbers; level; faction XP | Civilization type (0 below level 5, then one per five levels), the next type, the level it starts at, and faction XP into and needed for it. Corrected 23 December: `type` is a number, not a name. |
 
 The sample numbers are invented for shape only. Empty state: both totals 0, "No contributions yet".
 Use only `name` and `creed` for wording; do not invent lore.

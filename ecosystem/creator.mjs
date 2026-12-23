@@ -73,7 +73,7 @@ export function creatorPage(config = {}) {
 <main>
   <p class="kicker">SheeT Gaming</p>
   <h1>Creator Corner</h1>
-  ${sections || '<p class="panel">No clips are available yet.</p>'}
+  ${sections.trim() || '<p class="panel">No clips are available yet.</p>'}
   <section id="creators">
     <h2>Meet the creators</h2>
     <div class="creator-profile-grid">${cards}</div>

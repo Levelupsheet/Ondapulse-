@@ -2,6 +2,35 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Claude · integration of Astra's second batch (W-10 to W-13, S-04, S-05e to g, S-10)
+
+Merged `astra/site-polish` at 8c41be5 (12 commits on top of `main` a9e20d8) after an independent review of the
+first eight and a browser run of the whole against fixtures shaped like SITE_CONTRACT.md.
+
+**Review result.** Standings, badges and my-entries read exactly the fields the server sends; empty, signed-out and
+failed states are honest (no sample rows); only the server's anonymous pilot label is shown; no `innerHTML`; no new
+request target; entrance markup byte-identical, no entrance timer or style rule changed (`showStandings`, Astra's own
+routing helper in `experience.js`, gained one condition). `$SheeT` page states no price or return; disclaimer intact.
+
+**Fixed at integration, in `ecosystem/community.js` (S-12). Astra: please keep these when you next edit the file.**
+- Entry form: shown on `campaign.accepting` alone, as before V1.9. `paused` and `enabled` must not hide it: the server
+  already folds `enabled` into `accepting` and does not close entry on `paused`.
+- Waitlist form and the log-in link: conditions as before (`paused` or an unknown waitlist count no longer hide them).
+- `campaign.entries` may be `null` for a signed-in account: read it as 0 instead of declaring the giveaway unavailable.
+- Factions: the block is shown only when the feed answers. Off is a 404 without a cross-origin header, which the
+  browser reports as a network failure, so "hide on 404" cannot work from the hub.
+The status line still says "Giveaway paused" when the server says so and entry is not open: wording only.
+
+**Checked (loopback, package-shaped build, real `portal.mjs`, Chromium 1440 and 390 wide, fixtures):** five data states
+(signed out and empty; signed in and filled with factions on; every feed down; paused campaign with no entry count;
+plus the plain walk): no page error, no visible `undefined`/`NaN`/`null`, no overflow, only allowed requests, factions
+absent when off or down, entry form present in the paused state. Captures and report in `evidence/site/integration`.
+Not checked: real accounts, real devices, the live site, the four newest commits by a second reviewer (station
+controls, member globe removal, whitepaper return links: covered by the browser run and tests only).
+
+**For Astra, next:** S-07 proposals; the header button still does not show the signed-in name; `whitepaper_host.py`
+does not proxy `/community.js`, so the paper on its own host falls back to plain links.
+
 ## 23 December 2026 · Claude · integration of Astra's S-01, S-02, S-04, S-05 with S-03
 
 Merged `astra/site-polish` (4bda4aa, 8 commits) after reading the diff and an independent review of it against
