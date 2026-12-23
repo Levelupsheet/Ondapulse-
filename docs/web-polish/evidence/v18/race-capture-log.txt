@@ -1,0 +1,21 @@
+0.0 flight {"stage": 9, "status": "active", "phase": "wave", "loot": 0, "score": 0, "quota": 0, "hp": 34, "body": "has-readout ship-confirmed playing stage-3d"}
+20.0 flight {"stage": 9, "status": "active", "phase": "wave", "loot": 279, "score": 297, "quota": 0, "hp": 34, "body": "has-readout ship-confirmed playing stage-3d"}
+40.0 flight {"stage": 9, "status": "active", "phase": "wave", "loot": 612, "score": 538, "quota": 0, "hp": 34, "body": "has-readout ship-confirmed playing stage-3d"}
+60.0 flight {"stage": 9, "status": "active", "phase": "wave", "loot": 1143, "score": 871, "quota": 0, "hp": 34, "body": "has-readout ship-confirmed playing stage-3d"}
+80.0 ground {"stage": 9, "status": "active", "phase": "choice", "loot": 1321, "score": 1041, "quota": 0, "hp": 34, "body": "has-readout ship-confirmed playing stage-3d planet-active"}
+100.0 ground {"stage": 9, "status": "active", "phase": "choice", "loot": 1321, "score": 1041, "quota": 0, "hp": 34, "body": "has-readout ship-confirmed playing stage-3d planet-active"}
+120.0 ground {"stage": 9, "status": "active", "phase": "choice", "loot": 1321, "score": 1041, "quota": 0, "hp": 34, "body": "has-readout ship-confirmed playing stage-3d planet-active"}
+128.75 RACE frame {"stage": 9, "status": "active", "phase": "choice", "loot": 1321, "score": 1041, "quota": 0, "hp": 34, "body": "has-readout ship-confirmed playing stage-3d approaching"}
+shot opening {"t": 2, "u": 0.02, "v": 279, "x": -4.4, "hits": 2, "rank": 3, "done": 0, "km": 22.27, "stored": null, "k": -0.23}
+shot s-curves {"t": 7.4, "u": 0.092, "v": 235, "x": -0.4, "hits": 4, "rank": 6, "done": 0, "km": 22.27, "stored": "Hyperdrive", "k": -0.14}
+shot s-curves-2 {"t": 13, "u": 0.15, "v": 283, "x": -1.4, "hits": 6, "rank": 3, "done": 0, "km": 22.27, "stored": "Hyperdrive", "k": -0.31}
+shot crest {"t": 22.7, "u": 0.26, "v": 263, "x": -0.2, "hits": 8, "rank": 4, "done": 0, "km": 22.27, "stored": "Hyperdrive", "k": -0.01}
+shot descent {"t": 28.5, "u": 0.341, "v": 279, "x": 0.4, "hits": 8, "rank": 4, "done": 0, "km": 22.27, "stored": "Hyperdrive", "k": -0.08}
+shot loop {"t": 43.2, "u": 0.53, "v": 330, "x": -0.6, "hits": 8, "rank": 4, "done": 0, "km": 22.27, "stored": "Hyperdrive", "k": 0}
+shot mid {"t": 54.6, "u": 0.68, "v": 279, "x": -6.4, "hits": 8, "rank": 4, "done": 0, "km": 22.27, "stored": "Hyperdrive", "k": -0.06}
+shot technical {"t": 63.8, "u": 0.803, "v": 358, "x": -0.9, "hits": 8, "rank": 4, "done": 0, "km": 22.27, "stored": "Hyperdrive", "k": -0.11}
+shot technical-2 {"t": 69.9, "u": 0.881, "v": 279, "x": -9.9, "hits": 8, "rank": 4, "done": 0, "km": 22.27, "stored": "Hyperdrive", "k": -0.48}
+shot exit-run {"t": 76.2, "u": 0.97, "v": 279, "x": -3.3, "hits": 8, "rank": 4, "done": 0, "km": 22.27, "stored": "Hyperdrive", "k": -0.06}
+207.0 RACE left {"t": 78.6, "u": 1, "v": 279, "x": -0.5, "hits": 8, "rank": 4, "done": 0, "km": 22.27, "stored": "Hyperdrive", "k": -0.17} flight {"stage": 10, "status": "active", "phase": "wave", "loot": 1321, "score": 1041, "quota": 1041, "hp": 34, "body": "has-readout ship-confirmed playing stage-3d planet-active"}
+flight 5 s later {"stage": 10, "status": "death", "phase": "wave", "loot": 1321, "score": 1041, "quota": 963, "hp": 34, "body": "has-readout ship-confirmed"}
+errors []

@@ -87,7 +87,7 @@ export function communityHandler(pool,ledger,google,env,isAdminEmail,screen=netw
    return answer(200,{...stats,verifiedEmail:email||null,signedIn:!!valid,available:!!engine,enabled:activationEnabled(env),...(engine||{campaign:null,paused:true,waitlist:null,history:[],wins:[]})});
   }
   if(method!=='POST')return answer(405,{error:'Method not allowed'});
-  if(!valid)return answer(401,{error:'Sign in with an eligible SheeT ID'});
+  if(!valid)return answer(401,{error:'Log in with an eligible account'});
   if(!ledger)return answer(503,{error:'Giveaway service unavailable'});
   const input=await readBody(req);if(!input||typeof input!=='object'||Array.isArray(input))return answer(400,{error:'Invalid request'});
   if(input.action==='wait'&&validState(input.state)&&input.ageConfirmed===true&&input.consent===true)return answer(200,await call('community_wait',[subject.slice(7),input.state]));

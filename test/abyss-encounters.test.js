@@ -1,4 +1,4 @@
-import {endRace} from '../server/abyss-simulation.js'
+import {endRace,gravityCore} from '../server/abyss-simulation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {enableEncounters,createSimulation,publicState,stepSimulation,stepWing,continueAlone,encounterAt,NEUTRAL_INPUT as idle} from '../server/abyss-simulation.js'
@@ -132,4 +132,21 @@ test('the Rift Leviathan holds its place through each exposed window and marks e
  }
  assert(volleys>=6);assert(held>=6*30,'held '+held);assert(glided>0,'and it still glides between attacks')
  assert.equal(last.kind,'rift')
+})
+test('a core-hazard stage stays quiet for six seconds after it begins and after a race hands back to flight',()=>{
+ for(const stage of [8,10,14]){
+  for(const viaRace of [false,true]){
+   const s=make(stage)
+   if(viaRace){s.encounter.wormholeUntil=s.tick+960;assert.equal(endRace(s,true,3),true)}
+   const from=s.tick
+   let first=null
+   for(let i=0;i<60*9&&s.status==='active';i++){
+    s.invincible=s.tick+600
+    stepSimulation(s,{...idle,fire:true,target:{x:600,y:600}})
+    if(first===null&&gravityCore(s))first=(s.tick-from)/60
+   }
+   assert.ok(first>=5.9&&first<6.2,'stage '+stage+' core first seen at '+first)
+   assert.ok(!s.collapse||(s.tick-from)/60>6,'stage '+stage+' lost early')
+  }
+ }
 })

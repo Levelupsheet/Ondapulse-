@@ -135,5 +135,13 @@ host configuration and list each one here when it is built, so no removed addres
 
 | Removed | Goes to | Built |
 |---|---|---|
-| `/pay.html` | `/` | not yet |
-| `/nexus`, `/nexus/…` | `/` | not yet |
+| `/pay.html`, `/pay` | `/` (302) | Built in `deploy/universe/portal.mjs`; takes effect when the file leaves the release package |
+| `/nexus`, `/nexus/…`, `/nexus-hd/…` | `/` (302) | Same |
+| `/pay-staging.js` | 404 | Same |
+
+Fragments such as `/#account` never reach the server: Astra maps those in the browser.
+
+## Not verified yet (V1.9 section 9)
+
+- **W-11 leaderboard.** No source is confirmed for best Abyss scores or participation. Until this file lists one, show the block as unavailable and never fill it with sample players.
+- **W-12 activity days.** No qualifying-event feed is confirmed. Do not promise a badge unlock yet.

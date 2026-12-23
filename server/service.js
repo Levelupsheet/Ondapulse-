@@ -132,7 +132,7 @@ const service = createServer(async (request, response) => {
       return response.end();
     }
     if (path.startsWith('/api/auth/sheet/')) {
-      if (!sheet) return json(response, 503, {error:'SheeT ID unavailable.'});
+      if (!sheet) return json(response, 503, {error:'Account service unavailable.'});
       return await sheet(request,response,url);
     }
     if (path.startsWith('/api/auth/')) {

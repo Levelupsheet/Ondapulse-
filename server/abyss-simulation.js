@@ -250,7 +250,10 @@ export function gravityCore(s){
  const radius=stage.radius;
  if(s.stage===3)return {x:WIDTH/2,y:HEIGHT/2,radius};
  const duration=Math.min(13,5+(s.stage-8)*.45);
- const t=((s.tick-(s.stageTick||0))/S)%(duration+9);
+ // The cycle opens on its quiet part: six seconds pass before the core first enters.
+ // It used to enter on the very tick a stage began or a race handed back to flight,
+ // and could take a ship that had not moved yet (measured: lost after 1.2 s).
+ const t=((s.tick-(s.stageTick||0))/S+duration+3)%(duration+9);
  if(t>=duration)return null;
  const u=t/duration;
  const travel=u<.16?u/.16-1:u>.84?(u-.84)/.16:0;

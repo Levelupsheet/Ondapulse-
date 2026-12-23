@@ -43,8 +43,16 @@ const routes=new Map(Object.entries({
 }));
 if((await stat(new URL('universe-poster.jpg',root)).catch(()=>null))?.isFile())routes.set('/universe-poster.jpg',['universe-poster.jpg','image/jpeg']);
 if((await stat(new URL('horizon-poster.jpg',root)).catch(()=>null))?.isFile())routes.set('/horizon-poster.jpg',['horizon-poster.jpg','image/jpeg']);
+// Retired pages (master directive V1.9). While a page's file is still in the release
+// package it is served as before. Once the package stops carrying it, its address
+// answers with a redirect to the hub (or 404 for a script), never a failed start.
+const retired=new Map([['/pay.html','/'],['/pay-staging.js',null],['/nexus','/']]);
+const gone=new Map();
 const cache=new Map();
-for(const [path,[file,type]] of routes)cache.set(path,{body:await readFile(new URL(file,root)),type});
+for(const [path,[file,type]] of routes){
+  if(retired.has(path)&&!(await stat(new URL(file,root)).catch(()=>null))?.isFile()){gone.set(path,retired.get(path));continue}
+  cache.set(path,{body:await readFile(new URL(file,root)),type});
+}
 const portalPolicy="default-src 'none'; connect-src 'self' https://onda.sheethole.net https://onda-staging.sheethole.net; style-src 'self'; img-src 'self' https://abyss.sheethole.net https://abyss-staging.sheethole.net; script-src 'self'; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.tiktok.com; frame-ancestors 'none'; base-uri 'none'";
 const raceBytes=cache.get('/quantum').body
 const raceTag='"'+createHash('sha256').update(raceBytes).digest('hex')+'"'
@@ -82,9 +90,9 @@ const nexusPolicy=[
 ].join('; ');
 return {body:nexusBytes,policy:nexusPolicy,etag:nexusTag};
 }
-const fullNexus=nexusEdition(cache.get('/nexus').body)
+const fullNexus=cache.has('/nexus')?nexusEdition(cache.get('/nexus').body):null
 const mobileFile=new URL('sheety-nexus-mobile.html',root)
-const mobileNexus=(await stat(mobileFile).catch(()=>null))?.size ? nexusEdition(await readFile(mobileFile)) : fullNexus
+const mobileNexus=fullNexus&&(await stat(mobileFile).catch(()=>null))?.size ? nexusEdition(await readFile(mobileFile)) : fullNexus
 function nexusFor(req){
   const h=req.headers
   return h['save-data']==='on' || h['sec-ch-ua-mobile']==='?1' || /Android|iPhone|iPad|iPod|Mobile/i.test(h['user-agent']||'') ? mobileNexus : fullNexus
@@ -112,6 +120,13 @@ http.createServer(async(req,res)=>{
   const path=req.url.split('?')[0];
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  const lost=gone.has(path)?path:gone.has('/nexus')&&/^\/nexus(?:-hd)?\//.test(path)?'/nexus':path==='/pay'&&gone.has('/pay.html')?'/pay.html':null;
+  if(lost){
+    res.setHeader('Content-Security-Policy',portalPolicy);
+    const to=gone.get(lost);
+    if(!to)return res.writeHead(404).end();
+    return res.writeHead(302,{Location:to,'Cache-Control':'no-store'}).end();
+  }
   res.setHeader('Content-Security-Policy',path==='/nexus'?nexusFor(req).policy:path==='/quantum'?quantumPolicy:portalPolicy);
   if(path==='/api/sheet-market'){const data=await market();res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'public, max-age=60'});return res.end(req.method==='HEAD'?undefined:JSON.stringify(data));}
   if(modular&&/^\/orbit\/assets\/[\w.-]+-[\w-]{8,}\.(?:css|js|glb|webp|mp3)$/.test(path)){

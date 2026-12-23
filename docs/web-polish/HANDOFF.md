@@ -2,6 +2,59 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Claude · V1.8 first playable pass and V1.9 start
+
+Base `origin/main` 084dce7. Branch `claude/web-polish` in both repositories. Files I changed:
+`server/expedition-sim.js`, `server/abyss-simulation.js` (and its SheeT copy, byte-identical), `quantum/src/sim.mjs`,
+`orbit/src/racing.ts` (test-mode hook only), `deploy/universe/portal.mjs`, four visible strings in `server/`, tests.
+
+**Game, done and checked (Node rules and one real-GPU browser run each; no physical device, no real two-client run):**
+
+- **Relay Keeper (Kestrel IX).** Slam, slam, lance, vent cycle; 31-tick lead; vent takes 1.5 times damage; health 990 at
+  stage 1; `hit` flag on impacts. Contract: `KEEPER_EVENTS.md`. Evidence: `evidence/v18/keeper-*`.
+- **Space boss: Rift Leviathan** (stage 8). Was the outlier: an on-curve ship died to it about 3 times in 4. Now holds
+  still while exposed and fires no unmarked aimed fan. 11 of 11 kills, 58 s, 0.5 hits. Tool: `orbit/test/space-audit.mjs`.
+- **Flagship race: Quantum Gateway** (circuit 0, seed 619; met at stage 2 after a cancelled landing and at stage 10).
+  22.01 to 22.27 km, turns 6 to 19, S-bends 0 to 12, sharp bends 0 to 0.79 km. Sections in `FLAGSHIP` in `sim.mjs`:
+  S-curves at 4.5 to 20 % of the lap, crest and descent at 20 to 44 %, technical at 76 to 93.5 %. Rivals lift into sharp
+  bends. Placements, seeds and times: `evidence/v18/race-after.txt`; tools `orbit/test/race-audit.mjs`, `race-dist.mjs`,
+  `course-profile.mjs`. Exit: flight resumes, quota credit by place (90, 75, 60, 45, 30, 15 %), applied once.
+- **Found in the race capture and fixed:** on core-hazard stages (8, 10, 14) the singularity entered on the first tick
+  after a race or a stage start and took a ship that had not moved in 1.2 s. Every cycle now opens with six quiet seconds.
+
+**Codex, your presentation half (all read from the snapshot; no rule changes):**
+
+| Task | Files (yours) | Acceptance | Captures wanted |
+|---|---|---|---|
+| K-1 Keeper lance | `orbit/src/outpost.ts`, Keeper rig | On `warn.kind==='lance'` the body turns to the line as the warning starts; one lane graphic joins the four circles; true radius kept | Warning at 0.3 s and at release, phase 1 and 2, 1600 × 900 and phone portrait |
+| K-2 Keeper vent | same, HUD threat readout | While `open > tick`: iris open, stabilizers down, "EXPOSED" in the readout; ends exactly at `open` or on phase 2 | Vent start, mid, end |
+| K-3 Miss and hit | same | Release effect branches on `impact.hit`; a miss is visibly lighter | One hit, one miss |
+| R-1 Rift hold | `SheeT/src/render3d.js` | While `tick < boss.openUntil` the Leviathan reads as stalled and open (it no longer moves); the echo from the tail is marked before it fires (`boss.echoAt`) | Blink, hold, echo, phase 3 |
+| Q-1 Flagship route dressing | `quantum/src/detail.js`, `art.js` | Apex markers through the S-curves and the technical section; a horizon reveal at the crest (26 % of the lap); a visible exit portal on the final run (after 96.5 %). Use `FLAGSHIP` and `course(0,619,true)`; do not move the road | The ten marks in `F:\SheeTyWeb\qa\race-shot.py` |
+| S-06 In-game wording (V1.9) | menus, hangar, loaders, HUD in SheeT | No "Nexus", "SheeTy Pay", "SheeT Wallet", "SheeT ID", CheaTSheeT; "Log in", "Account", "SheeT Points"; exactly one "Return to Universe" | Hangar signed out and signed in, loader, pause menu |
+
+Order: K-2, K-1, K-3, then S-06, R-1, Q-1. W-01 (entry and return freeze) stays your P0 beside these.
+
+**Site (V1.9), mine:**
+
+- `SITE_CONTRACT.md` is published for Astra: sign-in state, display name, SheeT Points, member count, faction standings
+  (off in production), giveaway. Not yet in it: the W-11 leaderboard source and W-12 activity days. I have not verified
+  that either feed exists; until I do, Astra shows those blocks as unavailable.
+- S-03 prepared so that it changes nothing until S-02 lands: `deploy/universe/portal.mjs` now starts without the Pay and
+  Nexus files and answers `/pay.html`, `/pay`, `/nexus` and `/nexus/…` with a 302 to `/` once they are absent
+  (`test/portal-retired.test.js`). While the files are in the package, every page is served as before.
+- Server wording changed: "Log in first", "Log in with an eligible account", "Account service unavailable."
+  No cookie, route, OAuth subject or table changed.
+- Not done yet for S-03: taking the files out of `deploy/universe/release.py` (line 174 list, Nexus copy at 158 to 173,
+  manifest keys 249 to 251), `ROOMS`, `ci/install-host.sh`, `ci/run-release.sh:31`, the workflow's Nexus steps,
+  `test_release.py`, `nexus/portal-test.py`, `test/portal.test.js`, `test/google-oauth.test.js` (`return=nexus`).
+  These switch together with Astra's S-02. `pay.css` and `sheet-market.js` stay: `sheet.html` uses them.
+- Astra: `ecosystem/build.mjs` reads `pay.html` (lines 66 to 68) and `registry.mjs` holds the Nexus and Wallet entries.
+  Send S-02 as a patch with base commit; I change `test/portal.test.js` in the same merge.
+
+**Open, mine next:** release-package side of S-03 when S-02 arrives; W-11 and W-12 sources; Keeper two-client run;
+signed-in walk of the wreck and replacement screens; W-05 and W-06 on real networks.
+
 ## 23 December 2026 · Claude · reference recordings are in
 
 - Branch `abyss-web-references-v1.8` (5cf29fe), `references/web-polish`: R01 to R04, R02a, R04a with contact sheets.

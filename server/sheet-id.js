@@ -126,7 +126,7 @@ export function sheetIdentity(pool,google,env,ledger=null) {
       if(method==='OPTIONS'){res.writeHead(204,{...headers,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'});return res.end();}
       if(!earn)return answer(503,{error:'Shared rewards unavailable'});
       const session=await google.session(req);
-      if(!session?.subject||(await pool.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1',[session.subject])).rows.length===0)return answer(401,{error:'Sign in with SheeT ID first'});
+      if(!session?.subject||(await pool.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1',[session.subject])).rows.length===0)return answer(401,{error:'Log in first'});
       try{
         if(path.endsWith('/research')&&method==='GET'){const data=await unlockedResearch(pool,ledger,session.subject);return answer(data?200:403,data||{error:'No active research pass'});}
         if(path.endsWith('/research'))return answer(405,{error:'Method not allowed'});

@@ -11,7 +11,7 @@ export function stagingPayBridge(env,google,pool,request=fetch){
   if(!['create','capture','history'].includes(action)||req.method!==(action==='history'?'GET':'POST'))return answer(405,{error:'Unavailable'});
   try{
    const session=await google.session(req);
-   if(!session?.subject||(await pool.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1',[session.subject])).rows.length!==1)return answer(401,{error:'Sign in with SheeT ID first'});
+   if(!session?.subject||(await pool.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1',[session.subject])).rows.length!==1)return answer(401,{error:'Log in first'});
    const body=action==='history'?{}:await readBody(req);
    if(!body||typeof body!=='object'||Array.isArray(body))return answer(400,{error:'Invalid request'});
    const payload=action==='create'?{requestId:body.requestId,points:body.points}:action==='capture'?{intentId:body.intentId}:{};
