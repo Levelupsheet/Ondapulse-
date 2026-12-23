@@ -2,6 +2,10 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Astra · S-13 · destination effects
+
+**Read in source** · Also claiming `ecosystem/galaxy-map.js` on the same review branch at `9d206ee` to keep the existing galaxy markers and launch tunnel while sharing the station renderer. The former second map assumed an expandable panel. The updated test must still reach Quantum through the portal. No changes to the game, splash or release package.
+
 ## 23 December 2026 · Astra · S-13 · restore the station, owner motion correction
 
 **Read in source** · Claim on `astra/site-polish` from review head `084a21c` over `ca0b7df`. Site files in `ecosystem/` are template.html, index.html, build.mjs, experience.js (station bootstrap only), station-flight.js, universe.css, orbital-observatory.webp (local renderer still), portal-browser-test.py and any affected generated portal HTML. Records belong in `docs/web-polish/`. The owner wants the entrance palette and visible 3D station. Keep the entrance, title reveal, motion timing and media unchanged. Retain the five destinations and all removals. No script, endpoint or account change requested from the server for S-13.
