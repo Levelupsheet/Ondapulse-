@@ -1,3 +1,4 @@
+import {randomInt} from 'node:crypto'
 import {advanceAuthority,inspectAuthority,parseAuthorityAction,startAuthority} from './abyss-authority.js'
 import {loadWarps,launch,settle} from './abyss-progress.js'
 import {enableEncounters,TERMINAL} from './abyss-simulation.js'
@@ -13,7 +14,11 @@ export function guestStep(g,raw,now,roll){
  if(raw?.action==='profile')return profile(g)
  if(raw?.action==='roll'&&Object.keys(raw).length===1){
   if(g.rolls>=3||(g.run?.visit&&now-g.run.visit.last<90000))return denied
-  g.ship=roll();g.rolls++
+  const next=roll()
+  // Keep the drawn rarity. Split a repeat evenly between the other frames.
+  g.ship=g.ship?.shipNum===next.shipNum&&g.ship.color===next.color
+   ? {...next,shipNum:1+(next.shipNum+randomInt(2))%3} : next
+  g.rolls++
   const key=g.ship.shipNum+'-'+g.ship.color
   if(g.key&&key!==g.key&&g.progress.hulls[g.key]){
    g.progress.hulls[key]=g.progress.hulls[g.key];delete g.progress.hulls[g.key]

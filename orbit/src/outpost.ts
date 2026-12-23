@@ -22,7 +22,7 @@ import {walkingRoute} from '../../server/expedition-sim.js'
 
 type Point={x:number,z:number}
 type Body=Point&{id:number,type:string,hp:number,max:number,hit:number,phase:number,warn:{at:number,areas:(Point&{r:number})[]}|null}
-export type Frame={ally?:Point&{yaw:number,move:number,hp:number},defeat?:Point&{tick:number,id:number},pad?:Point,shard?:Point|null,shardTaken?:boolean,phase:string,tick:number,wave:number,spawnAt:number,progress:number,cache:boolean,loot:number[],
+export type Frame={fatalHit?:{source:string,damage:number},ally?:Point&{yaw:number,move:number,hp:number},defeat?:Point&{tick:number,id:number},pad?:Point,shard?:Point|null,shardTaken?:boolean,phase:string,tick:number,wave:number,spawnAt:number,progress:number,cache:boolean,loot:number[],
  player:Point&{hp:number,max:number,regenAt?:number,heavy:boolean,yaw:number,move:number,ready:number[],inv:number,hurt:number},enemies:Body[],
  events:(Point&{kind:string,radius:number,start:number,end:number,from:number[]|null})[]}
 

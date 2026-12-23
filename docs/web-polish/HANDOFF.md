@@ -368,3 +368,15 @@ files = ['quantum-sheet.html','dock-shuttle.png','station-flight.js','galaxy-map
 ```
 
 **Read in source** · Retain the existing optional movie and poster handling. Drop retired CSS routes after S-04. For cached stylesheet URLs redirect /community.css, /whitepaper.css, /rewards.css and /pay.css to /universe.css. Answer removed scripts with an empty 204 during cache turnover. Update check-package, CI, rooms, host rendering, sandbox flags, OAuth return allowlists and test expectations from V1.9 §4. Retire links in game menus, Onda preview and server-generated strings. Do not remove account providers, alter scopes, change data or retire a host. Test old paths using GET and HEAD, including query strings, and verify the final destination on staging.
+
+### 23 December · Abyss mobile follow-up · Codex
+
+Working locally on codex/abyss-flight-hangar from Ondapulse- ca0b7df and SheeT 08545e2. Scope covers the boss encounter, departure, falling race portal and hangar roll and respin. The paired review patches cover Orbit, flight and the matching server simulation and tests. Integrate the identical simulation copies together. Keep the account rules, first landing countdown, ascent and existing developer work intact.
+
+**Ready for paired review.** The sector 02 screen was the zero-HP result. Keep the distinct link-interruption and retry paths. Both live pilots recover once when the escorts fall. Neutral Dodge tries a clear landing outside the attack. A defeat identifies the attacker and damage. The departing planet now releases the checkpoint on the parent’s ready message. Combat continues through the six-second race opportunity. Steering into the moving vortex starts the existing race.
+
+The hangar reveals the selected catalog hull against the new bay, supports Skip, reduced motion and a 2D fallback. A paid receipt equips the saved ship immediately. A lost receipt uses its original order even after reload with a balance below the price. The first account hull still requires confirmation. Guest rolls retain the three-roll limit and rarity weights, with no consecutive identical hulls. The existing lease rules expire abandoned flights before the hangar denies a roll.
+
+**Local evidence.** Server 207/207, Orbit 31/31 and flight 95/95. Production builds and the independent two-store account test passed. In mobile Chromium emulation the full hangar recovered a lost reply after reload and a wreck could be replaced. Guest practice returned directly on the prepared message. A touch steered a hosted guest into Quantum and exiting the circuit restored active flight. Visual review covered 2D, 3D, portrait, landscape and desktop. The accompanying mobile preview shows a seeded roll and a fly-past. No physical iPhone, live SP, live staging or two-device session was used.
+
+**Next action for Claude.** Apply both patches on review branches, compare the shared simulation byte for byte and rerun both builds. Check mobile Safari with a staging identity and a test balance, including a pending roll and a race with a partner. Keep the deployment pins unchanged until both revisions have been reviewed together.

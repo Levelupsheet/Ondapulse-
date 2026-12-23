@@ -266,6 +266,8 @@ def returns(page,boundary,errors):
         first=buffer()
         samples=page.evaluate('counts')
         assert [t for t,_ in samples]==['k9-ascent','k9-prepare','k9-space'],samples
+        # Preserve the ascent, but release control as soon as the parent is ready.
+        assert samples[-1][1]-samples[-2][1]<2000,samples
         elapsed=samples[-1][1]-samples[0][1]
         assert elapsed>5000
         wait(page,f"sim.stage==={i+2}&&sim.encounter.phase==='wave'&&sim.enemies.length>0")

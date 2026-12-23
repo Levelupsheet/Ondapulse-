@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {PGlite} from '@electric-sql/pglite'
 import {authorityOperation} from '../../server/abyss-authority-store.js'
-import {NEUTRAL_INPUT,enableEncounters} from '../../server/abyss-simulation.js'
+import {NEUTRAL_INPUT,enableEncounters,wormholeGate} from '../../server/abyss-simulation.js'
 import {flushLive} from '../../server/abyss-match.js'
 
 test('two signed-in flights with non-overlapping gates settle once and join the lower stage',async t=>{
@@ -121,8 +121,10 @@ test('two signed-in flights with non-overlapping gates settle once and join the 
  assert.deepEqual((await db.query('SELECT progression FROM sheet_abyss_profiles ORDER BY subject')).rows.map(r=>r.progression.shards),[32,33])
  await fixture(r=>{
   const s=r.simulation
-  s.player.x=(s.encounter.gateSide===1?575:145)-s.player.width/2
-  s.player.y=s.encounter.gateY-s.player.height/2
+  s.encounter.wormholeUntil-=155
+  const gate=wormholeGate(s)
+  s.player.x=gate.x-s.player.width/2
+  s.player.y=gate.y-s.player.height/2
  })
  now+=100
  for(const i of [0,1])assert.equal((await wing(i,3)).trip,'race')

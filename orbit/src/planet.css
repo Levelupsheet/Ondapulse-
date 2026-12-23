@@ -156,14 +156,11 @@ dialog.secured{width:min(394px,93vw);padding:clamp(16px,4.7vw,26px);border:1px s
 .secured #cargo b{display:flex;align-items:center;gap:8px}
 .secured #cargo b:before{content:'';width:6px;height:6px;background:currentColor;transform:rotate(45deg);box-shadow:0 0 8px currentColor}
 .secured [data-rarity=Uncommon] b{color:#82eccc!important}
-#departure{margin-top:12px;padding:12px 12px 0;position:relative;background:#6ecfff12;border-radius:6px;overflow:hidden;
- color:#baf7ff;font-weight:700;text-align:center;font-size:clamp(13px,3.9vw,16px);font-variant-numeric:tabular-nums}
-#departure i{display:block;margin:11px -12px 0;height:3px;background:linear-gradient(90deg,#429dff,#83ffff);transform:scaleX(var(--charge));transform-origin:left}
 .secured #status{font-size:9px;letter-spacing:.105em;text-align:center;margin:12px 0 0}
 @media(max-height:440px){
  dialog.secured{padding:12px 18px;max-height:95dvh}
  .secured #cargo>div{padding:4px 0}
- .secured #desc,.secured #status,.secured #departure{margin-block:6px}
+ .secured #desc,.secured #status{margin-block:6px}
  .secured h1{font-size:22px;margin:5px 0}
 }
 

@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {PGlite} from '@electric-sql/pglite'
 import {authorityOperation} from '../../server/abyss-authority-store.js'
-import {NEUTRAL_INPUT,enableEncounters} from '../../server/abyss-simulation.js'
+import {NEUTRAL_INPUT,enableEncounters,touchingGate} from '../../server/abyss-simulation.js'
 import {buyWarpSelected} from '../../server/abyss-progress.js'
 import {race,bot,tick} from '../../quantum/src/sim.mjs'
 import {packDrive,rollingGrid,unpackDrive} from '../../quantum/src/wormhole.mjs'
@@ -47,7 +47,8 @@ test('signed-in flight can decline landing, race, use a shield, then bank suppli
  assert.equal(before.stage,2)
  const planet=(op,data={})=>send({action:'planet',runId,op,stage:2,...data})
  await send({action:'planet',runId,op:'raceStart',stage:2},409)
- for(let i=0;i<4;i++)before=await input({dx:1})
+ for(let i=0;i<60&&!touchingGate(before);i++)before=await input({target:{x:530,y:800}})
+ assert(touchingGate(before))
  await planet('raceStart')
  await send({action:'input',runId,sequence:seq+1,input:NEUTRAL_INPUT},409)
  const game=rollingGrid(race(0,1,'Quick Race',1,[[2,'blue']]))

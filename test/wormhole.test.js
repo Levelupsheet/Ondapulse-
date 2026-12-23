@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {startAuthority,advanceAuthority} from '../server/abyss-authority.js'
-import {enableEncounters,stepSimulation,leaveOrbit,endRace,publicState,NEUTRAL_INPUT,wormholeOpen,EXTRACT_TICKS} from '../server/abyss-simulation.js'
+import {enableEncounters,stepSimulation,leaveOrbit,wormholeGate,endRace,publicState,NEUTRAL_INPUT,wormholeOpen,EXTRACT_TICKS} from '../server/abyss-simulation.js'
 import {parseExpedition,operatePlanet} from '../server/expedition.js'
 import {buyCharger,launch,loadWarps,settle,repair} from '../server/abyss-progress.js'
 import {packDrive,unpackDrive,rollingGrid} from '../quantum/src/wormhole.mjs'
@@ -16,7 +16,10 @@ function checkpoint(){
  run.lastAt=6000
  Object.assign(s.encounter,{phase:'choice',cleared:1,nextStage:2,until:950})
  leaveOrbit(s)
- s.player.x=575-s.player.width/2
+ // Mid-pass snapshot, with the pilot inside the visible mouth.
+ s.encounter.wormholeUntil-=165
+ const gate=wormholeGate(s)
+ s.player.x=gate.x-s.player.width/2;s.player.y=gate.y-s.player.height/2
  return run
 }
 function send(run,op,now,fields={}){

@@ -43,7 +43,7 @@ def check_recovery(browser, origin, output):
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.goto(origin + "/orbit/planet.html?backend=webgl")
     page.locator("#main").click()
-    page.get_by_text("Signal lost", exact=True).wait_for(timeout=90000)
+    page.get_by_text("Pilot down", exact=True).wait_for(timeout=90000)
     panel = page.locator("#panel.lost")
     for w, h in [(3440, 1440), (1366, 768), (390, 800), (844, 390)]:
         page.set_viewport_size({"width": w, "height": h})

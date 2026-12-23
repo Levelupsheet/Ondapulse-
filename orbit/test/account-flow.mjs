@@ -32,7 +32,7 @@ try{
  assert.equal(quote,22)
  assert(await repairSelected(pool,subject,ship))
  assert.equal(await repairSelected(pool,subject,ship),false)
- for(let i=1;i<=3;i++)assert.deepEqual(await buyWarpSelected(pool,subject),{shards:9343-quote-30*i,warps:i})
+ for(let i=1;i<=3;i++)assert.deepEqual(await buyWarpSelected(pool,subject),{shards:9343-quote-30*i,warps:i,chargers:0})
  assert.equal(await buyWarpSelected(pool,subject),null)
  const copy=await readProfile()
  assert.equal(launch(copy,ship,true).stage,1)

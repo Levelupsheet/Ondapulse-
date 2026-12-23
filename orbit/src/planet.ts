@@ -1,4 +1,3 @@
-import {returnClock} from './return-clock.js'
 import {wingExtent,exposure,damageReadout} from './readouts.js'
 import {Vector3} from 'three/webgpu'
 import {flankSignals} from './chase'
@@ -123,7 +122,7 @@ function dialog(title:string,desc:string,button:string,status:string){
  cancelReturn()
  panel.classList.remove('loading','secured','lost')
  tag('Planetary descent')
- start.hidden=false;id('departure').hidden=true
+ start.hidden=false
  panel.querySelector<HTMLElement>('.buttons')!.hidden=false
  id('title').textContent=title;id('desc').textContent=desc;start.textContent=button;id('status').textContent=status
  const rate=id('surface-rate')
@@ -236,7 +235,7 @@ function hud(){
  const range=Number.isFinite(meters)?Math.ceil(meters)+' m':'Follow beacon'
  const goal=state.phase==='return'?age<46?map.boss+' defeated':state.progress?'Boarding · '+((90-state.progress)/30).toFixed(1)+' s':
    state.shard?'Sheet Shard · '+range:age<96?'Ship inbound':'Board ship · '+range:
-  enemy?map.boss+' · Phase '+enemy.phase:state.wave===0?'Clear the landing zone':state.wave===1?'Clear the '+map.biome:'Reach the north relay'
+  enemy?map.boss+' · Phase '+enemy.phase:state.wave===2&&state.spawnAt?'Suit recharged · '+map.boss:state.wave===0?'Clear the landing zone':state.wave===1?'Clear the '+map.biome:'Reach the north relay'
  put('goal',goal)
  const bar=id<HTMLMeterElement>('boss');if(bar.hidden!==!enemy)bar.hidden=!enemy;if(enemy&&bar.value!==enemy.hp/enemy.max)bar.value=enemy.hp/enemy.max
  stick.update(state)
@@ -336,43 +335,15 @@ function finish(){
  if(state.phase==='extracted')film(true)
  else result()
 }
-// Start only after the parent has prepared the flight surface. Keep the
-// ship visible under the compact clock, including on reduced-motion visits.
-function resumeCountdown(){
- if(params.get('return')!=='4'){void leave();return}
- const clock=returnClock(),badge=id('departure')
- let frameId=0,last=-1
- function visibility(){
-  if(document.hidden)clock(performance.now(),false)
- }
- cancelReturn=()=>{
-  cancelAnimationFrame(frameId)
-  document.removeEventListener('visibilitychange',visibility)
-  badge.hidden=true
-  cancelReturn=()=>{}
- }
- function update(now:number){
-  if(disposed||mode!=='result')return
-  const step=clock(now,!document.hidden)
-  if(step?.depart){void leave();return}
-  if(step&&step.seconds!==last){
-   last=step.seconds
-   put('countdown','Flight resumes　 T−0'+last)
-   badge.style.setProperty('--charge',String(last/4))
-   badge.hidden=false
-  }
-  frameId=requestAnimationFrame(update)
- }
- document.addEventListener('visibilitychange',visibility)
- frameId=requestAnimationFrame(update)
-}
+// The ascent is the transition. Let the parent prepare its first frame,
+// then release the checkpoint immediately, even for reduced motion.
 function prepareFlight(){
  const ticket=String(performance.timeOrigin)+'-'+String(performance.now())
  function prepared(e:MessageEvent){
   if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-prepared'||e.data.ticket!==ticket)return
   cancelReturn()
   if(!e.data.ok){fail('Flight preparation failed. Retry to restore your ship.');return}
-  resumeCountdown()
+  void leave()
  }
  const deadline=window.setTimeout(()=>{cancelReturn();void leave()},6000)
  cancelReturn=()=>{
@@ -398,9 +369,14 @@ function result(){
  const banked=practice?Number(Boolean(state.shardTaken)):receipt?.shards||0
  const count=practice?state.loot.length:receipt?.items.length||0
  const desc=count+' component'+(count===1?'':'s')+'　·　'+banked+' Sheet Shard'+(banked===1?'':'s')
- dialog(success?'Cargo secured':'Signal lost',success?desc:'Unsecured cargo lost. Banked inventory is safe.',
+ const hit=state.fatalHit
+ const source=hit?.source==='keeper'?map.boss:hit?.source==='hazard'?'Terrain':hit?.source
+ const down=state.ally&&state.player.hp>0?'Wingmate down':'Pilot down'
+ const cause=source&&hit?source[0].toUpperCase()+source.slice(1)+' · −'+hit.damage+' HP. ':''
+ dialog(success?'Cargo secured':down,success?desc:cause+'Unsecured cargo lost. Banked inventory is safe.',
   hosted?'Return to flight':'Fly again',
   practice?'Guest · Local cargo only · No account rewards':success?'Account · Cargo banked':'Ship checkpoint retained')
+ if(!success)tag('Ground combat')
  panel.classList.toggle('lost',!success)
 
 }

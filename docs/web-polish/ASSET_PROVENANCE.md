@@ -98,3 +98,7 @@ Maintain a private source store and keep raw third-party files out of Git even a
 | Meshoptimizer 0.22.0 | MIT. Build-time encoder and worker JS decoder. Notice from the pinned package in each GLB and emitted at `/orbit/MESHOPTIMIZER-LICENSE.txt`. Existing Three.js 0.180.0 MIT notice retained. |
 
 This pass covers new assets and candidate intake only. The legacy unverified items above remain open.
+
+## Abyss mobile roll and wormhole · 23 December 2026
+
+The paired SheeT patch adds `public/Levels/dispatch.jpg` (1024 × 1536, 244995 bytes, SHA256 `456d4db79239a8f19aff958848ffbebb9327c597a829e9626af478419d88f89d`). The empty hangar and orbital backdrop were generated for this pass with OpenAI image generation and encoded as JPEG. Existing catalog hulls are rendered separately. The new portal uses procedural canvas filaments, star trails and depth layers. The roll cues are synthesized with Web Audio. No external race footage, Unreal content or new third-party audio was bundled.

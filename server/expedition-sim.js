@@ -74,11 +74,11 @@ function move(o,dx,dz,r=.49){
   }
  }
 }
-function hurt(s,n){
+function hurt(s,n,source){
  const p=s.player
  if(p.inv>s.tick)return
  p.regenAt=s.tick+5*HZ;p.hp=Math.max(0,p.hp-n);p.inv=s.tick+13;p.hurt=s.tick+8
- if(!p.hp){s.phase='failed';s.loot=[];s.progress=0}
+ if(!p.hp){s.fatalHit={source,damage:n};s.phase='failed';s.loot=[];s.progress=0}
 }
 function pickup(s,i){
  if(s.loot.length>=OUTPOST.capacity||s.loot.includes(i))return
@@ -121,9 +121,9 @@ function enemyTurn(s,e){
    }
    // `hit` on the impact events tells a release that hurt someone from one that missed.
    const before=p.hp+(s.ally?.hp||0)
-   if(w.areas.some(a=>dist(a,p)<=a.r))hurt(s,dmg)
+   if(w.areas.some(a=>dist(a,p)<=a.r))hurt(s,dmg,e.type)
    if(s.ally&&w.areas.some(a=>dist(a,s.ally)<=a.r)){
-    const primary=s.player;s.player=s.ally;hurt(s,dmg);s.player=primary
+    const primary=s.player;s.player=s.ally;hurt(s,dmg,e.type);s.player=primary
    }
    const struck=p.hp+(s.ally?.hp||0)<before
    for(const a of w.areas){event(s,'impact',a.x,a.z,a.r,12);if(struck&&s.events.at(-1)?.kind==='impact')s.events.at(-1).hit=true}
@@ -255,6 +255,25 @@ function defeat(s,boss){
  pickup(s,s.wave);s.wave++
  event(s,'shift',boss.x,boss.z,4,36)
 }
+// With no steering input, auto-aim points the pilot straight into the boss.
+// Pick a clear landing spot outside the marked attack. A steered dodge always
+// follows the pilot's input, including on touch and gamepad.
+function dodgeHeading(s,p){
+ const boss=s.enemies.find(e=>e.type==='keeper'&&e.warn)
+ if(!boss)return p.yaw
+ let best=-Infinity,heading=p.yaw+Math.PI
+ const areas=s.enemies.flatMap(e=>e.warn?.areas||[])
+ for(let i=0;i<16;i++){
+  const a=p.yaw+i*Math.PI/8
+  const end={x:p.x+3.44*Math.sin(a),z:p.z+3.44*Math.cos(a)}
+  if(Math.abs(end.x)>18||Math.abs(end.z)>20||dist(end,boss)<3.47||!walkable(p,end))continue
+  let clearance=Math.min(...areas.map(zone=>dist(zone,end)-zone.r))
+  for(const [x,z] of worldFor(s.stage).hazards)clearance=Math.min(clearance,Math.hypot(x-end.x,z-end.z)-1.6)
+  if(clearance>best){best=clearance;heading=a}
+ }
+ return heading
+}
+
 export function stepExpedition(s,input,allyInput=REST){
  if(s.phase!=='active'&&s.phase!=='return')return
  const t=++s.tick,p=s.player
@@ -277,9 +296,10 @@ export function stepExpedition(s,input,allyInput=REST){
  const speed=(p.heavy?5.35:6.4)/HZ
  if(p.move>.02)p.yaw=Math.atan2(dx,dz)
  if(input.buttons&2&&t>=p.ready[1]){
-  p.inv=t+12;p.ready[1]=t+51
+  const heading=p.move?p.yaw:dodgeHeading(s,p)
+  p.inv=Math.max(p.inv,t+12);p.ready[1]=t+51
   event(s,'dodge',p.x,p.z,1.15)
-  for(let i=0;i<8;i++)move(p,(p.move?dx:Math.sin(p.yaw))*.43,(p.move?dz:Math.cos(p.yaw))*.43)
+  for(let i=0;i<8;i++)move(p,(p.move?dx:Math.sin(heading))*.43,(p.move?dz:Math.cos(heading))*.43)
  }
  move(p,dx*speed,dz*speed)
  // Do not let the suit disappear inside the Keeper's carapace. Resolve
@@ -294,7 +314,7 @@ export function stepExpedition(s,input,allyInput=REST){
  }
  if(!s.cache&&Math.hypot(p.x-worldFor(s.stage).cache[0],p.z-worldFor(s.stage).cache[1])<1.8){s.cache=true;pickup(s,3)}
  if(p.hp>0&&p.hp<p.max&&t>=p.regenAt){p.hp=Math.min(p.max,p.hp+2);p.regenAt=t+12}
- if(!s.defeat)for(const [x,z] of worldFor(s.stage).hazards)if(t%135>=111&&Math.hypot(p.x-x,p.z-z)<1.6)hurt(s,7)
+ if(!s.defeat)for(const [x,z] of worldFor(s.stage).hazards)if(t%135>=111&&Math.hypot(p.x-x,p.z-z)<1.6)hurt(s,7,'hazard')
  if(!p.hp)return
  if(s.phase==='return'){
   if(s.shard&&dist(p,s.shard)<1.85){
@@ -349,6 +369,17 @@ export function stepExpedition(s,input,allyInput=REST){
  if(!s.spawnAt&&!s.enemies.length){
   pickup(s,s.wave);s.wave++
   if(s.wave===worldFor(s.stage).groups.length)s.phase='return'
-  else s.spawnAt=t+42
+  else{
+   s.spawnAt=t+42
+   // Once, on actually clearing the final escort wave. Resuming a visit
+   // cannot trigger the refill and the second boss phase grants no reset.
+   if(worldFor(s.stage).groups[s.wave].some(([kind])=>kind==='keeper')){
+    for(const suit of [s.player,s.ally]){
+     if(!suit||suit.hp<=0)continue
+     suit.hp=suit.max;suit.inv=Math.max(suit.inv,s.spawnAt+HZ);suit.hurt=0;suit.ready[1]=t
+     event(s,'salvage',suit.x,suit.z,1.8,28)
+    }
+   }
+  }
  }
 }

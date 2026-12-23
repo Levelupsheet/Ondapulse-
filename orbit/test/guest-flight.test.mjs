@@ -15,7 +15,14 @@ test('three rolls survive reload, extraction transfers once and crafting spends 
  const pool={connect:async()=>({release(){},query:(sql,args)=>db.query(sql,args)})}
  const ship={shipNum:2,color:'green'}
  const send=(action,subject)=>guestOperation(pool,'guest',action,()=>ship,subject)
- for(let i=1;i<=3;i++)assert.equal((await send({action:'roll'})).data.rolls,i)
+ let last
+ for(let i=1;i<=3;i++){
+  const result=(await send({action:'roll'})).data
+  assert.equal(result.rolls,i)
+  assert.notDeepEqual(result.ship,last)
+  assert.equal(result.ship.color,'green')
+  last=result.ship
+ }
  assert.equal((await send({action:'profile'})).data.rolls,3)
  assert.equal((await send({action:'roll'})).status,409)
  const {runId}= (await send({action:'start',requestId:randomUUID()})).data

@@ -1,3 +1,4 @@
+import {expireAuthoritativeRuns} from './abyss-lifecycle.js';
 import {randomInt} from 'node:crypto';
 // Weights apply to rarity first. Owning two of the three frames in a tier
 // should not silently reduce its odds. Redistribute only exhausted tiers.
@@ -60,7 +61,15 @@ export async function settleRespin(pool,ledger,subject,order){
 }
 export async function recoverRespin(pool,ledger,subject){
  const row=await pending(pool,subject);
- return row?settleRespin(pool,ledger,subject,row):null;
+ if(!row)return null;
+ const result=await settleRespin(pool,ledger,subject,row);
+ // Recover the original debit even if the remaining balance is below 50 SP.
+ // Only the request and the pilot's removal choice are exposed before settlement.
+ if(result.status===503||result.status===409){
+  result.data.pendingRespin={requestId:row.request_id};
+  if(row.remove_ship_number!=null)result.data.pendingRespin.removeShip={shipNum:row.remove_ship_number,color:row.remove_color};
+ }
+ return result;
 }
 export async function respinOperation(pool,ledger,subject,requestId,removeShip=null){
  const prepared=await transaction(pool,async db=>{
@@ -85,8 +94,11 @@ export async function respinOperation(pool,ledger,subject,requestId,removeShip=n
 
 
 async function inFlight(db,subject) {
- const result=await db.query("SELECT id FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND status='active' LIMIT 1",[subject]);
- return result.rows.length!==0;
+ const active=()=>db.query("SELECT id FROM sheet_abyss_authoritative_runs WHERE subject=$1 AND status='active' LIMIT 1",[subject]);
+ if(!(await active()).rows.length)return false;
+ // Apply the same lease rules as the sweeper before denying a hangar action.
+ await expireAuthoritativeRuns(db,subject);
+ return (await active()).rows.length!==0;
 }
 
 // Every new hull starts fresh. Archive the last record under each of the 15

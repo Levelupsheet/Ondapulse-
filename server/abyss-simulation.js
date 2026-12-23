@@ -370,9 +370,15 @@ export const extractionOpen=s=>!s.encounter||
 export function wormholeOpen(s){
  return s.status==='active'&&(!s.paired||s.touring)&&s.encounter?.phase==='wave'&&s.encounter.wormholeUntil>s.tick&&s.extract===null;
 }
-export function wormholeGate(s){
+// One fixed-step trajectory for the HUD, guest physics and server hit test.
+// Start on the far side of the pilot. An idle ship always misses the mouth.
+export const GATE_DURATION=6*S;
+export function wormholeGate(s,tick=s.tick){
  const e=s.encounter;
- return {x:e.gateSide===1?575:145,y:e.gateY,radius:102};
+ // Retain geometry for a previously saved stationary encounter.
+ if(Number.isFinite(e.gateY))return {x:e.gateSide===1?575:145,y:e.gateY,radius:102};
+ const u=clamp(1-(e.wormholeUntil-tick)/GATE_DURATION,0,1);
+ return {x:WIDTH/2+e.gateSide*(237-98*u),y:-124+(HEIGHT+248)*(.82*u+.18*u*u),radius:89};
 }
 export function touchingGate(s){
  if(!wormholeOpen(s))return false;
@@ -397,8 +403,9 @@ export function leaveOrbit(s){
  if(e.nextStage===s.stage+1)advance(s);
  delete e.nextStage;delete e.finishUntil;
  if(!s.paired||s.touring){
-  e.wormholeUntil=s.tick+16*S;e.origin=s.player.x+s.player.width/2;
-  e.gateSide=e.origin>WIDTH/2?-1:1;e.gateY=clamp(s.player.y+s.player.height/2,380,1080);
+  delete e.gateY;delete e.origin;delete e.contactUntil;
+  e.wormholeUntil=s.tick+GATE_DURATION;
+  e.gateSide=s.player.x+s.player.width/2>WIDTH/2?-1:1;
   s.bullets=[];s.enemyBullets=[];s.enemies=[];s.missiles=[];s.beam=null;
  }
  e.phase='wave';s.stageTick=s.tick;s.nextSpawn=s.tick+S;s.stageStart=s.score;
@@ -910,7 +917,7 @@ export function stepSimulation(s,rawInput,follow=false,pace=s.chrono ? .72 : 1){
   if(s.tick-c.start>=32){s.status='death';s.lootLost=s.loot;delete s.chrono}
   return s
  }
- const hold=wormholeOpen(s)||s.encounter&&['intro','recovery','choice'].includes(s.encounter.phase);
+ const hold=s.encounter&&['intro','recovery','choice'].includes(s.encounter.phase);
  if(!hold&&(!s.chrono||s.tick%5!==0))s.remaining--;
  if(s.remaining<=0||s.tick>=MAX_TICKS){s.remaining=Math.max(0,s.remaining);timeExpired(s);return s;}
  collectBossDrop(s);
@@ -949,12 +956,11 @@ export function stepSimulation(s,rawInput,follow=false,pace=s.chrono ? .72 : 1){
  expire(s);
  if(s.encounter?.wormholeUntil){
   const e=s.encounter;
-  if(!wormholeOpen(s)||(p.x+p.width/2-e.origin)*e.gateSide < -105){
-   delete e.wormholeUntil;delete e.contactUntil;s.nextSpawn=s.tick+15;s.stageTick=s.tick;
+  if(!wormholeOpen(s)){
+   delete e.wormholeUntil;delete e.contactUntil;
   }else{
    const g=wormholeGate(s);
    if(Math.hypot(p.x+p.width/2-g.x,p.y+p.height/2-g.y)<=g.radius)e.contactUntil=s.tick+15;
-   return s;
   }
  }
  if(s.encounter&&['intro','recovery','choice'].includes(s.encounter.phase)){
