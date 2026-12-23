@@ -167,7 +167,7 @@ const login = $('login-dialog');
 const opener = $('login-open');
 if (login && opener && (!opener.href || opener.origin === location.origin)) {
   const hub = $('universe');
-  let pending;
+  let pending, generation = 0;
   function renderAccount(data, unavailable = false) {
     const signedIn = data?.signedIn === true;
     const name = typeof data?.displayName === 'string' && data.displayName.trim().slice(0,100);
@@ -182,7 +182,10 @@ if (login && opener && (!opener.href || opener.origin === location.origin)) {
     login.querySelector('.login-options').hidden = signedIn || !broker;
     $('sheet-signout').hidden = !signedIn;
     if (broker) $('sheet-signout').action = broker + 'api/auth/logout?return=universe';
-    for (const link of document.querySelectorAll('[data-play],.abyss .launch')) {
+    const note = hub?.querySelector('.progress-note');
+    if (note) note.textContent = signedIn ? 'You’re logged in. Launch to continue with your account.' :
+      'Play as a guest. Log in to save your ship.';
+    for (const link of document.querySelectorAll('[data-play],.abyss .launch,#preview-action [data-abyss]')) {
       link.dataset.guestHref ||= link.href;
       link.href = signedIn ? new URL('/api/sheet/login',link.dataset.guestHref).href : link.dataset.guestHref;
     }
@@ -190,12 +193,16 @@ if (login && opener && (!opener.href || opener.origin === location.origin)) {
   // Opening the dialog always asks, also from the entrance while the hub is still hidden.
   function refreshAccount(asked) {
     if ((hub?.hidden && asked !== true) || document.hidden || pending) return;
+    const version = ++generation;
     pending = read('auth/sheet/status').then(data => {
+      if (version !== generation) return;
       if (typeof data?.signedIn !== 'boolean' ||
           (data.displayName != null && (typeof data.displayName !== 'string' || data.displayName.length > 100)) ||
           (data.pointsBalance != null && !whole(data.pointsBalance))) throw Error();
       renderAccount(data);
-    }).catch(() => renderAccount(null,true)).finally(() => { pending = null; });
+    }).catch(() => {
+      if (version === generation) renderAccount(null,true);
+    }).finally(() => { if (version === generation) pending = null; });
   }
   opener.addEventListener('click',event=>{
     if(event.metaKey||event.altKey||event.ctrlKey||event.shiftKey)return;
@@ -208,6 +215,12 @@ if (login && opener && (!opener.href || opener.origin === location.origin)) {
   login.addEventListener('close',()=>opener.focus({preventScroll:true}));
   document.addEventListener('universe:account',refreshAccount);
   document.addEventListener('visibilitychange',refreshAccount);
+  window.addEventListener('pagehide',() => {
+    generation++;
+    pending = null;
+    renderAccount(null);
+    $('account-status').textContent = 'Checking your account…';
+  });
   window.addEventListener('pageshow',refreshAccount);
   if(!hub)refreshAccount();
 }

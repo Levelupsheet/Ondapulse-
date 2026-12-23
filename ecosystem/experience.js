@@ -192,23 +192,15 @@ document.querySelectorAll('.grid .launch,[data-return]').forEach(link=>link.addE
 const login = document.querySelector('#login-dialog');
 const preview = document.querySelector('#project-preview');
 if (preview) {
-  document.querySelectorAll('.orbit-node').forEach(node => {
-    node.addEventListener('click', event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      const trigger = document.getElementById(node.hash.slice(1))?.querySelector('.preview-open');
-      if (!trigger) return;
-      event.preventDefault();
-      preview.addEventListener('close', () => node.focus({preventScroll:true}), {once:true});
-      trigger.click();
-    });
-  });
   for (const button of document.querySelectorAll('.preview-open')) {
     button.addEventListener('click', () => {
+      preview.addEventListener('close', () => button.focus({preventScroll:true}), {once:true});
       const card = button.closest('.card');
       preview.querySelector('#preview-role').textContent = card.querySelector('.kicker').textContent;
       preview.querySelector('#preview-title').textContent = card.querySelector('h1')?.textContent || button.textContent;
       preview.querySelector('#preview-detail').textContent = button.dataset.preview;
       const action = card.querySelector('.launch,small').cloneNode(true);
+      if (action.matches('a') && card.classList.contains('abyss')) action.dataset.abyss = '';
       if (action.matches('a') && !card.classList.contains('abyss')) action.addEventListener('click', event => {
         if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || event.button !== 0) return;
         event.preventDefault();
@@ -406,7 +398,7 @@ if(intro){
   document.querySelector('#replay').addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'','#entrance');showEntrance();if(e.detail===0)intro.querySelector('.enter').focus({preventScroll:true});});
   remember.addEventListener('change',()=>{try{localStorage.setItem('sheety-skip',remember.checked?'yes':'no');}catch{}});
   function showStandings(){
-    if(main.hidden)reveal(false);
+    if(main.hidden || !document.body.classList.contains('inside'))reveal(false);
     const section=document.getElementById('standings');
     section.focus({preventScroll:true});
     section.scrollIntoView({block:'start'});
