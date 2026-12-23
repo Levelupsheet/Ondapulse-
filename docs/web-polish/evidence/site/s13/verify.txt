@@ -1,0 +1,14 @@
+390 WebGL, first-screen launch, no overflow, header, controls PASS {'draws': 56, 'large': [70, 182, 191], 'play': 160, 'armed': 700}
+390 Pause and manual rotation PASS
+390 Dock hit Quantum SheeT
+390 Focus return and context restore PASS
+390 Quality transitions PASS
+390 Offscreen suspension / return PASS
+390 live canvas accessibility {'issues': [], 'needsReview': ['color-contrast'], 'passed': 26} errors []
+1440 WebGL, first-screen launch, no overflow, header, controls PASS {'draws': 98, 'large': [133, 205, 69, 184], 'play': 236, 'armed': 803}
+1440 Pause and manual rotation PASS
+1440 Dock hit SheeTy Abyss
+1440 Focus return and context restore PASS
+1440 Quality transitions PASS
+1440 Offscreen suspension / return PASS
+1440 live canvas accessibility {'issues': [], 'needsReview': ['color-contrast'], 'passed': 26} errors []

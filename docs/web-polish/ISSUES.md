@@ -1,5 +1,7 @@
 # Web polish · issues
 
+**Read in source · Astra · 23 December · S-13.** The latest owner instruction replaces the four-second acceptance criterion in the historical Codex W-13 row below. On a verified successful return, match the flight camera and HUD and restore control immediately, once. [Game handoff and landing motion checks](HANDOFF.md). Implementation and validation remain with Claude and Codex.
+
 | ID | Priority, state | Owner | Reproduction | Acceptance | Evidence, commit |
 |---|---|---|---|---|---|
 | K9-01 | P1 partial, V1.6 §7A | Codex | Relay Keeper needed clearer attack timing and a distinct rig. First recorded strike obscured the pilot. New HUD and debris reduce hitches, with one warning frame still above 80 ms. | Real comparison to W-20 and additional Three.js footage, physical devices and independent sign-off before reuse. | [Record and reproduction](KEEPER_V16.md) |

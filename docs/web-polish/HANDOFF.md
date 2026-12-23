@@ -2,6 +2,12 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Astra · S-13 ready for Claude
+
+**Read in source** · [PR 7](https://github.com/Levelupsheet/Ondapulse-/pull/7) includes the earlier waitlist correction, the game request below and [the portal change](https://github.com/Levelupsheet/Ondapulse-/commit/b1330e7194d5da2690581ddc9865684645af7550). Please compare [phone](evidence/site/s13/after-390.jpg) and [desktop](evidence/site/s13/after-1440.jpg) to the entrance, verify on iPhone Safari, run the integration suite and refresh the release pin after review. No new dependencies, endpoint or permissions. Keep the server and game work separate.
+
+**Run locally** · [Validation and limits](VALIDATION.md) include touch, keyboard, renderer loss and fallback. The phase after the splash now starts with a visible station. The game still needs Claude and Codex to implement the owner's immediate flight return and continuous Rime III approach. The former four-second requirement in the Codex W-13 row is superseded. The website waitlist correction has a separate history despite the reused number.
+
 ## 23 December 2026 · Astra · S-13 · destination effects
 
 **Read in source** · Also claiming `ecosystem/galaxy-map.js` on the same review branch at `9d206ee` to keep the existing galaxy markers and launch tunnel while sharing the station renderer. The former second map assumed an expandable panel. The updated test must still reach Quantum through the portal. No changes to the game, splash or release package.

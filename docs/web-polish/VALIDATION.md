@@ -2,6 +2,25 @@
 
 Every row says what was run and on what. A row that was not run stays open.
 
+## 23 December 2026 · Astra · S-13 · b1330e7
+
+**Built** · [Build and 51 passing tests](evidence/site/s13/suite.txt) in the local combined checkout. Ran `npm run build` and `node --test test/portal*.test.js test/community*.test.js test/abyss-faction*.test.js test/universe-participation.test.js test/prelaunch.test.js test/creator.test.js`. [Packaged browser test](evidence/site/s13/packcheck.txt) used Chromium and SwiftShader on desktop and phone. The video request was blocked deliberately to test poster recovery, followed by destination and Quantum warp checks. [Local router](evidence/site/s13/routes.txt) returned 200 on 24 linked paths, resolved 28 fragment references including the two JS routes, passed 40 retired GET and HEAD checks and handled two media ranges.
+
+**Run locally** · [First-screen interactions](evidence/site/s13/verify.txt) from `/#universe` in Chromium with software WebGL. The mouse and touch checks exercised rotation, dock selection, pause, Escape focus return, loss and restoration of WebGL, quality changes and draw suspension offscreen. [Ten fallback cases](evidence/site/s13/static.txt) kept the station still and Play available under reduced motion, data saving, low quality, blocked module or unavailable WebGL.
+
+| Run locally · single navigation | Play hit test | Station active class | Longest observed main-thread task |
+|---|---:|---:|---:|
+| 390 × 844 | 160 ms | 700 ms | 191 ms |
+| 1440 × 960 | 236 ms | 803 ms | 205 ms |
+
+**Run locally** · These samples use local assets and emulated input. Time starts at navigation. The active class is a readiness signal. The motion preview samples 192 browser frames on a controlled clock at 24 fps. Device frame rate and Safari memory use remain unmeasured. Check startup long tasks and scrolling on physical devices before release.
+
+**Run locally** · [162 responsive checks](evidence/site/s13/finalgrid.txt) on nine views in two account states at 320, 375, 390, 430, 768, 1024, 1280, 1440 and 1920 px. No overflow or target failures. The 36 automated accessibility scans, two live canvas scans and [12 dialog scans](evidence/site/s13/dialogs.txt) found no violations. Some contrast required separate review. [Rendered contrast sampling](evidence/site/s13/contrast.txt) over 1,295 text runs in eight signed-in views at 390 and 1440 px found a minimum of 4.77 to 1. This covers the sampled positions only.
+
+**Run locally** · [34 fixture flows](evidence/site/s13/finalflow.txt) exercised account, standings and giveaway states without real credentials or submissions. [Compared against the prior package](evidence/site/s13/frozen.txt) for unchanged entrance and reveal code, media, forms, rules and submission logic. Reduced-motion entrance captures at 390 and 1440 px had zero differing pixels. Full account authorization, real awards, physical devices, game motion and the complete integration suite remain outside these checks.
+
+**Seen live** · [Public snapshot](evidence/site/s13/public.txt) still had the earlier collapsed map. [Handoff](HANDOFF.md) records the host gap and game changes for Claude.
+
 ## 23 December 2026 · Astra · S-10 · portal acceptance
 
 **Read in source** · Review bases and files appear in [the change list](SITE_CHANGES.md). Claude integrated the website in `284ffe1` and `c79ee9f`, then the Onda preview and paper-host fixes in `691c371`. The portal tree in `a3f32d0` and `ca0b7df` is identical. The only site difference in the follow-up `9ed9037` is one waitlist count message in `ecosystem/community.js`. No change to the campaign, eligibility or submission path.

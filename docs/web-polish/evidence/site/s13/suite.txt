@@ -1,0 +1,64 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> build
+> node scripts/build.mjs
+
+✔ two factions, original names, off until the flag is set (14.500699ms)
+✔ a pilot joins once; the same choice repeats safely and the other side is refused (37.277546ms)
+✔ an extracted crystal is credited once, to the pilot's faction, at the server's weight (3.154117ms)
+✔ a gain that crosses levels and a civilization type reports them once (2.446665ms)
+✔ the board lists both factions, ranked, with zero for an empty side (1.097919ms)
+✔ level thresholds are the directive curve, incremental and strictly rising (3.475229ms)
+✔ level derives from the lifetime total and carries the excess (5.652289ms)
+✔ civilization type is floor(level / 5) with no cap (0.496516ms)
+✔ standing separates next-level progress from next-type progress (0.344597ms)
+✔ a gain across several levels and types reports each type once (0.501223ms)
+✔ harder ground bosses weigh more and the client cannot choose a weight (1.395717ms)
+✔ one extracted visit makes one keyed ledger line; nothing extracted makes none (1.459132ms)
+✔ standings rank by lifetime FXP with shared ranks and a stable order (26.34097ms)
+✔ new registration vs returning acknowledgement: strict fields, no SP or SMS collection (13.554246ms)
+✔ address validation and authenticated encryption; wrong campaign or missing key rejects (6.577539ms)
+✔ notification templates mock only, default disabled (0.544397ms)
+✔ trust only local overwritten single header, support IPv4 and IPv6 (12.825653ms)
+✔ privacy lookup fail closed and cached; no provider call if not configured (2.668348ms)
+✔ private record is parameterized, provider daily cap and per-account throttle (5.183195ms)
+✔ community counter uses verified DB count, cache, and no staging values (26.496574ms)
+✔ public entry, admin, activation and arbitrary fields fail closed (12.545271ms)
+✔ social verification fails closed without approved provider or server-linked identity (72.726867ms)
+✔ empty Creator Corner requests no embedded players (5.192809ms)
+✔ configured videos, Shorts, playlist and TikTok use supported player locations (4.34075ms)
+✔ with every file present the retired pages are still served as before (1030.189624ms)
+✔ without the Pay and Nexus files the server starts and their addresses redirect to the hub (327.962645ms)
+✔ the server starts on the packaged file list and serves every page of the hub (246.189712ms)
+✔ portal redemption refuses client-supplied balance/user and requires ticket rules acceptance (9.151014ms)
+✔ only published test banks can be redeemed; other gates fail closed (7.428286ms)
+✔ catalog hides inactive campaign and unavailable research, lists only published banks (3.760558ms)
+✔ portal launchers only allow the matching active product origin (2.116128ms)
+✔ registry has three distinct products, one race, and none of the retired destinations (1.854936ms)
+✔ production portal: direct launch, account dialog, current destinations, and no retired term on any page (247.033334ms)
+✔ horizon fallback remains available until video playback or poster display (508.44697ms)
+✔ Universe video warms after splash playback without starting offscreen playback and displays a decoded frame (10.271556ms)
+✔ desktop loader has a minimum dwell without delaying mobile, skip or reduced motion (1.586282ms)
+✔ Creator Corner supports two operator-configured additional public creators and rejects unsafe links (4.810144ms)
+✔ entrance waits for decoded media and allows gesture playback when autoplay fails (12.272362ms)
+✔ prelaunch screen is default for public HTML and uses no live figures (11.095299ms)
+✔ branded transition replaces scaling and return link requests loading state (6.22546ms)
+✔ historical replay compares four assets, reserves cash and preserves sampled losses (4.278786ms)
+✔ portal sign-out is signed-in only and restricted to trusted origins (5.609158ms)
+✔ cinematic preview assets are built and allowed by scoped CSP (10.630946ms)
+✔ continuous replay interpolates without changing historical endpoints or hiding losses (4.928302ms)
+✔ market and research presentation uses dated references and critical alert styling (0.944879ms)
+✔ server ship roll uses weighted randomness and rejects arbitrary ship claims (43.603692ms)
+✔ account return opens the account dialog without the splash, and nothing reads a payment receipt (1.514995ms)
+✔ public preview no longer links to the retired Pay page or names a retired product (5.839911ms)
+✔ public rankings share ties, sort independently and never disclose private columns (4.437504ms)
+✔ a signed-in participant outside the top ten earns badges without a winning score (1.767655ms)
+✔ leaderboard accepts read-only requests from the portal and handles unavailable storage (2.949249ms)
+ℹ tests 51
+ℹ suites 0
+ℹ pass 51
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2476.592154

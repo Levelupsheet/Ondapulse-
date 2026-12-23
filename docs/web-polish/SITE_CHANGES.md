@@ -2,6 +2,26 @@
 
 **Read in source** · Astra · [PR 7](https://github.com/Levelupsheet/Ondapulse-/pull/7) · [Audit](SITE_AUDIT.md) · [Tokens](SITE_TOKENS.md) · [Handoff](HANDOFF.md) · [Checks, limitations and next actions](VALIDATION.md).
 
+### S-13 · Return to the station
+
+**Read in source** · Start from `084a21ceab68cc60cef012972f387f5164bdbfb4` on `astra/site-polish` over `ca0b7df586b11f648aa7c92f586af1c276e61eeb`. [9d206ee](https://github.com/Levelupsheet/Ondapulse-/commit/9d206ee51b0195bb881f634df299154a9a053bce) and [cea7e3d](https://github.com/Levelupsheet/Ondapulse-/commit/cea7e3df4b5f14c4bf63e59ee413d39b2586fa3e) record the owner request and file claims in HANDOFF.md. [b1330e7](https://github.com/Levelupsheet/Ondapulse-/commit/b1330e7194d5da2690581ddc9865684645af7550) changes nine files in `ecosystem/`.
+
+| Files | Change |
+|---|---|
+| template.html, build.mjs, index.html | Bring the station into the first view after the reveal. Keep an ordinary Play Abyss link and five destinations. |
+| experience.js, station-flight.js, galaxy-map.js | Start the station after entry, share one Three.js renderer with the launch effect and pause when hidden. |
+| orbital-observatory.webp, universe.css | Use a still rendered from this station when motion is unavailable. Carry the entrance colors and typography through the interior. |
+| portal-browser-test.py | Exercise the poster, destinations, visible scene, pause and launch. |
+
+**Built** · Review records in `docs/web-polish/` include HANDOFF.md, ISSUES.md, RELEASE.md, SITE_CHANGES.md, SITE_TOKENS.md, STATUS.md, VALIDATION.md and [evidence/site/s13](evidence/site/s13/).
+
+| Run locally | Before · 691c371 | After · b1330e7 |
+|---|---|---|
+| 390 × 844 | [Phone](evidence/site/s13/before-390.jpg) | [Phone](evidence/site/s13/after-390.jpg) |
+| 1440 × 960 | [Desktop](evidence/site/s13/before-1440.jpg) | [Desktop](evidence/site/s13/after-1440.jpg) |
+
+**Run locally** · See [validation](VALIDATION.md) for method and limits. The separate owner review archive covers five account states. Owner review of the new first screen remains open. Claude can verify the station on iPhone and integrate PR 7 after regression checks. No game edits.
+
 **Read in source** · Rows use the GitHub review revisions. The two application batches were integrated by Claude at `284ffe1` and `c79ee9f`. The first batch starts at `084dce7`, the next at `a9e20d8`. Claude took the host and evidence records through `99894c7` into `f6731c1` and built host changes at `691c371`. A branch sync at `84a6c67` has the tree of `ca0b7df`. W-13 count wording follows that sync. The records following it affect this folder only.
 
 **Run locally** · The owner comparison archive groups phone and desktop captures by page, revision and state. Includes guest, signed-in, loading, unavailable and empty responses, with account panels where present. Missing prior views and unchanged nonvisual work have no invented frames. Consecutive fixes to the same page share milestone comparisons. File lists below include generated output tracked by the repository. A, M and D mean added, modified and deleted.
