@@ -6,3 +6,9 @@ Nothing released by this program yet.
 - A push to `main` of Ondapulse- with a non-markdown change starts the production workflow, which deploys the
   revisions pinned in `deploy/deployment-manifest.json` when `SHEETY_DEPLOY_ENABLED` is true.
 - Gates still open: see the "Not yet run" list in VALIDATION.md.
+
+## 23 December · local presentation candidate
+
+No push, manifest change, release or deployment. Production was not exercised. The implementation pair for review is Ondapulse- 77c9e81fde1b7821826f43229dd7a43f9297a0d1 and SheeT 4bcb5cd5abad69f84eb117986f571b3566287a45. See VALIDATION.md for coverage. W-01 alone blocks release. Multiplayer, repeated extraction, reward verification, target devices and independent review also remain open.
+
+One integrator must reconcile both reviewed branches and rerun the matrix on the merged pair. Publish only after acceptance and verify the manifest, deployed version, guest entry and account flow against the actual site. For rollback restore the previously verified manifest pair (9dc81ff / 8f2302f at intake) through the established deployment workflow and verify those checks again. Confirm the last good pair before use if the live manifest has moved. Never ship test bundles, local databases, generated QA scripts or captured videos.
