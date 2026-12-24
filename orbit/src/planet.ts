@@ -21,7 +21,7 @@ const prefs=['view','auto','left','size','opacity','tier','calm']
 const params=new URLSearchParams(location.search),runId=params.get('run'),stage=Number(params.get('stage')),hosted=window.parent!==window
 // Frame times and transition marks for the gate (directive 5.1). Published on a debug or test page only.
 const timing=pageMeter(import.meta.env.MODE==='test'||undefined)
-timing.mark('load:planet:start')
+if(params.get('warm')!=='1')timing.mark('load:planet:start')
 let settle=0
 const practice=!runId,quality=new Budget(),stick=inputs()
 // The stick, the four actions and the ground itself are pointer driven. On iOS a double
@@ -426,6 +426,103 @@ async function pause(){
  dialog('Expedition paused','Unsecured cargo · '+state.loot.length+' / '+map.capacity,'Resume',practice?'Guest · No account rewards':'Paused · resume within 90 seconds to keep this landing')
  if(!practice)try{await request('pause')}catch{fail('Could not confirm pause.')}
 }
+// Renderer, world, meshes, textures and pipelines for this planet. Nothing here needs the server,
+// so a host can ask for it before the landing is confirmed (warm) and the cut finds it ready.
+let worldShip=''
+// A few milliseconds of work, then let the page that is on screen draw a frame.
+function breather(budget=5){
+ let from=performance.now()
+ return async()=>{
+  if(performance.now()-from<budget)return
+  await new Promise(done=>setTimeout(done,0))
+  from=performance.now()
+ }
+}
+async function prepareScene(generation:number){
+ const breathe=breather()
+ if(world&&worldShip!==shipNumber+'-'+paint){world.dispose();world=null}
+ if(!graphics){
+  timing.mark('load:planet-renderer:start')
+  const acquired=await makeRenderer(canvas,message=>{
+   // On device loss a fresh canvas/context is required. A verified reload
+   // resumes the checkpoint. Guest practice cannot settle inventory.
+   if(disposed)return
+   if(!practice&&params.get('backend')!=='webgl'){
+    const path=new URL(location.href);path.searchParams.set('backend','webgl')
+    location.replace(path.href);return
+   }
+   fail(message)
+  },quality.preset==='1')
+  if(disposed||mode!=='loading'||generation!==loadGeneration){acquired.dispose();return false}
+  graphics=acquired;resize()
+  timing.mark('load:planet-renderer:end')
+ }
+ if(disposed||mode!=='loading'||generation!==loadGeneration)return false
+ if(world&&!world.hasFilm&&!box('calm')){world.dispose();world=null}
+ if(!world){
+  const shadows=quality.tier>=2
+  graphics.renderer.shadowMap.enabled=shadows
+  timing.mark('load:planet-build:start')
+  const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable,pilotChoice.livery)
+  try{
+   timing.mark('load:planet-build:end');timing.mark('load:planet-assets:start')
+   await temp.preload(shipNumber,paint,quality.tier===0,!box('calm'))
+   timing.mark('load:planet-assets:end')
+   if(!disposed&&mode==='loading'&&generation===loadGeneration){
+    const calm=box('calm')
+    // Upload meshes and textures and link the actual pipelines while the
+    // loading card is visible. No simulation time or server lease is consumed.
+    id('status').textContent='Preparing approach lights…'
+    const renderer=graphics.renderer
+    canvas.style.visibility='hidden'
+    try{
+     renderer.setDrawingBufferSize(48,48,1)
+     // Yield between scene variants. The loading panel stays responsive
+     // during parallel linking and no input or simulation lease is running.
+     // Reduced motion skips the cinematic but still needs the ground
+     // pipeline before the first combat frame.
+     for(const k of temp.hasFilm&&!calm?[.405,.76,null]:[null]){
+      if(disposed||mode!=='loading'||generation!==loadGeneration)break
+      const phase=k===null?'ground':k<.475?'orbit':'descent'
+      timing.mark('load:planet-'+phase+':start')
+      const tier=quality.tier
+      temp.draw(state,innerWidth/innerHeight,0,!calm,k,false,tier,false,k===null?stick.look??undefined:undefined)
+      if(k===null)temp.prepareKeeper()
+      await graphics.lens.prepare(temp.scene,temp.camera,tier,phase,calm,breathe)
+      if(disposed||mode!=='loading'||generation!==loadGeneration)break
+      graphics.lens.draw(temp.scene,temp.camera,tier,calm,phase)
+      await renderer.waitForGPU()
+      timing.mark('load:planet-'+phase+':end')
+     }
+     if(!disposed&&generation===loadGeneration&&mode==='loading'&&quality.preset==='auto'&&quality.tier>0){
+      // Compile the alternate static materials before accepting input.
+      temp.draw(state,innerWidth/innerHeight,0,false,null,false,0)
+      renderer.render(temp.scene,temp.camera)
+     }
+     await renderer.waitForGPU()
+    }finally{
+     canvas.style.visibility=''
+     if(!disposed)resize()
+    }
+   }
+  }
+  catch(e){temp.dispose();throw e}
+  if(disposed||mode!=='loading'||generation!==loadGeneration){temp.dispose();return false}
+  world=temp;worldShip=shipNumber+'-'+paint
+ }
+ return true
+}
+// Asked for by the flight while the planet is still approaching (?warm=1). The scene is built and
+// compiled out of sight; the landing itself starts when the host sends k9-enter.
+let warmed:Promise<void>|null=null
+async function warm(){
+ const generation=++loadGeneration
+ mode='loading'
+ timing.mark('load:planet-warm:start')
+ try{if(await prepareScene(generation))tell('k9-warm')}
+ catch(e){console.warn('Planet warm-up failed; it will load on entry',e)}
+ finally{timing.mark('load:planet-warm:end');if(generation===loadGeneration&&mode==='loading')mode='briefing'}
+}
 async function enter(){
  if(busy||disposed||mode==='result'&&start.hidden)return
  const generation=++loadGeneration
@@ -457,68 +554,7 @@ async function enter(){
    shipNumber=checkpoint.ship.shipNum;paint=checkpoint.ship.color
   }
   if(!Number.isInteger(shipNumber)||shipNumber<1||shipNumber>3||!['red','green','blue','orange','purple'].includes(paint))throw Error('Unknown ship')
-  if(!graphics){
-   const acquired=await makeRenderer(canvas,message=>{
-    // On device loss a fresh canvas/context is required. A verified reload
-    // resumes the checkpoint. Guest practice cannot settle inventory.
-    if(disposed)return
-    if(!practice&&params.get('backend')!=='webgl'){
-     const path=new URL(location.href);path.searchParams.set('backend','webgl')
-     location.replace(path.href);return
-    }
-    fail(message)
-   },quality.preset==='1')
-   if(disposed||mode!=='loading'||generation!==loadGeneration){acquired.dispose();return}
-   graphics=acquired;resize()
-  }
-  if(disposed||mode!=='loading'||generation!==loadGeneration)return
-  if(world&&!world.hasFilm&&!box('calm')){world.dispose();world=null}
-  if(!world){
-   const shadows=quality.tier>=2
-   graphics.renderer.shadowMap.enabled=shadows
-   const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable,pilotChoice.livery)
-   try{
-    await temp.preload(shipNumber,paint,quality.tier===0,!box('calm'))
-    if(!disposed&&mode==='loading'&&generation===loadGeneration){
-     const calm=box('calm')
-     // Upload meshes and textures and link the actual pipelines while the
-     // loading card is visible. No simulation time or server lease is consumed.
-     id('status').textContent='Preparing approach lights…'
-     const renderer=graphics.renderer
-     canvas.style.visibility='hidden'
-     try{
-      renderer.setDrawingBufferSize(48,48,1)
-      // Yield between scene variants. The loading panel stays responsive
-      // during parallel linking and no input or simulation lease is running.
-      // Reduced motion skips the cinematic but still needs the ground
-      // pipeline before the first combat frame.
-      for(const k of temp.hasFilm&&!calm?[.405,.76,null]:[null]){
-       if(disposed||mode!=='loading'||generation!==loadGeneration)break
-       const phase=k===null?'ground':k<.475?'orbit':'descent'
-       const tier=quality.tier
-       temp.draw(state,innerWidth/innerHeight,0,!calm,k,false,tier,false,k===null?stick.look??undefined:undefined)
-       if(k===null)temp.prepareKeeper()
-       await graphics.lens.prepare(temp.scene,temp.camera,tier,phase,calm)
-       if(disposed||mode!=='loading'||generation!==loadGeneration)break
-       graphics.lens.draw(temp.scene,temp.camera,tier,calm,phase)
-       await renderer.waitForGPU()
-      }
-      if(!disposed&&generation===loadGeneration&&mode==='loading'&&quality.preset==='auto'&&quality.tier>0){
-       // Compile the alternate static materials before accepting input.
-       temp.draw(state,innerWidth/innerHeight,0,false,null,false,0)
-       renderer.render(temp.scene,temp.camera)
-      }
-      await renderer.waitForGPU()
-     }finally{
-      canvas.style.visibility=''
-      if(!disposed)resize()
-     }
-    }
-   }
-   catch(e){temp.dispose();throw e}
-   if(disposed||mode!=='loading'||generation!==loadGeneration){temp.dispose();return}
-   world=temp
-  }
+  if(!await prepareScene(generation))return
   if(practice)state=expedition(val('kit'),stage||1) as Frame
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
   // The host keeps the flight on screen until this arrives, so no loading card is seen.
@@ -571,5 +607,18 @@ if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>(
 // The hangar's pilot choice sets the suit; an explicit loadout in the address still wins.
 id<HTMLSelectElement>('kit').value=params.get('loadout')==='warden'?'warden':params.get('loadout')==='scout'?'scout':pilotChoice.loadout
 id('pilot-name').textContent='Pilot · '+pilotChoice.name
-if(hosted){panel.showModal();tell('k9-ready');void enter()}
+if(hosted&&params.get('warm')==='1'){
+ // Out of sight in the host. Build now, enter when told. No dialog yet: opening one takes the
+ // keyboard focus away from the flight that is still being played.
+ panel.classList.add('loading');id('title').textContent='';id('desc').textContent=''
+ warmed=warm()
+ const go=(e:MessageEvent)=>{
+  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-enter')return
+  window.removeEventListener('message',go)
+  timing.mark('load:planet:start')
+  panel.showModal()
+  tell('k9-ready');void warmed!.then(()=>enter())
+ }
+ window.addEventListener('message',go)
+}else if(hosted){panel.showModal();tell('k9-ready');void enter()}
 else panel.showModal()

@@ -45,6 +45,7 @@ test('a cut that starts in the host and ends in the frame it opened is judged on
  const s=joined.spans[0]
  assert.equal(s.name,'cut:flight-planet');assert.equal(Math.round(s.ms),1600)
  // Host drew until 5000 on its clock (6000 absolute), the frame's first frame is at 7001: a one-second hole.
+ // 100 ms of it lies before the cut began, and is not charged to the cut.
  assert.equal(Math.round(s.worst),1001);assert.equal(s.over,true)
  assert.equal(gate(joined,true).length,1)
  assert.equal(a.spans.length+b.spans.length,0)

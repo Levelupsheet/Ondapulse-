@@ -131,15 +131,43 @@ function compose(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.PerspectiveCam
  }
  // Compile against the render target actually used by this pass. A direct
  // canvas compile cannot warm shaders with a different output format.
- async function compile(){
+ async function compile(breathe?:()=>Promise<void>){
   renderer.setRenderTarget(hdr)
   renderer.setMRT(targets)
-  try{await renderer.compileAsync(scene,camera)}
+  try{await compileInSlices(renderer,scene,camera,breathe)}
   finally{renderer.setMRT(null);renderer.setRenderTarget(null)}
  }
  return {draw,compile,dispose(){resolve.dispose();screen.dispose();hdr.dispose();front?.dispose();back?.dispose()}}
 }
 
+// Building a whole scene's materials is one long main-thread task, and a planet warming up shares
+// that thread with the flight still on screen (directive 5.2, D-6). Given `breathe`, compile one
+// drawable at a time inside the real scene, so fog, environment and lights are the ones the draw
+// will use, and let the caller yield between them. The closing whole-scene compile then finds
+// everything cached and picks up what only exists with all of it visible (shadow passes).
+export async function compileInSlices(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.Camera,breathe?:()=>Promise<void>){
+ if(breathe){
+  const parts:T.Object3D[]=[]
+  scene.traverseVisible(o=>{const k=o as any;if(k.isMesh||k.isPoints||k.isLine||k.isSprite)parts.push(o)})
+  for(const p of parts)p.visible=false
+  // Batches grow while a batch stays cheap and shrink when one runs long: each call walks the
+  // scene, so one drawable at a time is slow, and all at once is the long task being avoided.
+  let size=4
+  try{
+   for(let i=0;i<parts.length;){
+    const batch=parts.slice(i,i+size);i+=batch.length
+    for(const p of batch)p.visible=true
+    const from=performance.now()
+    await renderer.compileAsync(scene,camera)
+    const took=performance.now()-from
+    for(const p of batch)p.visible=false
+    size=took<4?Math.min(64,size*2):took>12?Math.max(1,size>>1):size
+    await breathe()
+   }
+  }finally{for(const p of parts)p.visible=true}
+ }
+ await renderer.compileAsync(scene,camera)
+}
 export function optics(renderer:T.WebGPURenderer){
  const gl=(renderer.backend as {gl?:WebGL2RenderingContext}).gl
  const capable=!gl||!!gl.getExtension('EXT_color_buffer_float')||!!gl.getExtension('EXT_color_buffer_half_float')
@@ -157,7 +185,7 @@ export function optics(renderer:T.WebGPURenderer){
    lastScene=scene;key=next
   }
  }
- async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,phase:string,still=false){
+ async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,phase:string,still=false,breathe?:()=>Promise<void>){
   // Three r180 updates its frustum in render(), but compileAsync can
   // still see the previous shot's frustum. Compile the visible groups
   // without spatial culling, then restore every object's original flag.
@@ -171,8 +199,8 @@ export function optics(renderer:T.WebGPURenderer){
   try{
    scene.updateMatrixWorld()
    configure(scene,camera,tier,still,phase)
-   if(active)await active.compile()
-   else await renderer.compileAsync(scene,camera)
+   if(active)await active.compile(breathe)
+   else await compileInSlices(renderer,scene,camera,breathe)
   }catch(error){
    // The regular draw path owns the direct-render fallback.
    reset()

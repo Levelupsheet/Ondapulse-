@@ -15,7 +15,8 @@
 //   cover:* the time a covering shot is on screen, from the last frame of one runtime to the first
 //           real frame of the next. Reported, not judged, for the same reason; its length is the
 //           number to watch (package L: under 4 s).
-export const BUDGET=Object.freeze({cut:50,play:33,lowPowerCut:100,lowPowerPlay:66});
+// 34, not 33: two display frames at 60 Hz are 33.3 ms, and package L allows "no gap over 33 ms" in that sense.
+export const BUDGET=Object.freeze({cut:50,play:34,lowPowerCut:100,lowPowerPlay:66});
 // Five minutes at 60 Hz, half that at 120 Hz: long enough for a whole race or ground fight.
 const SIZE=18000,MARKS=256,CAUSES=512;
 /** Frame statistics and judged spans for a list of frame timestamps, marks and causes on one clock.
@@ -26,7 +27,8 @@ export function summarise(samples,marks,causes){
  const stats=(from,to)=>{
   let frames=0,worst=0,worstAt=0;const g=[];
   for(let i=1;i<=n;i++){
-   const end=samples[i],gap=end-samples[i-1];
+   // Only the part of a gap that lies inside the span belongs to it.
+   const end=samples[i],gap=end-Math.max(samples[i-1],from);
    if(end>from&&end<=to){frames++;g.push(gap);if(gap>worst){worst=gap;worstAt=end;}}
   }
   g.sort((a,b)=>a-b);

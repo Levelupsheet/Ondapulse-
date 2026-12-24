@@ -1,0 +1,4 @@
+# Known private asset hashes (directive V2.0, section 2.5).
+# One sha256 per line, lower-case hex. `#` starts a comment. No file names: this list is public.
+# Append with: node tools/assets/private-guard.mjs --record
+# A staged or tracked file whose sha256 is listed here fails tools/assets/private-guard.mjs.

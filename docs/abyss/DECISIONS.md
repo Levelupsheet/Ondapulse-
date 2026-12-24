@@ -38,3 +38,15 @@ Seconds run from boss creation to the lethal hit, including arrival. Damage and 
 | Guest report button | "Restart game" removed, not renamed "New run": a guest's next flight continues from its checkpoint, so "Fly again" is the true label. | Read in `server/abyss-guest.js` (`launch(g.progress, g.ship, action.fresh)`) |
 | Hub ship redraw | The 32 ms throttle is removed outside Battery saver, ahead of B-1, because the owner's recording measured it as 30 fps. | Directive 3.1 and B-1 |
 | Loading card | Dropped in M0 by holding the flight view until the planet reports `k9-loaded`, instead of waiting for M2's dive shot. The hold is a still frame for as long as the card used to show. | Directive M0: "where the card can already be dropped safely" |
+
+## Directive V2.0 · M1 foundations (24 December 2026)
+
+| Item | Decision | Why |
+|---|---|---|
+| Texture format for models (5.6) | WebP inside the GLB, not KTX2, until the CSP changes. The validator's `compression.textures` is `webp`; KTX2 files still pass. | The site's CSP forbids runtime WebAssembly and the Basis transcoder is WebAssembly (the same reason `orbit/src/keeper.ts` uses the JavaScript meshopt decoder). Allowing `wasm-unsafe-eval` is a production security setting and is the owner's to change. |
+| Stage loader (5.2), first user | The planet page is opened out of sight when the planet begins its approach (`?warm=1`), builds and compiles its scene in time-sliced batches, and is entered with `k9-enter` when the landing is accepted. Declining removes it. | Every measured freeze at this seam was the planet starting on the thread the flight was still drawing on. |
+| Where the warm-up's cost goes | Into the four-second approach, where the only motion is the planet growing (compositor-driven). It is judged as its own span, `play:approach`, and is a known debt until scene construction is sliced too. | Better a short hitch while nothing moves fast than a freeze and a loading card at the cut. |
+| Frame-gate play budget | 34 ms, not 33. | Two display frames at 60 Hz are 33.3 ms. |
+| Frame record length | Five minutes at 60 Hz, not 30 seconds. | A race or ground fight is longer than 30 seconds, and the gate judges whole spans. |
+| Display and UI faces | Oxanium (display) and Inter (UI), both OFL 1.1, self-hosted and subset. | One voice across hub, flight, planet, race and report (section 4 point 4). |
+| Faction hues (proposal) | The kit proposes jade for The Concord and magenta for The Dominion, because cyan is the player colour and violet is the epic rarity colour. The existing hues stay live until the owner chooses. | Section 5.4: each faction gets a hue used nowhere else. |

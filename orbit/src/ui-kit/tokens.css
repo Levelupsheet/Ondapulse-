@@ -1,0 +1,177 @@
+/* SheeTy Abyss UI kit · tokens.
+   One colour system, one type scale, one set of timings for hub, flight, planet, race and report.
+   Everything is a custom property with the --ak- prefix; nothing here styles an element.
+   Site tokens come from docs/web-polish/SITE_TOKENS.md; game roles sit on top of them. */
+:root{
+ /* ── Site palette (midnight navy, cyan, ultraviolet) ── */
+ --ak-night:#05070c;
+ --ak-navy:#0a1222;
+ --ak-surface:#10131b;
+ --ak-panel:#151a24;
+ --ak-ice:#bdebf0;
+ --ak-cyan:#5fe3f2;
+ --ak-violet:#ae96ff;
+ --ak-amber:#ffb982;
+ --ak-launch:#f6c5a5;
+ --ak-ink:#fcf7ef;
+ --ak-subtle:#d8d1c8;
+ --ak-dim:#a3afc2;
+ --ak-rim:#393b43;
+
+ /* ── Game roles. Never rely on the colour alone: each role also has an icon or a shape. ── */
+ --ak-player:#5fe3f2;
+ --ak-player-ink:#04222b;
+ --ak-hostile:#ff6170;
+ --ak-hostile-deep:#c9253b;
+ --ak-telegraph:#ffb347;          /* outline while an attack winds up */
+ --ak-telegraph-release:#ff3b4f;  /* the same outline at release */
+ --ak-heal:#8cf07a;
+ --ak-shield:#8ad8ff;
+ --ak-warning:#ffb982;
+ --ak-danger:#ff6170;
+ --ak-danger-ink:#2a0508;
+ --ak-success:#8cf07a;
+ --ak-ammo:#f4d58a;
+ --ak-xp:#ae96ff;
+
+ /* Loot and rarity: white, green, blue, purple, gold */
+ --ak-rarity-common:#e8edf2;
+ --ak-rarity-uncommon:#5fe08a;
+ --ak-rarity-rare:#6ab4ff;
+ --ak-rarity-epic:#c08fff;
+ --ak-rarity-legendary:#ffc94a;
+
+ /* Factions: one hue each, used wherever the faction appears, always with its emblem */
+ --ak-concord:#2fd4b4;
+ --ak-concord-ink:#03241e;
+ --ak-dominion:#f078cf;
+ --ak-dominion-ink:#2b0a24;
+
+ /* Surfaces */
+ --ak-glass:rgba(9,15,29,.86);         /* panel fill over a moving scene */
+ --ak-glass-strong:rgba(7,11,22,.94);  /* sheets and anything with body text */
+ --ak-glass-light:rgba(16,26,46,.62);  /* HUD cells that must let the scene through */
+ --ak-solid:#0b1322;                   /* the glass colour without the scene; contrast is checked against this */
+ --ak-well:rgba(255,255,255,.06);      /* inset tracks, tiles */
+ --ak-well-strong:rgba(255,255,255,.11);
+ --ak-hairline:rgba(189,235,240,.2);
+ --ak-hairline-strong:rgba(189,235,240,.42);
+ --ak-scrim:rgba(3,5,10,.66);
+ --ak-shadow:0 14px 40px rgba(0,0,0,.5);
+ --ak-blur:12px;
+ --ak-accent:var(--ak-cyan);           /* components read this; a faction or outcome scope may reassign it */
+ --ak-accent-ink:var(--ak-player-ink);
+
+ /* ── Type. One display face (titles, numbers, boss names), one UI face (everything else). ── */
+ --ak-font-display:'Abyss Display','Abyss UI',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+ --ak-font-ui:'Abyss UI',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+ --ak-text-label:11px;   /* labels only; never a value a player must read in play */
+ --ak-text-xs:12px;      /* smallest in-play text */
+ --ak-text-sm:13px;
+ --ak-text-md:15px;
+ --ak-text-lg:18px;
+ --ak-text-xl:22px;
+ --ak-text-2xl:28px;
+ --ak-text-3xl:36px;
+ --ak-text-hero:clamp(34px,9vw,64px);
+ --ak-leading-tight:1.08;
+ --ak-leading-ui:1.3;
+ --ak-leading-body:1.5;
+ --ak-tracking-label:.12em;
+ --ak-tracking-display:.02em;
+ --ak-weight-regular:400;
+ --ak-weight-medium:550;
+ --ak-weight-bold:700;
+
+ /* ── Space, radii, sizes ── */
+ --ak-space-1:2px;
+ --ak-space-2:4px;
+ --ak-space-3:8px;
+ --ak-space-4:12px;
+ --ak-space-5:16px;
+ --ak-space-6:24px;
+ --ak-space-7:32px;
+ --ak-space-8:48px;
+ --ak-radius-xs:3px;
+ --ak-radius-sm:6px;
+ --ak-radius-md:10px;
+ --ak-radius-lg:16px;
+ --ak-radius-pill:999px;
+ --ak-cut:10px;          /* the kit's one corner cut, top-left of panels and primary buttons */
+ --ak-touch:44px;        /* minimum touch target */
+ --ak-touch-lg:56px;
+ --ak-icon-sm:16px;
+ --ak-icon-md:20px;
+ --ak-icon-lg:24px;
+ --ak-measure:36rem;
+
+ /* ── Motion: 120 ms feedback, 240 ms panels, 400 to 600 ms screen changes ── */
+ --ak-dur-feedback:120ms;
+ --ak-dur-panel:240ms;
+ --ak-dur-screen:480ms;
+ --ak-dur-screen-long:600ms;
+ --ak-ease-out:cubic-bezier(.2,.8,.2,1);
+ --ak-ease-in:cubic-bezier(.6,0,.9,.4);
+ --ak-ease-in-out:cubic-bezier(.6,0,.2,1);
+ --ak-travel-sm:6px;     /* feedback nudges */
+ --ak-travel-md:24px;    /* sheets and panels */
+ --ak-travel-lg:64px;    /* screen changes */
+ --ak-press-scale:.97;
+ --ak-pulse-low:.55;     /* the dim end of a low-health or low-time pulse (opacity only) */
+
+ /* ── Safe areas: every fixed edge reads these, never a bare pixel value ── */
+ --ak-safe-top:env(safe-area-inset-top,0px);
+ --ak-safe-right:env(safe-area-inset-right,0px);
+ --ak-safe-bottom:env(safe-area-inset-bottom,0px);
+ --ak-safe-left:env(safe-area-inset-left,0px);
+ --ak-edge-top:max(var(--ak-space-3),var(--ak-safe-top));
+ --ak-edge-right:max(var(--ak-space-3),var(--ak-safe-right));
+ --ak-edge-bottom:max(var(--ak-space-3),var(--ak-safe-bottom));
+ --ak-edge-left:max(var(--ak-space-3),var(--ak-safe-left));
+
+ /* ── Layers ── */
+ --ak-z-hud:20;
+ --ak-z-tray:25;
+ --ak-z-letterbox:30;
+ --ak-z-toast:40;
+ --ak-z-scrim:50;
+ --ak-z-sheet:60;
+ --ak-z-tooltip:70;
+
+ /* ── Handedness. 1 puts the action cluster on the right; the left-handed class flips it. ── */
+ --ak-hand:1;
+}
+
+/* Left-handed layout: set on <html>, <body> or any HUD root. kit.css mirrors docks and clusters under it. */
+.ak-left-handed{--ak-hand:-1}
+
+/* Faction and outcome scopes reassign the accent; components need no faction-specific rules. */
+.ak-scope-concord{--ak-accent:var(--ak-concord);--ak-accent-ink:var(--ak-concord-ink)}
+.ak-scope-dominion{--ak-accent:var(--ak-dominion);--ak-accent-ink:var(--ak-dominion-ink)}
+.ak-scope-success{--ak-accent:var(--ak-success);--ak-accent-ink:#0b2406}
+.ak-scope-loss{--ak-accent:var(--ak-hostile);--ak-accent-ink:var(--ak-danger-ink)}
+.ak-scope-timeout{--ak-accent:var(--ak-warning);--ak-accent-ink:#2b1503}
+.ak-scope-offline{--ak-accent:var(--ak-violet);--ak-accent-ink:#150a33}
+
+/* Reduced motion: travel and scale go to zero, opacity fades stay, screen changes shorten.
+   The same values apply under .ak-reduce-motion so the Settings switch can force it. */
+@media (prefers-reduced-motion:reduce){
+ :root:not(.ak-allow-motion){
+  --ak-travel-sm:0px;
+  --ak-travel-md:0px;
+  --ak-travel-lg:0px;
+  --ak-press-scale:1;
+  --ak-pulse-low:1;
+  --ak-dur-screen:240ms;
+  --ak-dur-screen-long:240ms;
+ }
+}
+.ak-reduce-motion{
+ --ak-travel-sm:0px;
+ --ak-travel-md:0px;
+ --ak-travel-lg:0px;
+ --ak-press-scale:1;
+ --ak-pulse-low:1;
+ --ak-dur-screen:240ms;
+ --ak-dur-screen-long:240ms;
+}

@@ -102,3 +102,14 @@ This pass covers new assets and candidate intake only. The legacy unverified ite
 ## Abyss mobile roll and wormhole · 23 December 2026
 
 The paired SheeT patch adds `public/Levels/dispatch.jpg` (1024 × 1536, 244995 bytes, SHA256 `456d4db79239a8f19aff958848ffbebb9327c597a829e9626af478419d88f89d`). The empty hangar and orbital backdrop were generated for this pass with OpenAI image generation and encoded as JPEG. Existing catalog hulls are rendered separately. The new portal uses procedural canvas filaments, star trails and depth layers. The roll cues are synthesized with Web Audio. No external race footage, Unreal content or new third-party audio was bundled.
+
+## UI kit fonts · directive V2.0 section 5.4 · 24 December 2026
+
+Asset class 1 by licence (SIL Open Font License 1.1, no Reserved Font Name), self-hosted because the CSP forbids remote fonts. Both were downloaded from `github.com/google/fonts` at commit `ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9` and subset with fonttools to Basic Latin plus the symbols the game uses. Exact source URLs, sha256 values and subset commands are in `orbit/src/ui-kit/FONTS.md`; the licence texts sit beside the files.
+
+| Output | Face | Author | Licence | Use |
+|---|---|---|---|---|
+| `AbyssDisplay-Oxanium-var.woff2` | Oxanium 2.000, variable 200 to 800 | Severin Meyer | OFL 1.1 | Titles, numbers, boss names |
+| `AbyssUI-Inter-var.woff2` | Inter 4.001, optical size 14, 400 to 800 | Rasmus Andersson | OFL 1.1 | Everything else |
+
+The icon family (`orbit/src/ui-kit/icons.js`, 64 icons) and the kit's styles were drawn for this game in this pass; no third-party artwork.

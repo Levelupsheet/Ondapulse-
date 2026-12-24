@@ -4,3 +4,10 @@ node_modules/
 
 /dist/
 quantum/dist/
+
+# Owner-purchased pack files (asset class 2) never enter Git while the repositories are public.
+private-assets/
+.private-assets/
+abyss-private-assets/
+__pycache__/
+/orbit/dist-test/

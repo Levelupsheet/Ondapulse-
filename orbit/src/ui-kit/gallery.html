@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>SheeTy Abyss · UI kit gallery</title>
+<link rel="stylesheet" href="./fonts/fonts.css">
+<link rel="stylesheet" href="./tokens.css">
+<link rel="stylesheet" href="./kit.css">
+<link rel="stylesheet" href="./gallery.css">
+<script type="module" src="./gallery.js"></script>
+</head>
+<body class="ak-root gx-page">
+<header class="gx-head">
+ <span class="ak-label ak-label--accent">SheeTy Abyss · UI kit</span>
+ <h1 class="ak-title ak-title--hero">One voice</h1>
+ <p class="ak-body">Every token, component and icon the hub, flight, planet, race and report draw from. Nothing on this page uses a style attribute or an inline script.</p>
+</header>
+
+<main class="gx-main">
+
+<section class="gx-section" id="screens">
+ <h2 class="ak-title">Composed screens</h2>
+ <p class="ak-body ak-body--sm">Three mock screens at 390 × 844, built only from kit classes. The scene behind each is a flat gradient standing in for the game.</p>
+ <div class="gx-screens">
+
+  <!-- 1 · Flight HUD -->
+  <figure class="gx-shot">
+   <div class="gx-phone gx-scene gx-scene--flight ak-root" id="mock-flight">
+    <div class="ak-hud ak-hud--static ak-hud--compact gx-inset">
+     <div class="ak-hud__ship ak-hud__cell">
+      <div class="ak-readout">
+       <span data-icon="hull" data-size="20" data-title="Hull"></span>
+       <span class="ak-meter ak-meter--hull" data-ak-value="0.71" data-ak-ghost="0.84"><span class="ak-meter__ghost"></span><span class="ak-meter__fill"></span></span>
+       <span class="ak-readout__value">27 / 38</span>
+      </div>
+      <div class="ak-readout">
+       <span data-icon="ammo" data-size="20" data-title="Ammo"></span>
+       <span class="ak-meter ak-meter--thin ak-meter--ammo" data-ak-value="0.82"><span class="ak-meter__fill"></span></span>
+       <span class="ak-readout__value">824</span>
+      </div>
+      <div class="ak-hud__row">
+       <span data-radial="shield" data-value="0.62" data-tone="shield" data-label="Auto-shield"></span>
+       <span class="gx-stack">
+        <span class="ak-label">Shield</span>
+        <span class="ak-pips ak-pips--shield ak-pips--lg" role="img" aria-label="2 of 3 shields stored"><span class="ak-pip is-on"></span><span class="ak-pip is-on"></span><span class="ak-pip"></span></span>
+       </span>
+      </div>
+     </div>
+     <div class="ak-hud__status">
+      <div class="ak-hud__cell">
+       <span class="ak-clock"><span data-icon="clock" data-size="20" data-title="Time left"></span>1:05</span>
+       <span class="ak-stat ak-stat--inline"><span data-icon="shards" data-size="20" data-title="Shards"></span><span class="ak-stat__value">12</span></span>
+       <span class="ak-stat ak-stat--inline"><span data-icon="score" data-size="20" data-title="Score"></span><span class="ak-stat__value">1,240</span></span>
+      </div>
+      <button type="button" class="ak-btn ak-btn--icon" aria-label="Pause"><span data-icon="pause" data-size="22"></span></button>
+     </div>
+     <div class="ak-hud__goal ak-goal">
+      <span class="ak-goal__name"><span data-icon="stage" data-size="16" data-title="Stage"></span> Stage 3 · Cinder Reach</span>
+      <span class="ak-meter ak-meter--thin ak-meter--objective" data-ak-value="0.44" role="img" aria-label="Guardian approach, 44 percent"><span class="ak-meter__fill"></span></span>
+     </div>
+    </div>
+
+    <div class="ak-toasts ak-toasts--static gx-toast-slot">
+     <div class="ak-toast"><span data-icon="laser" data-size="20"></span><span>Pulse laser</span><span class="ak-toast__detail">level 2</span></div>
+    </div>
+
+    <div class="gx-ship" aria-hidden="true"><span data-icon="hull" data-size="56"></span></div>
+
+    <div class="ak-dock ak-dock--static gx-dock">
+     <div class="ak-tray">
+      <span data-radial="laser" data-value="1" data-level="2" data-max="3" data-size="lg" data-label="Pulse laser"></span>
+      <span data-radial="magnet" data-value="0.7" data-label="Magnet"></span>
+      <span data-radial="chrono" data-value="0.3" data-tone="warning" data-label="Chrono"></span>
+     </div>
+     <button type="button" class="ak-btn ak-btn--primary ak-dock__main"><span data-icon="laser" data-size="24"></span><span class="ak-btn__stack">Fire<span class="ak-btn__sub">Pulse laser</span></span></button>
+    </div>
+   </div>
+   <figcaption class="ak-label">Flight HUD · hull, shield, ammo, weapon, score, stage, clock</figcaption>
+  </figure>
+
+  <!-- 2 · Pause sheet -->
+  <figure class="gx-shot">
+   <div class="gx-phone gx-scene gx-scene--planet ak-root" id="mock-pause">
+    <div class="gx-scrim"></div>
+    <section class="ak-sheet ak-sheet--static is-open ak-panel ak-panel--strong gx-sheet" aria-labelledby="pause-title">
+     <header class="ak-panel__header">
+      <span data-icon="pause" data-size="22"></span>
+      <h3 class="ak-panel__title" id="pause-title"><span class="ak-panel__kicker">Kestrel IX · Cargo 2 / 4</span>Paused</h3>
+      <span class="ak-clock"><span data-icon="clock" data-size="20" data-title="Pause time left"></span>1:30</span>
+     </header>
+     <div class="ak-panel__body">
+      <button type="button" class="ak-btn ak-btn--primary ak-btn--block"><span data-icon="play" data-size="22"></span>Resume</button>
+      <div class="ak-tabs" role="tablist" aria-label="Pause menu" id="pause-tabs">
+       <button type="button" class="ak-tab" role="tab" aria-selected="true" aria-controls="pause-settings" id="tab-settings"><span data-icon="settings" data-size="20"></span>Settings</button>
+       <button type="button" class="ak-tab" role="tab" aria-selected="false" aria-controls="pause-mission" id="tab-mission"><span data-icon="objective" data-size="20"></span>Mission</button>
+       <button type="button" class="ak-tab" role="tab" aria-selected="false" aria-controls="pause-guide" id="tab-guide"><span data-icon="guide" data-size="20"></span>How to play</button>
+      </div>
+      <div class="ak-tabpanel" role="tabpanel" id="pause-settings" aria-labelledby="tab-settings">
+       <div class="ak-field">
+        <label class="ak-field__label" for="set-music"><span data-icon="music" data-size="20"></span>Music</label>
+        <input class="ak-slider" id="set-music" type="range" min="0" max="100" value="60">
+       </div>
+       <div class="ak-field">
+        <label class="ak-field__label" for="set-effects"><span data-icon="sound-on" data-size="20"></span>Effects</label>
+        <input class="ak-slider" id="set-effects" type="range" min="0" max="100" value="85">
+       </div>
+       <div class="ak-field">
+        <label class="ak-field__label" for="set-vibration"><span data-icon="vibration" data-size="20"></span>Vibration</label>
+        <label class="ak-toggle"><input class="ak-toggle__input" id="set-vibration" type="checkbox" role="switch" checked><span class="ak-toggle__track"></span></label>
+       </div>
+       <div class="ak-field">
+        <label class="ak-field__label" for="set-left"><span data-icon="left-handed" data-size="20"></span>Left-handed layout</label>
+        <label class="ak-toggle"><input class="ak-toggle__input" id="set-left" type="checkbox" role="switch"><span class="ak-toggle__track"></span></label>
+       </div>
+       <div class="ak-field">
+        <label class="ak-field__label" for="set-graphics">Graphics</label>
+        <select class="ak-select" id="set-graphics"><option>Auto</option><option selected>High</option><option>Balanced</option><option>Battery saver</option></select>
+       </div>
+      </div>
+      <div class="ak-tabpanel" role="tabpanel" id="pause-mission" aria-labelledby="tab-mission" hidden>
+       <ul class="ak-list">
+        <li class="ak-item ak-rarity--rare"><span class="ak-frame"><span data-icon="cargo" data-size="24"></span></span><span class="ak-item__text"><span class="ak-item__name">Secured cargo</span><span class="ak-item__use">2 of 4 crates are safe on the pad.</span></span><span class="ak-item__count">2 / 4</span></li>
+       </ul>
+      </div>
+      <div class="ak-tabpanel" role="tabpanel" id="pause-guide" aria-labelledby="tab-guide" hidden>
+       <p class="ak-tip"><span data-icon="info" data-size="20"></span><span><strong>Strike</strong> is your largest button. Hold it to keep swinging.</span></p>
+      </div>
+     </div>
+     <footer class="ak-panel__footer">
+      <button type="button" class="ak-btn ak-btn--danger ak-btn--block"><span data-icon="back" data-size="20"></span>Return to ship</button>
+     </footer>
+    </section>
+   </div>
+   <figcaption class="ak-label">Pause sheet · one design for flight, planet and race</figcaption>
+  </figure>
+
+  <!-- 3 · Flight report -->
+  <figure class="gx-shot">
+   <div class="gx-phone gx-scene gx-scene--hub ak-root ak-scope-success" id="mock-report">
+    <section class="ak-sheet ak-sheet--static is-open ak-panel ak-panel--strong ak-panel--accent gx-sheet" aria-labelledby="report-title">
+     <div class="ak-panel__body">
+      <div class="ak-headline">
+       <span class="ak-label ak-label--accent">Flight report · Vesper Lance</span>
+       <h3 class="ak-headline__title" id="report-title">Extraction complete</h3>
+       <span class="ak-headline__rule"></span>
+      </div>
+      <div class="ak-stat ak-stat--hero">
+       <span class="ak-stat__label"><span data-icon="shards" data-size="16"></span>Shards banked</span>
+       <span class="ak-stat__value">+40</span>
+      </div>
+      <div class="ak-statgrid">
+       <div class="ak-stat"><span class="ak-stat__label"><span data-icon="stage" data-size="16"></span>Stages</span><span class="ak-stat__value">3</span></div>
+       <div class="ak-stat"><span class="ak-stat__label"><span data-icon="clock" data-size="16"></span>Time</span><span class="ak-stat__value">4:12</span></div>
+       <div class="ak-stat"><span class="ak-stat__label"><span data-icon="trophy" data-size="16"></span>Bosses</span><span class="ak-stat__value">1</span></div>
+      </div>
+      <ul class="ak-list">
+       <li class="ak-item ak-rarity--epic">
+        <span class="ak-frame"><span data-icon="part" data-size="24"></span></span>
+        <span class="ak-item__text">
+         <span class="ak-item__name">Lattice capacitor</span>
+         <span class="ak-item__type"><span class="ak-rarity-mark"><span data-icon="rarity-epic" data-size="16"></span>Epic</span>Upgrade part</span>
+         <span class="ak-item__use">Fit it in the hangar: +6 shield.</span>
+        </span>
+       </li>
+       <li class="ak-item ak-rarity--uncommon">
+        <span class="ak-frame"><span data-icon="cargo" data-size="24"></span></span>
+        <span class="ak-item__text">
+         <span class="ak-item__name">Kestrel IX cargo</span>
+         <span class="ak-item__type"><span class="ak-rarity-mark"><span data-icon="rarity-uncommon" data-size="16"></span>Uncommon</span>Crystal</span>
+         <span class="ak-item__use">Trade it at the station for shards.</span>
+        </span>
+        <span class="ak-item__count">×1</span>
+       </li>
+      </ul>
+      <div class="ak-readout">
+       <span class="ak-label">Hull XP</span>
+       <span class="ak-meter ak-meter--xp" data-ak-value="0.64" data-ak-ghost="0.4" role="img" aria-label="Hull experience 640 of 1,000"><span class="ak-meter__fill"></span></span>
+       <span class="ak-readout__value">640 / 1,000</span>
+      </div>
+     </div>
+     <footer class="ak-panel__footer ak-actions">
+      <button type="button" class="ak-btn ak-btn--primary"><span data-icon="fly-again" data-size="24"></span>Fly again</button>
+      <button type="button" class="ak-btn ak-btn--secondary"><span data-icon="hangar" data-size="20"></span>Hangar</button>
+      <button type="button" class="ak-btn ak-btn--secondary"><span data-icon="universe" data-size="20"></span>Return to Universe</button>
+     </footer>
+    </section>
+   </div>
+   <figcaption class="ak-label">Flight report · three buttons, always in the same places</figcaption>
+  </figure>
+
+ </div>
+</section>
+
+<section class="gx-section" id="colour">
+ <h2 class="ak-title">Colour</h2>
+ <p class="ak-body ak-body--sm">Site tokens first, then game roles. Every swatch below is read from <code class="gx-code">tokens.css</code> at load.</p>
+ <div class="gx-swatches" id="swatches"></div>
+ <h3 class="ak-title ak-title--sm">Contrast against the panel fill</h3>
+ <table class="gx-table" id="contrast"><thead><tr><th>Role</th><th>Sample</th><th class="gx-r">Ratio</th><th>WCAG AA</th></tr></thead><tbody></tbody></table>
+</section>
+
+<section class="gx-section" id="type">
+ <h2 class="ak-title">Type</h2>
+ <div class="gx-cols">
+  <div class="ak-panel">
+   <span class="ak-label">Display · Abyss Display (Oxanium)</span>
+   <p class="gx-type gx-type--hero ak-display">Kestrel IX</p>
+   <p class="gx-type gx-type--3xl ak-display">Extraction complete</p>
+   <p class="gx-type gx-type--xl ak-display">0123456789 · 1:05 · ×3 · ±12</p>
+   <p class="gx-type gx-type--lg ak-display">THE BRASS WARDEN · PHASE 2</p>
+  </div>
+  <div class="ak-panel">
+   <span class="ak-label">UI · Abyss UI (Inter)</span>
+   <p class="gx-type gx-type--lg">Leave Kestrel IX? Cargo not yet secured.</p>
+   <p class="gx-type gx-type--md">Body 15 · Fit it in the hangar: +6 shield.</p>
+   <p class="gx-type gx-type--sm">Small 13 · Trade it at the station for shards.</p>
+   <p class="gx-type gx-type--xs">In-play minimum 12 · Reconnect within 90 seconds → ← ↑ ↓ ◆ … ✓</p>
+   <p class="ak-label">Label 11 · Shards banked</p>
+   <p class="gx-type gx-type--md ak-num">Tabular 1,111.11 / 8,888.88</p>
+  </div>
+ </div>
+ <div class="gx-swatches" id="scales"></div>
+</section>
+
+<section class="gx-section" id="components">
+ <h2 class="ak-title">Components</h2>
+ <div class="gx-cols">
+
+  <div class="ak-panel">
+   <header class="ak-panel__header"><span data-icon="info" data-size="22"></span><h3 class="ak-panel__title"><span class="ak-panel__kicker">Panel</span>Frame, glass fill, header</h3><button type="button" class="ak-btn ak-btn--quiet ak-btn--icon" aria-label="Close"><span data-icon="close" data-size="22"></span></button></header>
+   <div class="ak-panel__body">
+    <p class="ak-body ak-body--sm">One panel style for every screen. The cut corner at the top left takes the accent of its scope.</p>
+    <div class="gx-row"><span class="ak-chip">Chip</span><span class="ak-chip ak-chip--accent">Ready</span><span class="ak-chip ak-chip--warning">20 s left</span><span class="ak-chip ak-chip--danger">Hull lost</span><span class="ak-chip ak-chip--success">Secured</span></div>
+   </div>
+  </div>
+
+  <div class="ak-panel">
+   <span class="ak-label">Buttons · 44 px minimum target</span>
+   <div class="ak-panel__body gx-gap">
+    <button type="button" class="ak-btn ak-btn--primary ak-btn--block">Primary</button>
+    <div class="gx-row"><button type="button" class="ak-btn ak-btn--secondary">Secondary</button><button type="button" class="ak-btn ak-btn--quiet">Quiet</button><button type="button" class="ak-btn ak-btn--danger">Danger</button><button type="button" class="ak-btn" disabled>Disabled</button></div>
+    <div class="gx-row"><button type="button" class="ak-btn ak-btn--icon" aria-label="Settings"><span data-icon="settings" data-size="22"></span></button><button type="button" class="ak-btn ak-btn--icon" aria-label="Sound on"><span data-icon="sound-on" data-size="22"></span></button><button type="button" class="ak-btn ak-btn--icon gx-focus" aria-label="Fullscreen" id="focus-demo"><span data-icon="fullscreen" data-size="22"></span></button><span class="ak-label">← focus ring, keyboard and controller only</span></div>
+   </div>
+  </div>
+
+  <div class="ak-panel">
+   <span class="ak-label">Stat tiles, meters, pips</span>
+   <div class="ak-panel__body gx-gap">
+    <div class="ak-statgrid">
+     <div class="ak-stat"><span class="ak-stat__label"><span data-icon="hull" data-size="16"></span>Hull</span><span class="ak-stat__value">38</span></div>
+     <div class="ak-stat"><span class="ak-stat__label"><span data-icon="ammo" data-size="16"></span>Ammo</span><span class="ak-stat__value">824</span></div>
+     <div class="ak-stat"><span class="ak-stat__label"><span data-icon="clock" data-size="16"></span>Time</span><span class="ak-stat__value">4:12</span></div>
+    </div>
+    <div class="ak-readout"><span data-icon="hull" data-size="20" data-title="Hull"></span><span class="ak-meter ak-meter--hull" data-ak-value="0.7" data-ak-ghost="0.86"><span class="ak-meter__ghost"></span><span class="ak-meter__fill"></span></span><span class="ak-readout__value">27 / 38</span></div>
+    <div class="ak-readout"><span data-icon="hull" data-size="20" data-title="Hull, low"></span><span class="ak-meter ak-meter--hull is-low" data-ak-value="0.18"><span class="ak-meter__fill"></span></span><span class="ak-readout__value">7 / 38</span></div>
+    <div class="ak-readout"><span data-icon="shield" data-size="20" data-title="Shield"></span><span class="ak-meter ak-meter--shield" data-ak-value="0.5"><span class="ak-meter__fill"></span></span><span class="ak-readout__value">50%</span></div>
+    <div class="ak-readout"><span data-icon="ammo" data-size="20" data-title="Ammo"></span><span class="ak-meter ak-meter--thin ak-meter--ammo" data-ak-value="0.82"><span class="ak-meter__fill"></span></span><span class="ak-readout__value">824</span></div>
+    <div class="gx-row"><span class="ak-label">Pips</span><span class="ak-pips"><span class="ak-pip is-on"></span><span class="ak-pip is-on"></span><span class="ak-pip"></span></span><span class="ak-pips ak-pips--shield ak-pips--lg"><span class="ak-pip is-on"></span><span class="ak-pip"></span><span class="ak-pip"></span></span></div>
+   </div>
+  </div>
+
+  <div class="ak-panel">
+   <span class="ak-label">Radial timers · icon, cooldown ring, level pips, charges</span>
+   <div class="ak-panel__body gx-gap">
+    <div class="gx-row gx-row--lg">
+     <span data-radial="laser" data-value="1" data-level="2" data-max="3" data-label="Pulse laser"></span>
+     <span data-radial="shield" data-value="0.6" data-tone="shield" data-count="2" data-label="Auto-shield"></span>
+     <span data-radial="chrono" data-value="0.25" data-tone="warning" data-label="Chrono"></span>
+     <span data-radial="strike" data-value="1" data-size="xl" data-label="Strike"></span>
+     <span data-radial="dodge" data-value="0.45" data-size="lg" data-count="1" data-label="Dodge"></span>
+     <span data-radial="surge" data-value="0.8" data-size="lg" data-label="Surge"></span>
+    </div>
+    <p class="ak-tip"><span data-icon="info" data-size="20"></span><span><strong>Tooltip line.</strong> The ring fills as the shield recharges. Shown once, the first time it matters.</span></p>
+    <div class="ak-toasts ak-toasts--static gx-left">
+     <div class="ak-toast"><span data-icon="laser" data-size="20"></span><span>Pulse laser</span><span class="ak-toast__detail">level 2</span></div>
+     <div class="ak-toast ak-toast--warning"><span data-icon="clock" data-size="20"></span><span>20 seconds left</span></div>
+     <div class="ak-toast ak-toast--danger"><span data-icon="warning" data-size="20"></span><span>Hull critical</span></div>
+    </div>
+   </div>
+  </div>
+
+  <div class="ak-panel">
+   <span class="ak-label">Item rows and rarity · colour and shape</span>
+   <ul class="ak-list gx-top">
+    <li class="ak-item ak-rarity--common"><span class="ak-frame"><span data-icon="ammo" data-size="24"></span></span><span class="ak-item__text"><span class="ak-item__name">Standard rounds</span><span class="ak-item__type"><span class="ak-rarity-mark"><span data-icon="rarity-common" data-size="16"></span>Common</span>Supply</span><span class="ak-item__use">Refills 200 ammo.</span></span></li>
+    <li class="ak-item ak-rarity--uncommon"><span class="ak-frame"><span data-icon="cargo" data-size="24"></span></span><span class="ak-item__text"><span class="ak-item__name">Survey crate</span><span class="ak-item__type"><span class="ak-rarity-mark"><span data-icon="rarity-uncommon" data-size="16"></span>Uncommon</span>Cargo</span><span class="ak-item__use">Carry it to the pad to secure it.</span></span></li>
+    <li class="ak-item ak-rarity--rare"><span class="ak-frame"><span data-icon="cache" data-size="24"></span></span><span class="ak-item__text"><span class="ak-item__name">Hidden cache</span><span class="ak-item__type"><span class="ak-rarity-mark"><span data-icon="rarity-rare" data-size="16"></span>Rare</span>Cache</span><span class="ak-item__use">Opens at the station.</span></span></li>
+    <li class="ak-item ak-rarity--epic"><span class="ak-frame"><span data-icon="part" data-size="24"></span></span><span class="ak-item__text"><span class="ak-item__name">Lattice capacitor</span><span class="ak-item__type"><span class="ak-rarity-mark"><span data-icon="rarity-epic" data-size="16"></span>Epic</span>Upgrade part</span><span class="ak-item__use">Fit it in the hangar: +6 shield.</span></span></li>
+    <li class="ak-item ak-rarity--legendary"><span class="ak-frame"><span data-icon="trophy" data-size="24"></span></span><span class="ak-item__text"><span class="ak-item__name">Warden's core</span><span class="ak-item__type"><span class="ak-rarity-mark"><span data-icon="rarity-legendary" data-size="16"></span>Legendary</span>Boss trophy</span><span class="ak-item__use">Proof of the kill. Display it in the bay.</span></span></li>
+   </ul>
+  </div>
+
+  <div class="ak-panel">
+   <span class="ak-label">Tabs and settings controls</span>
+   <div class="ak-panel__body gx-gap">
+    <div class="ak-tabs" role="tablist" aria-label="Field guide" id="guide-tabs">
+     <button type="button" class="ak-tab" role="tab" aria-selected="true">Basics</button><button type="button" class="ak-tab" role="tab" aria-selected="false">Pilots</button><button type="button" class="ak-tab" role="tab" aria-selected="false">Planets</button><button type="button" class="ak-tab" role="tab" aria-selected="false">Wormholes</button><button type="button" class="ak-tab" role="tab" aria-selected="false">Factions</button>
+    </div>
+    <div>
+     <div class="ak-field"><label class="ak-field__label" for="g-shake"><span data-icon="vibration" data-size="20"></span>Screen shake</label><input class="ak-slider" id="g-shake" type="range" min="0" max="100" value="40"></div>
+     <div class="ak-field"><label class="ak-field__label" for="g-motion">Reduce motion</label><label class="ak-toggle"><input class="ak-toggle__input" id="g-motion" type="checkbox" role="switch" checked><span class="ak-toggle__track"></span></label><p class="ak-field__note">Follows your device by default.</p></div>
+     <div class="ak-field"><label class="ak-field__label" for="g-sound"><span data-icon="sound-off" data-size="20"></span>Sound</label><label class="ak-toggle"><input class="ak-toggle__input" id="g-sound" type="checkbox" role="switch"><span class="ak-toggle__track"></span></label></div>
+     <div class="ak-field ak-field--stack"><span class="ak-field__label">Graphics</span>
+      <div class="ak-segmented" role="radiogroup" aria-label="Graphics">
+       <label class="ak-segmented__option"><input class="ak-segmented__input" type="radio" name="g-gfx"><span class="ak-segmented__label">Auto</span></label>
+       <label class="ak-segmented__option"><input class="ak-segmented__input" type="radio" name="g-gfx" checked><span class="ak-segmented__label">High</span></label>
+       <label class="ak-segmented__option"><input class="ak-segmented__input" type="radio" name="g-gfx"><span class="ak-segmented__label">Balanced</span></label>
+       <label class="ak-segmented__option"><input class="ak-segmented__input" type="radio" name="g-gfx"><span class="ak-segmented__label">Saver</span></label>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+
+  <div class="ak-panel gx-scene gx-scene--flight">
+   <span class="ak-label">Boss bar with phase notches</span>
+   <div class="ak-panel__body gx-gap">
+    <div class="ak-boss">
+     <div class="ak-boss__top"><span class="ak-boss__name">The Brass Warden</span><span class="ak-boss__phase">Phase 1 of 3</span></div>
+     <div class="ak-boss__bar" data-ak-value="0.78" data-ak-ghost="0.86" role="img" aria-label="Boss health 78 percent"><span class="ak-boss__ghost"></span><span class="ak-boss__fill"></span><span class="ak-boss__notch ak-boss__notch--67"></span><span class="ak-boss__notch ak-boss__notch--34"></span></div>
+    </div>
+    <div class="ak-boss is-exposed">
+     <div class="ak-boss__top"><span class="ak-boss__name">The Brass Warden</span><span class="ak-boss__phase">Phase 2 of 3</span></div>
+     <div class="ak-boss__bar" data-ak-value="0.52" role="img" aria-label="Boss health 52 percent, exposed"><span class="ak-boss__fill"></span><span class="ak-boss__notch ak-boss__notch--67"></span><span class="ak-boss__notch ak-boss__notch--34"></span></div>
+     <span class="ak-boss__exposed"><span data-icon="warning" data-size="16"></span>Exposed</span>
+    </div>
+   </div>
+  </div>
+
+  <div class="ak-panel">
+   <span class="ak-label">Factions · one hue and one emblem each</span>
+   <div class="ak-panel__body gx-gap">
+    <div class="ak-panel ak-panel--accent ak-panel--compact ak-scope-concord"><div class="gx-row"><span class="gx-emblem" data-icon="concord" data-size="40" data-title="The Concord"></span><span class="gx-stack"><span class="ak-panel__title">The Concord</span><span class="ak-chip ak-chip--accent">Pledged</span></span><button type="button" class="ak-btn ak-btn--primary gx-push">Deposit</button></div></div>
+    <div class="ak-panel ak-panel--accent ak-panel--compact ak-scope-dominion"><div class="gx-row"><span class="gx-emblem" data-icon="dominion" data-size="40" data-title="The Dominion"></span><span class="gx-stack"><span class="ak-panel__title">The Dominion</span><span class="ak-chip ak-chip--accent">Rival</span></span><button type="button" class="ak-btn ak-btn--primary gx-push">Pledge</button></div></div>
+   </div>
+  </div>
+
+  <div class="ak-panel ak-panel--light gx-scene gx-scene--flight gx-letter">
+   <span class="ak-label gx-letter__label">Cinematic letterbox</span>
+   <div class="ak-letterbox ak-letterbox--static is-on"></div>
+  </div>
+
+  <div class="ak-panel">
+   <span class="ak-label">Sheet · the one way to open and close</span>
+   <div class="ak-panel__body gx-gap">
+    <p class="ak-body ak-body--sm">Opens with <code class="gx-code">openSheet()</code> from kit.js: 240 ms, transform and opacity only, Escape or the scrim closes it, focus returns to where it was.</p>
+    <button type="button" class="ak-btn ak-btn--secondary" id="open-confirm">Open the confirm sheet</button>
+   </div>
+  </div>
+
+ </div>
+</section>
+
+<section class="gx-section" id="icons">
+ <h2 class="ak-title">Icons</h2>
+ <p class="ak-body ak-body--sm">One family on a 24 grid with a 1.75 stroke and round joins. Each is shown at 20 px (the smallest size it must read at) and at 32 px.</p>
+ <div id="icon-groups"></div>
+ <h3 class="ak-title ak-title--sm">From the sprite sheet</h3>
+ <p class="ak-body ak-body--sm">The same drawings through <code class="gx-code">icons.svg</code>, for markup that has no script.</p>
+ <div class="gx-row">
+  <svg class="ak-icon" aria-hidden="true"><use href="./icons.svg#ak-hangar"></use></svg>
+  <svg class="ak-icon" aria-hidden="true"><use href="./icons.svg#ak-universe"></use></svg>
+  <svg class="ak-icon" aria-hidden="true"><use href="./icons.svg#ak-fly-again"></use></svg>
+  <svg class="ak-icon" aria-hidden="true"><use href="./icons.svg#ak-sign-in"></use></svg>
+ </div>
+</section>
+
+</main>
+
+<div class="ak-scrim" id="confirm-scrim"></div>
+<section class="ak-sheet ak-panel ak-panel--strong ak-scope-loss" id="confirm-sheet" aria-labelledby="confirm-title" inert>
+ <header class="ak-panel__header"><span data-icon="warning" data-size="22"></span><h3 class="ak-panel__title" id="confirm-title">Leave Kestrel IX?</h3></header>
+ <div class="ak-panel__body"><p class="ak-body">Cargo not yet secured: 2 of 4 will be left behind.</p></div>
+ <footer class="ak-panel__footer ak-actions">
+  <button type="button" class="ak-btn ak-btn--secondary" id="confirm-stay" data-ak-autofocus>Stay</button>
+  <button type="button" class="ak-btn ak-btn--danger" id="confirm-leave">Leave</button>
+ </footer>
+</section>
+
+</body>
+</html>

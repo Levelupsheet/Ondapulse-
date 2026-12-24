@@ -1,0 +1,5 @@
+{
+  "about": "Assets the validation gate checks: node tools/assets/validate.mjs tools/assets. Format in tools/assets/README.md. Add a row when a model passes; legacy GLBs (orbit/assets/hull-*, orbit/src/keeper-relay*) stay unlisted until they are rebuilt to budget.",
+  "root": "../..",
+  "assets": []
+}

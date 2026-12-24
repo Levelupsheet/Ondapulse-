@@ -1,0 +1,137 @@
+{
+  "source": "SHEETY_ABYSS_WEB_AAA_DIRECTIVE_V2.0.md section 5.6 (budgets, sockets, LOD names) and Appendix D (clips). Starting points: adjust here, then record the final numbers in docs/abyss/PERFORMANCE_BENCHMARKS.md.",
+  "compression": { "geometry": "meshopt", "textures": "webp" },
+  "sockets": ["muzzle", "hand_r", "hand_l", "back", "chest", "head", "engine_l", "engine_r", "weak_point", "fx_root", "ground"],
+  "lodSuffixes": ["_lod0", "_lod1", "_lod2"],
+  "kinds": {
+    "pilot": {
+      "label": "Pilot",
+      "tris": { "phone": 7000, "desktop": 18000 },
+      "bones": 50,
+      "textures": { "phone": { "size": 1024, "sets": 1 }, "desktop": { "size": 2048, "sets": 1 } },
+      "sockets": ["hand_r", "hand_l", "back", "chest", "head", "fx_root", "ground"],
+      "archetype": "pilot"
+    },
+    "hostile": {
+      "label": "Regular hostile",
+      "tris": { "phone": 4000, "desktop": 8000 },
+      "bones": 35,
+      "textures": { "phone": { "size": 512, "sets": 1 }, "desktop": { "size": 1024, "sets": 1 } },
+      "sockets": ["chest", "head", "fx_root", "ground"],
+      "archetype": "hostile"
+    },
+    "elite": {
+      "label": "Elite",
+      "tris": { "phone": 7000, "desktop": 14000 },
+      "bones": 45,
+      "textures": { "phone": { "size": 1024, "sets": 1 }, "desktop": { "size": 2048, "sets": 1 } },
+      "sockets": ["hand_r", "hand_l", "chest", "head", "fx_root", "ground"],
+      "archetype": "elite"
+    },
+    "ground-boss": {
+      "label": "Ground boss",
+      "tris": { "phone": 15000, "desktop": 40000 },
+      "bones": 70,
+      "textures": { "phone": { "size": 2048, "sets": 1 }, "desktop": { "size": 2048, "sets": 2 } },
+      "sockets": ["chest", "head", "weak_point", "fx_root", "ground"],
+      "archetype": "ground-boss"
+    },
+    "ship-hub": {
+      "label": "Player ship, hub and cinematics",
+      "tris": { "phone": 20000, "desktop": 45000 },
+      "bones": null,
+      "textures": { "phone": { "size": 2048, "sets": 1 }, "desktop": { "size": 4096, "sets": 1 } },
+      "sockets": ["muzzle", "engine_l", "engine_r", "fx_root", "ground"],
+      "archetype": null
+    },
+    "ship-flight": {
+      "label": "Player ship, flight",
+      "tris": { "phone": 3000, "desktop": 8000 },
+      "bones": null,
+      "textures": { "phone": { "size": 512, "sets": 1 }, "desktop": { "size": 1024, "sets": 1 } },
+      "sockets": ["muzzle", "engine_l", "engine_r", "fx_root"],
+      "archetype": null
+    },
+    "flight-enemy": {
+      "label": "Flight enemy",
+      "tris": { "phone": 1500, "desktop": 4000 },
+      "bones": null,
+      "textures": { "phone": { "size": 256, "sets": 1, "note": "atlas" }, "desktop": { "size": 512, "sets": 1 } },
+      "sockets": ["muzzle", "fx_root"],
+      "archetype": null
+    },
+    "flight-boss": {
+      "label": "Flight boss",
+      "tris": { "phone": 12000, "desktop": 30000 },
+      "bones": null,
+      "bonesNote": "parts, not bones",
+      "textures": { "phone": { "size": 1024, "sets": 1 }, "desktop": { "size": 2048, "sets": 1 } },
+      "sockets": ["muzzle", "weak_point", "fx_root"],
+      "archetype": null
+    },
+    "track-piece": {
+      "label": "Track kit piece",
+      "tris": { "phone": 1500, "desktop": 4000 },
+      "trisNote": "phone figure is per instance",
+      "bones": null,
+      "textures": { "phone": { "size": 1024, "sets": 1, "note": "shared trim sheet" }, "desktop": { "size": 2048, "sets": 1, "note": "shared trim sheet" } },
+      "sockets": [],
+      "archetype": null
+    }
+  },
+  "archetypeNotes": [
+    "clips: every name must be present.",
+    "A name ending in * means the bare name or the name plus a suffix: anticipate* accepts anticipate, anticipate_1, anticipate_slam.",
+    "oneOf: at least one of the listed groups must be complete.",
+    "pairs: the two patterns must match the same number of clips (one anticipate per attack).",
+    "extends: start from the named archetype and add."
+  ],
+  "archetypes": {
+    "pilot": {
+      "kind": "pilot",
+      "clips": [
+        "idle", "idle_hub", "gesture_a", "gesture_b", "run", "run_aim", "strafe_l", "strafe_r", "dodge",
+        "hit_light", "hit_heavy", "down", "down_idle", "revive", "get_up", "board", "disembark", "victory", "pickup",
+        "alt_attack", "skill_1_start", "skill_1_release", "skill_2_start", "skill_2_release",
+        "ult_start", "ult_loop", "ult_end"
+      ],
+      "oneOf": [["attack_1", "attack_2", "attack_3"], ["fire", "fire_charged"]],
+      "loops": ["idle", "idle_hub", "run", "run_aim", "strafe_l", "strafe_r", "down_idle", "fire", "ult_loop"]
+    },
+    "vanguard": { "extends": "pilot" },
+    "bulwark": { "extends": "pilot" },
+    "wraith": { "extends": "pilot" },
+    "ember": { "extends": "pilot" },
+    "hostile": {
+      "kind": "hostile",
+      "clips": [
+        "spawn", "idle", "move", "anticipate*", "attack*", "recover", "hit", "stagger", "knockdown", "get_up",
+        "death", "death_overkill"
+      ],
+      "pairs": [["anticipate*", "attack*"]],
+      "loops": ["idle", "move"]
+    },
+    "guard": { "extends": "hostile" },
+    "sentry": { "extends": "hostile" },
+    "shieldbearer": { "extends": "hostile", "clips": ["block", "shield_break"], "loops": ["block"] },
+    "stalker": { "extends": "hostile", "clips": ["cloak", "pounce"] },
+    "lobber": { "extends": "hostile", "clips": ["lob"] },
+    "warder": { "extends": "hostile", "clips": ["channel"], "loops": ["channel"] },
+    "swarmling": { "extends": "hostile", "clips": ["lunge"] },
+    "sapper": { "extends": "hostile", "clips": ["arm"], "loops": ["arm"] },
+    "elite": {
+      "kind": "elite",
+      "extends": "hostile",
+      "clips": ["mortar", "leap_start", "leap_air", "leap_land", "sweep", "grab", "roar"],
+      "loops": ["leap_air"]
+    },
+    "ground-boss": {
+      "kind": "ground-boss",
+      "clips": [
+        "intro", "idle", "move", "slam_anticipate", "slam", "lance_charge", "lance_fire", "vent_open", "vent_loop",
+        "vent_close", "summon", "spin_start", "spin_loop", "phase_stagger", "exposed", "enrage", "death"
+      ],
+      "loops": ["idle", "move", "lance_fire", "vent_loop", "spin_loop", "exposed"]
+    }
+  }
+}

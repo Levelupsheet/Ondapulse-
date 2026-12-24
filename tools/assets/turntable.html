@@ -1,0 +1,147 @@
+<!doctype html>
+<!-- Turntable evidence sheet (directive V2.0, section 5.6). Opened by turntable.py, which answers
+     every request itself: /three/** from orbit/node_modules/three, /model.glb from the asset.
+     window.SHEET = { title, lines[], cell, lodHidden, ktx2, draco } is set before load. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Turntable</title>
+<style>
+  html, body { margin: 0; background: #2b2d30; }
+  canvas { display: block; }
+  #gl { position: absolute; left: -10000px; top: 0; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="sheet"></canvas>
+<canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+
+const sheetInfo = window.SHEET
+const cell = sheetInfo.cell
+const columns = 4
+const rows = 2
+const head = 34 + 22 * sheetInfo.lines.length + 14
+const grey = '#8c8c8c'
+
+try {
+  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true })
+  renderer.setPixelRatio(1)
+  renderer.setSize(cell, cell, false)
+  renderer.setClearColor(grey)
+  renderer.toneMapping = THREE.NeutralToneMapping
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+
+  const scene = new THREE.Scene()
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  scene.environmentIntensity = 0.75
+
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  if (sheetInfo.ktx2) {
+    const { KTX2Loader } = await import('three/addons/loaders/KTX2Loader.js')
+    loader.setKTX2Loader(new KTX2Loader().setTranscoderPath('/three/examples/jsm/libs/basis/').detectSupport(renderer))
+  }
+  if (sheetInfo.draco) {
+    const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js')
+    loader.setDRACOLoader(new DRACOLoader().setDecoderPath('/three/examples/jsm/libs/draco/gltf/'))
+  }
+  const gltf = await loader.loadAsync('/model.glb')
+  const model = gltf.scene
+  // Show the top LOD only; the lower ones sit in the same place.
+  model.traverse(o => {
+    if (/_lod[1-9]$/i.test(o.name)) o.visible = false
+    if (o.isMesh) { o.castShadow = true; o.frustumCulled = false }
+  })
+  model.updateMatrixWorld(true)
+  const box = new THREE.Box3()
+  model.traverseVisible(o => { if (o.isMesh) box.expandByObject(o, true) })
+  if (box.isEmpty()) box.setFromObject(model)
+  if (box.isEmpty()) throw new Error('model has no visible geometry')
+  const centre = box.getCenter(new THREE.Vector3())
+  const size = box.getSize(new THREE.Vector3())
+  model.position.set(-centre.x, -box.min.y, -centre.z)
+  const pivot = new THREE.Group()
+  pivot.add(model)
+  scene.add(pivot)
+
+  const reach = Math.hypot(size.x, size.z) / 2
+  // Frame the table, not only the model, so a wide flat ship keeps its whole disc in view.
+  const disc = Math.max(reach, size.y * 0.3, 1e-4) * 1.08
+  const radius = Math.hypot(disc, size.y / 2)
+  const table = new THREE.Mesh(
+    new THREE.CylinderGeometry(disc, disc, radius * 0.03, 96),
+    new THREE.MeshStandardMaterial({ color: 0x777777, roughness: 0.92, metalness: 0 }))
+  table.position.y = -radius * 0.015
+  table.receiveShadow = true
+  scene.add(table)
+
+  const key = new THREE.DirectionalLight(0xffffff, 2.4)
+  key.position.set(radius * 2.2, radius * 3.4, radius * 2.6)
+  key.castShadow = true
+  key.shadow.mapSize.set(2048, 2048)
+  Object.assign(key.shadow.camera, { left: -radius * 1.6, right: radius * 1.6, top: radius * 1.6, bottom: -radius * 1.6, near: radius * 0.1, far: radius * 10 })
+  key.shadow.bias = -0.0005
+  scene.add(key)
+  const fill = new THREE.DirectionalLight(0xffffff, 0.7)
+  fill.position.set(-radius * 3, radius * 1.2, -radius * 1.5)
+  scene.add(fill)
+
+  const fov = 28
+  const camera = new THREE.PerspectiveCamera(fov, 1, radius * 0.05, radius * 40)
+  const distance = (radius * 1.04) / Math.sin(THREE.MathUtils.degToRad(fov / 2))
+  const pitch = THREE.MathUtils.degToRad(20)
+  camera.position.set(0, size.y / 2 + Math.sin(pitch) * distance, Math.cos(pitch) * distance)
+  camera.lookAt(0, size.y / 2, 0)
+
+  const sheet = document.getElementById('sheet')
+  sheet.width = columns * cell
+  sheet.height = head + rows * cell
+  const ctx = sheet.getContext('2d')
+  ctx.fillStyle = '#2b2d30'
+  ctx.fillRect(0, 0, sheet.width, sheet.height)
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = '#ffffff'
+  ctx.font = '600 22px "Segoe UI", Arial, sans-serif'
+  ctx.fillText(sheetInfo.title, 16, 10)
+  ctx.font = '16px Consolas, "Courier New", monospace'
+  ctx.fillStyle = '#d6d9dd'
+  sheetInfo.lines.forEach((line, i) => ctx.fillText(line, 16, 40 + i * 22))
+
+  for (let i = 0; i < columns * rows; i++) {
+    const angle = i * 45
+    pivot.rotation.y = THREE.MathUtils.degToRad(angle)
+    pivot.updateMatrixWorld(true)
+    renderer.render(scene, camera)
+    const x = (i % columns) * cell
+    const y = head + Math.floor(i / columns) * cell
+    ctx.drawImage(renderer.domElement, x, y)
+    ctx.strokeStyle = '#2b2d30'
+    ctx.lineWidth = 2
+    ctx.strokeRect(x + 1, y + 1, cell - 2, cell - 2)
+    ctx.font = '15px Consolas, "Courier New", monospace'
+    ctx.fillStyle = '#1d1f21'
+    ctx.fillText(String(angle).padStart(3, '0') + '°', x + 10, y + 8)
+  }
+  window.RESULT = {
+    ok: true,
+    width: sheet.width,
+    height: sheet.height,
+    size: [size.x, size.y, size.z].map(v => Number(v.toFixed(4))),
+    drawCalls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles
+  }
+} catch (error) {
+  window.RESULT = { ok: false, error: String(error && error.stack || error) }
+}
+</script>
+</body>
+</html>

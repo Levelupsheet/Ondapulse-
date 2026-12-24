@@ -1,0 +1,17 @@
+/* SheeTy Abyss UI kit · self-hosted fonts (the CSP forbids remote fonts).
+   Family names are the kit's own so a locally installed copy of either face is never picked up instead.
+   Provenance, licences, hashes and the subset commands are in ../FONTS.md. */
+@font-face{
+ font-family:'Abyss Display';
+ src:url('./AbyssDisplay-Oxanium-var.woff2') format('woff2');
+ font-weight:200 800;
+ font-style:normal;
+ font-display:swap;
+}
+@font-face{
+ font-family:'Abyss UI';
+ src:url('./AbyssUI-Inter-var.woff2') format('woff2');
+ font-weight:400 800;
+ font-style:normal;
+ font-display:swap;
+}
