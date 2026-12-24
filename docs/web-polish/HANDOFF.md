@@ -2,6 +2,13 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 24 December 2026 · Claude Code · Directive V2.0, M1 first item: race rules version (G-3)
+
+- **Contract:** `RACE_RULES` is exported from `quantum/src/sim.mjs`. `raceStart` replies carry `rules`. `raceInput`, `raceFinish` and `raceExit` accept an optional `rules` (lower-case tag, 40 characters at most). A mismatch answers 409 `{reason:'race-rules', rules}`. The race page posts `rules` on its `ready`, `drive` and `finish` messages; the host forwards it only when the server named its own, so a new page still works against an older server and an old page against a new one.
+- **Rule for every later race change (M6):** bump `RACE_RULES` in the same commit as any edit to `tick()`, `race()`, the course or the item rules, and set `FIRST_RACE_RULES` aside untouched so pages from before the tag are refused from then on.
+- **Verified:** server 231 of 231 (five new), planet 57, flight 113, Quantum package tests, both builds, run locally. Not run in a browser against a live server; the refusal message was read in source and unit-tested only.
+- **Next exact action:** the frame-time recorder with transition marks in all three runtimes (directive 5.1), then the stage loader (5.2).
+
 ## 24 December 2026 · Claude Code · Directive V2.0, milestone M0 (quick truths)
 
 Read `SHEETY_ABYSS_WEB_AAA_DIRECTIVE_V2.0.md` in full and began at section 7. M0 is done: every removal, addition and fix in its row, in both repositories. No flight rules change (`abyss-simulation.js` untouched in both copies, still `abyss-fixed-step-v12`), no schema change, no new switch. Issues W-43 to W-53. Captures from the local build are in `docs/web-polish/evidence/v23`.

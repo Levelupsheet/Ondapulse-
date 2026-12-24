@@ -14,7 +14,8 @@ export function parseExpedition(body){
  if(op==='land'&&!['warden','scout'].includes(body.loadout))return null
  if(op==='input'&&(!controls(body.input)||!Number.isSafeInteger(seq)||seq<1))return null
  if(op==='raceInput'&&(!Number.isSafeInteger(seq)||seq<1||typeof body.drive!=='string'||body.drive.length>720||body.drive.length%3||!/^[a-zA-Z0-9_-]*$/.test(body.drive)))return null
- const allowed=['action','runId','op','stage',...(op==='raceInput'?['seq','drive']:op==='input'?['seq','input']:op==='land'?['loadout']:[])]
+ if(body.rules!==undefined&&(!['raceInput','raceFinish','raceExit'].includes(op)||typeof body.rules!=='string'||!/^[a-z0-9-]{1,40}$/.test(body.rules)))return null
+ const allowed=['action','runId','op','stage',...(op==='raceInput'?['seq','drive','rules']:['raceFinish','raceExit'].includes(op)?['rules']:op==='input'?['seq','input']:op==='land'?['loadout']:[])]
  return Object.keys(body).every(k=>allowed.includes(k))?body:null
 }
 function space(run){

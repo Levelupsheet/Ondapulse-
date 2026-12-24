@@ -1,6 +1,8 @@
 // Called under the same ordered pair lock as wing combat. One world per pair,
 // one session-bound input channel per pilot. Space time stops during a visit.
 import {expedition,stepExpedition,REST,HZ,worldFor} from './expedition-sim.js'
+import {RACE_RULES} from '../quantum/src/sim.mjs'
+import {raceRulesMatch,staleRace} from './wormhole.js'
 import {leaveOrbit,endRace,touchingGate,NEUTRAL_INPUT,TICK_HZ} from './abyss-simulation.js'
 import {saveProgress} from './abyss-progress.js'
 import {race,tick,order} from '../quantum/src/sim.mjs'
@@ -64,7 +66,8 @@ export async function tourAction(db,row,other,action,now,view){
   g.player=host.suit;g.ally=visits[1].suit;g.upgrades=host.gear;g.allyUpgrades=visits[1].gear
   for(const x of visits)delete x.suit
  }
- if(!ground&&op==='raceStart'){v.last=now;return ok({seat,ships})}
+ if(!ground&&op==='raceStart'){v.last=now;return ok({seat,ships,rules:RACE_RULES})}
+ if(!ground&&op==='raceInput'&&!raceRulesMatch(action.rules))return staleRace
  if(ground&&op==='activate'){v.ready=true;v.paused=false;v.held=REST}
  if(ground&&op==='pause'){v.paused=true;v.held=REST}
  if(op==='input'||op==='raceInput'){

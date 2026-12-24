@@ -173,6 +173,11 @@ export function race(id,laps,mode,level,ships){
  return {c,cars,laps,mode,level,t:0}
 }
 // Embedded race rivals: throttle at level 0, gain per level, loss per grid place, boost reluctance.
+// The race rules have a version. The server re-runs every wormhole race from the pilot's inputs,
+// so a cached page on older rules must not be allowed to disagree with it: the page sends this
+// with its inputs and the server refuses another version (server/wormhole.js). Bump it in the
+// same change as any edit that alters what tick(), race() or the course produce.
+export const RACE_RULES='wormhole-race-v1'
 export const FIELD={gas:.915,perLevel:.022,ease:[0,.03,.11,.24,.36],boost:.26,lift:[.34,.5,.1],top:[.943,.007]}
 export const step=1/60
 export function bot(g,p){

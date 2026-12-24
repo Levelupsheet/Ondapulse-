@@ -8,6 +8,7 @@ import {radiance,finishMaps} from './optics'
 import {skyline,mirrorDeck,orbitalWorld} from './afterglow'
 import {selectedHull} from './selected-hull'
 import {circuitFor,packDrive,rollingGrid,unpackDrive} from '../../quantum/src/wormhole.mjs'
+import {RACE_RULES} from '../../quantum/src/sim.mjs'
 function embeddedRace(){
  const q=new URLSearchParams(location.search)
  if(parent===window||q.get('flight')!=='1')return null
@@ -26,7 +27,7 @@ function embeddedRace(){
   if(event.source===parent&&event.origin===location.origin&&event.data?.type==='wing-grid')snapshot=event.data.snapshot
  })
  function flush(){
-  if(drive||performance.now()-last>=10000){notify('drive',{drive});drive='';last=performance.now()}
+  if(drive||performance.now()-last>=10000){notify('drive',{drive,rules:RACE_RULES});drive='';last=performance.now()}
  }
  return {
   ships,seat,display:raceDisplay(),
@@ -43,14 +44,14 @@ function embeddedRace(){
    snapshot=null
   },
   quality,track:circuitFor(stage),ship:[hull,paint],grid:(game:any)=>{const g=rollingGrid(game,stage);if(import.meta.env.MODE==='test')(window as any).__race=g;return g},model:selectedHull(hull,paint!,quality<2||quality===4&&innerWidth<900).catch(()=>null),
-  ready(){if(!ships)window.setInterval(flush,12000);notify('ready')},
+  ready(){if(!ships)window.setInterval(flush,12000);notify('ready',{rules:RACE_RULES})},
   sample(input:[number,number,number,number,number,number]){
    const word=packDrive(input)
    drive+=word
    if(drive.length>=720)flush()
    return unpackDrive(word)
   },
-  finish(rank:number,facts:{time?:number,behind?:number|null,lead?:number|null}={}){flush();notify('finish',{rank,...facts})},
+  finish(rank:number,facts:{time?:number,behind?:number|null,lead?:number|null}={}){flush();notify('finish',{rank,rules:RACE_RULES,...facts})},
   exit(){notify('exit')}
  }
 }
