@@ -94,8 +94,8 @@ function jet(root,x,z,edge,num){
    plane.rotation.order='ZXY';plane.rotation.x=-Math.PI/2;plane.rotation.z=side
  }
  root.jets.push(exhaust)
- let light=glow(root,x,.08,z+.17,2.15,c);root.burn.push(light)
- mesh(root,new T.CircleGeometry(.256,20),lit(0xeaffff),x,.08,z+.048)
+ let light=glow(root,x,.08,z+.17,1.85,c);root.burn.push(light)
+ mesh(root,new T.CircleGeometry(platform?.wormhole?.202:.256,24),lit(0xeaffff),x,.08,z+.048)
 }
 function roadSurface(id){
  const g=texture(quality?1536:768,quality?1536:768,d=>{
@@ -134,6 +134,18 @@ function roadSurface(id){
    for(let i=0;i<14500;i++){
     const x=r()*1024,y=r()*1024
     rect(x,y,.4+r()*1.7,1+r()*16,r()<.55?'#06092248':'#aec8e624')
+   }
+   // Recessed magrails. Alternate shortened hot sections with cool steel.
+   for(const x of [246,778]){
+    const tint=x<512?'#60efff':'#ff80c2'
+    rect(x-12,0,24,1024,'#091528')
+    for(let y=0;y<1024;y+=128){
+     rect(x-11,y,22,123,'#536880')
+     rect(x-10,y+1,20,120,'#122039')
+     rect(x-6,y+4,12,106,tint+'73')
+     rect(x-2,y+6,4,99,tint)
+     rect(x-1,y+8,2,95,'#cefaff')
+    }
    }
    for(const x of [330,694]){
     rect(x,0,3,1024,'#110f2a')
@@ -215,7 +227,7 @@ function architecture(id,w,c,inst,clear,rng){
 }
 function thrustFX(b,speed,boost,brake,t){
  for(let j of b.jets)j.scale.z=(boost?14:1.84+speed*.021)*(1+.075*sin(t*33))
- for(let m of b.burn)m.scale.setScalar((boost?4.5:1.8+speed*.003)*(1+.08*sin(t*27)))
+ for(let m of b.burn)m.scale.setScalar((boost?3.6:1.5+speed*.0026)*(1+.08*sin(t*27)))
  for(let m of b.flaps)m.rotation.x=-brake*.83
  for(let m of b.hot)m.visible=brake>.1
 }
@@ -272,7 +284,7 @@ function feedbackFX(){
 function batchHull(root){
  let batches=new Map()
  for(const m of root.children){
-  if(!m.isMesh||m.material.transparent)continue
+  if(!m.isMesh||m.isInstancedMesh||m.material.transparent||m.material.vertexColors)continue
   if(!batches.has(m.material))batches.set(m.material,[])
   batches.get(m.material).push(m)
  }

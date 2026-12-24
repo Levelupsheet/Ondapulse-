@@ -2,7 +2,7 @@ const T=THREE,V=(...a)=>new T.Vector3(...a),cyan=0x43faff,white=0xe5faff,dark=0x
 const renderer=platform?.renderer??new T.WebGLRenderer({antialias:quality>=2,powerPreference:'high-performance'})
 $('view').append(renderer.domElement)
 const camera=new T.PerspectiveCamera(62,1,.18,11000),scene=new T.Scene()
-let pods=[],wellLens,shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
+let pods=[],spans,wellLens,shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
 function mesh(parent,geo,material,x=0,y=0,z=0){
  let m=new T.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m
 }
@@ -24,7 +24,7 @@ function ship([num,color],detail=true,legacy=false){
  world.add(root);root.detailLevel=quality;root.jets=[];root.burn=[]
  if(platform?.playerHull&&detail&&!legacy){
   const {group,mounts}=platform.playerHull
-  root.flaps=[];root.hot=[];group.scale.set(.83,1.22,.83);root.add(group)
+  root.flaps=[];root.hot=[];group.scale.set(.83,.66,.83);root.add(group)
   const span=mounts.span*.83,aft=mounts.aft*.83
   loft([[-2.34,0,.09,.19,.12],[-.89,0,.64,.42,.55],[.55,0,.62,.51,.62],[aft-.08,0,.2,.14,.22]],body)
   loft([[-1.84,0,.12,.44,.17],[-.72,0,.56,.71,.48],[.47,0,.5,.76,.4],[1.15,0,.33,.59,.24]],glass)
@@ -34,20 +34,14 @@ function ship([num,color],detail=true,legacy=false){
    loft([[-1.65,span*.8,.084,.16,.11],[0,span,.46,.26,.46],[aft-.73,span,.52,.21,.46],[aft-.21,span,.41,.14,.3]],paint,side)
    loft([[-.85,span,.018,.52,.03],[0,span,.091,.72,.032],[aft-.74,span,.11,.665,.025]],gold,side)
   }
+  // A ventral tail and layered cooling fins read from the rear at speed.
+  loft([[.3,0,.34,.52,.12],[1.15,0,.36,.5,.35],[aft+.16,0,.14,.07,.13]],steel)
   for(const sign of [-1,1]){
-   const x=sign*mounts.span*.83,z=mounts.aft*.83
-   // Stacked exhaust collars, painted fairings and swept rudders.
-   for(let i=0;i<5;i++){
-    const r=[.44,.49,.46,.43,.41][i]
-    const nozzle=mesh(root,new T.CylinderGeometry(r,r*.94,i?.135:1.62,20),[paint,body,steel,body,edge][i],x,.08,z+(i?i*.13-.56:-1.36))
-    nozzle.rotation.x=Math.PI/2
-   }
-   const fin=box(root,steel,x+sign*.26,.59,z-1.05,.105,.98,.82)
-   fin.rotation.set(.55,0,-sign*.39)
-   const led=box(root,edge,x+sign*.45,1.04,z-.8,.117,.044,.78)
-   led.rotation.copy(fin.rotation)
-   jet(root,x,z+.055,null,num)
+   for(let j=0;j<5;j++)box(root,j===4?edge:body,.29*sign,.764-.061*j,1.03+.193*j,.22,.052,.11)
   }
+  batchHull(root)
+  platform.engines(root,span,aft,colors[color],[0x45eaff,0xc268ff,0x5affd8][num-1])
+  for(const sign of [-1,1])jet(root,sign*span,aft+.117,null,num)
   return root
  }
  if(platform&&!legacy)return racingBody(root,num,color,detail)
@@ -115,7 +109,7 @@ function cosmos(id){
  if(land>.5)col=mix(vec3(.12,.32,.59),.65+.32*tint,clamp(1.-v.y+f*.36,0.,1.));
  gl_FragColor=vec4(col,1.);}`}))
  if(platform?.wormhole){
-  sky.material.map=platform.skyline(id,quality)
+  sky.material.map=platform.skyline(id,quality);sky.rotation.y=id*.93
   sky.material.color.setHex(0xffffff);sky.material.fog=false;sky.material.toneMapped=false
  }else skyPlate(id,sky)
  let xyz=[]
@@ -263,11 +257,10 @@ function slipLights(){
 // slipstream, then fall back towards the banked surface under gravity.
 function ionMist(){
  const rng=random(87),count=quality>=2?280:116
- const cloud=new T.BufferGeometry(),xyz=new T.BufferAttribute(new Float32Array(3*count),3)
+ const xyz=new T.InstancedBufferAttribute(new Float32Array(3*count),3).setUsage(T.DynamicDrawUsage)
  const seeds=Array.from({length:count},()=>[rng(),rng(),rng()])
- cloud.setAttribute('position',xyz.setUsage(T.DynamicDrawUsage))
- const points=new T.Points(cloud,new T.PointsMaterial({map:flare,color:0xa2eaff,size:.11,opacity:.73,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
- points.frustumCulled=false;world.add(points)
+ const points=platform.spray(xyz,flare,0xa2eaff,.072,.46)
+ world.add(points)
  return (p,t)=>{
   points.visible=!cfg.calm&&p.v>140&&!lift(p)&&cam!==3
   if(!points.visible)return
@@ -323,6 +316,7 @@ function circuit(g){
   let geo=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(a,3)).setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();mesh(world,geo,m)
  }
  pods=[]
+ spans=g.wormhole?platform.viaduct(world,frame,c.length,w,quality===0):null
  wellLens=g.wormhole?platform.raceLens(T):null
  if(wellLens)world.add(wellLens.root)
  const instances=[]
@@ -389,8 +383,12 @@ function circuit(g){
   }
   for(let k of [-1,1]){
    inst(f,(w+.7)*k,2,0,1.8,5,3,0x647892)
+   if(g.wormhole&&s%126===0){
+    inst(f,k*(w+4),3,0,6,10,8,0x2d3951)
+    inst(f,k*(w+4),7.8,0,6.1,.61,8.4,k<0?cyan:0xff7596)
+   }
    inst(f,w*k,4.6,0,1.8,.65,3,k>0?0xff3093:cyan)
-   if(s%168===0){
+   if(!g.wormhole&&s%168===0){
     inst(f,(w+6)*k,9,0,2,24,4,0x475570,-k*.26)
     inst(f,(w+6)*k,9,-2.1,1,23,.3,cyan,-k*.26)
     inst(f,(w+6)*k,9,2.1,1,23,.3,cyan,-k*.26)
@@ -527,7 +525,7 @@ function circuit(g){
   let a=rng()*TAU,r=5+rng()*13,z=-rng()*90
   streaks.push(r*cos(a),r*sin(a),z,r*cos(a),r*sin(a),z-2-rng()*5)
  }
- trail=new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(streaks,3)),new T.LineBasicMaterial({color:cyan,transparent:true,opacity:.38,depthWrite:false,blending:T.AdditiveBlending}))
+ trail=new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(streaks,3)),new T.LineBasicMaterial({color:cyan,transparent:true,opacity:g.wormhole?.14:.38,depthWrite:false,blending:T.AdditiveBlending}))
  world.add(trail)
  shadows=g.cars.map(skid)
  craft=g.cars.map(p=>ship(p.ship,p.i===me))
@@ -585,7 +583,7 @@ function render(t){
   let intro=cfg.calm||online||cam!==0?0:clamp((count-.65)/2.35,0,1)
   if(game.wormhole&&cam===0){
    const speed=clamp((p.v-130)/220,0,1)
-   dist=(camera.aspect<.9?14.4:12.7)+speed*1.1;y=(camera.aspect<.9?4.45:3.99)-speed*.45
+   dist=(camera.aspect<.9?14.8:12.9)+speed*.85;y=(camera.aspect<.9?5.68:4.93)-speed*.32
   }
   dist+=intro*18;y+=intro*8
   let back=frame(p.s-dist),aim=frame(p.s+clamp(26+p.v*.058,26,51))
@@ -593,6 +591,7 @@ function render(t){
   camera.up.copy(f.up);camera.lookAt(aim.point(p.x*.94+clamp(p.dx*.07,-2,2),cam===3?2.3:game.wormhole&&cam===0?3.1:1.05))
   if(game.wormhole&&!reduced&&cam===0)camera.rotateZ(clamp(p.dx*.0015,-.06,.06))
   camera.fov+=((cam===2?75:60)+max(0,.85-camera.aspect)*59+(reduced?0:p.v*.036+(p.fire?9:0))-camera.fov)*(1-Math.exp(-10*cameraDt))
+  if(spans)spans(p.s)
   if(wellLens)wellLens.update(camera,p.s,game.t,reduced)
   trail.visible=(p.fire||p.v>223)&&!reduced
   trail.material.opacity=clamp((p.v-190)/510,.05,.36);trail.quaternion.copy(camera.quaternion);trail.position.copy(camera.position);trail.translateZ((p.s*.52)%19)

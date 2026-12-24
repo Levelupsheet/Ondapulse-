@@ -3,8 +3,9 @@ let nextHUD=0,cameraDt=1/60,brakeCue=0,keys={},touch={},axis=0,buttons=[],last=p
 function resize(){
  let w=innerWidth,h=innerHeight
  const cap=matchMedia('(pointer:coarse)').matches?1850000:2560000
+ const touchRace=platform?.wormhole&&matchMedia('(pointer:coarse)').matches
  const density=quality===3?min(Math.max(devicePixelRatio,1),3,Math.sqrt(cap/Math.max(1,w*h))):min(devicePixelRatio,[.72,1,1.65][quality])
- camera.aspect=w/h;renderer.setPixelRatio(density*scale);renderer.setSize(w,h)
+ camera.aspect=w/h;renderer.setPixelRatio(touchRace?platform.raceDensity(quality,w,h,devicePixelRatio,scale):density*scale);renderer.setSize(w,h)
 }
 window.onresize=resize
 function say(s,d=1){notice=s;until=performance.now()+1000*d}

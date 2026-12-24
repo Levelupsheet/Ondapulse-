@@ -1,3 +1,6 @@
+import {spray} from './spray'
+import {raceDensity} from './race-density.js'
+import {engines,viaduct} from './circuit-hardware'
 import {raceLens} from './race-lens.js'
 import {raceDisplay} from './race-display'
 import './race-display.css'
@@ -65,6 +68,6 @@ async function launch(){
  // @ts-expect-error virtual module assembled from the same sources as the offline build
  const {mount}=await import('virtual:quantum')
  window.addEventListener('pagehide',lens.reset)
- mount(THREE,{raceLens,orbitalWorld,radiance,finishMaps,lens,skyline,mirrorDeck,wormhole,playerHull:await wormhole?.model,renderer,atmosphere,disk,hull,disposeTree})
+ mount(THREE,{spray,raceDensity,engines,viaduct,raceLens,orbitalWorld,radiance,finishMaps,lens,skyline,mirrorDeck,wormhole,playerHull:await wormhole?.model,renderer,atmosphere,disk,hull,disposeTree})
 }
 launch().catch(e=>{console.error(e);if(parent!==window)parent.postMessage({type:'quantum-flight',event:'exit'},location.origin);document.querySelector('article')!.textContent='Unable to load the circuit. Check graphics acceleration and reload.'})

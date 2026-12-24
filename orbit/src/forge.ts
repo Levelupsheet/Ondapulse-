@@ -1,5 +1,7 @@
 // Sculpt each articulating part in local coordinates. A single vertex-painted
 // buffer per joint keeps material changes out of the render loop.
+import {casting} from './foundry'
+import reactor from './foundry/reactor.bin?url&inline'
 import {plating} from './plating'
 import * as T from 'three/webgpu'
 
@@ -122,6 +124,16 @@ export class Forge {
     }
     for(;at<raw.length;at+=2)this.indices.push(base+view.getUint16(at,true))
   }
+  mount(mesh:T.BufferGeometry,x=0,y=0,z=0,s=1){
+    const offset=this.xyz.length/3
+    const {position,normal,color}=mesh.attributes
+    for(let i=0;i<position.count;i++){
+      this.xyz.push(x+s*position.getX(i),y+s*position.getY(i),z+s*position.getZ(i))
+      this.normals.push(normal.getX(i),normal.getY(i),normal.getZ(i))
+      this.colors.push(color.getX(i),color.getY(i),color.getZ(i))
+    }
+    for(const index of mesh.index!.array)this.indices.push(offset+index)
+  }
   build(parent: T.Object3D, material: T.Material) {
     // Only stationary world-space geometry can bake this light. Actors always
     // keep live normals so that highlights move across the joints.
@@ -212,7 +224,7 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal
       }
       body.plate(cap,[s*.245,1.43,-.355],[.086,.243,.094],s*.13)
       body.oval(iron,[s*.245,1.62,-.45],[.084,.084,.032])
-      body.hoop(energy,[s*.245,1.62,-.475],.052,.012,0,true)
+      if(!hero)body.hoop(energy,[s*.245,1.62,-.475],.052,.012,0,true)
       body.plate(graphite,[s*.219,1.95,.1],[.052,.099,.126])
       body.link(energy,[s*.226,1.97,.086],[s*.136,1.97,.315],.016,.78,1,true)
       body.plate(iron,[s*.178,1.35,.206],[.161,.099,.048],s*.24)
@@ -241,7 +253,11 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal
     body.link(graphite,[-.27,1.56,-.253],[-.31,2.04,-.32],.022)
     body.oval(energy,[-.31,2.04,-.32],[.022,.025,.022],0,0,true)
   }
-  if(hero||role==='marshal')body.armour(role,[hero?0x94b5cd:0x344b79,0x061428,hero?0xcd9255:0xb8def1,energy])
+  if(hero||role==='marshal')body.armour(role,[hero?0x9db9ca:0x344b79,0x061428,hero?0xcd9255:0xb8def1,energy])
+  if(hero){
+    const pack=casting(reactor,0x38679e,0x5efbff)
+    body.mount(pack);pack.dispose()
+  }
   const torso=body.build(root,material)
   const limbs = [-1,1].map(side => {
     const upper = new Forge(compact), lower = new Forge(compact)

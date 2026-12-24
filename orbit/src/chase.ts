@@ -1,3 +1,4 @@
+import {map} from './destination.js'
 import type {Frame} from './outpost'
 import * as T from 'three/webgpu'
 
@@ -20,7 +21,16 @@ export function followPilot(){
   // Lift the boom over the boundary ridges. The projected player remains
   // in the lower third, even when backed up against the perimeter.
   const overlap=Math.max(Math.abs(cx)-16.2,Math.abs(cz)-19,0)
-  const lift=Math.min(6,overlap*1.75)
+  let lift=Math.min(6,overlap*1.75)
+  // Lift the boom when the player backs up to a vent, before its cap can
+  // cover the pilot. Keep the reticle and input axes in the same frame.
+  for(const [ox,oz,r] of map.obstacles){
+   const dx=ox-p.x,dz=oz-p.z
+   const along=dx*x+dz*z,across=Math.abs(dx*z-dz*x)
+   if(along<=0||along>distance+r)continue
+   const weight=1-T.MathUtils.smoothstep(across,r*.6,r+.52)
+   lift=Math.max(lift,weight*(1-T.MathUtils.smoothstep(along,r,r+3.4))*2.35)
+  }
   elevation=motion?Math.max(lift,elevation*Math.exp(-dt*4)):lift
   const height=(portrait?5.5:4)+pressure*2.9+elevation+boss*2.36+view.pitch
   pos.set(cx,height,cz)

@@ -38,7 +38,10 @@ export function raceLens(T){
     root.scale.setScalar(radius+(zone.b-radius)*path.lock)
     root.quaternion.copy(camera.quaternion)
     root.visible=true
-    lens.update(calm?.22:path.phase,side,time,calm,Math.min(1,.12+d/125))
+    // When the background sun aligns with the disc, protect the contrast of
+    // the rim against the sky. Fade the gas as the camera passes the core.
+    const exposure=calm?1:1-.29*Math.max(0,1-Math.abs(path.phase-.56)*3.6)
+    lens.update(calm?.22:path.phase,side,time,calm,exposure*Math.min(1,.12+d/125))
     break
    }
   }

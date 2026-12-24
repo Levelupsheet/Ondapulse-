@@ -1,3 +1,7 @@
+import {spray} from './spray'
+import strataURL from '../assets/planet-strata.webp'
+import {casting} from './foundry'
+import iris from './foundry/iris.bin?url&inline'
 import {radiance,finishMaps} from './optics'
 import {keeperField} from './keeper-field'
 import {strikeTracker} from './keeper-pose.js'
@@ -74,7 +78,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   const o=new T.Sprite(new T.SpriteMaterial({color:c,map:glowTex,transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending}))
   o.position.set(x,y,z);o.scale.set(r,r,1);parent.add(o);return o
  }
- const shadow=new T.MeshBasicMaterial({color:0x020614,transparent:true,opacity:.9,map:glowTex,depthWrite:false})
+ const shadow=new T.MeshBasicMaterial({color:0x010412,transparent:true,opacity:.98,map:glowTex,depthWrite:false})
  function shade(parent:T.Object3D,x:number,z:number,w:number,h:number){
   const o=part(parent,new T.PlaneGeometry(),shadow,x,.063,z,w,h,1);o.rotation.x=-pi/2;return o
  }
@@ -150,9 +154,15 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   const h=.95+rnd()**2*3.8
   ridge.shard(j%3?0xb59887:0x9a9fac,[x,.14,z],[1.4+rnd(),h,1.45+rnd()],rnd()*pi)
   if(j%4===0){
-   ridge.link(0x553728,[x,.3,z],[x-.56,h+1.12,z-.39],.44,.83)
-   ridge.hoop(0xd9622e,[x-.56,h+1.12,z-.39],.32,.032,pi/2,true)
-   glow(terrain,x-.56,h+1.12,z-.39,3.3,0xff6220)
+   const top=h+1.15,ice=map.id==='rime-3'
+   ridge.link(0x485265,[x,0,z],[x,top,z],.46,.75)
+   for(const y of [.61,.86,1]){
+    ridge.hoop(0x66737d,[x,top*y,z],.397,.059,pi/2)
+   }
+   ridge.link(ice?0x7dedff:0xff7613,[x,top,z],[x,top+.23,z],.35,1,1,true)
+   ridge.link(0x343b46,[x,top+.23,z],[x,top+.37,z],.44,.73)
+   ridge.link(0x7488a3,[x,top+.36,z],[x,top+.81,z],.076,.22)
+   glow(terrain,x,top+.09,z,2.2,ice?0x55baff:0xff6323)
   }
  }
  const stone=compact?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,roughness:.92})
@@ -168,10 +178,11 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
  crags.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  // Vents and broken steam lines share the authoritative collision footprints.
  const refinery=new Forge(compact)
+ const turbine=casting(iris,map.id==='rime-3'?0x2478af:0xb64822,map.id==='rime-3'?0x54deff:0xff833d)
  for(const [index,[x,z,r]] of map.obstacles.entries()){
   shade(terrain,x+.49,z+.56,5*r,4.8*r)
   shade(terrain,x,z,3.3*r,3.5*r)
-  const height=.9+.19*(index%4)
+  const height=.78+.155*(index%4)
   const stack=index%3!==1
   const tilt=(index%2?1:-1)*.21
   const outer=stack?r*.75:r*.42
@@ -189,20 +200,18 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
     const y=h*(.16+j*.154),radius=outer*(j===5?1.09:1.02)
     refinery.hoop(j%3?0x383b3e:0x926037,[u+tilt*y,y,v],radius,.059,pi/2)
    }
-   refinery.link(0x100f10,[end,h,v],[end,h+.024,v],outer*.92,1)
-   refinery.hoop(0xfc7c2c,[end,h+.056,v],outer*.68,.036,pi/2,true)
-   for(let j=-3;j<=3;j++){
-    const b=outer*j*.224,c=Math.sqrt(outer**2*.71-b**2)
-    refinery.link(0x4e453d,[end+b,h+.102,v-c],[end+b,h+.102,v+c],.044,1)
-   }
+   refinery.mount(turbine,end,h,v,outer)
    for(let j=0;j<9;j++){
     const a=j*2*pi/9,dx=Math.cos(a)*outer,dz=Math.sin(a)*outer
     refinery.link(j%3?0x4f4a43:0x78634b,[u+dx,.1,v+dz],[end+dx,h,v+dz],.075,1)
    }
   }
-  glow(terrain,x,height+.21,z,r*2.5,0xff6121).material.opacity=.54
+  glow(terrain,x,height+.27,z,r*1.5,map.id==='rime-3'?0x50eaff:0xff6121).material.opacity=.26
  }
- const towers=refinery.build(terrain,basalt);towers.castShadow=shadows;towers.receiveShadow=shadows
+ turbine.dispose()
+ const machined=compact?basalt:new T.MeshStandardMaterial({vertexColors:true,metalness:.52,roughness:.48,...finishMaps(2)})
+ if(machined instanceof T.MeshStandardMaterial)machined.normalScale.setScalar(.3)
+ const towers=refinery.build(terrain,machined);towers.castShadow=shadows;towers.receiveShadow=shadows
  batch(terrain)
  const pad=map.extraction
  part(terrain,new T.CylinderGeometry(3.5,3.5,.09,96),dark,0,.004,17)
@@ -219,7 +228,8 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
  }
  batch(terrain)
  const strip=ion(0x62eaff)
- for(let i=0;i<3;i++)part(terrain,box,strip,0,.057,12.35+i*.35,2-i*.48,.021,.09)
+ for(const side of [-1,1])for(let i=0;i<3;i++)
+  part(terrain,box,strip,side*1.78,.057,12.35+i*.35,.44,.021,.043)
  const hazards=map.hazards.map(([x,z])=>{
   const m=ring(terrain,x,.082,z,1.6,.064,amber)
   // A camera-facing flare intersects the deck and cuts off at a hard
@@ -234,11 +244,9 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
  })
  // Vent sparks share a single effect draw. Rise from the actual vents,
  // with a hotter burst as their warning changes to the active flare.
- const embers=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({
-  color:0xffa354,size:.125,map:glowTex,blending:T.AdditiveBlending,depthWrite:false,transparent:true
- }))
- const sparks=new T.BufferAttribute(new Float32Array(2*56*3),3).setUsage(T.DynamicDrawUsage)
- if(embers){embers.geometry.setAttribute('position',sparks);embers.frustumCulled=false;terrain.add(embers)}
+ const sparks=new T.InstancedBufferAttribute(new Float32Array(2*56*3),3).setUsage(T.DynamicDrawUsage)
+ const embers=spray(sparks,glowTex,0xffa354,.117,.7)
+ terrain.add(embers)
  const cache=new T.Group()
  cache.position.set(map.cache[0],.54,map.cache[1]);terrain.add(cache)
  const prism=new Forge()
@@ -264,7 +272,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
  }
  cast(pilot)
  const aura=ring(pilot,0,.12,0,.83,.041,cyan)
- const lamp=glow(pilot,0,1.5,-.37,1.07,cyan)
+ const lamp=glow(pilot,0,1.53,-.64,.91,cyan)
  lamp.material.opacity=.47
  const flash=glow(pilot,.15,1.53,1.31,1.42,0x90fbff)
  const trail=glow(pilot,0,.19,-.25,2.05,0x55dfff)
@@ -288,7 +296,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
  const guidance=part(terrain,arrows,new T.MeshBasicMaterial({side:T.DoubleSide,toneMapped:false}),0,.18,0)
  // Soft contact plus a projected silhouette under the same directional key.
  function grounding(parent:T.Group,radius:number) {
-  shade(parent,0,0,2.5*radius,1.85*radius)
+  shade(parent,0,0,3.1*radius,2.35*radius)
   if(!compact)for(const side of [-1,1])shade(parent,side*.19*radius,.02,.69*radius,1.05*radius)
   const cast=shade(parent,.67*radius,.6*radius,3.65*radius,1.55*radius)
   cast.rotation.order='YXZ'
@@ -325,8 +333,14 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
      continue
     }
     const h=boss?1.6:walk?1.54:1.24
-    crest.link(ice?0x526daa:0x9e351d,[side*.4,h,0],[side*(boss?2.6:1),h+(ice?1.35:.34),-.45],.22,.08)
-    crest.hoop(tint,[side*(boss?2.6:1),h+(ice?1.35:.34),-.45],boss?.68:.22,.046,pi/2,true)
+    // Recessed luminous channels follow the edge of each layered vane.
+    for(let j=0;j<3;j++){
+     const x=side*((boss?1.64:.61)-j*.063),y=h+(ice?.38:.15)-j*.147
+     const slope=side*(ice?.6:.97)
+     crest.plate(0x112335,[x,y,-.07],[.124,.348,.23],-slope,.23)
+     crest.plate(ice?0x538db6:0xb44128,[x,y,.127],[.111,.318,.105],-slope,.23)
+     crest.plate(tint,[x,y,.23],[.021,.22,.028],-slope,.23,true)
+    }
    }
    crest.build(body,basalt)
    if(boss)body.scale.set(ice?1.7:1.13,ice?1.8:.85,1)
@@ -344,10 +358,10 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   const attack=rig?{field:keeperField(group,marks),track:strikeTracker()}:null
   return {group,body,bar,fill,marks,walk,creature,lens,rig,attack}
  }
- const dust=new T.BufferGeometry(),xyz=[]
+ const xyz=[]
  for(let i=0;i<300;i++)xyz.push(rnd()*38-19,rnd()*6,rnd()*48-24)
- dust.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
- const haze=new T.Points(dust,new T.PointsMaterial({size:.135,color:0xffdeb1,map:glowTex,depthWrite:false,transparent:true,opacity:.7,blending:T.AdditiveBlending}));terrain.add(haze)
+ const haze=spray(new T.InstancedBufferAttribute(new Float32Array(xyz),3),glowTex,0xffdeb1,.084,.43)
+ terrain.add(haze)
  const dock=new T.Group()
  ship.add(dock)
  let gear:ReturnType<typeof undercarriage>|undefined,burn:ReturnType<typeof drives>|undefined
@@ -389,7 +403,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
  function prepareTerrain(){
   if(compact)return
   const baked=new Map<T.Material,T.MeshBasicMaterial>()
-  for(const material of [floor,stone,basalt,shelf.material]){
+  for(const material of [floor,stone,basalt,machined,shelf.material]){
    if(!(material instanceof T.MeshStandardMaterial))continue
    const flat=new T.MeshBasicMaterial({color:material===floor?deckTint:material.color,
     map:material.map,vertexColors:material.vertexColors})
@@ -416,17 +430,24 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
     units.set('keeper1',unit)
    }).catch(error=>console.warn('Relay unavailable, retaining legacy Keeper',error))
   }
-  const texture=await new T.TextureLoader().loadAsync(skyArt.deck)
+  const loader=new T.TextureLoader()
+  const [texture,rockMap]=await Promise.all([
+   loader.loadAsync(skyArt.deck),
+   low?null:loader.loadAsync(strataURL).catch(()=>null)
+  ])
   texture.colorSpace=T.SRGBColorSpace
   texture.anisotropy=low?1:4
-  const grain=texture.clone()
-  grain.wrapS=grain.wrapT=T.RepeatWrapping
+  const grain=rockMap??texture.clone()
+  grain.colorSpace=T.SRGBColorSpace
+  grain.wrapS=grain.wrapT=T.MirroredRepeatWrapping
   grain.anisotropy=1
   grain.needsUpdate=true
   const bedrock=texture.clone()
   bedrock.wrapS=bedrock.wrapT=T.RepeatWrapping
   bedrock.repeat.set(6,4);bedrock.needsUpdate=true
   ;(shelf.material as T.MeshStandardMaterial).map=bedrock
+  skyline.material.map=grain
+  skyline.material.needsUpdate=true
   stone.map=grain
   if(stone instanceof T.MeshStandardMaterial){stone.bumpMap=low?null:grain;stone.bumpScale=.15}
   stone.needsUpdate=true
@@ -608,8 +629,10 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   backdrop(chase,pos)
   if(chase){
    fog.color.setHex(map.id==='kestrel-9'?0x716480:skyArt.fog);fog.density=map.id==='rime-3'?.015:.013
-   sun.color.setHex(map.id==='kestrel-9'?0xffcb98:skyArt.sun);rim.color.setHex(0x73cdff)
-   rim.intensity=3.12
+   sun.color.setHex(map.id==='kestrel-9'?0xffcb98:skyArt.sun)
+   // Warm glancing light separates metal from the cold ground.
+   rim.color.setHex(map.id==='cinder-7'?0x71caff:0xffcd96)
+   rim.intensity=2.56
   }else rim.color.setHex(skyArt.rim)
   camera.position.copy(pos);camera.lookAt(aim)
   if(shot&&(film||showing||d&&age>=51&&age<=100))shot(film?k:.57+.43*arrived,t,aspect,film&&outbound)
@@ -617,19 +640,17 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   for(const [z,group] of sectors)group.visible=chase||Math.abs(z-p.z)<(film?65:tier===0&&aspect>=.9?13:17)
   haze.visible=tier>0&&motion;haze.position.x=Math.sin(t*.31)*1.7
   cache.visible=beacon.visible=!g.cache;cache.rotation.y=t;cache.position.y=.86+.074*Math.sin(t*2)
-  if(embers){
-   embers.visible=tier>0&&motion&&!film&&!d
-   if(embers.visible){
-    const heat=g.tick%135>96?1:.38
-    embers.material.opacity=.45+.5*heat
-    for(let i=0;i<sparks.count;i++){
-     const [x,z]=map.hazards[i%map.hazards.length]
-     const age=(i*.61803+t*(.64+.04*(i%10)))%1,angle=i*2.39996+t*.21
-     const r=(i%14)*.09+.35*age
-     sparks.setXYZ(i,x+Math.cos(angle)*r+age*.39,.12+age*heat*(1.45+.42*(i%6)),z+Math.sin(angle)*r)
-    }
-    sparks.needsUpdate=true
+  embers.visible=tier>0&&motion&&!film&&!d
+  if(embers.visible){
+   const heat=g.tick%135>96?1:.38
+   embers.material.opacity=.45+.5*heat
+   for(let i=0;i<sparks.count;i++){
+    const [x,z]=map.hazards[i%map.hazards.length]
+    const age=(i*.61803+t*(.64+.04*(i%10)))%1,angle=i*2.39996+t*.21
+    const r=(i%14)*.09+.35*age
+    sparks.setXYZ(i,x+Math.cos(angle)*r+age*.39,.12+age*heat*(1.45+.42*(i%6)),z+Math.sin(angle)*r)
    }
+   sparks.needsUpdate=true
   }
   // Match the 1.6 m radius and 111–134 active ticks in expedition-sim.
   // Only the intensity changes. A vent never appears wider than its hit area.

@@ -23,7 +23,7 @@ export function weather(parent:T.Group,world:string,compact:boolean){
   ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)
  }
  const fog=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
-  map:new T.CanvasTexture(sheet),transparent:true,depthWrite:false,opacity:snow?.25:.19,
+  map:new T.CanvasTexture(sheet),transparent:true,depthWrite:false,opacity:snow?.156:.14,
   color:snow?0x99d4ff:ash?0xff8760:0x9c97f3,side:T.DoubleSide}),16)
  fog.frustumCulled=false;parent.add(fog)
  const pose=new T.Object3D()

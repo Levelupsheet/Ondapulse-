@@ -93,6 +93,46 @@ export function serviceDeck(base:T.Texture){
    ctx.lineWidth=.026;ctx.strokeStyle='#ffed99';ctx.stroke()
   }
  }
+ // Recessed deck plates and occlusion at the bases of the stationary
+ // vents. Bake into the deck atlas once. No additional passes per frame.
+ ctx.globalCompositeOperation='source-over'
+ const ice=OUTPOST.id==='rime-3'
+ for(const side of [-1,1]){
+  ctx.save();ctx.scale(side,1)
+  for(let i=-8;i<8;i++){
+   ctx.save();ctx.translate(0,i*3.1)
+   const offset=i%2?.15:0
+   ctx.beginPath()
+   ctx.moveTo(.036,.01);ctx.lineTo(2.14,.01);ctx.lineTo(2.74,.58)
+   ctx.lineTo(2.74,2.68);ctx.lineTo(2.28,3.055);ctx.lineTo(.036,3.055)
+   ctx.closePath()
+   ctx.fillStyle=ice?'#11264443':'#080f1b54';ctx.fill()
+   ctx.strokeStyle='#050c16d1';ctx.lineWidth=.069;ctx.stroke()
+   ctx.translate(0,.028)
+   ctx.strokeStyle='#a1cbec78';ctx.lineWidth=.024;ctx.stroke()
+   ctx.fillStyle='#07121c99'
+   for(let j=0;j<8;j++)ctx.fillRect(2.23,1+j*.126+offset,.31,.063)
+   for(const z of [.14,2.83]){
+    ctx.fillRect(.18,z,.13,.079);ctx.fillRect(2.01,z,.13,.079)
+   }
+   ctx.fillRect(2.58,.82,.11,1.65)
+   ctx.fillStyle=ice?'#74faffcb':'#ffd29abc'
+   ctx.fillRect(2.61,.84,.049,1.11)
+   ctx.restore()
+  }
+  ctx.restore()
+ }
+ for(const [x,z,r] of OUTPOST.obstacles){
+  pool(x+.62*r,z+.78*r,2.48*r,'#00040bf6','#020415a8')
+  pool(x,z,1.74*r,'#02040cff','#020616ca')
+  ctx.save();ctx.translate(x,z);ctx.scale(r,r)
+  for(let j=0;j<24;j++){
+   ctx.rotate(Math.PI/12)
+   ctx.fillStyle=j%4===0?(ice?'#a5ebffad':'#ffb744d0'):'#080e14b8'
+   ctx.fillRect(-.10,1.11,.184,.045)
+  }
+  ctx.restore()
+ }
  const deck=new T.CanvasTexture(sheet)
  deck.colorSpace=T.SRGBColorSpace;deck.anisotropy=4
  deck.wrapS=deck.wrapT=T.MirroredRepeatWrapping

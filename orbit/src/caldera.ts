@@ -22,7 +22,16 @@ export function caldera(parent:T.Group,world:string,compact:boolean){
    indices.push(k-count,k,n,n,n-count,k-count)
   }
  }
+ // A second, higher-frequency stratum breaks up the silhouette. Give
+ // rock faces UVs for the same weathering texture as the near ridge.
+ const uv:number[]=[]
+ for(let i=0;i<pos.length;i+=3){
+  const [x,y,z]=[pos[i],pos[i+1],pos[i+2]]
+  pos[i+1]+=Math.min(1,Math.max(0,y/7))*(.52*Math.sin(x*51+z*.68)+.73*Math.cos(z*3.79-y*4.4))
+  uv.push((x+z*.63+y*.25)*.036,(y+z*.22-x*.35)*.049)
+ }
  const geo=new T.BufferGeometry()
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(indices);geo.computeVertexNormals()
  const normal=geo.getAttribute('normal')
  const base=new T.Color(ice?0x273450:ember?0x492737:0x34324a)
@@ -32,7 +41,7 @@ export function caldera(parent:T.Group,world:string,compact:boolean){
   colors.push(...base.clone().lerp(high,dust).multiplyScalar(.78+.22*Math.sin(i*419)).toArray())
  }
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- const ridge=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true}))
+ const ridge=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:false}))
  parent.add(ridge)
  return ridge
 }

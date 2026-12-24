@@ -16,7 +16,10 @@ export default defineConfig({
  // The guest packager copies hashed workers but only the Three.js notice
  // at the root. Keep the decoder terms with the code in either distribution.
  worker:{rollupOptions:{output:{banner:'/*! '+readFileSync('node_modules/meshoptimizer/LICENSE.md','utf8')+' */'}}},
- base:'/orbit/',build:{target:'es2022',assetsInlineLimit:0,rollupOptions:{output:{manualChunks:{renderer:[resolve('src/renderer.ts')]}},input:{quantum:resolve('quantum.html'),planet:resolve('planet.html')}}},
+ base:'/orbit/',build:{target:'es2022',assetsInlineLimit:0,rollupOptions:{output:{// The standalone race deployment excludes planet-* assets. Keep shared
+  // modules in a neutral chunk, including the common cloud texture URLs.
+  chunkFileNames:chunk=>chunk.name.startsWith('planet-')?'assets/orbit-common-[hash].js':'assets/[name]-[hash].js',
+  manualChunks:{renderer:[resolve('src/renderer.ts')]}},input:{quantum:resolve('quantum.html'),planet:resolve('planet.html')}}},
  plugins:[{
   name:'sheety-circuit',
   buildStart(){this.emitFile({type:'asset',fileName:'THREE-LICENSE.txt',source:readFileSync('node_modules/three/LICENSE')});
