@@ -75,3 +75,63 @@ test('Kestrel Keeper health is the tuned figure and still rises with the stage; 
  }
  assert.equal(HZ,30)
 })
+
+// Directive V2.0 F-5: three phases.
+test('at 67% the Keeper calls two guards and its cycle gains a beam that sweeps round it',()=>{
+ const {g,k}=duel(1,7);const p=g.player;p.max=p.hp=1e6
+ k.hp=Math.floor(k.max*KEEPER.phases[0])+3;p.ready[0]=0
+ stepExpedition(g,{x:0,z:0,buttons:1})
+ assert.equal(k.phase,2);assert.equal(g.enemies.filter(e=>e.type==='guard').length,2);assert.equal(k.n,0)
+ g.enemies=[k];k.n=3;k.next=g.tick;k.warn=null
+ until(g,()=>k.warn)
+ assert.equal(k.warn.kind,'spin');assert.equal(k.warn.at-g.tick,KEEPER.lead)
+ // The beam starts off to one side of the pilot, not on them.
+ const bearing=Math.atan2(p.x-k.x,p.z-k.z),off=Math.atan2(Math.sin(k.warn.yaw-bearing),Math.cos(k.warn.yaw-bearing))
+ assert(Math.abs(Math.abs(off)-KEEPER.spin.start)<1e-9)
+ assert(k.warn.areas.every(a=>Math.hypot(a.x-p.x,a.z-p.z)>a.r),'the opening line is clear of the pilot')
+ until(g,()=>k.spin);assert(g.events.some(o=>o.kind==='spin'&&o.rate===KEEPER.spin.rate))
+ const hp=p.hp,from=g.tick
+ until(g,()=>!k.spin)
+ assert.equal(g.tick-from,KEEPER.spin.life)
+ assert.equal(hp-p.hp,24,'standing still is crossed once');assert(k.open>g.tick,'then it vents')
+ // Walking ahead of the beam is never caught.
+ const run=duel(1,7),q=run.g.player,b=run.k;q.max=q.hp=1e6
+ b.phase=2;b.n=3;b.next=run.g.tick;until(run.g,()=>b.spin)
+ for(let i=0;i<KEEPER.spin.life&&b.spin;i++){
+  const d=Math.hypot(q.x-b.x,q.z-b.z)||1,tx=(q.z-b.z)/d*b.spin.dir,tz=-(q.x-b.x)/d*b.spin.dir
+  // along the beam's direction of travel, eased back toward a 5 m orbit
+  const pull=(5-d)*.5
+  stepExpedition(run.g,{x:tx+(q.x-b.x)/d*pull,z:tz+(q.z-b.z)/d*pull,buttons:0})
+ }
+ assert.equal(q.hp,1e6)
+})
+test('at 34% strips of floor electrify a beat ahead, alternate, and its attacks chain',()=>{
+ const P=KEEPER.panels
+ const {g,k}=duel(1,7);const p=g.player;p.max=p.hp=1e6
+ k.phase=2;k.hp=Math.floor(k.max*KEEPER.phases[1])+3;p.ready[0]=0
+ stepExpedition(g,{x:0,z:0,buttons:1})
+ assert.equal(k.phase,3);assert.equal(g.enemies.length,1,'no more guards')
+ k.next=1e9;k.warn=null
+ until(g,()=>k.panels)
+ assert.equal(k.panels.at-g.tick,P.lead);assert.equal(k.panels.strips.length,3)
+ assert.equal(g.events.filter(o=>o.kind==='panel').length,3)
+ const first=k.panels.strips.map(z=>z.z),on=first.some(z=>Math.abs(z-p.z)<=P.width)
+ const hp=p.hp;until(g,()=>!k.panels)
+ assert.equal(hp-p.hp,on?P.damage:0)
+ until(g,()=>k.panels)
+ const second=k.panels.strips.map(z=>z.z)
+ assert.notEqual(first.some(z=>Math.abs(z-p.z)<=P.width),second.some(z=>Math.abs(z-p.z)<=P.width),'where it was safe to stand is not safe twice running')
+ // Standing between strips is safe.
+ p.z=second[1]+P.gap/2;const safe=p.hp;until(g,()=>!k.panels);assert.equal(p.hp,safe)
+ assert.equal(KEEPER.rest[2]<KEEPER.rest[1]&&KEEPER.rest[1]<KEEPER.rest[0],true)
+})
+test('the other bosses keep one turn at half health, with no beam and no floor strips',()=>{
+ for(const stage of [2,3]){
+  const {g,k}=duel(stage,7);g.player.max=g.player.hp=1e6
+  k.hp=Math.floor(k.max*.6);g.player.ready[0]=0;stepExpedition(g,{x:0,z:0,buttons:1});assert.equal(k.phase,1)
+  k.hp=Math.floor(k.max*.5)+3;g.player.ready[0]=0;g.player.heat=0;stepExpedition(g,{x:0,z:0,buttons:1});assert.equal(k.phase,2)
+  k.hp=5;g.player.ready[0]=0;g.player.heat=0;stepExpedition(g,{x:0,z:0,buttons:1});assert.equal(k.phase,2)
+  for(let i=0;i<300;i++)stepExpedition(g,REST)
+  assert(!k.spin&&!k.panels)
+ }
+})

@@ -64,8 +64,17 @@ export const KEEPER=Object.freeze({
  lead:31,                     // warning to release, every attack
  lance:Object.freeze({r:1.8,step:3.2,reach:[-1,0,1,2]}), // circle centres from the pilot along the line
  vent:Object.freeze([54,42]), // phase 1, phase 2
- exposed:1.5                  // damage multiplier while venting
+ exposed:1.5,                 // damage multiplier while venting
+ // Three phases (directive V2.0 F-5). At 67% it calls two guards and adds a beam that sweeps
+ // round it: walk with the beam or dodge through it. At 34% strips of the floor electrify, shown
+ // a beat ahead, and its attacks chain with almost no pause.
+ phases:Object.freeze([.67,.34]),
+ cycle2:Object.freeze(['slam','lance','slam','spin']),
+ rest:Object.freeze([27,14,9]),
+ spin:Object.freeze({life:135,rate:.035,reach:12,width:.9,start:1.2}),
+ panels:Object.freeze({lead:30,every:80,gap:4.6,width:1,damage:12,first:45})
 })
+const keeperCycle=e=>e.phase>=2?KEEPER.cycle2:KEEPER.cycle
 // Regular hostiles. Every attack is announced for `lead` ticks, resolves at a fixed
 // tick and leaves the attacker unable to act for `rest` ticks. A guard or an elite
 // that has just committed also takes KEEPER.exposed damage until it recovers.
@@ -226,10 +235,13 @@ function attack(s,e,n){
  if(e.guarded>s.tick)n=Math.max(1,Math.round(n*ROSTER.warder.tether.guard))
  if(e.type==='stalker')e.cloakAt=s.tick+ROSTER.stalker.cloak
  e.hp=Math.max(0,e.hp-n);e.hit=s.tick+4
- if(e.type==='keeper'&&e.hp<=e.max*.5&&e.phase===1&&e.hp){
-  e.phase=2;e.warn=null;e.next=s.tick+23;e.open=0
-  event(s,'shift',e.x,e.z,5,24)
-  for(const dx of [-3,3])spawn(s,'guard',clamp(e.x+dx,-12,12),e.z)
+ // The Relay Keeper turns at 67% and 34%; the other bosses keep their single turn at half.
+ const turns=e.variant===0?KEEPER.phases:[.5]
+ if(e.type==='keeper'&&e.hp&&e.phase<=turns.length&&e.hp<=e.max*turns[e.phase-1]){
+  e.phase++;e.warn=null;e.spin=null;e.next=s.tick+23;e.open=0;e.n=0
+  event(s,'shift',e.x,e.z,e.phase===3?6:5,24)
+  if(e.phase===2)for(const dx of [-3,3])spawn(s,'guard',clamp(e.x+dx,-12,12),e.z)
+  else e.panelNext=s.tick+KEEPER.panels.first
  }
 }
 function spawn(s,type,x,z){
@@ -571,6 +583,38 @@ function enemyTurn(s,e){
  const p=s.player,d=dist(p,e),boss=e.type==='keeper'
  const [,base,reach,dmg]=stats[e.type]
  const speed=base+(e.variant===2?.85:0),range=reach+(e.variant===1?2:0)
+ if(boss&&e.variant===0&&e.phase===3){
+  // Floor strips across the arena, alternating so that standing still is never safe twice.
+  const P=KEEPER.panels,q=e.panels
+  if(q&&s.tick>=q.at){
+   const struck=strikeBoth(s,P.damage,'panel',o=>q.strips.some(z=>along(z,o)<=P.width))
+   for(const z of q.strips){const mark=event(s,'panelfire',z.x2,z.z2,P.width,10,[z.x,z.z]);if(mark&&struck)mark.hit=true}
+   e.panels=null;e.panelNext=s.tick+P.every
+   if(s.phase==='failed')return
+  }else if(!q&&s.tick>=(e.panelNext||0)){
+   const shift=(e.panelCount=(e.panelCount||0)+1)%2?0:P.gap/2,strips=[]
+   for(const k of [-1,0,1]){
+    const z=clamp(p.z+k*P.gap+shift,-19.5,19.5)
+    strips.push({x:-14,z,x2:14,z2:z})
+    event(s,'panel',14,z,P.width,P.lead,[-14,z])
+   }
+   e.panels={at:s.tick+P.lead,strips}
+  }
+ }
+ if(e.spin){
+  // The beam turns about the Keeper. It strikes whoever it crosses, once each pass.
+  const S=KEEPER.spin,a=e.spin.yaw+e.spin.dir*S.rate*(s.tick-e.spin.from)
+  strikeBoth(s,dmg,e.type,o=>{const far=dist(o,e);return far>1&&far<=S.reach&&Math.abs(turn(Math.atan2(o.x-e.x,o.z-e.z)-a))<=Math.atan2(S.width,far)})
+  if(s.tick>=e.spin.until&&s.phase!=='failed'){
+   e.spin=null;e.n=(e.n||0)+1;e.next=s.tick+KEEPER.rest[e.phase-1]
+   if(e.n%keeperCycle(e).length===0){
+    const rest=KEEPER.vent[e.phase>=2?1:0]
+    e.open=s.tick+rest;e.next=s.tick+rest
+    event(s,'vent',e.x,e.z,2,rest)
+   }
+  }
+  return
+ }
  if(e.open>s.tick)return
  if(e.warn){
   const w=e.warn
@@ -586,11 +630,17 @@ function enemyTurn(s,e){
    }
    const struck=p.hp+(s.ally?.hp||0)<before
    for(const a of w.areas){event(s,'impact',a.x,a.z,a.r,12);if(struck&&s.events.at(-1)?.kind==='impact')s.events.at(-1).hit=true}
-   e.next=s.tick+(boss?(e.phase===2?14:27):42);e.warn=null
+   e.next=s.tick+(boss?KEEPER.rest[Math.min(3,e.phase)-1]:42);e.warn=null
+   if(w.kind==='spin'&&s.phase!=='failed'){
+    const S=KEEPER.spin
+    e.spin={from:s.tick,until:s.tick+S.life,yaw:w.yaw,dir:w.dir}
+    const mark=event(s,'spin',e.x,e.z,S.reach,S.life);if(mark){mark.yaw=w.yaw;mark.dir=w.dir;mark.rate=S.rate}
+    return
+   }
    if(boss&&e.variant===0){
     e.n=(e.n||0)+1
-    if(e.n%KEEPER.cycle.length===0&&s.phase!=='failed'){
-     const rest=KEEPER.vent[e.phase===2?1:0]
+    if(e.n%keeperCycle(e).length===0&&s.phase!=='failed'){
+     const rest=KEEPER.vent[e.phase>=2?1:0]
      e.open=s.tick+rest;e.next=s.tick+rest
      event(s,'vent',e.x,e.z,2,rest)
     }
@@ -600,7 +650,7 @@ function enemyTurn(s,e){
   // Move around the column before winding up. Once telegraphed, the ground
   // impact stays where it was marked even if the pilot dodges behind cover.
   const goal=walkingRoute(e,p).next
-  const f=Math.min(1,(speed+(e.phase===2?1:0))*(e.slow>s.tick?KITS.ember.wall.slow:1)/HZ/Math.max(.01,dist(e,goal)))
+  const f=Math.min(1,(speed+(e.phase>=2?1:0))*(e.slow>s.tick?KITS.ember.wall.slow:1)/HZ/Math.max(.01,dist(e,goal)))
   let x=(goal.x-e.x)*f,z=(goal.z-e.z)*f
   for(const o of s.enemies)if(o!==e&&dist(e,o)<1.35){x+=(e.x-o.x)*.031;z+=(e.z-o.z)*.031}
   const old={x:e.x,z:e.z}
@@ -609,22 +659,29 @@ function enemyTurn(s,e){
  }else if(s.tick>=e.next){
   const r=boss?2.6:e.type==='elite'?2.1:1.52
   let areas=[{x:p.x,z:p.z,r}]
-  const kind=boss&&e.variant===0?KEEPER.cycle[(e.n||0)%KEEPER.cycle.length]:null
-  if(kind==='lance'){
+  const kind=boss&&e.variant===0?keeperCycle(e)[(e.n||0)%keeperCycle(e).length]:null
+  let spin=null
+  if(kind==='spin'){
+   // Starts off to one side of the pilot and comes round toward them.
+   const S=KEEPER.spin,dir=e.spinCount=(e.spinCount||1)*-1,yaw=turn(Math.atan2(p.x-e.x,p.z-e.z)-dir*S.start)
+   areas=[]
+   for(let k=3.2;k<=S.reach;k+=2.2)areas.push({x:e.x+Math.sin(yaw)*k,z:e.z+Math.cos(yaw)*k,r:S.width+.2})
+   spin={yaw,dir}
+  }else if(kind==='lance'){
    const ux=(p.x-e.x)/(d||1),uz=(p.z-e.z)/(d||1),L=KEEPER.lance
    areas=L.reach.map(k=>({x:p.x+ux*k*L.step,z:p.z+uz*k*L.step,r:L.r}))
   }else if(e.variant===1){
    // Frost barrages cut across the current heading.
    const a=p.yaw,span=boss?3.6:2.4
    for(const side of [-1,1])areas.push({x:p.x+side*span*Math.cos(a),z:p.z-side*span*Math.sin(a),r:r*.87})
-   if(boss&&e.phase===2)areas.push({x:p.x+4*Math.sin(a),z:p.z+4*Math.cos(a),r})
+   if(boss&&e.phase>=2)areas.push({x:p.x+4*Math.sin(a),z:p.z+4*Math.cos(a),r})
   }else if(e.variant===2){
    for(const f of (boss?[.25,.5,.75]:[.5]))areas.push({x:e.x+f*(p.x-e.x),z:e.z+f*(p.z-e.z),r})
   }else{
-  if(boss&&e.phase===2&&Math.hypot(p.x-e.x,p.z-e.z)>3.5)areas.push({x:e.x,z:e.z,r:3.2})
-  if(e.phase===2)for(const offset of [-3.7,3.7])areas.push({x:p.x+offset,z:p.z-1,r:2.25})
+  if(boss&&e.phase>=2&&Math.hypot(p.x-e.x,p.z-e.z)>3.5)areas.push({x:e.x,z:e.z,r:3.2})
+  if(e.phase>=2)for(const offset of [-3.7,3.7])areas.push({x:p.x+offset,z:p.z-1,r:2.25})
   }
-  e.warn={at:s.tick+(e.variant===1?29:boss?KEEPER.lead:24),areas,...(kind?{kind}:{})}
+  e.warn={at:s.tick+(e.variant===1?29:boss?KEEPER.lead:24),areas,...(kind?{kind}:{}),...(spin||{})}
  }
 }
 // The floor is convex except for the authored circular obstacles. Test the
