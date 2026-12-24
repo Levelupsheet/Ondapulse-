@@ -801,6 +801,12 @@ function render(t){
  sky.position.copy(camera.position);stars.position.copy(camera.position)
  if(ring?.material.uniforms)ring.material.uniforms.time.value=t
  camera.updateProjectionMatrix()
+ // Behind the tunnel, before the race reports ready: draw every object once, hidden or far, so each
+ // program and buffer exists before the count. Nothing is then built on first use (directive 5.2).
+ const warming=typeof arming!=='undefined'&&arming&&platform?.wormhole&&world
+ let held
+ if(warming){held=[];world.traverse(o=>{held.push(o,o.visible,o.frustumCulled);o.visible=true;o.frustumCulled=false})}
  if(platform?.lens)platform.lens.draw(scene,camera,quality,cfg.calm,show?'bay':'race'+game.c.id+'-'+cam)
  else renderer.render(scene,camera)
+ if(held)for(let i=0;i<held.length;i+=3){held[i].visible=held[i+1];held[i].frustumCulled=held[i+2]}
 }
