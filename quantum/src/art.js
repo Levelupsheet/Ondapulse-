@@ -472,6 +472,18 @@ function circuit(g){
  }
  for(let i=0;i<16;i++)inst(firstFrame(),(i-7.5)*w/8,.1,0,w/8,.1,2,i%2?white:dark)
  function firstFrame(){return frame(0)}
+ if(g.wormhole){
+  // The exit (directive V2.0 G-7, first version): a gate across the line with the far mouth of
+  // the wormhole behind it, seen from well before the last 300 m.
+  const line=frame(c.length-1),ringMat=lit(white),edge=lit(cyan)
+  place(hoop(world,w+7,1.1,ringMat,0,0,0),line,0,4)
+  place(hoop(world,w+10,.5,edge,0,0,0),line,0,4)
+  for(const side of [-1,1])place(box(world,edge,0,0,0,1.6,26,1.6),line,side*(w+7),11)
+  for(let k=1;k<=5;k++)place(hoop(world,w+7+k*5,.35,lit(k%2?cyan:0xb98cff),0,0,0),frame(c.length+k*26),0,4+k*2)
+  const mouth=place(mesh(world,new T.CircleGeometry(w*2.1,48),new T.MeshBasicMaterial({color:0xeafcff,transparent:true,opacity:.92,side:T.DoubleSide,fog:false})),frame(c.length+170),0,16)
+  glow(mouth,0,0,0,w*9,0x9ad8ff).material.opacity=.7
+  for(let back=60;back<=300;back+=60)for(const side of [-1,1])place(box(world,edge,0,0,0,.5,.12,9),frame(c.length-back),side*(w-3),.2)
+ }
  let crust
  for(let z of c.zones){
   let f=frame(z.s),color={pad:0xffba25,heal:0x27ff95,danger:0xff1843,ice:white,warp:0xbb56ff,jump:0x69acff,beam:0xff1228,gate:cyan}[z.kind]

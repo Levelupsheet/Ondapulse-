@@ -123,6 +123,7 @@ function instruments(){
  $('speed').className=p.fire?'pushed':''
  const next=c.items?.[p.itemIndex||0],range=next?next.s-p.s:Infinity
  $('nextTurn').textContent=range>=0&&range<420?(next.x<0?'‹ ':next.x>0?'› ':'• ')+next.kind+' '+Math.ceil(range/10)*10+' m':abs(c.at(p.s+145).k)>.41?(c.at(p.s+145).k<0?'❮❮  LEFT':'RIGHT  ❯❯'):''
+ if(platform?.wormhole&&!p.done&&c.length-p.s<600&&c.length-p.s>0)$('nextTurn').textContent='EXIT · '+Math.ceil((c.length-p.s)/10)*10+' m'
  if(platform?.wormhole&&d>=0&&d<JUMP.warn&&z.kind==='jumpwell')$('nextTurn').textContent='JUMP · BOOST TO CLEAR · '+Math.ceil(d/10)*10+' m'
  if(platform?.wormhole&&d>=0&&d<550&&['meteor','well','beam'].includes(z.kind))
   $('nextTurn').textContent=({meteor:'METEOR',well:'BLACK HOLE',beam:'PULSAR'})[z.kind]+' · '+Math.ceil(d/10)*10+' m '+(z.x===0?'‹  ›':z.x>0?'‹ LEFT':'RIGHT ›')

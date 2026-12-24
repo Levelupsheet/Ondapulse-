@@ -11,3 +11,6 @@ private-assets/
 abyss-private-assets/
 __pycache__/
 /orbit/dist-test/
+
+# Local builds for captures and gates
+orbit/dist-*/
