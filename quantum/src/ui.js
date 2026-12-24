@@ -72,6 +72,8 @@ function results(){
  let p=game.cars[me],list=order(game),rank=list.indexOf(p)+1,win=rank===1&&!p.out
  if(platform?.wormhole){
   game.finished=true
+  // The race HUD leaves before the host's card arrives; the ship flies on toward the exit.
+  hud.hidden=true;game.after=p.done?1:0
   // The host calls the finish: place, time, and the gap to the ship ahead or behind.
   let ahead=list[rank-2],next=list[rank]
   platform.wormhole.finish(rank,{time:p.done||game.t,behind:ahead?.done&&p.done?p.done-ahead.done:null,lead:rank===1&&next&&!next.done&&!next.out?max(0,game.laps*game.c.length-next.s):null})

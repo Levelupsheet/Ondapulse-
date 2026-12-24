@@ -209,6 +209,8 @@ function loop(now){
   $('perf').textContent=cfg.perf?Math.round(fps)+' FPS · '+(1000/fps).toFixed(1)+' ms · '+lastCalls+' calls · '+lastTris+' tris · sim '+ms.toFixed(2)+' ms · Q'+quality+' ×'+scale.toFixed(2)+' · '+ping+' ms':''
   frames=elapsed=0
  }
+ // Past the line the rules are finished: the ship is carried on to the far mouth for the picture only.
+ if(game?.after&&platform?.wormhole){const p=game.cars[me];p.s+=max(p.v,230)*min(dt,.05);p.x*=1-min(1,dt*3);p.dx=0;p.fire=true}
  render(now*.001)
  if(arming&&++warm===5){resize();platform.wormhole.ready()}
  if(cfg.perf){const r=renderer.info.render;lastCalls=r.drawCalls??r.calls;lastTris=r.triangles}

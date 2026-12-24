@@ -479,9 +479,9 @@ function circuit(g){
   place(hoop(world,w+7,1.1,ringMat,0,0,0),line,0,4)
   place(hoop(world,w+10,.5,edge,0,0,0),line,0,4)
   for(const side of [-1,1])place(box(world,edge,0,0,0,1.6,26,1.6),line,side*(w+7),11)
-  for(let k=1;k<=5;k++)place(hoop(world,w+7+k*5,.35,lit(k%2?cyan:0xb98cff),0,0,0),frame(c.length+k*26),0,4+k*2)
-  const mouth=place(mesh(world,new T.CircleGeometry(w*2.1,48),new T.MeshBasicMaterial({color:0xeafcff,transparent:true,opacity:.92,side:T.DoubleSide,fog:false})),frame(c.length+170),0,16)
-  glow(mouth,0,0,0,w*9,0x9ad8ff).material.opacity=.7
+  for(let k=1;k<=6;k++)place(hoop(world,w+7+k*6,.35,lit(k%2?cyan:0xb98cff),0,0,0),frame(c.length+k*85),0,4+k*2)
+  const mouth=place(mesh(world,new T.CircleGeometry(w*5,48),new T.MeshBasicMaterial({color:0xeafcff,transparent:true,opacity:.94,side:T.DoubleSide,fog:false})),frame(c.length+600),0,22)
+  glow(mouth,0,0,0,w*22,0x9ad8ff).material.opacity=.75
   for(let back=60;back<=300;back+=60)for(const side of [-1,1])place(box(world,edge,0,0,0,.5,.12,9),frame(c.length-back),side*(w-3),.2)
  }
  let crust
