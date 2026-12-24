@@ -154,8 +154,8 @@ Taken from the earlier portal candidate (PR #5) and checked on a real PostgreSQL
 schema (`orbit/test/pilot-board.test.mjs`). Not yet run against staging or production data.
 
 ```json
-{"days":[{"rank":1,"value":7,"pilot":"Pilot 004","mine":false}],
- "scores":[{"rank":1,"value":900,"pilot":"Pilot 011","mine":true}],
+{"days":[{"rank":1,"value":7,"pilot":"Nova","mine":false}],
+ "scores":[{"rank":1,"value":900,"pilot":"Juno","mine":true}],
  "awards":[{"days":1,"name":"First light","earned":true},{"days":3,"name":"Pathfinder","earned":false},
            {"days":7,"name":"Starfarer","earned":false}],
  "me":{"days":2,"dayRank":14,"score":900,"scoreRank":1}}
@@ -166,7 +166,7 @@ schema (`orbit/test/pilot-board.test.mjs`). Not yet run against staging or produ
 | `days` (participation) | Distinct UTC days on which the signed-in player opened the hub or started an Abyss flight | All time. A day counts once however many apps, devices or retries. A loss counts the same as a win. Top ten. |
 | `scores` (best Abyss score) | Server-confirmed flights only | Best score among each pilot's **ten most recent** finished flights; older flights are not kept. Label it "recent best", not "all-time". Top ten. |
 | `rank` | | Equal values share a rank (1, 1, 2). Show ties as ties. |
-| `pilot` | | Anonymous label. Never show a name, email or picture beside it. The number can change as members join: do not treat it as an identity. |
+| `pilot` | | Google display name, up to 48 characters. Invalid or missing names use a numbered Pilot fallback. Each account ranks once per board across all hulls. Never key by name or expose email, picture or provider ID. |
 | `mine` | | `true` on the signed-in player's own row when it is in the top ten. |
 | `me` | | `null` signed out. Signed in: own figures and ranks even outside the top ten; a rank is `null` when the value is 0. |
 | `awards` | | Three badges at 1, 3 and 7 participation days. `earned` is always `false` signed out. Cosmetic: no SheeT Points, no giveaway entry, no change to odds. |

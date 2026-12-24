@@ -1,420 +1,395 @@
 import * as THREE from './three.module.min.js';
+import {dockGalaxy,launchGate} from './galaxy-map.js';
+
+// The camera, animated lights and rocks share one canvas. The sky behind it is
+// the same licensed still as the entrance. It needs no second video decoder.
+const lanes = {abyss:0xffb469,quantum:0x60eaff,gaming:0xbb9bff,ascension:0xff92b6,onda:0x6dffcc};
+const TAU = Math.PI * 2;
+
+function buildStation(scene, destinations) {
+  const batches = new Map();
+  const box = new THREE.BoxGeometry();
+  const cylinder = new THREE.CylinderGeometry(1,1,1,48);
+  const bevel = new THREE.CylinderGeometry(.83,1,1,48);
+  const tapered = new THREE.CylinderGeometry(.42,1,1,8);
+  const metal = new THREE.MeshStandardMaterial({metalness:.45,roughness:.46});
+  const lit = new THREE.MeshBasicMaterial();
+  const steel=0x8694a5, carbon=0x243043, silver=0xc1cbd1, dark=0x101825, copper=0xbc7746;
+  const warm=0xffce8b, cold=0xb7f6ff;
+  const pose = new THREE.Object3D();
+  function part(geo,mat,tint,x,y,z,w,h,d,angle=0) {
+    const key=geo.id+'-'+mat.id;
+    if (!batches.has(key)) batches.set(key,{geo,mat,parts:[]});
+    pose.position.set(x,y,z);
+    pose.rotation.set(0,angle,0);
+    pose.scale.set(w,h,d);
+    pose.updateMatrix();
+    batches.get(key).parts.push({transform:pose.matrix.clone(),tint});
+  }
+  function deck(x,z,y,r,h,color,geo=cylinder,mat=metal) {
+    part(geo,mat,color,x,y,z,r,h,r);
+  }
+  // Radial placements keep antennae, windows and hull plates tangent to each deck.
+  function belt(x,z,y,r,n,w,h,d,color,mat=metal,skip=0) {
+    for(let i=0;i<n;i++){
+      if(skip && i%skip===0) continue;
+      const a=i*TAU/n;
+      part(box,mat,color,x+Math.sin(a)*r,y,z+Math.cos(a)*r,w,h,d,a);
+    }
+  }
+  const rings = new Map();
+  function hoop(x,z,y,r,thickness,color,material=lit) {
+    const key=r+':'+thickness;
+    if(!rings.has(key)) rings.set(key,new THREE.TorusGeometry(r,thickness,5,96).rotateX(Math.PI/2));
+    part(rings.get(key),material,color,x,y,z,1,1,1);
+  }
+  // A recessed habitation belt between the upper armour and the lower keel.
+  deck(0,0,-7.2,10,5,carbon,bevel);
+  deck(0,0,-5.5,15.1,1.35,steel);
+  deck(0,0,-3.2,16,3.6,dark);
+  belt(0,0,-3.4,16,120,.36,.36,.18,warm,lit,5);
+  belt(0,0,-2.35,16,100,.59,.18,.18,cold,lit,4);
+  belt(0,0,-3.3,16,24,1.46,3.9,1.05,carbon);
+  deck(0,0,-1.2,17.2,.65,copper);
+  deck(0,0,-.28,17.9,1.45,steel,bevel);
+  belt(0,0,.4,15.4,48,1.85,.8,2.7,silver,metal,4);
+  belt(0,0,.8,15.1,48,1.32,.15,1.8,carbon);
+  belt(0,0,.89,15.65,48,.87,.12,.28,warm,lit,3);
+  belt(0,0,.93,14.73,48,1.05,.24,.49,steel,metal,4);
+  deck(0,0,.4,13,1.7,dark);
+  hoop(0,0,1.17,12.8,.115,warm);
+  deck(0,0,1.85,13.85,1.4,steel,bevel);
+  belt(0,0,2.6,10.2,44,1.2,.42,3.7,carbon);
+  belt(0,0,2.86,10.9,44,.77,.17,1.94,steel,metal,3);
+  hoop(0,0,2.8,8.1,.12,cold);
+  for(let i=0;i<9;i++) {
+    const a=i*TAU/9+.34;
+    const x=10.4*Math.sin(a),z=10.4*Math.cos(a);
+    const height=i%3===0?2.8:1.44;
+    part(box,metal,carbon,x,3.2,z,2.45,height,2.6,a);
+    part(box,metal,silver,x,3.2+height/2,z,2.52,.28,2.7,a);
+    part(box,lit,warm,x+1.34*Math.sin(a),3.56,z+1.34*Math.cos(a),1.85,.24,.18,a);
+    if(i%3===0)deck(x,z,5.85,.085,2.5,steel);
+  }
+  deck(0,0,3.55,7.67,2.8,dark);
+  belt(0,0,3.9,7.7,50,.62,.41,.08,warm,lit,9);
+  deck(0,0,5.1,8.1,1.2,silver,bevel);
+  deck(0,0,6.3,5.7,2,carbon,bevel);
+  hoop(0,0,6.6,5.45,.12,cold);
+
+  // Asymmetric relay towers with lit windows and a central navigation beacon.
+  for (const [x,z,h,r] of [[-1,-1,19,2.5],[3,-2,11,1.5],[-4,1,10,1.25],[-4,-4,7,1.65],[1,3,5,1.5]]) {
+    deck(x,z,6+h/2,r,h,steel,tapered);
+    deck(x,z,6+h,r*.55,.66,copper);
+    deck(x,z,7+h,.13,3.9,silver);
+    deck(x,z,9+h,.16,.48,cold,cylinder,lit);
+    for(let j=0;j<4;j++){
+      const a=j*Math.PI/2;
+      part(box,metal,carbon,x+Math.sin(a)*r*.77,6+h*.31,z+Math.cos(a)*r*.77,r*.52,h*.78,r*.45,a);
+      part(box,lit,j%2?warm:cold,x+Math.sin(a)*r,6+h*.42,z+Math.cos(a)*r,.11,h*.5,.06,a);
+    }
+  }
+  // Light is additive and depth-tested so the close side of the ring occludes it.
+  const lightMap=document.createElement('canvas');
+  lightMap.width=lightMap.height=96;
+  const ctx=lightMap.getContext('2d');
+  const gradient=ctx.createRadialGradient(48,48,0,48,48,48);
+  for (const [offset,alpha] of [[0,1],[.09,.67],[.24,.3],[.56,.09],[1,0]]) gradient.addColorStop(offset,'rgba(255,255,255,'+alpha+')');
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,0,96,96);
+  const glowTexture=new THREE.CanvasTexture(lightMap);
+  function beacon(x,y,z,size,color,intensity) {
+    const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture,color,opacity:intensity,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+    glow.scale.set(size,size,1);
+    glow.position.set(x,y,z);
+    scene.add(glow);
+    return glow;
+  }
+  beacon(-1,28,-1,5,cold,.95);
+  const padGeometry=new THREE.CylinderGeometry(7.5,7.5,12,16);
+  const invisible=new THREE.MeshBasicMaterial({visible:false});
+  const column=new THREE.CylinderGeometry(3.45,4.5,8,32,1,true);
+  const pads=destinations.map((trigger,i)=>{
+    const id=trigger.closest('article').id.slice('destination-'.length);
+    const color=lanes[id];
+    const a=TAU*i/destinations.length;
+    const x=32*Math.sin(a), z=32*Math.cos(a);
+    for(const side of [-1,1]){
+      const cx=x*.665+Math.cos(a)*1.6*side,cz=z*.665-Math.sin(a)*1.6*side;
+      part(box,metal,steel,cx,-1.8,cz,1.1,1.55,16.1,a);
+      part(box,lit,warm,cx,-.98,cz,.16,.1,15.8,a);
+    }
+    part(box,metal,carbon,x*.67,-2,z*.67,3.7,1.6,16,a);
+    for(let j=0;j<7;j++){
+      const v=(18+1.2*j)/32;
+      part(box,metal,steel,x*v,-1.1,z*v,1.88,.32,.8,a);
+    }
+    // A segmented industrial ring with five docking platforms.
+    deck(x,z,-6.8,2.8,7.7,carbon);
+    deck(x,z,-9,3.5,1.1,steel,bevel);
+    deck(x,z,-4.7,5.8,1.65,steel);
+    deck(x,z,-2.9,6.3,2.4,dark);
+    belt(x,z,-3,6.35,42,.56,.39,.12,warm,lit,4);
+    deck(x,z,-1.36,6.9,1.1,steel);
+    deck(x,z,-.07,6.6,1.5,carbon,bevel);
+    belt(x,z,.39,5.91,16,1.67,1.04,1.1,silver);
+    belt(x,z,.89,5.91,16,.87,.28,.46,carbon);
+    deck(x,z,1,5.3,.55,dark);
+    hoop(x,z,1.31,4.94,.17,color);
+    hoop(x,z,1.32,3.95,.055,color);
+    belt(x,z,1.34,3.55,20,.1,.03,.64,color,lit,5);
+    deck(x,z,1.34,2.42,.1,steel);
+    const light=beacon(x,2.22,z,12,color,.78);
+    // Dock markers taper off with altitude above each landing pad.
+    const shaft=new THREE.Mesh(column,new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+      uniforms:{tint:{value:new THREE.Color(color)},intensity:{value:1}},
+      vertexShader:`varying vec2 point;
+        void main(){point=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec2 point;uniform vec3 tint;uniform float intensity;
+        void main(){
+          float a=1.-point.y;
+          float edge=.28+.14*cos(50.2655*point.x);
+          gl_FragColor=vec4(tint,intensity*a*a*edge);
+        }`
+    }));
+    shaft.position.set(x,5.39,z);
+    scene.add(shaft);
+    const galaxy=dockGalaxy(id,i);
+    galaxy.position.set(x,3.4,z);
+    scene.add(galaxy);
+    const target=new THREE.Mesh(padGeometry,invisible);
+    target.position.set(x,0,z);
+    scene.add(target);
+    return {trigger,light,target,shaft,galaxy};
+  });
+  for(const [radius,y,tint] of [[23,-2.15,steel],[24.2,-2.1,carbon],[23.6,-1.8,warm]]) {
+    hoop(0,0,y,radius,tint===warm?.06:.48,tint,tint===warm?lit:metal);
+  }
+  belt(0,0,-2,23.55,90,.48,1.1,2.4,carbon);
+  belt(0,0,-1.34,23.55,30,1.2,.4,2.18,silver);
+  belt(0,0,-1.02,23.55,30,.72,.15,1.2,copper);
+  // No separate draw per window or panel.
+  for(const {geo,mat,parts} of batches.values()){
+    const mesh=new THREE.InstancedMesh(geo,mat,parts.length);
+    parts.forEach(({transform,tint},i)=>{
+      mesh.setMatrixAt(i,transform);
+      mesh.setColorAt(i,new THREE.Color(tint));
+    });
+    scene.add(mesh);
+  }
+  return pads;
+}
+
+function debris(scene) {
+  // A repeatable orbit keeps the poster and the first WebGL frame aligned.
+  let seed=110;
+  const next=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const orbit=new THREE.Group();
+  const stone=new THREE.MeshStandardMaterial({roughness:1,flatShading:true});
+  const pose=new THREE.Object3D();
+  for(let n=0;n<3;n++){
+    const geo=new THREE.IcosahedronGeometry(1,n===0?1:0);
+    const v=geo.attributes.position;
+    for(let i=0;i<v.count;i++){
+      const x=v.getX(i),y=v.getY(i),z=v.getZ(i);
+      const scale=1+.18*Math.sin(8*x+6*y+4*z+n);
+      v.setXYZ(i,x*scale,y*scale,z*scale);
+    }
+    const group=new THREE.InstancedMesh(geo,stone,92);
+    for(let j=0;j<group.count;j++){
+      const a=next()*TAU,r=44+next()*14;
+      const size=.14+Math.pow(next(),6)*(n?1.25:2.8);
+      pose.position.set(Math.sin(a)*r,-7+Math.sin(a*2+1)*2+next()*7,Math.cos(a)*r);
+      pose.scale.set(size,size*(.4+.65*next()),size*.84);
+      pose.rotation.set(next()*3,next()*4,next()*2);
+      pose.updateMatrix();
+      group.setMatrixAt(j,pose.matrix);
+      group.setColorAt(j,new THREE.Color().setScalar(.09+.22*next()));
+    }
+    orbit.add(group);
+  }
+  scene.add(orbit);
+  const sky=new THREE.BufferGeometry(),points=[];
+  for(let i=0;i<1024;i++) points.push((next()-.5)*420,(next()-.5)*180+74,-60-160*next());
+  sky.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  scene.add(new THREE.Points(sky,new THREE.PointsMaterial({color:0xffe4bd,size:.36,transparent:true,opacity:.42,depthWrite:false})));
+  return orbit;
+}
 
 export function stationFlight(button) {
-  const hero = button.closest('.observatory');
-  const destinations=[...hero.closest('main').querySelectorAll('.card .preview-open')];
-  const renderer = new THREE.WebGLRenderer({alpha:true,antialias:!matchMedia("(pointer: coarse)").matches, powerPreference:'low-power'});
-  const canvas = renderer.domElement;
-  canvas.className = 'station-view';
-  canvas.setAttribute('aria-hidden','true');
-  canvas.hidden = true;
-  hero.append(canvas);
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x03050b);
-  scene.fog = new THREE.FogExp2(0x101a30,.0036);
-  const camera = new THREE.PerspectiveCamera(49,1,.2,1400);
-  const hull = new THREE.MeshStandardMaterial({color:0x38475c,roughness:.62,metalness:.35});
-  const armor = new THREE.MeshStandardMaterial({color:0x627387,roughness:.58,metalness:.42});
-  const gold = new THREE.MeshBasicMaterial({color:0xffc07a});
-  const ice = new THREE.MeshBasicMaterial({color:0x80ebed});
-  const box = new THREE.BoxGeometry(1,1,1);
-  const drum = new THREE.CylinderGeometry(1,1,1,12);
-  const spire = new THREE.CylinderGeometry(.4,1,1,5);
-  const batches = new Map();
-  function part(geometry,material,x,y,z,sx,sy,sz,angle=0) {
-    const key=geometry.uuid+material.uuid;
-    if (!batches.has(key)) batches.set(key,{geometry,material,matrices:[]});
-    const pose=new THREE.Object3D();
-    pose.position.set(x,y,z);pose.scale.set(sx,sy,sz);pose.rotation.y=angle;pose.updateMatrix();
-    batches.get(key).matrices.push(pose.matrix);
-  }
-  // Build the station in decks. Window belts follow the faces of each drum.
-  function deck(x,y,z,r,height) {
-    part(drum,hull,x,y,z,r,height,r);
-    part(drum,armor,x,y+height*.42,z,r*1.03,height*.1,r*1.03);
-    for(let i=0;i<12;i++){
-      const a=(i+.5)*Math.PI/6;
-      const face=r*.971;
-      for(const offset of [-.12,0,.12]){
-        part(box,gold,x+face*Math.sin(a)+offset*r*Math.cos(a),y,z+face*Math.cos(a)-offset*r*Math.sin(a),r*.074,.42,.15,a);
-      }
-    }
-  }
-  deck(0,-4,0,19,6);deck(0,.3,0,15,3);deck(0,3.7,0,11,4);
-  part(spire,armor,-4,15,-2,5,25,6);
-  part(spire,hull,-8,12,-3,3,22,4);
-  part(box,ice,-4,29,-2,.18,4,.18);
-  for(let i=0;i<destinations.length;i++){
-    const a=i*2*Math.PI/destinations.length,x=32*Math.sin(a),z=32*Math.cos(a);
-    part(box,hull,x*.67,-1,z*.67,3.2,1.9,18,a);
-    part(box,ice,x*.67,.02,z*.67,.12,.1,16,a);
-    deck(x,-1,z,6,5);deck(x,2.2,z,4.3,2);
-    part(spire,hull,x,-9,z,3.8,12,3.8);
-  }
-  // An open receiving dish, with a mast and feed suspended above the bowl.
-  const profile=[];
-  for(let i=0;i<=18;i++){const r=i*.42;profile.push(new THREE.Vector2(r,r*r*.052));}
-  const bowl=new THREE.Mesh(new THREE.LatheGeometry(profile,48),new THREE.MeshStandardMaterial({color:0x8996a5,roughness:.49,metalness:.44,side:THREE.DoubleSide}));
-  bowl.position.set(8,9,0);bowl.rotation.z=-.53;scene.add(bowl);
-  part(drum,hull,8,6.5,0,1.4,6,1.4);
-  const mast=new THREE.Mesh(new THREE.CylinderGeometry(.12,.19,6,8),hull);
-  mast.position.y=3;bowl.add(mast);
-  for(const {geometry,material,matrices} of batches.values()){
-    const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
-    matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));scene.add(mesh);
-  }
-  scene.add(new THREE.HemisphereLight(0xcadfff,0x27304a,2.1));
-  const sun=new THREE.DirectionalLight(0xffce94,3.8);
-  sun.position.set(-42,33,-18);scene.add(sun);
-  // Layered starfield: near, mid and far shells give parallax as the camera orbits,
-  // and a denser band reads as the galactic plane. Each star twinkles on its own phase.
-  let seed=103;
-  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const starPositions=[],starData=[];
-  const tints=[[.75,.85,1],[1,.95,.88],[1,.82,.62],[.86,.9,1]];
-  for(let i=0;i<3400;i++){
-    const band=i>=2200;
-    let a=random()*Math.PI*2,y=random()*2-1;
-    if(band)y=(random()+random()+random()-1.5)*.16;
-    const r=Math.sqrt(Math.max(0,1-y*y)),d=360+random()*460;
-    const v=new THREE.Vector3(r*Math.sin(a),y,r*Math.cos(a)).applyAxisAngle(new THREE.Vector3(1,0,.35).normalize(),band?.52:0);
-    starPositions.push(v.x*d,v.y*d,v.z*d);
-    const t=tints[Math.floor(random()*tints.length)],bright=band?.35+random()*.5:.45+random()*.55;
-    starData.push(t[0]*bright,t[1]*bright,t[2]*bright,(band?.9:1.2)+random()*random()*3.4,random()*6.283);
-  }
-  const starGeometry=new THREE.BufferGeometry();
-  starGeometry.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
-  const packed=new Float32Array(starData);
-  starGeometry.setAttribute('tint',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(packed,5),3,0));
-  starGeometry.setAttribute('size',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(packed,5),1,3));
-  starGeometry.setAttribute('phase',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(packed,5),1,4));
-  const pixelRatio={value:1};
-  const starMaterial=new THREE.ShaderMaterial({
-    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-    uniforms:{clock:{value:0},pixelRatio},
-    vertexShader:`attribute vec3 tint;attribute float size,phase;uniform float clock,pixelRatio;varying vec3 vTint;
-      void main(){
-        vec4 mv=modelViewMatrix*vec4(position,1.);
-        float twinkle=.72+.28*sin(clock*(1.3+fract(phase)*2.2)+phase*7.);
-        vTint=tint*twinkle;
-        gl_PointSize=clamp(size*pixelRatio*(760./-mv.z),1.2,8.*pixelRatio);
-        gl_Position=projectionMatrix*mv;
-      }`,
-    fragmentShader:`varying vec3 vTint;
-      void main(){float d=length(gl_PointCoord-.5);float core=smoothstep(.5,.0,d);vec3 c=vTint*core*core*2.2;gl_FragColor=vec4(c,max(c.r,max(c.g,c.b)));}`
-  });
-  const starfield=new THREE.Points(starGeometry,starMaterial);
-  starfield.renderOrder=-2;starfield.frustumCulled=false;scene.add(starfield);
-
-  // Drifting dust that catches the black hole's light, close enough to stream past the lens.
-  const dustPositions=[];
-  for(let i=0;i<420;i++)dustPositions.push((random()-.5)*260,(random()-.4)*120,(random()-.5)*260,random()*6.283);
-  const dustGeometry=new THREE.BufferGeometry();
-  const dustBuffer=new THREE.InterleavedBuffer(new Float32Array(dustPositions),4);
-  dustGeometry.setAttribute('position',new THREE.InterleavedBufferAttribute(dustBuffer,3,0));
-  dustGeometry.setAttribute('phase',new THREE.InterleavedBufferAttribute(dustBuffer,1,3));
-  const dustMaterial=new THREE.ShaderMaterial({
-    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-    uniforms:{clock:{value:0},pixelRatio},
-    vertexShader:`attribute float phase;uniform float clock,pixelRatio;varying float glow;
-      void main(){
-        vec3 p=position;
-        p.y+=mod(clock*1.6+phase*20.,120.)-60.;
-        p.x+=sin(clock*.3+phase*4.)*6.;p.z+=cos(clock*.27+phase*3.)*6.;
-        vec4 mv=modelViewMatrix*vec4(p,1.);
-        glow=(.45+.55*sin(clock*1.7+phase*9.))*smoothstep(260.,40.,-mv.z);
-        gl_PointSize=clamp(pixelRatio*(150./-mv.z)*(1.+fract(phase)),1.,9.*pixelRatio);
-        gl_Position=projectionMatrix*mv;
-      }`,
-    fragmentShader:`varying float glow;
-      void main(){float d=length(gl_PointCoord-.5);vec3 c=vec3(1.,.66,.34)*glow*smoothstep(.5,0.,d);gl_FragColor=vec4(c,max(c.r,c.g));}`
-  });
-  // Add light without writing opaque alpha, so the page's shared starfield shows through.
-  for(const material of [dustMaterial,starMaterial]){
-    material.blending=THREE.CustomBlending;material.blendSrc=material.blendDst=THREE.OneFactor;
-    material.blendSrcAlpha=THREE.OneFactor;material.blendDstAlpha=THREE.OneMinusSrcAlphaFactor;
-  }
-  const dust=new THREE.Points(dustGeometry,dustMaterial);
-  dust.frustumCulled=false;scene.add(dust);
-
-  // A real 3D black hole: each pixel of a bounding sphere traces a light ray that
-  // bends around the event horizon, so the far side of the accretion disk arcs over
-  // the shadow. The disk spins in the same sense as the station appears to turn.
-  const BOUND=12.;
-  const holeMaterial=new THREE.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    uniforms:{clock:{value:0},center:{value:new THREE.Vector3()},basis:{value:new THREE.Matrix3()},invUnit:{value:1}},
-    vertexShader:`varying vec3 world;void main(){vec4 w=modelMatrix*vec4(position,1.);world=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader:`precision highp float;
-      varying vec3 world;uniform float clock,invUnit;uniform vec3 center;uniform mat3 basis;
-      const float BOUND=${BOUND.toFixed(1)},INNER=2.6,OUTER=9.5,SPIN=-1.;
-      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-      float fbm(vec2 p){return noise(p)*.55+noise(p*2.3+7.1)*.3+noise(p*5.1+3.7)*.15;}
-      vec2 turn(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(p.x*c+p.y*s,-p.x*s+p.y*c);}
-      // Gas orbits faster near the hole. Two phases cross-fade so the spiral never winds tight.
-      float gas(vec2 p,float r,float omega){
-        float period=36.,t1=mod(clock,period),t2=mod(clock+period*.5,period);
-        float w=abs(t1/period*2.-1.);
-        vec2 q=p*vec2(1.)*1.15;
-        float a=fbm(turn(q,-omega*t1)*1.4+vec2(r*.9,0.)),b=fbm(turn(q,-omega*t2)*1.4+vec2(r*.9,5.3));
-        return mix(a,b,w);
-      }
-      void main(){
-        vec3 ro=basis*(cameraPosition-center)*invUnit;
-        vec3 rd=normalize(basis*(world-cameraPosition));
-        float b=dot(ro,rd),c=dot(ro,ro)-BOUND*BOUND,disc=b*b-c;
-        if(disc<0.)discard;
-        vec3 pos=ro+rd*max(0.,-b-sqrt(disc)),vel=rd;
-        vec3 col=vec3(0.);float alpha=0.,closest=99.;bool captured=false;
-        for(int i=0;i<120;i++){
-          float r2=dot(pos,pos),r=sqrt(r2);
-          if(r<1.){captured=true;break;}
-          closest=min(closest,r);
-          float h2=dot(cross(pos,vel),cross(pos,vel));
-          float dt=clamp(.07*r,.035,.55);
-          vec3 prev=pos;
-          vel+=-1.5*h2*pos/(r2*r2*r)*dt;
-          pos+=vel*dt;
-          if(prev.y*pos.y<0.){
-            vec3 p=mix(prev,pos,prev.y/(prev.y-pos.y));
-            float dr=length(p.xz);
-            if(dr>INNER-.4&&dr<OUTER){
-              float speed=min(sqrt(.5/dr),.62);
-              float omega=SPIN*speed/dr*1.8;
-              float density=gas(p.xz,dr,omega);
-              float edge=smoothstep(INNER-.4,INNER+.5,dr)*(1.-smoothstep(OUTER-3.5,OUTER,dr));
-              vec3 flow=SPIN*vec3(p.z,0.,-p.x)/dr;
-              float cosine=dot(flow,-normalize(vel));
-              float doppler=pow(clamp(1./((1.-speed*cosine)/sqrt(1.-speed*speed)),.2,2.4),3.);
-              float heat=pow(INNER/dr,1.25);
-              vec3 tone=mix(vec3(.9,.28,.07),vec3(1.,.82,.55),heat);
-              tone=mix(tone,vec3(1.,.97,.92),heat*heat*.6);
-              float intensity=edge*(.35+density*1.25)*heat*1.9*doppler*sqrt(max(0.,1.-1./dr));
-              float a=clamp(edge*(.25+density*.9)*min(1.,heat*2.2),0.,.93);
-              col+=(1.-alpha)*tone*intensity;
-              alpha+=(1.-alpha)*a;
-              if(alpha>.97)break;
-            }
-          }
-          if(r>BOUND+.3&&dot(pos,vel)>0.)break;
-        }
-        float ring=captured?0.:exp(-abs(closest-1.55)*7.)*.9+exp(-(closest-1.)*1.1)*.18;
-        col+=(1.-alpha)*vec3(1.,.72,.42)*ring;
-        float outAlpha=captured?1.:clamp(alpha+ring*.8,0.,1.);
-        col=1.-exp(-col*1.25);
-        float fade=1.-smoothstep(BOUND*.82,BOUND,length(cross(ro,rd)));
-        gl_FragColor=vec4(col,outAlpha*fade);
-      }`
-  });
-  const hole=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),holeMaterial);
-  hole.renderOrder=-1;hole.frustumCulled=false;scene.add(hole);
-  const holeFrame=new THREE.Object3D();
-  const toCamera=new THREE.Vector3(),forward=new THREE.Vector3(),upward=new THREE.Vector3(),sideways=new THREE.Vector3();
-  const tilt=new THREE.Quaternion(),wobble=new THREE.Quaternion(),basisMatrix=new THREE.Matrix4();
-  // Keep the black hole framed in the upper sky for any screen shape; the station
-  // sweeps past in front of it while the disk turns the same way.
-  function placeHole(splash,clock){
-    const half=THREE.MathUtils.degToRad(camera.fov/2);
-    const halfX=Math.atan(Math.tan(half)*camera.aspect);
-    const distance=330;
-    camera.getWorldDirection(forward);
-    sideways.crossVectors(forward,camera.up).normalize();
-    upward.crossVectors(sideways,forward).normalize();
-    const lift=Math.tan(half)*(splash?.42:.5),shift=Math.tan(halfX)*(splash?.08:.22);
-    toCamera.copy(forward).addScaledVector(upward,lift).addScaledVector(sideways,shift).normalize();
-    hole.position.copy(camera.position).addScaledVector(toCamera,distance);
-    const outer=distance*Math.min(Math.tan(halfX)*(splash?1.0:.9),Math.tan(half)*(splash?.62:.48));
-    const unit=outer/9.5;
-    hole.scale.setScalar(unit*BOUND);
-    holeFrame.position.copy(hole.position);
-    holeFrame.lookAt(camera.position);
-    tilt.setFromAxisAngle(new THREE.Vector3(1,0,0),.13+.05*Math.sin(clock*.11));
-    wobble.setFromAxisAngle(new THREE.Vector3(0,0,1),-.18+.05*Math.sin(clock*.07));
-    holeFrame.quaternion.multiply(wobble).multiply(tilt);
-    holeFrame.updateMatrixWorld();
-    basisMatrix.copy(holeFrame.matrixWorld).invert();
-    holeMaterial.uniforms.basis.value.setFromMatrix4(basisMatrix);
-    holeMaterial.uniforms.center.value.copy(hole.position);
-    holeMaterial.uniforms.invUnit.value=1/unit;
-    holeMaterial.uniforms.clock.value=clock;
-  }
-  const shuttleMap=new THREE.TextureLoader().load('/dock-shuttle.png');
-  shuttleMap.colorSpace=THREE.SRGBColorSpace;
-  const shuttle=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),new THREE.MeshBasicMaterial({
-    map:shuttleMap,transparent:true,alphaTest:.15,side:THREE.DoubleSide
-  }));
-  shuttle.rotation.x=-Math.PI/2;scene.add(shuttle);
-  const entrance=document.querySelector('#entrance');
+  const hero=button.closest('.observatory');
   const main=hero.closest('main');
-  const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  const quality=document.querySelector('#universe-quality');
-  const preview=document.querySelector('#project-preview');
+  const destinations=[...main.querySelectorAll('.card .preview-open')];
+  const quality=document.getElementById('universe-quality');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const preview=document.getElementById('project-preview');
+  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
+  const canvas=renderer.domElement;
+  canvas.className='station-view';
+  canvas.setAttribute('aria-hidden','true');
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(39,1,.5,500);
+  const pads=buildStation(scene,destinations);
+  const rocks=debris(scene);
+  scene.add(new THREE.HemisphereLight(0xfff3e1,0x8197c5,.86));
+  const sun=new THREE.DirectionalLight(0xffb66d,5.4);
+  sun.position.set(44,18,-32);
+  const fill=new THREE.DirectionalLight(0x90cfff,1.06);
+  fill.position.set(-44,13,25);
+  scene.add(sun,fill);
+  hero.append(canvas);
 
-  const colors=[0x64eee1,0xb6a2ff,0x8cd8ff,0xf3a3dc,0x5fe3f2,0xb684ff];
-  const hitTargets=[];
-  const focus={index:-1,amount:0};
-  const pulseGeometry=new THREE.TorusGeometry(4.5,.09,6,48);
-  const beamGeometry=new THREE.CylinderGeometry(3.6,4.4,14,24,1,true);
-
-  const compact=matchMedia('(max-width:850px), (pointer:coarse) and (orientation:portrait)');
-  const menu=document.createElement('nav');
-  menu.className='dock-menu';
-  menu.setAttribute('aria-label','Station destinations');
-  menu.innerHTML='<h2>Choose your destination</h2>';
-  hero.append(menu);
-  const markers=destinations.map((trigger,i)=>{
-    const a=i*2*Math.PI/destinations.length;
-    const anchor=new THREE.Vector3(32*Math.sin(a),5,32*Math.cos(a));
-    const ring=new THREE.Mesh(new THREE.TorusGeometry(4.5,.15,6,48),new THREE.MeshBasicMaterial({color:colors[i]}));
-    ring.rotation.x=Math.PI/2;ring.position.copy(anchor);scene.add(ring);
-    // A pulse ring and a soft light column mark each dock.
-    const pulse=new THREE.Mesh(pulseGeometry,new THREE.MeshBasicMaterial({color:colors[i],transparent:true,opacity:0,depthWrite:false}));
-    pulse.rotation.x=Math.PI/2;pulse.position.copy(anchor);scene.add(pulse);
-    const beam=new THREE.Mesh(beamGeometry,new THREE.ShaderMaterial({
-      transparent:true,depthWrite:false,side:THREE.DoubleSide,
-      blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
-      uniforms:{tint:{value:new THREE.Color(colors[i])},clock:{value:0},power:{value:.5}},
-      vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`varying vec2 vUv;uniform vec3 tint;uniform float clock,power;
-        void main(){float rise=fract(vUv.y*2.-clock*.6);float a=pow(1.-vUv.y,1.6)*(.35+.65*smoothstep(.0,.15,rise)*smoothstep(.6,.15,rise))*power;
-          vec3 c=tint*a*.55;gl_FragColor=vec4(c,max(c.r,max(c.g,c.b))*.6);}`
-    }));
-    beam.position.copy(anchor);beam.position.y+=7;scene.add(beam);
-    const target=new THREE.Mesh(new THREE.CylinderGeometry(6.3,6.3,8,12),new THREE.MeshBasicMaterial({visible:false}));
-    target.position.copy(anchor);target.position.y=0;scene.add(target);hitTargets.push(target);
-    const label=document.createElement('button');
-    const name=trigger.closest('article').querySelector('h1')?.textContent||trigger.textContent;
-    label.type='button';label.className='pod-label';label.setAttribute('aria-label',name);
-    // Anchored at the corner and moved with translate, so following the orbit never relayouts.
-    label.style.left=label.style.top='0';
-    label.style.setProperty('--pod-color','#'+colors[i].toString(16).padStart(6,'0'));
-    label.style.setProperty('--pod-delay',(i*.9)+'s');
-    const text=document.createElement('span');text.className='pod-text';text.textContent=name;
-    const dot=document.createElement('i');dot.setAttribute('aria-hidden','true');
-    label.append(dot,text);
-    menu.append(label);
-    function open(){
-      if(preview.open||focus.index>=0)return;
-      // Fly to the dock, then open its briefing.
-      focus.index=i;focus.since=performance.now();
-      setTimeout(()=>{
-        if (!hero.closest('details').open || preview.open || main.hidden || document.hidden) {
-          focus.index=-1;
-          return;
-        }
-        trigger.click();
-        preview.addEventListener('close',()=>{focus.index=-1;label.focus({preventScroll:true});},{once:true});
-      },paused?0:750);
-    }
-    label.addEventListener('click',open);
-    return {anchor,label,open,pulse,beam,phase:i/destinations.length};
-  });
+  let frame=0,previous=0,seconds=0,angle=.28,paused=false,lost=false,visible=false;
+  let transit=null;
+  let active=-1,drag,ignoreClick=false;
+  const eye=new THREE.Vector3();
+  const focus=new THREE.Vector3();
   const ray=new THREE.Raycaster();
-  canvas.addEventListener('click',event=>{
-    if(!entrance.hidden)return;
+  const targets=pads.map(pad=>pad.target);
+  function hit(event) {
     const r=canvas.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2((event.clientX-r.left)/r.width*2-1,1-(event.clientY-r.top)/r.height*2),camera);
-    const hit=ray.intersectObjects(hitTargets,false)[0];
-    if(hit)markers[hitTargets.indexOf(hit.object)].open();
+    ray.setFromCamera({x:(event.clientX-r.left)/r.width*2-1,y:1-2*(event.clientY-r.top)/r.height},camera);
+    const match=ray.intersectObjects(targets,false)[0];
+    return match?targets.indexOf(match.object):-1;
+  }
+  // Horizontal touch gestures turn the scene. Vertical scroll and pinch zoom
+  // stay native. Every pad also has an ordinary labelled HTML button.
+  canvas.addEventListener('pointerdown',event=>{
+    if (!event.isPrimary||event.button!==0) return;
+    drag={id:event.pointerId,x:event.clientX,angle};
+    ignoreClick=false;
+    canvas.setPointerCapture(event.pointerId);
   });
-  let paused=motion.matches, angle=.38,frame=0,previous=0,host,visible=true,clock=0,emerge=0,lastFocus=0,shared=false;
-  let bufferWidth=0,bufferHeight=0,hostWidth=0,hostHeight=0,lost=false;
-  const lookPoint=new THREE.Vector3(),flyTo=new THREE.Vector3();
+  canvas.addEventListener('pointermove',event=>{
+    if(drag?.id===event.pointerId){
+      const dx=event.clientX-drag.x;
+      if(Math.abs(dx)>6)ignoreClick=true;
+      if(ignoreClick){angle=drag.angle-dx*3.6/canvas.clientWidth;requestDraw();}
+    }else if(event.pointerType==='mouse'){
+      active=hit(event);
+      canvas.classList.toggle('over-pad',active>=0);
+      requestDraw();
+    }
+  });
+  function release(){drag=null;active=-1;requestDraw();}
+  canvas.addEventListener('lostpointercapture',release);
+  canvas.addEventListener('pointerleave',()=>{if(!drag)release();});
+  canvas.addEventListener('click',event=>{
+    if(ignoreClick||preview.open)return;
+    const pad=pads[hit(event)];
+    if(pad){
+      pad.trigger.click();
+      if(preview.open)preview.addEventListener('close',()=>hero.focus({preventScroll:true}),{once:true});
+    }
+  });
+  for(const [i,pad] of pads.entries()){
+    const card=pad.trigger.closest('article');
+    for(const type of ['focusin','pointerenter'])card.addEventListener(type,()=>{active=i;requestDraw();});
+    for(const type of ['focusout','pointerleave'])card.addEventListener(type,release);
+  }
 
   function resize(){
-    const {width,height}=host.getBoundingClientRect();
-    if(!width||!height)return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer: coarse)').matches?1.2:1.5));pixelRatio.value=renderer.getPixelRatio();renderer.setSize(width,height,false);
-    bufferWidth=canvas.width;bufferHeight=canvas.height;hostWidth=width;hostHeight=height;
-    camera.aspect=width/height;camera.updateProjectionMatrix();
+    const w=hero.clientWidth,h=hero.clientHeight;
+    if(!w||!h||lost||transit)return;
+    const limit=quality.value==='high'?1800000:900000;
+    const ratio=Math.min(devicePixelRatio||1,2,Math.sqrt(limit/(w*h)));
+    renderer.setDrawingBufferSize(w,h,ratio);
+    camera.aspect=w/h;
+    camera.updateProjectionMatrix();
+    requestDraw();
   }
-  function draw(now){
+  function canDraw(){
+    return !transit&&visible&&!lost&&!document.hidden&&!main.hidden&&quality.value!=='low'&&!document.querySelector('dialog[open]');
+  }
+  function requestDraw(){
+    if(!frame&&canDraw())frame=requestAnimationFrame(draw);
+  }
+  function draw(now) {
     frame=0;
-    if(lost)return;
-    // Anything that resizes the canvas behind the renderer's back clears it and strands
-    // the viewport at the old size; re-fit before drawing so the scene stays framed.
-    if(canvas.width!==bufferWidth||canvas.height!==bufferHeight)resize();
-    const dt=previous?Math.min((now-previous)/1000,.08):0;
+    if(!canDraw())return;
+    const moving=!paused&&!reduced.matches&&!drag;
+    // Limit cost on phones, resume without a jump after leaving the page.
+    if(moving&&previous&&now-previous<32){requestDraw();return;}
+    const dt=previous&&moving?Math.min((now-previous)/1000,.075):0;
     previous=now;
-    if(!paused)angle+=dt*.12;
-    clock+=dt;
-    emerge=Math.max(0,emerge-dt/2.2);
-    const radius=Math.max(60,96/Math.min(camera.aspect,1.35));
-    const rise=emerge*emerge*(3-2*emerge);
-    camera.position.set(radius*(1+.8*rise)*Math.sin(angle-rise*.7),radius*(.54+.55*rise)+3*Math.sin(angle),radius*(1+.8*rise)*Math.cos(angle-rise*.7));
-    focus.amount+=((focus.index>=0?1:0)-focus.amount)*Math.min(1,dt*3.2);
-    const pull=focus.amount*focus.amount*(3-2*focus.amount);
-    const look=lookPoint.set(0,4,0);
-    if(focus.index>=0||pull>.001){
-      const dock=markers[Math.max(0,focus.index>=0?focus.index:lastFocus)].anchor;
-      if(focus.index>=0)lastFocus=focus.index;
-      flyTo.copy(dock).setY(0).normalize().multiplyScalar(dock.length()+20).setY(16);
-      camera.position.lerp(flyTo,pull*.85);
-      look.lerp(dock,pull);
-    }
-    if(compact.matches)camera.setViewOffset(hostWidth,hostHeight,0,Math.min(130,hostHeight*.14),hostWidth,hostHeight);
-    else if(camera.view?.enabled)camera.clearViewOffset();
-    camera.lookAt(look);
-    // placeHole reads the camera's world matrix; refresh it now rather than using the
-    // previous frame's (identity on the very first frame, which put the hole off-screen).
-    camera.updateMatrixWorld();
-    placeHole(false,clock);
-    starMaterial.uniforms.clock.value=dustMaterial.uniforms.clock.value=clock;
-    starfield.rotation.y-=dt*.0035;
-    starfield.visible=!shared;
-    shuttle.position.set(24*Math.sin(angle*2),7,24*Math.cos(angle*2));
-    shuttle.rotation.z=-angle*2;
+    seconds+=dt;
+    angle+=dt*.067;
+    const reach=Math.max(107,125/camera.aspect);
+    eye.set(Math.sin(angle)*reach,reach*.57+Math.sin(seconds*.24)*1.6,Math.cos(angle)*reach);
+    camera.position.copy(eye);
+    camera.lookAt(focus.set(0,6.2,0));
+    rocks.rotation.y=seconds*.018;
+    pads.forEach((pad,i)=>{
+      const pulse=.9+.13*Math.cos(seconds*2+i);
+      pad.galaxy.rotation.y=seconds*(i%2?.31:-.24);
+      const u=pad.galaxy.material.uniforms;
+      u.clock.value=seconds;
+      u.glow.value=i===active?.96:0;
+      u.pixelRatio.value=renderer.getPixelRatio();
+      pad.light.material.opacity=i===active?1.9:pulse;
+      pad.shaft.material.uniforms.intensity.value=i===active?2.4:pulse;
+    });
     renderer.render(scene,camera);
     if(!hero.classList.contains('in-flight'))hero.classList.add('in-flight');
-    const reach=camera.position.length();
-    markers.forEach((m,i)=>{
-      const {anchor,label}=m;
-      const near=THREE.MathUtils.clamp(1-(camera.position.distanceTo(anchor)-(reach-34))/68,0,1);
-      if (label.hidden) label.hidden=false;
-      const beat=(clock*.45+m.phase)%1;
-      m.pulse.scale.setScalar(1+beat*1.5);m.pulse.material.opacity=(1-beat)*.75;
-      m.beam.material.uniforms.clock.value=clock+i;
-      m.beam.material.uniforms.power.value=.35+.65*near+(focus.index===i?1:0);
-    });
-    if(!paused&&!document.hidden&&visible)frame=requestAnimationFrame(draw);
+    if(moving)requestDraw();
   }
-  // iOS can drop WebGL contexts under memory pressure; resume once it is restored.
-  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;sync();});
-  canvas.addEventListener('webglcontextrestored',()=>{lost=false;bufferWidth=bufferHeight=0;sync();});
-  function sync(){
-    cancelAnimationFrame(frame);previous=0;
-    const low=lost||quality?.value==='low'||!hero.closest('details').open;
-    host=hero;
-    if(canvas.parentElement!==host)host.prepend(canvas);
-    // With the page-wide space backdrop running, draw over it rather than a second sky.
-    shared=document.body.classList.contains('space-3d');
-    scene.background=shared?null:new THREE.Color(0x03050b);
-    renderer.setClearColor(0x03050b,shared?0:1);
-    canvas.hidden=low;hero.classList.toggle('static-view',low);
-    if(low)hero.classList.remove('in-flight');
-    menu.hidden=low;
-    button.hidden=low || motion.matches;
-    button.textContent=paused?'Resume orbit':'Pause orbit';
-    button.removeAttribute('aria-pressed');
-    hero.closest('details').classList.toggle('orbit-paused',paused);
-    if(low)markers.forEach(m=>m.label.hidden=true);
-    const bounds=host.getBoundingClientRect();visible=!main.hidden&&bounds.bottom>0&&bounds.top<innerHeight&&!document.body.classList.contains("warp-active");
-    if(!low&&!document.hidden&&visible){resize();frame=requestAnimationFrame(draw);}
-  }
-  button.addEventListener('click',()=>{
-    paused=!paused;
+  // Launch effects belong only to secondary links. Play Abyss is a native link.
+  // Reusing the canvas avoids reserving another full-screen WebGL context.
+  const gate=launchGate(renderer,new THREE.Camera());
+  function finishTransit(){
+    if(!transit)return;
+    cancelAnimationFrame(transit.frame);
+    transit=null;
+    document.body.classList.remove('warp-active');
+    canvas.className='station-view';
+    hero.append(canvas);
     sync();
-    hero.closest('details').dispatchEvent(new Event('orbit-change'));
+  }
+  addEventListener('universe:launch',({detail})=>{
+    if(!detail||lost||paused||reduced.matches||quality.value==='low'||transit||main.hidden)return;
+    cancelAnimationFrame(frame);
+    frame=0;
+    transit={start:performance.now(),frame:0};
+    gate.start(detail);
+    canvas.className='space-backdrop';
+    document.body.prepend(canvas);
+    document.body.classList.add('warp-active');
+    renderer.setDrawingBufferSize(innerWidth,innerHeight,Math.min(1,Math.sqrt(750000/(innerWidth*innerHeight))));
+    function warp(now){
+      if(!transit)return;
+      if(lost||reduced.matches||document.hidden||now-transit.start>detail.duration+80){
+        finishTransit();
+        return;
+      }
+      gate.draw(now);
+      transit.frame=requestAnimationFrame(warp);
+    }
+    transit.frame=requestAnimationFrame(warp);
   });
-  new MutationObserver(sync).observe(entrance,{attributes:true,attributeFilter:['hidden']});
-  const observer=new ResizeObserver(sync);observer.observe(hero);observer.observe(entrance);
-  const intersection=new IntersectionObserver(sync);intersection.observe(hero);intersection.observe(entrance);
-  motion.addEventListener('change',()=>{paused=motion.matches;sync();});
-  hero.closest('details').addEventListener('toggle',sync);
-  quality?.addEventListener('change',sync);
+  addEventListener('pagehide',finishTransit);
+  addEventListener('pageshow',finishTransit);
+
+  function sync(){
+    cancelAnimationFrame(frame);frame=previous=0;
+    const disabled=lost||quality.value==='low';
+    const label=paused?'Resume orbit':'Pause orbit';
+    button.hidden=disabled||reduced.matches;
+    button.title=label;
+    button.setAttribute('aria-label',label);
+    button.classList.toggle('paused',paused);
+    if(disabled)hero.classList.remove('in-flight');
+    if(canDraw())resize();
+  }
+  button.addEventListener('click',()=>{paused=!paused;sync();});
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;sync();});
+  canvas.addEventListener('webglcontextrestored',()=>{lost=false;sync();});
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();}).observe(hero);
+  new ResizeObserver(resize).observe(hero);
+  const dialogs=new MutationObserver(sync);
+  for(const dialog of document.querySelectorAll('dialog'))dialogs.observe(dialog,{attributes:true,attributeFilter:['open']});
+  reduced.addEventListener('change',sync);
+  quality.addEventListener('change',sync);
   document.addEventListener('visibilitychange',sync);
-  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
   sync();
 }

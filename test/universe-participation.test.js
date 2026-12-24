@@ -47,3 +47,12 @@ test('leaderboard accepts read-only requests from the portal and handles unavail
   assert.equal((await call('GET','https://elsewhere.invalid',null)).status,403);
   assert.equal((await call('GET',portal,null)).status,503);
 });
+
+test('public account names are bounded, plain labels with no sign-in identifiers',async()=>{
+  for(const display_name of ['private@example.test','user＠example.org','google:private','12345678901234567890','<img>',' ',null]){
+    const board=await pilotBoard(database([record({display_name})]),null);
+    assert.equal(board.days[0].pilot,'Pilot 021');
+  }
+  const {days}=await pilotBoard(database([record({display_name:"  Zoë   O’Neill   "})]),null);
+  assert.equal(days[0].pilot,'Zoë O’Neill');
+});

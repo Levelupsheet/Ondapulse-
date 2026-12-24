@@ -1,0 +1,10 @@
+390 paused-open PASS
+390 paused-wait PASS
+390 network-error PASS
+390 factions-off PASS
+390 member-missing PASS
+1440 paused-open PASS
+1440 paused-wait PASS
+1440 network-error PASS
+1440 factions-off PASS
+1440 member-missing PASS

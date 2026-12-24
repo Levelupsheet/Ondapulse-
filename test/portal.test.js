@@ -28,6 +28,10 @@ test('production portal: direct launch, account dialog, current destinations, an
     const names=['index','gaming','rewards','sweepstakes','privacy','sheet','whitepaper'];
     const pages=Object.fromEntries(await Promise.all(names.map(async name=>[name,await page(name)])));
     const html=pages.index;
+    const station=html.indexOf('class="observatory"');
+    assert.ok(station>html.indexOf('<main id="universe"') && station<html.indexOf('id="destination-abyss"'));
+    assert.ok(html.includes('src="/orbital-observatory.webp"') && html.includes('href="/station-flight.js"'));
+    assert.ok(!html.includes('class="map-toggle"'));
     const launchTargets={
       onda:'https://onda.sheethole.net/',
       abyss:'https://abyss.sheethole.net/', gaming:'/gaming.html',quantum:'/quantum'

@@ -18,21 +18,17 @@ const launch = p => links[p.id]
   : `<small>${p.status}</small>`;
 const cards = [...games,gaming,...futureExperiences,onda].map(p => `
   <article id="destination-${p.id}" class="card ${p.id}">
-    <div class="scene" aria-hidden="true"><canvas data-scene="${p.id}"></canvas></div>
     <div class="copy">
       <p class="kicker">${p.role}</p>
       <h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="${p.preview}">${p.name}</button></h3>
-      <p>${p.tagline}</p>${launch(p)}
+      ${launch(p)}
     </div>
   </article>`).join('');
 const flagship = `<article class="card abyss" id="destination-abyss">
-  <div class="flight-art" aria-hidden="true">
-    <div class="radar"></div><img src="/dock-shuttle.png" alt="" width="1600" height="1600" decoding="async" fetchpriority="low">
-  </div>
   <div class="flight-copy">
-    <p class="kicker">Browser game · Space combat</p>
+    <p class="kicker">Space combat</p>
     <h1>SheeTy <em>Abyss</em></h1>
-    <p>${abyss.tagline}</p>
+    <p class="objective">Roll your ship. Dodge asteroids and survive the first wave. Extract to keep your shards.</p>
     <div class="flight-actions">${launch(abyss)}
       <button type="button" class="preview-open" aria-label="Mission briefing for SheeTy Abyss" aria-haspopup="dialog" data-preview="${abyss.preview}">Mission briefing</button>
     </div>

@@ -21,13 +21,18 @@ try:
    p.screenshot(path='/tmp/'+name+'-landing.jpg')
    print(name,'cold load with video blocked, poster OK')
    p.goto(url+'#universe')
-   p.locator('.map-toggle summary').click()
-   p.wait_for_selector('.space-3d')
-   p.wait_for_selector('.pod-label')
-   p.wait_for_timeout(750)
+   # The scene arrives on its own. Launch stays independent of the 3D module.
+   p.wait_for_selector('.observatory.in-flight .station-view')
+   assert p.locator('#destination-abyss .launch').is_visible()
+   assert p.locator('.site-header').bounding_box()['y']>=0
+   p.get_by_role('button',name='Pause orbit').click()
+   p.get_by_role('button',name='Resume orbit').wait_for()
+   assert p.evaluate("document.querySelector('.station-view').width>0")
    assert not p.locator('[href*="cheat.sheethole.net"]').count()
-   assert p.locator('.pod-label').count()==5 and p.locator('.card').count()==5
+   assert p.locator('.card .preview-open').count()==5 and p.locator('.card').count()==5
    p.screenshot(path='/tmp/'+name+'-station.jpg')
+   p.get_by_role('button',name='Resume orbit').click()
+   p.get_by_role('button',name='Pause orbit').wait_for()
    p.evaluate("document.querySelector('#destination-quantum').scrollIntoView({block:'center',behavior:'instant'})")
    p.wait_for_timeout(600)
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')

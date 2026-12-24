@@ -1,5 +1,14 @@
-// A read-only projection of existing records. Keep the public board anonymous.
-// Never publish an email, provider ID, run ID, profile name or giveaway activity.
+// Rank Google accounts, independent of which hull earned each score.
+// Google sign-in can store the email as display_name when the claim is absent.
+// Never return that fallback or a raw provider identifier to the public board.
+function playerName(row) {
+  const name = typeof row.display_name === 'string'
+    ? row.display_name.normalize('NFKC').replace(/[\p{Cc}\p{Cf}]/gu,'').replace(/\s+/gu,' ').trim()
+    : '';
+  const label = Array.from(name).slice(0,48).join('').trim();
+  if (!label || /[@<>]|google\s*:/iu.test(name) || /^\d+$/u.test(label)) return 'Pilot ' + String(row.pilot).padStart(3,'0');
+  return label;
+}
 export const awards = Object.freeze([
   { days: 1, name: 'First light' },
   { days: 3, name: 'Pathfinder' },
@@ -7,7 +16,7 @@ export const awards = Object.freeze([
 ]);
 
 // Rank on the server before limiting results. A signed-in pilot below the
-// first ten still sees their own record. Anonymized labels are per board.
+// first ten still sees their own record. Join profile names after aggregation and ranking.
 const query = `
 WITH pilots AS (
   SELECT p.subject
@@ -36,9 +45,9 @@ WITH pilots AS (
     row_number() OVER (ORDER BY subject)::int AS pilot
   FROM stats
 )
-SELECT visits, score, day_rank, score_rank, day_place, score_place, pilot,
+SELECT visits, score, day_rank, score_rank, day_place, score_place, pilot, p.display_name,
        coalesce(subject = $1::text,false) AS mine
-FROM ranked
+FROM ranked JOIN sheet_identity_profiles p USING (subject)
 WHERE day_place <= 10 OR score_place <= 10 OR subject = $1::text`;
 
 // The signed-out board is the same for every visitor: build it at most once in 30 s.
@@ -62,7 +71,7 @@ async function build(pool, subject) {
     .sort((a,b) => a[prefix+'_place'] - b[prefix+'_place'])
     .map(row => ({
       rank: row[prefix+'_rank'], value: row[field],
-      pilot: 'Pilot ' + String(row.pilot).padStart(3,'0'), mine: Boolean(subject && row.mine)
+      pilot: playerName(row), mine: Boolean(subject && row.mine)
     }));
   return {
     days: table('day','visits'), scores: table('score','score'),

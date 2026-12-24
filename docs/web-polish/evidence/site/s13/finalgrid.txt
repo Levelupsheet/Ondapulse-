@@ -1,0 +1,162 @@
+390 guest hub {"issues": [], "needsReview": ["color-contrast"], "passed": 26}
+390 guest gaming {"issues": [], "needsReview": ["color-contrast"], "passed": 23}
+390 guest rewards {"issues": [], "needsReview": ["color-contrast"], "passed": 25}
+390 guest entries {"issues": [], "needsReview": ["color-contrast"], "passed": 24}
+390 guest sweepstakes {"issues": [], "needsReview": ["color-contrast"], "passed": 22}
+390 guest rules {"issues": [], "needsReview": [], "passed": 16}
+390 guest sheet {"issues": [], "needsReview": ["color-contrast"], "passed": 20}
+390 guest whitepaper {"issues": [], "needsReview": ["color-contrast"], "passed": 20}
+390 guest privacy {"issues": [], "needsReview": ["color-contrast"], "passed": 18}
+390 account hub {"issues": [], "needsReview": ["color-contrast"], "passed": 26}
+390 account gaming {"issues": [], "needsReview": ["color-contrast"], "passed": 23}
+390 account rewards {"issues": [], "needsReview": ["color-contrast"], "passed": 25}
+390 account entries {"issues": [], "needsReview": ["color-contrast"], "passed": 24}
+390 account sweepstakes {"issues": [], "needsReview": ["color-contrast"], "passed": 25}
+390 account rules {"issues": [], "needsReview": [], "passed": 16}
+390 account sheet {"issues": [], "needsReview": ["color-contrast"], "passed": 20}
+390 account whitepaper {"issues": [], "needsReview": ["color-contrast"], "passed": 20}
+390 account privacy {"issues": [], "needsReview": ["color-contrast"], "passed": 18}
+1440 guest hub {"issues": [], "needsReview": ["color-contrast"], "passed": 26}
+1440 guest gaming {"issues": [], "needsReview": ["color-contrast"], "passed": 23}
+1440 guest rewards {"issues": [], "needsReview": ["color-contrast"], "passed": 25}
+1440 guest entries {"issues": [], "needsReview": ["color-contrast"], "passed": 24}
+1440 guest sweepstakes {"issues": [], "needsReview": ["color-contrast"], "passed": 22}
+1440 guest rules {"issues": [], "needsReview": [], "passed": 15}
+1440 guest sheet {"issues": [], "needsReview": ["color-contrast"], "passed": 20}
+1440 guest whitepaper {"issues": [], "needsReview": ["color-contrast"], "passed": 20}
+1440 guest privacy {"issues": [], "needsReview": ["color-contrast"], "passed": 18}
+1440 account hub {"issues": [], "needsReview": ["color-contrast"], "passed": 26}
+1440 account gaming {"issues": [], "needsReview": ["color-contrast"], "passed": 23}
+1440 account rewards {"issues": [], "needsReview": ["color-contrast"], "passed": 25}
+1440 account entries {"issues": [], "needsReview": ["color-contrast"], "passed": 24}
+1440 account sweepstakes {"issues": [], "needsReview": ["color-contrast"], "passed": 25}
+1440 account rules {"issues": [], "needsReview": [], "passed": 15}
+1440 account sheet {"issues": [], "needsReview": ["color-contrast"], "passed": 20}
+1440 account whitepaper {"issues": [], "needsReview": ["color-contrast"], "passed": 20}
+1440 account privacy {"issues": [], "needsReview": ["color-contrast"], "passed": 18}
+320 guest hub {}
+320 guest gaming {}
+320 guest rewards {}
+320 guest entries {}
+320 guest sweepstakes {}
+320 guest rules {}
+320 guest sheet {}
+320 guest whitepaper {}
+320 guest privacy {}
+320 account hub {}
+320 account gaming {}
+320 account rewards {}
+320 account entries {}
+320 account sweepstakes {}
+320 account rules {}
+320 account sheet {}
+320 account whitepaper {}
+320 account privacy {}
+375 guest hub {}
+375 guest gaming {}
+375 guest rewards {}
+375 guest entries {}
+375 guest sweepstakes {}
+375 guest rules {}
+375 guest sheet {}
+375 guest whitepaper {}
+375 guest privacy {}
+375 account hub {}
+375 account gaming {}
+375 account rewards {}
+375 account entries {}
+375 account sweepstakes {}
+375 account rules {}
+375 account sheet {}
+375 account whitepaper {}
+375 account privacy {}
+430 guest hub {}
+430 guest gaming {}
+430 guest rewards {}
+430 guest entries {}
+430 guest sweepstakes {}
+430 guest rules {}
+430 guest sheet {}
+430 guest whitepaper {}
+430 guest privacy {}
+430 account hub {}
+430 account gaming {}
+430 account rewards {}
+430 account entries {}
+430 account sweepstakes {}
+430 account rules {}
+430 account sheet {}
+430 account whitepaper {}
+430 account privacy {}
+768 guest hub {}
+768 guest gaming {}
+768 guest rewards {}
+768 guest entries {}
+768 guest sweepstakes {}
+768 guest rules {}
+768 guest sheet {}
+768 guest whitepaper {}
+768 guest privacy {}
+768 account hub {}
+768 account gaming {}
+768 account rewards {}
+768 account entries {}
+768 account sweepstakes {}
+768 account rules {}
+768 account sheet {}
+768 account whitepaper {}
+768 account privacy {}
+1024 guest hub {}
+1024 guest gaming {}
+1024 guest rewards {}
+1024 guest entries {}
+1024 guest sweepstakes {}
+1024 guest rules {}
+1024 guest sheet {}
+1024 guest whitepaper {}
+1024 guest privacy {}
+1024 account hub {}
+1024 account gaming {}
+1024 account rewards {}
+1024 account entries {}
+1024 account sweepstakes {}
+1024 account rules {}
+1024 account sheet {}
+1024 account whitepaper {}
+1024 account privacy {}
+1280 guest hub {}
+1280 guest gaming {}
+1280 guest rewards {}
+1280 guest entries {}
+1280 guest sweepstakes {}
+1280 guest rules {}
+1280 guest sheet {}
+1280 guest whitepaper {}
+1280 guest privacy {}
+1280 account hub {}
+1280 account gaming {}
+1280 account rewards {}
+1280 account entries {}
+1280 account sweepstakes {}
+1280 account rules {}
+1280 account sheet {}
+1280 account whitepaper {}
+1280 account privacy {}
+1920 guest hub {}
+1920 guest gaming {}
+1920 guest rewards {}
+1920 guest entries {}
+1920 guest sweepstakes {}
+1920 guest rules {}
+1920 guest sheet {}
+1920 guest whitepaper {}
+1920 guest privacy {}
+1920 account hub {}
+1920 account gaming {}
+1920 account rewards {}
+1920 account entries {}
+1920 account sweepstakes {}
+1920 account rules {}
+1920 account sheet {}
+1920 account whitepaper {}
+1920 account privacy {}

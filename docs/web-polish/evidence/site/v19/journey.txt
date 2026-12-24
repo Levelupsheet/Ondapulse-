@@ -1,0 +1,15 @@
+index unchanged disclaimer a7c0eb70281dc5
+sheet unchanged disclaimer a7c0eb70281dc5
+whitepaper unchanged disclaimer a7c0eb70281dc5
+390 mocked Google cancel and return, form only after the signed-in response, no submission PASS
+390 fixture double submit -> one intercepted entry, optional choices off, confirmation DEMO matches private history PASS
+390 2026-12-23T23:58Z fixture days 2 zero score, awards 1 350 SP unchanged PASS
+390 2026-12-23T23:59Z fixture days 2 zero score, awards 1 350 SP unchanged PASS
+390 2026-12-24T00:01Z fixture days 3 zero score, awards 2 350 SP unchanged PASS
+390 2026-12-24T00:02Z fixture days 3 zero score, awards 2 350 SP unchanged PASS
+1440 mocked Google cancel and return, form only after the signed-in response, no submission PASS
+1440 fixture double submit -> one intercepted entry, optional choices off, confirmation DEMO matches private history PASS
+1440 2026-12-23T23:58Z fixture days 2 zero score, awards 1 350 SP unchanged PASS
+1440 2026-12-23T23:59Z fixture days 2 zero score, awards 1 350 SP unchanged PASS
+1440 2026-12-24T00:01Z fixture days 3 zero score, awards 2 350 SP unchanged PASS
+1440 2026-12-24T00:02Z fixture days 3 zero score, awards 2 350 SP unchanged PASS

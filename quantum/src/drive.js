@@ -116,9 +116,9 @@ function instruments(){
  }
  $('speed').className=p.fire?'pushed':''
  const next=c.items?.[p.itemIndex||0],range=next?next.s-p.s:Infinity
- $('nextTurn').textContent=range<420?(next.x<0?'‹ ':next.x>0?'› ':'• ')+next.kind+' '+Math.ceil(range/10)*10+' m':abs(c.at(p.s+145).k)>.41?(c.at(p.s+145).k<0?'❮❮  LEFT':'RIGHT  ❯❯'):''
- if(platform?.wormhole&&d<550&&['meteor','well','beam'].includes(z.kind))
-  $('nextTurn').textContent=({meteor:'METEOR',well:'GRAVITY WELL',beam:'PULSAR'})[z.kind]+' · '+Math.ceil(d/10)*10+' m '+(z.x>=0?'◀':'▶')
+ $('nextTurn').textContent=range>=0&&range<420?(next.x<0?'‹ ':next.x>0?'› ':'• ')+next.kind+' '+Math.ceil(range/10)*10+' m':abs(c.at(p.s+145).k)>.41?(c.at(p.s+145).k<0?'❮❮  LEFT':'RIGHT  ❯❯'):''
+ if(platform?.wormhole&&d>=0&&d<550&&['meteor','well','beam'].includes(z.kind))
+  $('nextTurn').textContent=({meteor:'METEOR',well:'BLACK HOLE',beam:'PULSAR'})[z.kind]+' · '+Math.ceil(d/10)*10+' m '+(z.x===0?'‹  ›':z.x>0?'‹ LEFT':'RIGHT ›')
  if(platform?.wormhole)$('notice').className=count>0?'counting':''
  $('notice').textContent=count>0?Math.ceil(count):performance.now()<until?notice:d<230&&['danger','beam'].includes(z.kind)?z.x<0?'Keep right ›':z.x>0?'‹ Keep left':'Avoid center':''
  // No canvas work for the hidden landscape map.

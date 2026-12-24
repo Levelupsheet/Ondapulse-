@@ -139,7 +139,8 @@ if($('giveaway-status')){
    stateStatus();
    $('wait-section').hidden = $('wait-form').hidden = !d.signedIn || !!campaign || d.waitlisted;
    $('wait-count').textContent = campaign ? '' : d.waitlisted ? 'You’re on the waitlist. This records interest only.' :
-      !whole(d.waitlist) ? 'Waitlist unavailable.' : format(d.waitlist)+' expressions of interest. Joining the waitlist does not enter a drawing.';
+      (whole(d.waitlist) ? format(d.waitlist)+' expressions of interest.' : 'Waitlist count unavailable.')+
+      ' Joining the waitlist does not enter a drawing.';
    $('profile-summary').textContent=d.signedIn?(d.profile?'Registered · '+d.profile.state+', United States':'No sweepstakes profile yet.'):'Sign in to view your own participation.';$('preferences-form').hidden=!d.profile;
    const entries=$('my-entry-list');entries.replaceChildren();for(const item of d.myEntries||[])line(entries,item.title+' · '+date(item.enteredAt)+' · '+(item.eligible?'Eligible entry':'Excluded')+' · Confirmation '+item.confirmationId);if(!entries.children.length)line(entries,'No entries to display.');
    const history=$('history'),winners=$('winner-history');history.replaceChildren();winners.replaceChildren();for(const item of d.history||[]){const card=document.createElement('article');card.id='history-'+item.campaignId;line(card,item.title+' · '+money(item.prizeCents)+' · '+item.status);line(card,'Campaign '+item.campaignId+' · Opened '+date(item.startsAt)+' · Closed '+date(item.closedAt)+' · Drawn '+date(item.drawnAt));line(card,item.participants+' eligible participants · '+item.validEntries+' entries · Rules '+item.rulesVersion);const detail=document.createElement('details'),summary=document.createElement('summary'),rules=document.createElement('pre');summary.textContent='Official Rules '+item.rulesVersion;rules.textContent=item.rulesText;detail.append(summary,rules);card.append(detail);history.append(card);if(item.winner)line(winners,item.winner+' · '+money(item.prizeCents)+' · '+date(item.drawnAt)+' · '+item.claimStatus+' · '+item.fulfillmentStatus);}
@@ -257,7 +258,8 @@ function validBoard(data) {
   if (!awards.every((a,i) => a?.days === [1,3,7][i] && typeof a.name === 'string' && a.name.trim() &&
       a.earned === Boolean(me && me.days >= a.days))) return false;
   return [data.days, data.scores].every(rows => Array.isArray(rows) && rows.length <= 10 &&
-    rows.every((r,i) => positive(r?.value) && typeof r.pilot === 'string' && /^Pilot [0-9]{3,}$/.test(r.pilot) &&
+    rows.every((r,i) => positive(r?.value) && typeof r.pilot === 'string' && r.pilot.trim().length > 0 &&
+      r.pilot.length <= 96 && !/[@<>]|google\s*:|^\d+$/iu.test(r.pilot) &&
       typeof r.mine === 'boolean' && (!r.mine || me) && (!i || r.value <= rows[i-1].value) &&
       r.rank === (i ? rows[i-1].rank + Number(r.value !== rows[i-1].value) : 1)));
 }
@@ -277,7 +279,7 @@ function renderRanks(key, rows, me, rank, value) {
   const table = element('table');
   table.setAttribute('aria-labelledby',key+'-title');
   const header = table.createTHead().insertRow();
-  for (const label of ['Rank','Pilot',unit]) {
+  for (const label of ['Rank','Player',unit]) {
     const th = element('th',label);
     th.scope = 'col';
     header.append(th);
@@ -288,7 +290,9 @@ function renderRanks(key, rows, me, rank, value) {
     const tie = rows.some(other => row !== other && row.rank === other.rank);
     if (row.mine) tr.className = 'mine';
     tr.insertCell().textContent = (tie ? 'Tie ' : '') + row.rank;
-    tr.insertCell().textContent = row.pilot + (row.mine ? ' (you)' : '');
+    const name = tr.insertCell();
+    name.append(element('bdi',row.pilot));
+    if (row.mine) name.append(' (you)');
     tr.insertCell().textContent = format(row.value);
   }
   root.append(table);
@@ -361,7 +365,7 @@ watchPanel($('universe'), () => {
     if (!current()) return;
     if (!validBoard(data)) throw Error();
     const {days,scores,me} = data;
-    $('board-state').textContent = days.length || scores.length ? 'Top ten · Equal results share a rank.' : 'No standings yet';
+    $('board-state').textContent = days.length || scores.length ? 'Top 10 players per board · Ties share a rank.' : 'No standings yet';
     renderRanks('days',days,me,me?.dayRank,me?.days);
     renderRanks('scores',scores,me,me?.scoreRank,me?.score);
   }).catch(() => {

@@ -128,3 +128,29 @@ test('either suit can recover the wing without double counting pad time',()=>{
   assert.equal(s.phase,'extracted')
  }
 })
+
+test('the gravity well crosses in one direction, clears the arena and returns from the other side',()=>{
+ for(const stage of [3,8,10,14]){
+  const s=enableEncounters(createSimulation(91,'blue',stage))
+  s.stageTick=210
+  const passes=[]
+  let prev=null
+  for(s.tick=s.stageTick;s.tick<s.stageTick+45*60;s.tick++){
+   const c=gravityCore(s)
+   if(s.tick<s.stageTick+360)assert.equal(c,null)
+   if(c){
+    if(!prev)passes.push([c])
+    else assert((prev.x-c.x)*c.side>0)
+    passes.at(-1)[1]=c
+    if(s.tick%45===0)assert.deepEqual(publicState(s).core,c)
+   }
+   prev=c
+  }
+  assert.ok(passes.length>=2)
+  for(const [start,finish] of passes.slice(0,2)){
+   assert((start.x-360)*start.side>360+start.radius)
+   assert((finish.x-360)*start.side < -360-finish.radius)
+  }
+  assert.equal(passes[0][0].side,-passes[1][0].side)
+ }
+})

@@ -2,7 +2,7 @@ const T=THREE,V=(...a)=>new T.Vector3(...a),cyan=0x43faff,white=0xe5faff,dark=0x
 const renderer=platform?.renderer??new T.WebGLRenderer({antialias:quality>=2,powerPreference:'high-performance'})
 $('view').append(renderer.domElement)
 const camera=new T.PerspectiveCamera(62,1,.18,11000),scene=new T.Scene()
-let pods=[],raceWells=[],shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
+let pods=[],wellLens,shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
 function mesh(parent,geo,material,x=0,y=0,z=0){
  let m=new T.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m
 }
@@ -322,7 +322,9 @@ function circuit(g){
   }
   let geo=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(a,3)).setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();mesh(world,geo,m)
  }
- pods=[];raceWells=[]
+ pods=[]
+ wellLens=g.wormhole?platform.raceLens(T):null
+ if(wellLens)world.add(wellLens.root)
  const instances=[]
  if(g.wormhole){
   const glass=new T.MeshPhysicalMaterial({color:0x51cafa,transparent:true,opacity:.23,metalness:.43,roughness:.14,depthWrite:false,side:T.DoubleSide})
@@ -434,10 +436,7 @@ function circuit(g){
  for(let z of c.zones){
   let f=frame(z.s),color={pad:0xffba25,heal:0x27ff95,danger:0xff1843,ice:white,warp:0xbb56ff,jump:0x69acff,beam:0xff1228,gate:cyan}[z.kind]
   if(z.kind==='well'){
-   const well=place(mesh(world,new T.SphereGeometry(6.7,30,18),platform.atmosphere(0xff7944,true)),f,z.x,5)
-   const disk=place(mesh(world,new T.RingGeometry(6.8,16,64),platform.disk()),f,z.x,5)
-   disk.rotateX(1.09);disk.rotateY(.24)
-   raceWells.push({well,disk,s:z.s})
+   wellLens.add(z,f.point(z.x,5))
   }else if(z.kind==='meteor'){
    const rock=place(mesh(world,new T.DodecahedronGeometry(6.2,1),solid(0x6c3527,.32,.83)),f,z.x,4)
    rock.rotateZ(.45);rock.scale.y=1.3
@@ -574,9 +573,6 @@ function render(t){
    const bounds=group.boundingSphere
    group.visible=bounds.center.distanceToSquared(f.o)<(bounds.radius+3/scene.fog.density)**2
   }
-  // The approach uses negative track distance. The final well physically
-  // overlaps the rolling grid but does not act on pilots until the last sector.
-  for(const {well,disk,s} of raceWells)well.visible=disk.visible=s>p.s-32&&s<p.s+1400
   for(const {core,icon,s} of pods){
    core.visible=icon.visible=s>p.s-5&&s<p.s+860
    if(core.visible&&!reduced)core.rotateZ(cameraDt*1.6)
@@ -597,6 +593,7 @@ function render(t){
   camera.up.copy(f.up);camera.lookAt(aim.point(p.x*.94+clamp(p.dx*.07,-2,2),cam===3?2.3:game.wormhole&&cam===0?3.1:1.05))
   if(game.wormhole&&!reduced&&cam===0)camera.rotateZ(clamp(p.dx*.0015,-.06,.06))
   camera.fov+=((cam===2?75:60)+max(0,.85-camera.aspect)*59+(reduced?0:p.v*.036+(p.fire?9:0))-camera.fov)*(1-Math.exp(-10*cameraDt))
+  if(wellLens)wellLens.update(camera,p.s,game.t,reduced)
   trail.visible=(p.fire||p.v>223)&&!reduced
   trail.material.opacity=clamp((p.v-190)/510,.05,.36);trail.quaternion.copy(camera.quaternion);trail.position.copy(camera.position);trail.translateZ((p.s*.52)%19)
   if(game.c.id===6&&sky.material.map)sky.material.color.lerp(new T.Color([0x958bc5,0x69d3ff,0xff848c,0xde87ff][floor(p.zone/5)%4]),.035)

@@ -1,0 +1,18 @@
+390 keyboard focus ['<button type="button" class="preview-open" aria-label="Mis', 'solid', '3px']
+390 new tab https://www.sheethole.net/gaming.html
+390 no WebGL fallback 3D view unavailable. Use the links above.
+390 account dialog {'issues': [], 'needsReview': ['color-contrast'], 'passed': 15}
+390 my-entries {'issues': [], 'needsReview': [], 'passed': 14}
+390 directory {'issues': [], 'needsReview': [], 'passed': 14}
+390 drawings {'issues': [], 'needsReview': [], 'passed': 14}
+390 winners {'issues': [], 'needsReview': [], 'passed': 14}
+390 rules {'issues': [], 'needsReview': [], 'passed': 16}
+1440 keyboard focus ['<button type="button" class="preview-open" aria-label="Mis', 'solid', '3px']
+1440 new tab https://www.sheethole.net/gaming.html
+1440 no WebGL fallback 3D view unavailable. Use the links above.
+1440 account dialog {'issues': [], 'needsReview': ['color-contrast'], 'passed': 15}
+1440 my-entries {'issues': [], 'needsReview': [], 'passed': 14}
+1440 directory {'issues': [], 'needsReview': [], 'passed': 14}
+1440 drawings {'issues': [], 'needsReview': [], 'passed': 14}
+1440 winners {'issues': [], 'needsReview': [], 'passed': 14}
+1440 rules {'issues': [], 'needsReview': [], 'passed': 15}

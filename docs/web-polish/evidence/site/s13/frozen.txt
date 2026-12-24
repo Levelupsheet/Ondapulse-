@@ -1,0 +1,18 @@
+entrance IDENTICAL 1325 1325 85103094f89a
+title-reveal IDENTICAL 281 281 b5884a7816f9
+entry-form IDENTICAL 3271 3271 8339444811a9
+wait-form IDENTICAL 2277 2277 76a7a89ff6ee
+rules IDENTICAL 1322 1322 a94dc1f685fe
+claim-form IDENTICAL 884 884 c66294ede3e4
+preferences-form IDENTICAL 407 407 25f75b0bac38
+entry-state IDENTICAL 1897 1897 897b9854a2f9
+wait-state IDENTICAL 1896 1896 7857fe046d76
+POST submissions IDENTICAL 1954 1954 703ee6da0a39
+title JS IDENTICAL 4722 4722 b03d6b281d4e
+showEntrance and enter JS IDENTICAL 818 818 720a451d2a3a
+horizon.mp4 True
+horizon-poster.jpg True
+universe-background.mp4 True
+Reduced-motion entrance image absolute pixel differences at 390 and 1440 px, respectively
+0
+0

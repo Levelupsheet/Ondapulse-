@@ -247,19 +247,19 @@ export function gravityCore(s){
    y:HEIGHT*(.75+.11*Math.sin(u*Math.PI*2)),radius:92};
  }
  if(stage.hazard!=='core')return null;
- const radius=stage.radius;
- if(s.stage===3)return {x:WIDTH/2,y:HEIGHT/2,radius};
- const duration=Math.min(13,5+(s.stage-8)*.45);
- // The cycle opens on its quiet part: six seconds pass before the core first enters.
- // It used to enter on the very tick a stage began or a race handed back to flight,
- // and could take a ship that had not moved yet (measured: lost after 1.2 s).
- const t=((s.tick-(s.stageTick||0))/S+duration+3)%(duration+9);
+ // One uninterrupted pass, alternating sides. The quiet interval also
+ // protects the handoff from a race. Classic stage 3 starts mid-pass, as
+ // its original burn field was active in the middle on the first tick.
+ const radius=stage.radius,classic=s.stage===3&&!s.encounter;
+ const duration=s.stage===3?10:Math.min(13,5+(s.stage-8)*.45);
+ const period=duration+9;
+ const elapsed=(s.tick-(s.stageTick||0))/S+(classic?duration/2:period-6);
+ const t=elapsed%period;
  if(t>=duration)return null;
  const u=t/duration;
- const travel=u<.16?u/.16-1:u>.84?(u-.84)/.16:0;
- const sign=s.stage%4===0?1:-1;
- return {x:WIDTH*(.5+sign*(travel*.9+.26*Math.sin(2*Math.PI*u))),
-  y:HEIGHT*(.44+.18*Math.sin(3*Math.PI*u)),radius};
+ const side=(Math.floor(elapsed/period)+(s.stage%4===0?0:1))%2?-1:1;
+ return {x:WIDTH/2+side*(WIDTH+radius*2.6)*(.5-u),
+  y:HEIGHT*(.5+.085*Math.sin(u*Math.PI*2)),radius,side};
 }
 function capture(s,x,y){
  if(s.collapse)return

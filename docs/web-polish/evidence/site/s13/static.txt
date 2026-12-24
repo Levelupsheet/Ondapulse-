@@ -1,0 +1,10 @@
+390 block-module poster and launch PASS
+390 no-webgl poster and launch PASS
+390 reduce poster and launch PASS
+390 save-data poster and launch PASS
+390 low poster and launch PASS
+1440 block-module poster and launch PASS
+1440 no-webgl poster and launch PASS
+1440 reduce poster and launch PASS
+1440 save-data poster and launch PASS
+1440 low poster and launch PASS

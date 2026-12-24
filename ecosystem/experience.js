@@ -511,16 +511,31 @@ if (orbitalCanvas) {
 
 const flightSwitch = document.querySelector('.flight-switch');
 if (flightSwitch) {
-  // The launch and fallback artwork work without either optional WebGL renderer.
-  const map=flightSwitch.closest('details');
-  map.addEventListener('toggle',function prepareOrbit(){
-    if(!map.open)return;
-    map.removeEventListener('toggle',prepareOrbit);
-    import('./galaxy-map.js').then(({galaxyMap})=>galaxyMap()).catch(()=>document.body.classList.remove('space-3d'));
+  // The entrance and the Play link never wait for a graphics context. When the
+  // station is near the viewport, replace its still with one live Three.js scene.
+  const station = flightSwitch.closest('.observatory');
+  const quality = document.getElementById('universe-quality');
+  let loaded = false;
+  const nearby = new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting) prepareOrbit();
+  }, {rootMargin:'120px'});
+  function prepareOrbit() {
+    if (loaded || main.hidden || document.hidden || quality.value === 'low') return;
+    if (quality.value !== 'high' && (reduced.matches || navigator.connection?.saveData)) return;
+    if (!station.getClientRects().length || station.getBoundingClientRect().top > innerHeight + 120) return;
+    loaded = true;
+    nearby.disconnect();
+    quality.removeEventListener('change',prepareOrbit);
+    document.removeEventListener('visibilitychange',prepareOrbit);
+    reduced.removeEventListener('change',prepareOrbit);
     import('./station-flight.js').then(({stationFlight})=>stationFlight(flightSwitch)).catch(()=>{
       flightSwitch.hidden=true;
-      flightSwitch.closest('.observatory').classList.add('static-view');
-      document.querySelector('.flight-status').textContent='3D view unavailable. Use the links above.';
+      station.classList.remove('in-flight');
+      station.querySelector('.flight-status').textContent='3D view unavailable. Use the destination links below.';
     });
-  });
+  }
+  quality.addEventListener('change',prepareOrbit);
+  document.addEventListener('visibilitychange',prepareOrbit);
+  reduced.addEventListener('change',prepareOrbit);
+  nearby.observe(station);
 }
