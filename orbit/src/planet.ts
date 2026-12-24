@@ -23,6 +23,13 @@ const params=new URLSearchParams(location.search),runId=params.get('run'),stage=
 const timing=pageMeter(import.meta.env.MODE==='test'||undefined)
 if(params.get('warm')!=='1')timing.mark('load:planet:start')
 let settle=0
+// 0 not held · 1 waiting to draw the first film frame · 2 drawn, waiting for the host to show it
+let filmHeld=0
+const joined=hosted&&params.get('join')==='1'
+if(joined)window.addEventListener('message',e=>{
+ if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-shown'||!filmHeld)return
+ filmHeld=0;prev=0;timing.mark('play:descent:start')
+})
 const practice=!runId,quality=new Budget(),stick=inputs()
 // The stick, the four actions and the ground itself are pointer driven. On iOS a double
 // tap or a hold on them must never reach Safari, or it zooms and opens the text magnifier.
@@ -309,7 +316,11 @@ function frame(now:number){
   const before=inOrbit()
   // Exclude long startup stalls. Once moving, keep the descent on time
   // even on the fallback renderer. A visibility pause resets prev.
-  cinema=Math.min(1,cinema+Math.min(cinema<.01?150:1000,raw)/(duration*1000))
+  // A host that joins on a glow (?join=1) is still covering this frame: draw the film's first
+  // frame and wait, so the pilot sees the descent from its start. The loaded signal follows that
+  // frame, so the cover never lifts off an empty canvas.
+  if(filmHeld){if(filmHeld===1){filmHeld=2;requestAnimationFrame(()=>tell('k9-loaded'))}}
+  else cinema=Math.min(1,cinema+Math.min(cinema<.01?150:1000,raw)/(duration*1000))
   if(before!==inOrbit())resize()
   if(cinema>=1){void handoff();return}
  }else{
@@ -342,7 +353,7 @@ function film(exit:boolean){
  id('ui').hidden=true;id('letter').hidden=false
  id('caption').textContent=(exit?'Leaving ':'')+destination.title
  if(exit)timing.mark('play:ground:end')
- timing.mark('play:'+(exit?'ascent':'descent')+':start')
+ if(exit||!filmHeld)timing.mark('play:'+(exit?'ascent':'descent')+':start')
  tell(exit?'k9-ascent':'k9-entry')
  raf=requestAnimationFrame(frame)
 }
@@ -558,7 +569,9 @@ async function enter(){
   if(practice)state=expedition(val('kit'),stage||1) as Frame
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
   // The host keeps the flight on screen until this arrives, so no loading card is seen.
-  panel.classList.remove('loading');panel.close();timing.mark('load:planet:end');tell('k9-loaded')
+  panel.classList.remove('loading');panel.close();timing.mark('load:planet:end')
+  filmHeld=joined&&state.phase==='landing'&&!box('calm')&&!!world?.hasFilm?1:0
+  if(!filmHeld)tell('k9-loaded')
   if(state.phase==='landing')film(false)
   else if(['failed','extracted'].includes(state.phase))result()
   else{
