@@ -38,7 +38,8 @@ export default defineConfig({
       .replace('__SITE__',destination.site.toUpperCase()+'  /  '+destination.sector)
       .replace('</head>','<meta name="abyss-world" content="'+publicRoute+'"></head>')
    }
-   if(ctx.filename.endsWith('quantum.html'))return read('src/base.html').split('<script>')[0]+'<script type="module" src="/src/racing.ts"></script></html>'
+   // The game's embedded race is the stage's wormhole: it does not carry the standalone game's title.
+   if(ctx.filename.endsWith('quantum.html'))return read('src/base.html').split('<script>')[0].replace('<title>Quantum SheeT • SheeTy Universe</title>','<title>Wormhole race • SheeTy Abyss</title>').replace('<h2>Quantum SheeT</h2>Preparing hangar…','<h2>Wormhole</h2>')+'<script type="module" src="/src/racing.ts"></script></html>'
   }},
   configureServer(server){server.middlewares.use((req,res,next)=>{
    const file=assets.find(a=>'/orbit/'+a.fileName===req.url)

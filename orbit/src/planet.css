@@ -19,7 +19,7 @@ meter::-webkit-meter-bar{background:#22334a;border:0}meter::-webkit-meter-optimu
 dialog{position:fixed;max-height:88dvh;overflow:auto;width:min(430px,92vw);border-radius:18px;background:linear-gradient(142deg,#162943f7,#060d20fa 70%);border:1px solid #a6d3ff45;padding:26px;color:#ecf4ff;box-shadow:0 22px 120px #0009}dialog::backdrop{background:#03112a55}
 h1{margin:.2em 0;letter-spacing:-.045em;font-size:clamp(32px,6vh,46px)}p{color:#c0cfe2;line-height:1.5}
 label,.buttons,#cargo>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
-#cargo>div{border-top:1px solid #ffffff24;font-size:13px}#cargo b{color:#a8e6ff}#cargo .epic{color:#e4acff}
+#cargo>div{border-top:1px solid #ffffff24;font-size:13px;flex-wrap:wrap}#cargo small{flex:1 0 100%;color:#b9c7da;font:500 12px/1.35 system-ui}#cargo b{color:#a8e6ff}#cargo .epic{color:#e4acff}
 input{accent-color:var(--ice);min-height:34px}input[type=checkbox]{width:22px}
 summary{margin:8px 0;background:#192d45}#main{background:var(--ice);color:#031727;flex:1}
 #status{margin-top:13px;line-height:1.5;color:#b7c8e3}
@@ -123,7 +123,10 @@ header small{color:#eed09b}
 
 #panel.loading .buttons,#panel.loading #tag{display:none}
 #panel.loading{background:linear-gradient(90deg,#041021fa,#041021aa),url('../assets/planet-refinery.webp') center/cover}
-#panel.loading::before{content:"REFINERY   /   PLANETARY DESCENT";color:#91eafa;letter-spacing:.16em;font:600 11px monospace}
+/* No text card while a landing loads: the host holds the flight view, and a slow load shows only the sky. */
+#panel.loading h1,#panel.loading p,#panel.loading #status{display:none}
+/* The films carry no act titles or captions. */
+#letter>div{display:none}
 #panel.loading::after{content:"";display:block;height:2px;margin-top:20px;background:linear-gradient(90deg,#184260,#9effff,#184260);background-size:200%;animation:descent 1.6s infinite linear}
 @keyframes descent{to{background-position:200%}}
 @media(prefers-reduced-motion:reduce){#panel.loading::after{animation:none}}

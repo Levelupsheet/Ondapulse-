@@ -24,6 +24,26 @@ const worlds=[OUTPOST,{
  loot:[['Ember glass','Uncommon',4],['Furnace coil','Rare',8],['Pyre heart','Epic',13],['Alloy vault','Rare',9]]
 }]
 export function worldFor(stage=1){return worlds[(stage-1)%worlds.length]||OUTPOST}
+// What each piece of cargo is, in a player's words. Presentation only: names are data the vault
+// already holds, so the meaning sits beside the name and no name changes. Every part from any
+// world is spent the same way (abyss-progress.js workshop); bosses' and caches' parts go last.
+const PART='Spend it on ship and suit upgrades at the Inventory station.'
+export const LOOT_NOTES=Object.freeze({
+ 'Flux mesh':['Upgrade part','Woven conductor from the refinery floor. '+PART],
+ 'Prism coil':['Upgrade part','A tuned focusing coil. '+PART],
+ 'Keeper core':['Boss trophy','The Relay Keeper\'s power core. Counts as an upgrade part and is the last to be spent.'],
+ 'Sealed cache':['Hidden cache','A locked crate from off the main route. Counts as an upgrade part.'],
+ 'Cryo lens':['Upgrade part','A lens ground from pressure ice. '+PART],
+ 'Glacier prism':['Upgrade part','A flawless shard from the deep ice. '+PART],
+ 'Marshal seal':['Boss trophy','The Frost Marshal\'s command seal. Counts as an upgrade part and is the last to be spent.'],
+ 'Ice vault':['Hidden cache','A frozen strongbox from off the main route. Counts as an upgrade part.'],
+ 'Ember glass':['Upgrade part','Glass fused in the smelter\'s heat. '+PART],
+ 'Furnace coil':['Upgrade part','A heating coil that survived the furnace. '+PART],
+ 'Pyre heart':['Boss trophy','The Pyre Matriarch\'s burning core. Counts as an upgrade part and is the last to be spent.'],
+ 'Alloy vault':['Hidden cache','A sealed alloy strongbox from off the main route. Counts as an upgrade part.']
+})
+export const lootNote=name=>LOOT_NOTES[name]||['Cargo','Counts as an upgrade part at the Inventory station.']
+export const WORLDS=worlds
 export const HZ=30
 export function validateManifest(m){
  if(!m||!worlds.some(w=>w.id===m.id)||m.version!==1||!Number.isSafeInteger(m.seed)||!m.chunks?.every(Number.isFinite)||

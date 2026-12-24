@@ -105,14 +105,24 @@ export function stowFlight(progress,run,now){
 export async function settleContribution(db,subject,progress,receipt,stage){
  const line=contribution(subject,membership(progress)?.id,receipt,stage)
  if(!line)return null
- const total=await writeLine(db,line)
+ const total=await writeLine(db,line,progress)
  if(total===null)return null
  progress.faction.fxp=(progress.faction.fxp||0)+line.fxp
  const gain=factionGain(total-line.fxp,line.fxp)
  return {id:line.faction,fxp:line.fxp,contributed:progress.faction.fxp,level:gain.to,levels:gain.levels,types:gain.types}
 }
-// One ledger line and its share of the faction total, or null when the key was settled before.
-async function writeLine(db,line){
+// Owner rule, 24 December 2026: guests never add to faction XP. This is the only place faction
+// XP is written, and it refuses any line that is not a signed-in pilot's own, for the faction
+// that pilot has pledged to. A guest has no subject and no pledge; a guest record is never a
+// profile. A future route cannot credit a faction without passing here.
+export function memberLine(line,progress){
+ return typeof line?.subject==='string'&&line.subject.length>0&&progress?.guest!==true&&
+  !!factionById(line.faction)&&membership(progress)?.id===line.faction&&Number.isSafeInteger(line.fxp)&&line.fxp>0
+}
+// One ledger line and its share of the faction total, or null when the key was settled before
+// or the line is not a pledged member's.
+async function writeLine(db,line,progress){
+ if(!memberLine(line,progress))return null
  const written=await db.query(`INSERT INTO sheet_abyss_faction_ledger(settlement_key,subject,faction,kind,stage,crystals,fxp,rules_version,earned_at)
   VALUES($1,$2,$3,$4,$5,$6,$7,$8,to_timestamp($9::double precision/1000)) ON CONFLICT (settlement_key) DO NOTHING`,
   [line.key,line.subject,line.faction,line.kind,line.stage,line.crystals,line.fxp,line.rules,line.at])
@@ -136,7 +146,7 @@ export async function depositLoot(pool,subject,now=Date.now()){
   let crystals=0,fxp=0,total=null
   for(const v of lines){
    const at=Number.isFinite(v.at)&&v.at>0?v.at:now
-   const written=await writeLine(db,{key:v.key+':'+subject,subject,faction:mine.id,kind:String(v.kind).slice(0,24),stage:v.stage,crystals:v.crystals,fxp:v.fxp,rules:FACTION_RULES.version,at})
+   const written=await writeLine(db,{key:v.key+':'+subject,subject,faction:mine.id,kind:String(v.kind).slice(0,24),stage:v.stage,crystals:v.crystals,fxp:v.fxp,rules:FACTION_RULES.version,at},progress)
    if(written===null)continue
    total=written;crystals+=v.crystals;fxp+=v.fxp
   }

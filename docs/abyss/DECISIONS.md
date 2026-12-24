@@ -28,3 +28,13 @@
 | Keeper, warden | Basic only failed. With all three attacks, 8.43 s and four warnings | Preserve loadout tradeoffs. Review grace between telegraphs and actual retreat paths. |
 
 Seconds run from boss creation to the lethal hit, including arrival. Damage and restoration count net per-step health changes. Warning counts refer to attack windups. The ground probes start on activation, follow the first enemy within three world units and use the indicated abilities as soon as ready. These scripted outcomes are sensitive to steering, level and available ammo. They cannot estimate player win rates. Keep the historical boss roster and cooperative scaling open for separate review.
+
+## Directive V2.0 · owner answers and defaults changed (24 December 2026)
+
+| Item | Decision | Source |
+|---|---|---|
+| Q-1 licensed pack files | Private store outside Git, with a committed first-party fallback for every asset loaded from it. The repositories stay public. | Owner, 24 December: "the default is fine for license packs" |
+| Q-2 drop rates | Percentages are off the roll. One quiet "Drop rates" card stays in the field guide for the paid Boosted roll. | Owner, 24 December: "the default" |
+| Guest report button | "Restart game" removed, not renamed "New run": a guest's next flight continues from its checkpoint, so "Fly again" is the true label. | Read in `server/abyss-guest.js` (`launch(g.progress, g.ship, action.fresh)`) |
+| Hub ship redraw | The 32 ms throttle is removed outside Battery saver, ahead of B-1, because the owner's recording measured it as 30 fps. | Directive 3.1 and B-1 |
+| Loading card | Dropped in M0 by holding the flight view until the planet reports `k9-loaded`, instead of waiting for M2's dive shot. The hold is a still frame for as long as the card used to show. | Directive M0: "where the card can already be dropped safely" |

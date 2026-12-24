@@ -66,7 +66,7 @@ export function guestStep(g,raw,now,roll){
 
 // Transfer once under both row locks. A returning pilot keeps the selected
 // hull, repair state and roster. A guest never mints a fourth ship or SP.
-async function transfer(db,subject,g){
+export async function transfer(db,subject,g){
  if(!g.ship||!g.flights&&!g.progress.artifacts)return ok({imported:false})
  await db.query('SELECT subject FROM sheet_identity_profiles WHERE subject=$1 FOR UPDATE',[subject])
  const row=(await db.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0]

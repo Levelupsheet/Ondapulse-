@@ -1,4 +1,5 @@
 import {map as site} from './destination.js'
+import {lootNote} from '../../server/expedition-sim.js'
 import type {Frame} from './outpost'
 import {storedPilot} from './pilots.js'
 const chosen=storedPilot()
@@ -57,7 +58,7 @@ export function survey(){
   cargo.forEach((slot,i)=>{
    const item=site.loot[g.loot[i]]
    slot.dataset.grade=item?String(item[1]):''
-   slot.title=item?String(item[0]):'Empty'
+   slot.title=item?String(item[0])+' · '+lootNote(String(item[0]))[0]:'Empty'
   })
  }
 }

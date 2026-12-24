@@ -9,7 +9,8 @@ menu.onchange=e=>actions[e.target.dataset.i]?.(e)
 const exit='<a href="https://www.sheethole.net/#universe">SheeTy Universe ↗</a>'
 function draw(s,isHome=false){
  menu.hidden=false;menu.scrollTop=0;menu.className=isHome?'home':''
- menu.innerHTML=isHome?s:'<article><small class=tag>Quantum SheeT &nbsp; / &nbsp; Racing division</small>'+s+'</article>'
+ // Inside the Abyss the race is the stage's wormhole; only the standalone game carries its own name.
+ menu.innerHTML=isHome?s:'<article><small class=tag>'+(document.body?.classList.contains('riftRace')?'Wormhole race':'Quantum SheeT &nbsp; / &nbsp; Racing division')+'</small>'+s+'</article>'
  menu.querySelector('.main')?.focus({preventScroll:true})
 }
 function home(){

@@ -11,7 +11,7 @@ import {buildOutpost,type Frame} from './outpost'
 import {storedPilot} from './pilots.js'
 import {inputs} from './input'
 import {guardTouch} from './touch-guard.js'
-import {walkingRoute,expedition,stepExpedition} from '../../server/expedition-sim.js'
+import {walkingRoute,expedition,stepExpedition,lootNote} from '../../server/expedition-sim.js'
 
 const id=<T extends HTMLElement=HTMLElement>(name:string)=>document.getElementById(name) as T
 const val=(key:string)=>id<HTMLInputElement>(key).value
@@ -132,7 +132,8 @@ function dialog(title:string,desc:string,button:string,status:string){
  panel.querySelector<HTMLElement>('.buttons')!.hidden=false
  id('title').textContent=title;id('desc').textContent=desc;start.textContent=button;id('status').textContent=status
  const rate=id('surface-rate')
- rate.textContent=mode==='paused'&&graphics?timing.read(graphics.backend,canvas.width+'×'+canvas.height+' · '+quality.preset):''
+ // Renderer and frame-time figures are for developers: only with ?debug=1, never on a player's pause screen.
+ rate.textContent=mode==='paused'&&graphics&&params.get('debug')==='1'?timing.read(graphics.backend,canvas.width+'×'+canvas.height+' · '+quality.preset):''
  rate.hidden=!rate.textContent
  id('gear').hidden=mode!=='briefing';id('options').hidden=mode==='result'||mode==='error'
  syncBack()
@@ -141,10 +142,11 @@ function dialog(title:string,desc:string,button:string,status:string){
 function cargo(){
  const host=id('cargo');host.replaceChildren()
  for(const i of state.loot){
-  const [name,rarity,value]=map.loot[i]
-  const row=document.createElement('div'),title=document.createElement('b'),label=document.createElement('span')
-  title.textContent=String(name);label.textContent=rarity+' · '+value+' power';row.dataset.rarity=String(rarity);if(rarity==='Epic')title.className='epic'
-  row.append(title,label);host.append(row)
+  const [name,rarity]=map.loot[i],[kind,use]=lootNote(String(name))
+  const row=document.createElement('div'),title=document.createElement('b'),label=document.createElement('span'),note=document.createElement('small')
+  // A name, a plain type line and one sentence on what it is for.
+  title.textContent=String(name);label.textContent=rarity+' · '+kind;note.textContent=use;row.dataset.rarity=String(rarity);if(rarity==='Epic')title.className='epic'
+  row.append(title,label,note);host.append(row)
  }
 }
 function stop(){cancelAnimationFrame(raf);clearTimeout(netTimer);stick.reset();prev=0;acc=0}
@@ -302,7 +304,6 @@ function frame(now:number){
   // even on the fallback renderer. A visibility pause resets prev.
   cinema=Math.min(1,cinema+Math.min(cinema<.01?150:1000,raw)/(duration*1000))
   if(before!==inOrbit())resize()
-  put('act',outbound?'03　 /　 ATMOSPHERIC EXIT':cinema<.48?'01　 /　 ATMOSPHERIC ENTRY':'02　 /　 LANDING VECTOR')
   if(cinema>=1){void handoff();return}
  }else{
   const resized=quality.update(raw)
@@ -412,7 +413,7 @@ async function pause(){
  const prior=mode
  id('ui').hidden=true;id('letter').hidden=true
  stop();mode=prior==='film'?'film-pause':'paused';cargo()
- dialog('Expedition paused','Unsecured cargo · '+state.loot.length+' / '+map.capacity,'Resume',practice?'Guest · No account rewards':'Reconnect within 90 seconds')
+ dialog('Expedition paused','Unsecured cargo · '+state.loot.length+' / '+map.capacity,'Resume',practice?'Guest · No account rewards':'Paused · resume within 90 seconds to keep this landing')
  if(!practice)try{await request('pause')}catch{fail('Could not confirm pause.')}
 }
 async function enter(){
@@ -435,7 +436,7 @@ async function enter(){
   }
   mode='loading';id('back').hidden=true;
   panel.classList.remove('lost')
-  if(hosted){panel.classList.add('loading');id('gear').hidden=id('options').hidden=true;id('title').textContent=destination.title;id('desc').textContent='Preparing the landing zone…'}
+  if(hosted){panel.classList.add('loading');id('gear').hidden=id('options').hidden=true;id('title').textContent='';id('desc').textContent=''}
   id('status').textContent='Loading renderer and flight model…'
   // The authenticated checkpoint wins over stale URL hints, including on reload.
   if(!practice){
@@ -510,7 +511,8 @@ async function enter(){
   }
   if(practice)state=expedition(val('kit'),stage||1) as Frame
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
-  panel.classList.remove('loading');panel.close()
+  // The host keeps the flight on screen until this arrives, so no loading card is seen.
+  panel.classList.remove('loading');panel.close();tell('k9-loaded')
   if(state.phase==='landing')film(false)
   else if(['failed','extracted'].includes(state.phase))result()
   else{

@@ -2,6 +2,47 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 24 December 2026 · Claude Code · Directive V2.0, milestone M0 (quick truths)
+
+Read `SHEETY_ABYSS_WEB_AAA_DIRECTIVE_V2.0.md` in full and began at section 7. M0 is done: every removal, addition and fix in its row, in both repositories. No flight rules change (`abyss-simulation.js` untouched in both copies, still `abyss-fixed-step-v12`), no schema change, no new switch. Issues W-43 to W-53. Captures from the local build are in `docs/web-polish/evidence/v23`.
+
+### Owner answers recorded
+- **Q-1:** licensed pack files go in a private store outside Git (the default). **Q-2:** one quiet "Drop rates" card stays in the guide for the paid roll (the default). Both are in `docs/abyss/DECISIONS.md`. The card itself is built with the field guide (B-4, M5); until then nothing on the roll prints a percentage.
+
+### Contracts published
+- **`k9-loaded`** (planet page to flight host, `postMessage`): sent once when the planet has finished loading and its panel has closed. The host (SheeT `src/landing.js`) reveals the planet frame when the rise has finished and this has arrived, or four seconds after the rise at the latest. M2's dive shot waits on the same message.
+- **`LOOT_NOTES` / `lootNote(name)`** (`server/expedition-sim.js`): `[type, sentence]` per loot name; unknown names answer a generic cargo line. `WORLDS` is exported for tests. Loot arrays and indices are unchanged.
+- **`memberLine(line, progress)`** (`server/abyss-faction-store.js`): the one guard on faction XP. A future guest cosmetic faction (B-2) must be stored outside `progress.faction`; a guest record may carry `progress.guest===true` and is refused either way.
+- **Settings:** `suit` is no longer a setting; `tierFor(quality, touch)` and `touchPrimary` are exported from SheeT `src/settings.js`. The planet and race receive the already-normalised tier in `graphics=`.
+- **Report:** `[data-action]` values are `again`, `hangar`, `universe`, and `signin` for guests; `bossesBeaten(stats)` counts `bossesDown` plus visits whose receipt carries a boss crystal.
+- **Wormhole names:** SheeT `src/wormhole-names.js`, `wormholeName(stage)`. M2 uses the same table for the portal label, race HUD, finish card and report.
+
+### Checked against the directive, and where the directive was wrong about the code
+- **R5** (race callout pill): present on the live page and applied in WebKit and Chromium at phone width. Nothing to fix; W-53.
+- **H1** (guest progress): kept by design and under test; W-52 lists what makes a hangar look new.
+- "Restart game" on a guest's report did not restart anything: the next flight continues from the checkpoint. The label is gone.
+- The hub ship's 30 fps was a deliberate 32 ms redraw throttle in `render3d.js` `idleLoop`; removed except in Battery saver. Watch the owner's phone for heat in the hangar; if it shows, B-1's hub scene needs its own budget.
+
+### Verified
+- Tests: server 226 of 226, planet 57 of 57, flight 112 of 112, Quantum package tests pass, `tsc --noEmit` clean in both, the two flight-rules files are byte-identical. Run locally.
+- Browser, loopback, Chromium with GPU, as an offline guest at 390x844 (touch) and 1920x1080: settings (no Landing suit; no Ultra on touch, a stored `ultra` reads High; Ultra still offered on desktop); the roll sampled on every animation frame; the flight HUD and toasts for 24 s; the report after an abandoned flight; the planet in practice through its film to a pause, with and without `?debug=1`. No page errors.
+- Live, WebKit and Chromium: the callout pill only.
+
+### Not verified
+- Nothing here is deployed; the live game is the earlier build.
+- No physical phone. The `k9-loaded` hold was not timed on a device, so whether the card's 0.27 s became a clean hold on the owner's phone is unknown until the next recording.
+- Signed-in routes: a member's report (deposit and repair buttons beside the three new ones), the hosted planet's pause wording, the cargo notes on a real receipt.
+- The vibration row could only be seen as shown (desktop Chromium can vibrate); hiding it was read in source.
+
+### For Codex
+Unchanged from the entry below (C-1 to C-4). Two notes: the roll's odds list and its `.reveal-odds` styles no longer exist, so C-1 is card frames, landing flourish and sounds only; and `#act` / `#caption` on the planet are hidden by rule, do not style them back in.
+
+### For Astra
+Nothing new. A-1 (the wormhole pull on the hub's Abyss launch controls) is still yours to claim or hand back.
+
+### Next exact action
+M1 foundations, in this order: the race rules version (G-3, small and unblocks M6), the frame-time recorder with transition marks in all three runtimes (5.1), the stage loader (5.2) with `k9-loaded` as its first user, then the effect kit, UI kit and asset pipeline. Asset production starts alongside: pilot briefs first, each claimed in `TRIPO_ASSET_REGISTER.md` before submission.
+
 ## 24 December 2026 · Claude (app session) · AAA directive V2.0 from the owner's two full-loop recordings
 
 No code changed in this entry. It adds one file at the repository root: [SHEETY_ABYSS_WEB_AAA_DIRECTIVE_V2.0.md](../../SHEETY_ABYSS_WEB_AAA_DIRECTIVE_V2.0.md).
