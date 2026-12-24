@@ -2,14 +2,16 @@
 // one session-bound input channel per pilot. Space time stops during a visit.
 import {expedition,stepExpedition,REST,HZ,worldFor} from './expedition-sim.js'
 import {RACE_RULES} from '../quantum/src/sim.mjs'
-import {raceRulesMatch,staleRace} from './wormhole.js'
+import {raceRulesMatch,staleRace,layoutFor} from './wormhole.js'
 import {leaveOrbit,endRace,touchingGate,NEUTRAL_INPUT,TICK_HZ} from './abyss-simulation.js'
 import {saveProgress} from './abyss-progress.js'
 import {race,tick,order} from '../quantum/src/sim.mjs'
 import {rollingGrid,circuitFor,unpackDrive} from '../quantum/src/wormhole.mjs'
 import {factionsEnabled,stowGround} from './abyss-faction-store.js'
 
-const tracks=new Map()
+// One built route for each (circuit, layout) in recent use; a missing one is rebuilt from its key.
+const tracks=new Map(),TRACKS=48
+const keep=(key,c)=>{tracks.delete(key);tracks.set(key,c);if(tracks.size>TRACKS)tracks.delete(tracks.keys().next().value);return c}
 const ok=data=>({status:200,data})
 const denied={status:409,data:{error:'Wing checkpoint unavailable'}}
 const idle=[0,0,0,0,0,0]
@@ -57,8 +59,10 @@ export async function tourAction(db,row,other,action,now,view){
    if(!host.world)host.world=suit
   }else if(!host.world){
    const id=circuitFor(stage)
-   const {c,...game}=rollingGrid(race(id,1,'Quick Race',1,ships),stage)
-   tracks.set(id,c);host.world=game
+   // The wing races one layout, chosen here once and sent to both pages.
+   const layout=layoutFor(run,stage,now)
+   const {c,...game}=rollingGrid(race(id,1,'Quick Race',1,ships),stage,layout)
+   keep(id+':'+layout,c);host.world=game
   }
  }
  const g=host.world
@@ -66,7 +70,7 @@ export async function tourAction(db,row,other,action,now,view){
   g.player=host.suit;g.ally=visits[1].suit;g.upgrades=host.gear;g.allyUpgrades=visits[1].gear
   for(const x of visits)delete x.suit
  }
- if(!ground&&op==='raceStart'){v.last=now;return ok({seat,ships,rules:RACE_RULES})}
+ if(!ground&&op==='raceStart'){v.last=now;return ok({seat,ships,rules:RACE_RULES,layout:g.layout})}
  if(!ground&&op==='raceInput'&&!raceRulesMatch(action.rules))return staleRace
  if(ground&&op==='activate'){v.ready=true;v.paused=false;v.held=REST}
  if(ground&&op==='pause'){v.paused=true;v.held=REST}
@@ -112,8 +116,8 @@ export async function tourAction(db,row,other,action,now,view){
      }
     }else{
      const id=circuitFor(stage)
-     if(!tracks.has(id))tracks.set(id,rollingGrid(race(id,1,'Quick Race',1,ships),stage).c)
-     const live={...g,c:tracks.get(id)}
+     const key=id+':'+g.layout
+     const live={...g,c:tracks.get(key)||keep(key,rollingGrid(race(id,1,'Quick Race',1,ships),stage,g.layout).c)}
      for(let i=0;i<ticks;i++)tick(live,inputs)
      // Clock, shots, mines and events all carry to the next batch.
      const {c:_course,...after}=live;Object.assign(g,after)
