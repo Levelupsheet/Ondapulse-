@@ -63,8 +63,15 @@ export function startAuthority(now,seed=serverSeed(),color='blue',stage=1,level=
  if(process.env.ABYSS_ENCOUNTERS_V2==='1')enableEncounters(simulation);
  return {runId:randomUUID(),startedAt:now,lastAt:now,sequence:0,input:{...NEUTRAL_INPUT},simulation};
 }
+// The route so far, for the debrief (directive V2.0 H-2): one entry per planet visit and per race,
+// in order. Kept with the run, capped, and read-only to the page.
+const TRAIL=48
+export function logTrail(run,entry){
+ if(!Array.isArray(run.trail))run.trail=[]
+ if(run.trail.length<TRAIL)run.trail.push(entry)
+}
 export function inspectAuthority(run){
- return {runId:run.runId,sequence:run.sequence,...publicState(run.simulation)};
+ return {runId:run.runId,sequence:run.sequence,...publicState(run.simulation),trail:Array.isArray(run.trail)?run.trail.map(e=>({...e})):[]};
 }
 export function advanceAuthority(run,raw,now){
  const action=parseAuthorityAction(raw);

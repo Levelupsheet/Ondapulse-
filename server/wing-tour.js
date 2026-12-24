@@ -5,6 +5,7 @@ import {RACE_RULES} from '../quantum/src/sim.mjs'
 import {raceRulesMatch,staleRace,layoutFor} from './wormhole.js'
 import {leaveOrbit,endRace,touchingGate,NEUTRAL_INPUT,TICK_HZ} from './abyss-simulation.js'
 import {saveProgress} from './abyss-progress.js'
+import {logTrail} from './abyss-authority.js'
 import {race,tick,order} from '../quantum/src/sim.mjs'
 import {rollingGrid,circuitFor,unpackDrive} from '../quantum/src/wormhole.mjs'
 import {factionsEnabled,stowGround} from './abyss-faction-store.js'
@@ -144,6 +145,7 @@ export async function tourAction(db,row,other,action,now,view){
    }
    p.lastAt=now;p.startedAt=now-Math.ceil(s.tick*1000/TICK_HZ)
    p.closedTour={stage,sequence:p.sequence,rank:results[i],teamRank:Number.isFinite(best)?best:0}
+   logTrail(p,ground?{kind:'planet',stage,won:g?.phase==='extracted',shards:p.visit?.receipt?.shards||0,items:p.visit?.receipt?.items?.length||0,wing:true}:{kind:'race',stage,rank:results[i],wing:true})
    delete p.visit
   }
   return ok({space:view(run,peer),teamRank:run.closedTour.teamRank,rank:results[seat],finished:!!results[seat]})

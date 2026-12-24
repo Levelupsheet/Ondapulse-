@@ -1,6 +1,6 @@
 import {raceOperation} from './wormhole.js'
 import {worldFor,HZ,expedition,controls,REST,stepExpedition,PILOT_IDS} from './expedition-sim.js'
-import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
+import {inspectAuthority,MAX_INPUT_GAP_MS,logTrail} from './abyss-authority.js'
 import {extractionOpen,leaveOrbit,NEUTRAL_INPUT,RULES_VERSION,TICK_HZ} from './abyss-simulation.js'
 import {saveProgress} from './abyss-progress.js'
 import {factionsEnabled,stowGround} from './abyss-faction-store.js'
@@ -94,6 +94,7 @@ export function operatePlanet(run,body,now,inventory){
  if(op==='space'&&!['extracted','failed'].includes(g.phase))return reject()
  if(op==='space'||op==='abort'){
   run.lastPlanet={stage,receipt:visit.receipt??null,...(visit.receipt?{pending:run.sequence}:{})}
+  logTrail(run,{kind:'planet',stage,won:g.phase==='extracted',shards:visit.receipt?.shards||0,items:visit.receipt?.items?.length||0})
   delete run.visit
   run.startedAt=now-Math.ceil(s.tick*1000/TICK_HZ);run.lastAt=now;run.input={...NEUTRAL_INPUT}
   leaveOrbit(s)

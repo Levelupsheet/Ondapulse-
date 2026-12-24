@@ -53,6 +53,9 @@ test('matching rules, and a page from before the tag while the first version is 
   assert.ok(replies.every(r=>r.status===200))
   const done=send(run,'raceFinish',now+2,rules===undefined?{}:{rules}).data
   assert.equal(done.finished,true);assert.ok(done.rank>=1&&done.rank<=6)
+  // The route for the debrief carries the race and its place, as a copy.
+  assert.deepEqual(done.space.trail,[{kind:'race',stage:2,rank:done.rank}])
+  done.space.trail.push({kind:'x'});assert.equal(run.trail.length,1)
  }
 })
 

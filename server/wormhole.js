@@ -1,7 +1,7 @@
 import {race,tick,order,RACE_RULES} from '../quantum/src/sim.mjs'
 import {circuitFor,rollingGrid,unpackDrive} from '../quantum/src/wormhole.mjs'
 import {touchingGate,wormholeOpen,endRace,NEUTRAL_INPUT,TICK_HZ} from './abyss-simulation.js'
-import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
+import {inspectAuthority,MAX_INPUT_GAP_MS,logTrail} from './abyss-authority.js'
 
 const denied={status:409,data:{error:'Wormhole unavailable'}}
 // A page that names its race rules must name the server's. A page that names none predates the
@@ -59,6 +59,7 @@ export function raceOperation(run,{stage,op,seq,drive,rules},now){
  endRace(s,finished,rank)
  delete run.visit
  run.lastRace={stage,sequence:run.sequence,rank,finished}
+ logTrail(run,{kind:'race',stage,rank})
  run.lastAt=now;run.startedAt=now-Math.ceil(s.tick*1000/TICK_HZ)
  run.input={...NEUTRAL_INPUT}
  return view(run)
