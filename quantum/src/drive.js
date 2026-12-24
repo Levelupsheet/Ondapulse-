@@ -123,10 +123,16 @@ function instruments(){
  $('speed').className=p.fire?'pushed':''
  const next=c.items?.[p.itemIndex||0],range=next?next.s-p.s:Infinity
  $('nextTurn').textContent=range>=0&&range<420?(next.x<0?'‹ ':next.x>0?'› ':'• ')+next.kind+' '+Math.ceil(range/10)*10+' m':abs(c.at(p.s+145).k)>.41?(c.at(p.s+145).k<0?'❮❮  LEFT':'RIGHT  ❯❯'):''
+ // A seeker locked on the pilot: say so, and from which side, with a tone that rises as it closes.
+ const lock=platform?.wormhole&&(game.shots||[]).find(shot=>shot.to===p.i&&shot.s<p.s)
+ if(lock){
+  if(performance.now()>(p.lockTone||0)){p.lockTone=performance.now()+120+Math.min(400,(p.s-lock.s)*1.5);tone(700+Math.max(0,300-(p.s-lock.s))*3,.06,'square',.16,900)}
+ }
  if(platform?.wormhole&&!p.done&&c.length-p.s<600&&c.length-p.s>0)$('nextTurn').textContent='EXIT · '+Math.ceil((c.length-p.s)/10)*10+' m'
  if(platform?.wormhole&&d>=0&&d<JUMP.warn&&z.kind==='jumpwell')$('nextTurn').textContent='JUMP · BOOST TO CLEAR · '+Math.ceil(d/10)*10+' m'
  if(platform?.wormhole&&d>=0&&d<550&&['meteor','well','beam'].includes(z.kind))
   $('nextTurn').textContent=({meteor:'METEOR',well:'BLACK HOLE',beam:'PULSAR'})[z.kind]+' · '+Math.ceil(d/10)*10+' m '+(z.x===0?'‹  ›':z.x>0?'‹ LEFT':'RIGHT ›')
+ if(lock)$('nextTurn').textContent='SEEKER LOCK · '+Math.max(0,Math.round(p.s-lock.s))+' m '+(lock.x<p.x-3?'‹ LEFT':lock.x>p.x+3?'RIGHT ›':'BEHIND')
  if(platform?.wormhole)$('notice').className=count>0?'counting':''
  $('notice').textContent=count>0?Math.ceil(count):performance.now()<until?notice:d<230&&['danger','beam'].includes(z.kind)?z.x<0?'Keep right ›':z.x>0?'‹ Keep left':'Avoid center':''
  // No canvas work for the hidden landscape map.

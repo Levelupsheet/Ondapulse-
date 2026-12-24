@@ -320,41 +320,129 @@ function circuit(g){
  // First-version shapes from the rules' own state (g.shots, g.mines, g.fx).
  ordnanceArt=()=>{}
  if(g.wormhole){
-  const glow=(color,opacity)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending})
+  // Power-ups, second version (directive V2.0 G-5). Everything is built here, once, and pooled:
+  // nothing is created while the race runs.
+  const glow=(color,opacity)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,fog:false})
+  const tones={EMP:0xff61ce,Hyperdrive:0xffbf50,Aegis:0x56fff6,Seeker:0xff8a5c,Mine:0xc8ff62}
   const shotGeo=new T.ConeGeometry(.6,3.6,8).rotateX(-Math.PI/2),shotMat=lit(0xffd9c4),haloGeo=new T.SphereGeometry(1.7,10,8),haloMat=glow(0xff8a5c,.5)
   const mineGeo=new T.OctahedronGeometry(1.3,0),mineMat=lit(0xc8ff62),idleMat=lit(0x5f7f38),ringGeo=new T.TorusGeometry(1,.05,6,40).rotateX(Math.PI/2),ringMat=glow(0xc8ff62,.6)
-  const shots=[],mines=new Map(),wave=mesh(world,new T.TorusGeometry(1,.02,6,72).rotateX(Math.PI/2),glow(0xff61ce,0))
-  wave.visible=false
-  let waved=g.t,waveAt=-9,waveRange=1
-  ordnanceArt=(p,dt)=>{
+  // Seekers: four missiles, each with a smoke ribbon that follows where it has been.
+  const TRAIL=22,shots=Array.from({length:4},()=>{
+   const m=mesh(world,shotGeo,shotMat);mesh(m,haloGeo,haloMat);m.visible=false
+   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(TRAIL*3),3))
+   const ribbon=new T.Line(geo,new T.LineBasicMaterial({color:0xffc7a8,transparent:true,opacity:.75,fog:false}));ribbon.frustumCulled=false;ribbon.visible=false;world.add(ribbon)
+   return {m,ribbon,of:null,n:0}
+  })
+  // Mines: nine, the most two overcharged drops and one more can leave on the track.
+  const mines=Array.from({length:9},()=>{
+   const m=new T.Group();world.add(m);m.visible=false
+   mesh(m,mineGeo,idleMat);mesh(m,ringGeo,ringMat,0,-1.25,0)
+   for(let k=0;k<3;k++){const leg=mesh(m,new T.BoxGeometry(.18,.18,1.7),idleMat);leg.rotation.y=k*TAU/3;leg.position.set(sin(k*TAU/3)*.9,-.9,cos(k*TAU/3)*.9)}
+   return {m,of:null,born:0}
+  })
+  // Bursts: a ring and a flash, for a pickup, a strike, a mine going off, a shield breaking.
+  const burstGeo=new T.TorusGeometry(1,.06,6,48).rotateX(Math.PI/2),bursts=Array.from({length:8},()=>{
+   const ring=mesh(world,burstGeo,glow(0xffffff,0));ring.visible=false
+   const flash=glow_(ring);return {ring,flash,at:-9,life:.5,size:10}
+  })
+  function glow_(parent){const sp=new T.Sprite(new T.SpriteMaterial({map:flare,color:0xffffff,blending:T.AdditiveBlending,transparent:true,depthWrite:false,fog:false}));parent.add(sp);return sp}
+  let nextBurst=0
+  function burst(s,x,color,size=10,life=.5,y=1.4){
+   const b=bursts[nextBurst++%bursts.length],f=frame(s)
+   b.ring.position.copy(f.point(x,y));b.ring.quaternion.copy(f.q);b.ring.material.color.setHex(color);b.flash.material.color.setHex(color)
+   b.at=g.t;b.life=life;b.size=size
+  }
+  // Aegis: a faceted shell for each racer that forms, flares when it stops something and breaks.
+  const shellGeo=new T.IcosahedronGeometry(4.3,1),shells=g.cars.map(()=>{
+   const m=mesh(world,shellGeo,glow(tones.Aegis,0));m.visible=false
+   const wire=new T.LineSegments(new T.EdgesGeometry(shellGeo),new T.LineBasicMaterial({color:0xcffffb,transparent:true,opacity:0,fog:false}));m.add(wire)
+   return {m,wire,on:0,flare:-9,was:false}
+  })
+  // A jammed drive crackles.
+  const sparkGeo=new T.IcosahedronGeometry(2.6,0),jams=g.cars.map(()=>{
+   const m=new T.LineSegments(new T.EdgesGeometry(sparkGeo),new T.LineBasicMaterial({color:tones.EMP,transparent:true,opacity:.9,fog:false}));m.visible=false;world.add(m);return m
+  })
+  // EMP: a sphere that swells from the ship, with a ring on the deck.
+  const wave=mesh(world,new T.TorusGeometry(1,.02,6,72).rotateX(Math.PI/2),glow(tones.EMP,0)),dome=mesh(world,new T.SphereGeometry(1,24,12),glow(0xd9c2ff,0))
+  wave.visible=dome.visible=false
+  // Hyperdrive: a tube of streaks round the pilot's ship.
+  const streakMap=texture(64,256,d=>{d.fillStyle='#000';d.fillRect(0,0,64,256);for(let i=0;i<46;i++){const x=(i*37)%64,y=(i*91)%256,l=30+(i*53)%90,v=d.createLinearGradient(0,y,0,y+l);v.addColorStop(0,'#0000');v.addColorStop(.5,'#fff');v.addColorStop(1,'#0000');d.fillStyle=v;d.fillRect(x,y,1.4,l)}})
+  streakMap.wrapS=streakMap.wrapT=T.RepeatWrapping
+  const tube=mesh(world,new T.CylinderGeometry(9,15,150,20,1,true).rotateX(Math.PI/2),new T.MeshBasicMaterial({map:streakMap,color:tones.Hyperdrive,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.BackSide,fog:false}))
+  tube.visible=false;tube.frustumCulled=false
+  // Pods: a light beam over each, in its item's colour.
+  const beamGeo=new T.CylinderGeometry(.5,1.5,24,8,1,true),beamMats=new Map(),podBeams=c.items.map(item=>{
+   let mat=beamMats.get(item.kind);if(!mat)beamMats.set(item.kind,mat=glow(tones[item.kind],.22))
+   return place(mesh(world,beamGeo,mat),frame(item.s),item.x,14)
+  })
+  let waved=g.t,seen=g.t,waveAt=-9,waveRange=1,hyper=0
+  const taken={}
+  ordnanceArt=(p,dt,calm)=>{
+   const t=g.t
+   // What happened since the last frame.
+   for(const e of g.fx||[])if(e.t>seen){
+    if(e.kind==='EMP-wave'){waved=e.t;waveAt=t;waveRange=e.range;const f=frame(e.s);wave.position.copy(f.point(e.x,1.2));wave.quaternion.copy(f.q);dome.position.copy(f.point(e.x,2))}
+    else if(e.blocked&&!e.final){shells[e.to].flare=t;burst(e.s,e.x,tones.Aegis,9,.35)}
+    else if(e.kind==='Seeker'&&!e.blocked)burst(e.s,e.x,tones.Seeker,16,.6)
+    else if(e.kind==='Mine'&&!e.blocked)burst(e.s,e.x,tones.Mine,20,.7)
+    else if(e.kind==='EMP'&&!e.blocked)burst(e.s,e.x,tones.EMP,8,.4)
+    else if(e.kind==='jump-clear')burst(e.s,e.x,0x9fd0ff,14,.5)
+   }
+   if(g.fx?.length)seen=max(seen,g.fx[g.fx.length-1].t)
+   for(let i=0;i<podBeams.length;i++){
+    const gone=g.taken?.[i]>t
+    if(gone&&!taken[i])burst(c.items[i].s,c.items[i].x,tones[c.items[i].kind],12,.45,3.3)
+    taken[i]=gone;podBeams[i].visible=!gone&&c.items[i].s>p.s-5&&c.items[i].s<p.s+860
+   }
+   for(const b of bursts){
+    const k=(t-b.at)/b.life;b.ring.visible=k>=0&&k<1
+    if(b.ring.visible){b.ring.scale.setScalar(1+b.size*(1-(1-k)*(1-k)));b.ring.material.opacity=.9*(1-k);b.flash.scale.setScalar(b.size*.9*(1-k)+.01);b.flash.material.opacity=calm?0:.8*(1-k)*(1-k)}
+   }
+   // Seekers and their ribbons.
    const live=g.shots||[]
-   for(let i=0;i<max(live.length,shots.length);i++){
-    let m=shots[i]
-    if(i>=live.length){m.visible=false;continue}
-    if(!m){m=shots[i]=mesh(world,shotGeo,shotMat);mesh(m,haloGeo,haloMat)}
-    const f=frame(live[i].s);m.visible=true;m.position.copy(f.point(live[i].x,1.7));m.quaternion.copy(f.q)
+   for(let i=0;i<shots.length;i++){
+    const o=shots[i],shot=live[i]
+    if(!shot){o.m.visible=o.ribbon.visible=false;o.of=null;continue}
+    const f=frame(shot.s),at=f.point(shot.x,1.7),pos=o.ribbon.geometry.attributes.position
+    if(o.of!==shot){o.of=shot;for(let k=0;k<TRAIL;k++)pos.setXYZ(k,at.x,at.y,at.z)}
+    else{for(let k=TRAIL-1;k>0;k--)pos.setXYZ(k,pos.getX(k-1),pos.getY(k-1)+.012,pos.getZ(k-1));pos.setXYZ(0,at.x,at.y,at.z)}
+    pos.needsUpdate=true;o.m.visible=o.ribbon.visible=true;o.m.position.copy(at);o.m.quaternion.copy(f.q);o.m.rotateZ(t*9)
    }
+   // Mines unfold, arm with a quickening blink, and glow.
    const laid=g.mines||[]
-   for(const [mine,m] of mines)if(!laid.includes(mine)){world.remove(m);mines.delete(mine)}
+   for(const o of mines)if(o.of&&!laid.includes(o.of)){o.of=null;o.m.visible=false}
    for(const mine of laid){
-    let m=mines.get(mine)
-    if(!m){
-     m=place(new T.Group(),frame(mine.s),mine.x,1.5);world.add(m)
-     mesh(m,mineGeo,idleMat);mesh(m,ringGeo,ringMat,0,-1.25,0).scale.setScalar(mine.r)
-     mines.set(mine,m)
+    let o=mines.find(q=>q.of===mine)
+    if(!o){o=mines.find(q=>!q.of);if(!o)continue;o.of=mine;o.born=t;o.m.position.copy(frame(mine.s).point(mine.x,1.5));o.m.quaternion.copy(frame(mine.s).q);o.m.children[1].scale.setScalar(mine.r)}
+    const armed=t>=mine.arm,core=o.m.children[0],open=clamp((t-o.born)/.35,0,1),left=mine.arm-t
+    o.m.visible=mine.s>p.s-40&&mine.s<p.s+760
+    core.material=armed||sin(t*(18+60*clamp(1-left/.6,0,1)))>0?mineMat:idleMat;core.rotation.y+=dt*(armed?4:1);core.scale.setScalar((armed?1+.2*sin(t*9):.7)*open)
+    for(let k=2;k<5;k++)o.m.children[k].scale.setScalar(open)
+    o.m.children[1].visible=armed
+   }
+   // Shields and jams ride on the ships.
+   g.cars.forEach((a,i)=>{
+    const sh=shells[i],up=a.active?.kind==='Aegis'&&a.active.until>t&&!a.out&&!a.done&&!a.fall
+    if(up&&!sh.was)sh.on=t
+    if(!up&&sh.was)burst(a.s,a.x,tones.Aegis,11,.45,1.8)
+    sh.was=up;sh.m.visible=up&&craft[i].visible
+    if(sh.m.visible){
+     const form=clamp((t-sh.on)/.35,0,1),flare=max(0,1-(t-sh.flare)/.3),ending=clamp((a.active.until-t)/.6,0,1)
+     sh.m.position.copy(craft[i].position);sh.m.quaternion.copy(craft[i].quaternion);sh.m.rotateY(t*.6)
+     sh.m.scale.setScalar(.6+.4*form+.12*flare);sh.m.material.opacity=(.1+.3*flare)*ending;sh.wire.material.opacity=(.35+.6*flare)*form*(ending<1&&sin(t*40)>0?.4:1)
     }
-    const armed=g.t>=mine.arm,core=m.children[0]
-    m.visible=mine.s>p.s-40&&mine.s<p.s+760
-    core.material=armed?mineMat:idleMat;core.rotation.y+=dt*(armed?4:1);core.scale.setScalar(armed?1+.2*sin(g.t*9):.6)
-    m.children[1].visible=armed
-   }
-   for(const e of g.fx||[])if(e.kind==='EMP-wave'&&e.t>waved){
-    waved=e.t;waveAt=g.t;waveRange=e.range
-    const f=frame(e.s);wave.position.copy(f.point(e.x,1.2));wave.quaternion.copy(f.q)
-   }
-   const k=(g.t-waveAt)/.6
-   wave.visible=k>=0&&k<1
-   if(wave.visible){wave.scale.setScalar(4+waveRange*.28*k);wave.material.opacity=.95*(1-k)}
+    const jam=jams[i];jam.visible=a.jam>t&&!a.out&&!a.done&&craft[i].visible&&(calm||sin(t*47+i)>-.2)
+    if(jam.visible){jam.position.copy(craft[i].position);jam.rotation.set(t*7+i,t*11,t*5);jam.scale.setScalar(.7+.5*abs(sin(t*23+i)))}
+   })
+   // EMP.
+   const k=(t-waveAt)/.6
+   wave.visible=dome.visible=k>=0&&k<1
+   if(wave.visible){wave.scale.setScalar(4+waveRange*.28*k);wave.material.opacity=.95*(1-k);dome.scale.setScalar(3+waveRange*.2*k);dome.material.opacity=(calm?.05:.11)*(1-k)}
+   // Hyperdrive tunnel round the ship being watched.
+   const want=p.active?.kind==='Hyperdrive'&&p.active.until>t?1:0
+   hyper+=(want-hyper)*(1-Math.exp(-6*dt))
+   tube.visible=hyper>.02&&!calm
+   if(tube.visible){const f=frame(p.s+52);tube.position.copy(f.point(p.x,3));tube.quaternion.copy(f.q);tube.material.opacity=.55*hyper;streakMap.offset.y=t*3.2}
   }
  }
  spans=g.wormhole?platform.viaduct(world,frame,c.length,w,quality===0):null
@@ -682,7 +770,7 @@ function render(t){
    core.visible=icon.visible=s>p.s-5&&s<p.s+860&&!(game.taken?.[i]>game.t)
    if(core.visible&&!reduced)core.rotateZ(cameraDt*1.6)
   }
-  if(game.wormhole)ordnanceArt(p,cameraDt)
+  if(game.wormhole)ordnanceArt(p,cameraDt,reduced)
   if(sprayWake)sprayWake(p,t)
   if(wash)wash(p,reduced?0:t)
   traffic(game.t);paths[0](p,-1);paths[1](p,1);sparks(p)
