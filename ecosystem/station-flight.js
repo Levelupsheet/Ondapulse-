@@ -186,20 +186,21 @@ function debris(scene) {
   let seed=110;
   const next=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const orbit=new THREE.Group();
-  const stone=new THREE.MeshStandardMaterial({roughness:1,flatShading:true});
+  const stone=new THREE.MeshStandardMaterial({roughness:1,flatShading:false});
   const pose=new THREE.Object3D();
   for(let n=0;n<3;n++){
-    const geo=new THREE.IcosahedronGeometry(1,n===0?1:0);
+    const geo=new THREE.SphereGeometry(1,n===0?14:8,n===0?10:6);
     const v=geo.attributes.position;
     for(let i=0;i<v.count;i++){
       const x=v.getX(i),y=v.getY(i),z=v.getZ(i);
       const scale=1+.18*Math.sin(8*x+6*y+4*z+n);
       v.setXYZ(i,x*scale,y*scale,z*scale);
     }
-    const group=new THREE.InstancedMesh(geo,stone,92);
+    geo.computeVertexNormals();
+    const group=new THREE.InstancedMesh(geo,stone,60);
     for(let j=0;j<group.count;j++){
       const a=next()*TAU,r=44+next()*14;
-      const size=.14+Math.pow(next(),6)*(n?1.25:2.8);
+      const size=.14+Math.pow(next(),6)*(n?.94:2.14);
       pose.position.set(Math.sin(a)*r,-7+Math.sin(a*2+1)*2+next()*7,Math.cos(a)*r);
       pose.scale.set(size,size*(.4+.65*next()),size*.84);
       pose.rotation.set(next()*3,next()*4,next()*2);
@@ -240,7 +241,7 @@ export function stationFlight(button) {
   scene.add(sun,fill);
   hero.append(canvas);
 
-  let frame=0,previous=0,seconds=0,angle=.28,paused=false,lost=false,visible=false;
+  let frame=0,previous=0,seconds=0,angle=.28,paused=button.classList.contains('paused'),lost=false,visible=false;
   let transit=null;
   let active=-1,drag,ignoreClick=false;
   const eye=new THREE.Vector3();
@@ -315,10 +316,10 @@ export function stationFlight(button) {
     previous=now;
     seconds+=dt;
     angle+=dt*.067;
-    const reach=Math.max(107,125/camera.aspect);
+    const reach=Math.max(112,125/camera.aspect);
     eye.set(Math.sin(angle)*reach,reach*.57+Math.sin(seconds*.24)*1.6,Math.cos(angle)*reach);
     camera.position.copy(eye);
-    camera.lookAt(focus.set(0,6.2,0));
+    camera.lookAt(focus.set(0,11,0));
     rocks.rotation.y=seconds*.018;
     pads.forEach((pad,i)=>{
       const pulse=.9+.13*Math.cos(seconds*2+i);
@@ -373,15 +374,11 @@ export function stationFlight(button) {
   function sync(){
     cancelAnimationFrame(frame);frame=previous=0;
     const disabled=lost||quality.value==='low';
-    const label=paused?'Resume orbit':'Pause orbit';
-    button.hidden=disabled||reduced.matches;
-    button.title=label;
-    button.setAttribute('aria-label',label);
-    button.classList.toggle('paused',paused);
+    paused=button.classList.contains('paused');
     if(disabled)hero.classList.remove('in-flight');
     if(canDraw())resize();
   }
-  button.addEventListener('click',()=>{paused=!paused;sync();});
+  new MutationObserver(sync).observe(button,{attributes:true,attributeFilter:['class']});
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;sync();});
   canvas.addEventListener('webglcontextrestored',()=>{lost=false;sync();});
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();}).observe(hero);

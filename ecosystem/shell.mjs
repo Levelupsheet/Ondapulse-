@@ -8,8 +8,9 @@ export function renderPage(page, html, {origin, links}) {
     : '<span aria-disabled="true">Abyss unavailable</span>';
   const header = `<header class="site-header">
   <a class="brand" href="${root}/#${root ? 'return' : 'universe'}"><img class="universe-emblem" src="/universe-icon.svg" alt="" width="44" height="44"> SheeTy <b>Universe</b></a>
+  ${hub?'<button id="portal-audio" type="button" aria-label="Sound effects" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="mute" d="m16 10 5 5m0-5-5 5"/></svg><span>Sound off</span></button>':''}
   <nav class="site-nav" aria-label="Main">
-    ${play}
+    ${hub ? '<a href="#standings">Leaderboard</a>' : play}
     <a href="${root}/gaming.html"${current('gaming')}>Creator Corner</a>
     <a href="${root}/rewards.html"${current('rewards')}>Rewards</a>
   </nav>

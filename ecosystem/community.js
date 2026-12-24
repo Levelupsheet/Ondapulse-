@@ -279,7 +279,7 @@ function place(rows, row) {
   const tie = rows.some(other => row !== other && row.rank === other.rank);
   return (tie ? 'Tie ' : '') + row.rank;
 }
-// One board: the visitor's own line, a podium for the first three, then the rest with bars.
+// Preserve the server order and highlight every tied place equally.
 // Ranks are the server's; nothing is sorted, ranked or filled in here.
 function renderRanks(key, rows, me, rank, value) {
   const root = $(key+'-board');
@@ -290,12 +290,9 @@ function renderRanks(key, rows, me, rank, value) {
   }
   if (!rows.length) return line(root, key === 'days' ? 'No activity days yet.' : 'No finished scores yet.');
   const top = rows[0].value;
-  const podium = element('ol');
-  podium.className = 'podium';
-  podium.setAttribute('aria-label','Top three');
-  const rest = element('ol');
-  rest.className = 'rank-list';
-  rest.setAttribute('aria-label','Places four to ten');
+  const list = element('ol');
+  list.className = 'ladder';
+  list.setAttribute('aria-label',key === 'days' ? 'Active days' : 'Verified flight scores');
   rows.forEach((row,i) => {
     const item = element('li');
     if (row.mine) item.classList.add('mine');
@@ -308,22 +305,17 @@ function renderRanks(key, rows, me, rank, value) {
     // Its own line: a long name keeps its width and the marker is never clipped.
     if (row.mine) name.append(element('em','(you)'));
     const score = element('b',format(row.value));
+    if (score.textContent.length > 12) item.classList.add('long-score');
     score.setAttribute('aria-label',unit+' '+format(row.value));
-    if (i < 3) {
-      item.dataset.medal = String(Math.min(row.rank,4));
-      item.append(medal,avatar(row.pilot),name,score);
-      podium.append(item);
-    } else {
-      const bar = element('i');
-      bar.className = 'bar';
-      bar.setAttribute('aria-hidden','true');
-      bar.style.setProperty('--fill',Math.max(4,Math.round(100*row.value/top))+'%');
-      item.append(medal,avatar(row.pilot),name,score,bar);
-      rest.append(item);
-    }
+    if (row.rank <= 3) item.dataset.medal = String(row.rank);
+    const bar = element('i');
+    bar.className = 'bar';
+    bar.setAttribute('aria-hidden','true');
+    bar.style.setProperty('--fill',Math.max(1,Math.round(100*row.value/top))+'%');
+    item.append(medal,avatar(row.pilot),name,score,bar);
+    list.append(item);
   });
-  root.append(podium);
-  if (rest.children.length) root.append(rest);
+  root.append(list);
 }
 
 function typeLabel(n) {
