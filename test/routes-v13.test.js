@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createSimulation,enableEncounters,publicState,endRace,gravityCore,leaveOrbit,stepSimulation,touchingGate,wormholeGate,GATE_DURATION,wormholeOpen,NEUTRAL_INPUT} from '../server/abyss-simulation.js'
+import {createSimulation,enableEncounters,publicState,endRace,gravityCore,leaveOrbit,stepSimulation,touchingGate,wormholeGate,GATE_DURATION,GATE_OPENING,GATE_BAND,wormholeOpen,NEUTRAL_INPUT} from '../server/abyss-simulation.js'
 import {worldFor,expedition,stepExpedition,walkingRoute} from '../server/expedition-sim.js'
 import {course,race,tick} from '../quantum/src/sim.mjs'
 import {rollingGrid,packDrive,unpackDrive} from '../quantum/src/wormhole.mjs'
 
-test('a falling portal can be intercepted from either side while normal combat continues',()=>{
+// Rules v13 (directive V2.0, D-7): the gate no longer falls from under the HUD. It opens in
+// the middle band on the far side of the pilot, is shut for a second, then counts six.
+test('the portal opens in the middle band, counts only once open, and can be entered from either side while combat continues',()=>{
  for(const side of [-1,1])for(const join of [false,true]){
   const s=enableEncounters(createSimulation(72,'green'))
   const p=s.player
@@ -13,22 +15,26 @@ test('a falling portal can be intercepted from either side while normal combat c
   Object.assign(s.encounter,{phase:'choice',nextStage:2})
   leaveOrbit(s)
   const clock=s.remaining
-  let lastY=wormholeGate(s).y,contact=false
-  assert(lastY<0)
+  let g=wormholeGate(s),lastY=g.y,contact=null
+  assert.equal((g.x-360)*side>0,true,'on the far side of the pilot')
+  assert.equal(g.opening,true);assert.equal(g.opensIn,GATE_OPENING)
   assert(!touchingGate(s))
-  for(let i=0;i<GATE_DURATION;i++){
-   const target=join?{x:wormholeGate(s).x,y:885}:null
+  for(let i=0;i<GATE_OPENING+GATE_DURATION;i++){
+   const target=join?{x:g.x,y:g.y}:null
    stepSimulation(s,{...NEUTRAL_INPUT,fire:i<15,...(target?{target}:{})})
    if(i===75){assert(s.enemies.length);assert(s.shots>0);assert.equal(s.remaining,clock-76)}
    if(!wormholeOpen(s))break
-   const g=wormholeGate(s)
-   assert(g.y>lastY)
-   assert.deepEqual(g,wormholeGate(publicState(s)))
+   g=wormholeGate(s)
+   assert(g.y>=lastY);assert(g.y-g.radius>=GATE_BAND.top&&g.y+g.radius<=GATE_BAND.bottom)
+   assert.deepEqual(g,wormholeGate(publicState(s)));assert.deepEqual(publicState(s).gate,g)
    lastY=g.y
-   if(touchingGate(s)){contact=true;break}
+   if(g.opening)assert(!touchingGate(s),'shut while it opens')
+   else if(touchingGate(s)){contact=i;break}
   }
-  assert.equal(contact,join)
-  if(!join){assert(!wormholeOpen(s));assert(lastY>1280);assert.equal(s.remaining,clock-GATE_DURATION)}
+  assert.equal(contact!==null,join)
+  // The joining pilot was already in the mouth: it is let through on the tick the gate opens.
+  if(join)assert.equal(contact,GATE_OPENING-1)
+  else{assert(!wormholeOpen(s));assert.equal(s.remaining,clock-GATE_OPENING-GATE_DURATION)}
  }
 })
 test('a crossing singularity warns, pulls, allows escape, and consumes a lingering pilot',()=>{

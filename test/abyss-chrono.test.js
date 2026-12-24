@@ -29,16 +29,34 @@ test('the horizon drains the local clock, pulls the hull and inflicts tidal dama
 })
 test('the singularity owns an empty arena across tiers and all attack cycles',()=>{
  for(const stage of [4,20,36]){
-  const s=singularity(stage),modes=new Set()
-  s.boss.hp=5;s.invincible=2000
-  for(let i=0;i<840;i++){
+  // Rules v13: under 34% the Warden adds a collapse that draws an idle ship in (below), so this
+  // holds the hull at its post in the second phase. The orbiting debris are parts, not enemies.
+  const s=singularity(stage),modes=new Set(),post={...s.player}
+  s.boss.hp=Math.ceil(s.boss.maxHP*.5);s.invincible=2000
+  for(let i=0;i<1000;i++){
+   Object.assign(s.player,{x:post.x,y:post.y})
    stepSimulation(s,idle)
    if(s.boss.warning)modes.add(s.boss.warning.mode)
    assert.equal(s.enemies.length,0)
   }
+  assert.equal(s.status,'active')
   assert.deepEqual([...modes],['well','ring'])
   assert.ok(s.boss.attackIndex>2)
+  assert.equal(s.boss.nodes.filter(n=>n.part==='debris').length,4)
  }
+})
+test('under 34% the collapse draws in a ship that does not fly against it',()=>{
+ const run=input=>{
+  const s=singularity(),modes=new Set()
+  s.boss.hp=5;s.invincible=5000
+  for(let i=0;i<840&&s.status==='active';i++){stepSimulation(s,input);if(s.boss?.warning)modes.add(s.boss.warning.mode)}
+  return {s,modes}
+ }
+ const still=run(idle)
+ assert.ok(still.modes.has('collapse'));assert.equal(still.s.status,'death')
+ // Holding the stick away from the well is enough: the pull is under half the ship's speed.
+ const away=run({...idle,dy:1})
+ assert.ok(away.modes.has('collapse'));assert.equal(away.s.status,'active')
 })
 test('winning slows world motion and the equipped clock without slowing player input',()=>{
  const s=singularity()

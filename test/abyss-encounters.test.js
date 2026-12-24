@@ -1,7 +1,9 @@
 import {endRace,gravityCore} from '../server/abyss-simulation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {enableEncounters,createSimulation,publicState,stepSimulation,stepWing,continueAlone,encounterAt,NEUTRAL_INPUT as idle} from '../server/abyss-simulation.js'
+import {enableEncounters,createSimulation,publicState,stepSimulation,stepWing,continueAlone,encounterAt,BOSS_RULES,NEUTRAL_INPUT as idle} from '../server/abyss-simulation.js'
+// Rules v13: a guardian's intro is 144 ticks; a major's follows the two-second finish and is 192.
+const INTRO=BOSS_RULES.intro,RECOVERY=2*60+BOSS_RULES.majorIntro
 const make=(n=1)=>enableEncounters(createSimulation(123,'blue',n,15,2))
 function shot(s){
  const b=s.boss;b.entered=true;b.hp=1;b.y=120
@@ -13,12 +15,12 @@ test('all 32 stage gates and every major include a separate recovery',()=>{
   const tick=()=>stepSimulation(s,{...idle,extract:false})
   stepSimulation(s,{...idle,use:'warp',extract:true})
   assert.equal(s.status,'active');assert.equal(s.warp,1);assert.equal(s.encounter.phase,'intro')
-  for(let n=0;n<60;n++)tick()
+  for(let n=0;n<INTRO;n++)tick()
   assert.equal(s.boss.kind,encounterAt(i).kind)
   shot(s);tick()
   if(i%4===0){
    assert.equal(s.encounter.phase,'recovery');assert.equal(s.stage,i)
-   for(let n=0;n<300;n++)tick()
+   for(let n=0;n<RECOVERY;n++)tick()
    assert.equal(s.boss.kind,encounterAt(i,true).kind);shot(s);tick()
   }
   const loot=s.loot
@@ -31,12 +33,12 @@ test('all 32 stage gates and every major include a separate recovery',()=>{
 test('shared kill resolves once, pilot departure preserves major gate',()=>{
  const a=make(4),b=make(4);a.teamProgress=b.teamProgress=400
  const tick=()=>stepWing(a,b,idle,idle)
- for(let i=0;i<=60;i++)tick()
+ for(let i=0;i<=INTRO;i++)tick()
  shot(a);shot(b);tick()
  assert.equal(a.loot,b.loot);assert.equal(a.loot,9)
  assert.equal(a.encounter.phase,'recovery');assert.equal(b.encounter.phase,'recovery')
  continueAlone(b)
- for(let i=0;i<300;i++)stepSimulation(b,idle)
+ for(let i=0;i<RECOVERY;i++)stepSimulation(b,idle)
  assert.equal(b.boss.kind,'graviton')
  shot(b);stepSimulation(b,idle)
  assert.equal(b.loot,48);assert.equal(b.stage,4);assert.equal(b.encounter.nextStage,5);assert.equal(a.stage,4)
@@ -94,7 +96,7 @@ test('solo route choice advances immediately and cannot bypass encounters',()=>{
 
 test('timing out keeps legacy cargo but never banks an unextracted boss pickup',()=>{
  const s=make();s.score=publicState(s).quota.of;s.loot=21
- for(let i=0;i<=60;i++)stepSimulation(s,idle)
+ for(let i=0;i<=INTRO;i++)stepSimulation(s,idle)
  shot(s);stepSimulation(s,idle)
  const ordinary=s.loot
  for(let i=0;i<185;i++)stepSimulation(s,idle)
