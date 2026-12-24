@@ -6,7 +6,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {authorityOperation} from '../../server/abyss-authority-store.js'
 import {NEUTRAL_INPUT,enableEncounters,touchingGate} from '../../server/abyss-simulation.js'
 import {buyWarpSelected} from '../../server/abyss-progress.js'
-import {race,bot,tick} from '../../quantum/src/sim.mjs'
+import {race,bot,tick,RACE_RULES} from '../../quantum/src/sim.mjs'
 import {packDrive,rollingGrid,unpackDrive} from '../../quantum/src/wormhole.mjs'
 
 test('signed-in flight can decline landing, race, use a shield, then bank supplies once',async t=>{
@@ -49,9 +49,10 @@ test('signed-in flight can decline landing, race, use a shield, then bank suppli
  await send({action:'planet',runId,op:'raceStart',stage:2},409)
  for(let i=0;i<60&&!touchingGate(before);i++)before=await input({target:{x:530,y:800}})
  assert(touchingGate(before))
- await planet('raceStart')
+ const grid=await planet('raceStart')
+ assert.equal(grid.rules,RACE_RULES);assert(Number.isInteger(grid.layout))
  await send({action:'input',runId,sequence:seq+1,input:NEUTRAL_INPUT},409)
- const game=rollingGrid(race(0,1,'Quick Race',1,[[2,'blue']]))
+ const game=rollingGrid(race(0,1,'Quick Race',1,[[2,'blue']]),2,grid.layout)
  for(let n=1;!game.cars[0].done&&n<=80;n++){
   let drive=''
   for(let i=0;i<240&&!game.cars[0].done;i++){
@@ -60,9 +61,9 @@ test('signed-in flight can decline landing, race, use a shield, then bank suppli
    tick(game,[unpackDrive(word)])
   }
   now+=4000
-  await planet('raceInput',{seq:n,drive})
+  await planet('raceInput',{seq:n,drive,rules:RACE_RULES})
  }
- const {space,finished,rank}=await planet('raceFinish')
+ const {space,finished,rank}=await planet('raceFinish',{rules:RACE_RULES})
  assert(finished)
  assert.equal(space.quota.done,Math.floor([0,.9,.75,.6,.45,.3,.15][rank]*space.quota.of))
  assert.equal(space.tick,before.tick)

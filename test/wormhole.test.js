@@ -5,7 +5,7 @@ import {enableEncounters,stepSimulation,leaveOrbit,wormholeGate,endRace,publicSt
 import {parseExpedition,operatePlanet} from '../server/expedition.js'
 import {buyCharger,launch,loadWarps,settle,repair} from '../server/abyss-progress.js'
 import {packDrive,unpackDrive,rollingGrid} from '../quantum/src/wormhole.mjs'
-import {race,bot,tick} from '../quantum/src/sim.mjs'
+import {race,bot,tick,RACE_RULES} from '../quantum/src/sim.mjs'
 
 const ship={shipNum:2,color:'red'}
 function checkpoint(){
@@ -44,7 +44,7 @@ test('a complete verified rolling lap moves only wave progress, once',()=>{
  let run=checkpoint(),now=6100
  const initial=publicState(run.simulation)
  assert.equal(send(run,'raceStart',now).status,200)
- const game=rollingGrid(race(0,1,'Quick Race',1,[[2,'red']]))
+ const game=rollingGrid(race(0,1,'Quick Race',1,[[2,'red']]),2,run.visit.layout)
  assert.equal(game.cars.length,6)
  assert(game.cars.every(c=>c.v>0))
  for(let seq=1;!game.cars[0].done;seq++){
@@ -54,7 +54,7 @@ test('a complete verified rolling lap moves only wave progress, once',()=>{
    const word=packDrive(bot(game,game.cars[0]))
    drive+=word;tick(game,[unpackDrive(word)])
   }
-  const fields={seq,drive}
+  const fields={seq,drive,rules:RACE_RULES}
   if(seq===1)assert.equal(send(run,'raceInput',now,fields).status,409)
   now+=4000
   assert.equal(send(run,'raceInput',now,fields).data.sequence,seq)
@@ -63,7 +63,7 @@ test('a complete verified rolling lap moves only wave progress, once',()=>{
   assert.equal(send(run,'raceInput',now+1,fields).data.sequence,seq)
   assert.equal(run.visit.game.t,elapsed)
  }
- const result=send(run,'raceFinish',now+2).data
+ const result=send(run,'raceFinish',now+2,{rules:RACE_RULES}).data
  assert(result.finished)
  const s=result.space
  assert.equal(s.quota.done,Math.floor([0,.9,.75,.6,.45,.3,.15][run.lastRace.rank]*s.quota.of))

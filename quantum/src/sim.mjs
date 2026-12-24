@@ -177,8 +177,35 @@ export function race(id,laps,mode,level,ships){
 // so a cached page on older rules must not be allowed to disagree with it: the page sends this
 // with its inputs and the server refuses another version (server/wormhole.js). Bump it in the
 // same change as any edit that alters what tick(), race() or the course produce.
-export const RACE_RULES='wormhole-race-v1'
-export const FIELD={gas:.915,perLevel:.022,ease:[0,.03,.11,.24,.36],boost:.26,lift:[.34,.5,.1],top:[.943,.007]}
+export const RACE_RULES='wormhole-race-v2'
+// Wormhole race tuning (directive V2.0 G-2, G-4). Everything here applies only when g.wormhole.
+// A jump-well is a ramp across the full width with a black hole under the gap. A racer who is
+// boosting at the lip, or is above `speed` times its hull's top speed, clears it; any other
+// falls, and is set down at rest on the far lip.
+export const JUMP=Object.freeze({
+ warn:400,          // m: callout and charging strip begin
+ charge:[400,60],   // the strip refills boost between these distances from the lip
+ refill:34,         // boost a second on the strip
+ speed:1.2,         // times the hull's top speed: only a boosted ship is this fast
+ air:1.5,           // s in the air when cleared
+ bonus:1.04,        // speed kept on a clean jump
+ gap:160,           // m from the lip to where a fallen racer is set down
+ fall:[1.25,.55],   // s in the hole; the second is with an Aegis up
+ launch:.9,         // s of catapult from rest after the reset
+ immune:1,          // s of immunity after the reset
+ miss:[.24,.07]     // a rival misjudges with this chance, less this per level
+})
+export const BOOST=Object.freeze({refill:6,near:12,nearBy:7,clean:15,draft:5,draftBehind:[6,42],draftAside:5})
+// Clean driving raises top speed: `top` more at full flow, which takes `build` s without a hit.
+export const FLOW=Object.freeze({top:.12,build:10})
+// Nobody is struck by a seeker, mine or EMP inside the last metres before the exit.
+export const FINAL_GUARD=300
+const jumpMiss=(g,p)=>{
+ let h=Math.imul((g.layout|0)^Math.imul(p.i+1,40503)^Math.imul(p.zone+1,2246822519),2654435761)>>>0
+ h=Math.imul(h^h>>>15,2246822519)>>>0
+ return ((h^h>>>13)>>>0)%1000/1000<max(0,JUMP.miss[0]-JUMP.miss[1]*g.level)
+}
+export const FIELD={gas:.915,perLevel:.006,ease:[0,.03,.11,.24,.36],boost:.26,lift:[.34,.5,.1],top:[.943,.000]}
 export const step=1/60
 export function bot(g,p){
  let {c,level:l,t}=g,near=c.at(p.s+48+p.v*(.13+l*.022)),z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length
@@ -205,13 +232,17 @@ export function bot(g,p){
   // They also lift into a sharp bend, more the further back they started, so a pilot
   // who holds the line gains through a technical section.
   const f=g.field||FIELD,pace=f.gas+f.perLevel*l-f.ease[(p.i+4)%5]-max(0,sharp-f.lift[0])*(f.lift[1]+f.lift[2]*((p.i+4)%5))
-  return [steer,clamp(pace+.025*sin(t+p.i),.5,1),0,p.e>14&&sharp<.4&&sin(t*.88+p.i)>f.boost-l*.08,0,use]
+  // A rival judges a jump-well from its boost: it saves the last of it on the approach and
+  // lights it for the lip. At lower levels it sometimes misjudges and does not.
+  const jumping=z.kind==='jumpwell'&&d<JUMP.warn
+  const boost=jumping?d<210&&!jumpMiss(g,p):p.e>14&&sharp<.4&&sin(t*.88+p.i)>f.boost-l*.08
+  return [steer,clamp(pace+.025*sin(t+p.i),.5,1),0,boost,0,use]
  }
  return [steer,clamp(.63+l*.084+.041*sin(p.i*12+t*.5)-abs(near.k)*.18,.45,1),sharp>.71&&p.v>218?.52:0,p.e>21+p.i*2&&sharp<.32&&sin(t*1.2+p.i)> .52-l*.12,drift,0]
 }
 function hit(g,p,d){
  if(p.immune>0)return
- p.h-=d/specs[p.ship[0]-1][9];p.hits++;p.immune=.55;p.v*=.79
+ p.h-=d/specs[p.ship[0]-1][9];p.hits++;p.immune=.55;p.v*=.79;p.flow=0
  if(p.h<=0){
   if(g.mode==='Survival'){p.out=g.t;return}
   p.x=p.dx=p.steer=p.turbo=0;p.h=54;p.immune=2;p.v=68
@@ -238,6 +269,7 @@ function fireSeeker(g,p){
 }
 function struck(g,q,by,kind,damage,slow){
  if(q.guard>g.t)return
+ if(q.s>=g.c.length-FINAL_GUARD){mark(g,{kind,by,to:q.i,blocked:true,final:true,s:q.s,x:q.x});return}
  if(q.immune>0){mark(g,{kind,by,to:q.i,blocked:true,s:q.s,x:q.x});return}
  q.v*=slow;q.turbo=0;q.spin=g.t+.8;q.guard=g.t+STRUCK_GUARD;hit(g,q,damage)
  mark(g,{kind,by,to:q.i,s:q.s,x:q.x})
@@ -274,6 +306,13 @@ export function tick(g,inputs=[]){
  const {c,cars}=g;g.t+=step
  for(let p of cars){
   if(p.done||p.out)continue
+  if(p.fall){
+   // In the hole. Nothing the pilot does matters until the reset.
+   if(g.t<p.fall.until)continue
+   p.s=p.fall.to;p.x=p.dx=p.steer=p.v=0;p.turbo=JUMP.launch;p.immune=JUMP.immune;p.falls=(p.falls||0)+1
+   while(c.items?.[p.itemIndex||0]?.s<=p.s)p.itemIndex=(p.itemIndex||0)+1
+   mark(g,{kind:'jump-reset',by:p.i,to:p.i,s:p.s,x:0});p.fall=null
+  }
   let [a,gas,brake,boost,slide,recover]=inputs[p.i]||bot(g,p)
   let [top,acc,hand,drift,stab,cost,shield,repair,drag]=specs[p.ship[0]-1]
   p.immune-=step;p.turbo-=step
@@ -288,6 +327,7 @@ export function tick(g,inputs=[]){
      let caught=0
      for(const rival of cars)if(rival!==p&&!rival.done&&!rival.out&&abs(rival.s-p.s)<POWERS.EMP.range[n]){
       if(rival.guard>g.t)continue
+      if(rival.s>=c.length-FINAL_GUARD){mark(g,{kind,by:p.i,to:rival.i,blocked:true,final:true,s:rival.s,x:rival.x});continue}
       if(rival.immune>0){mark(g,{kind,by:p.i,to:rival.i,blocked:true,s:rival.s,x:rival.x});continue}
       rival.v*=.44;rival.turbo=0;rival.immune=1;rival.jam=g.t+POWERS.EMP.jam[n];rival.guard=g.t+STRUCK_GUARD;caught++
       mark(g,{kind,by:p.i,to:rival.i,s:rival.s,x:rival.x})
@@ -307,14 +347,23 @@ export function tick(g,inputs=[]){
    const zone=c.zones[p.zone%20],d=zone.s-p.s
    if(zone.kind==='well'&&d>=0&&d<330&&p.immune<=0)
     p.dx+=Math.sign(zone.x-p.x)*step*125*(1-d/330)
+   // The charging strip before a jump-well refills the drive and clears a jam, so that nobody
+   // reaches the lip without the means to clear it.
+   if(zone.kind==='jumpwell'&&d<=JUMP.charge[0]&&d>=JUMP.charge[1]){p.e=min(100,p.e+step*JUMP.refill);p.jam=0}
+   // Slipstream: close behind a rival, in its line, the drive recovers.
+   const [near,far]=BOOST.draftBehind
+   p.draft=cars.some(q=>q!==p&&!q.done&&!q.out&&!q.fall&&q.s-p.s>near&&q.s-p.s<far&&abs(q.x-p.x)<BOOST.draftAside)
+   if(p.draft)p.e=min(100,p.e+step*BOOST.draft)
+   p.flow=min(1,(p.flow||0)+step/FLOW.build)
   }
   if(!g.wormhole&&recover&&!p.recoverHeld&&p.immune<=0){p.x=p.dx=p.steer=0;p.v*=.45;p.immune=1;p.turbo=0}
   p.recoverHeld=!!recover
   // A jammed drive (EMP) cannot boost until it recovers.
   p.fire=p.turbo>0||!!boost&&p.e>1&&gas>0&&brake<.1&&!(p.jam>g.t)
-  p.e=clamp(p.e+step*(p.fire&&p.turbo<=0?-cost:boost?0:3),0,100)
+  p.e=clamp(p.e+step*(p.fire&&p.turbo<=0?-cost:boost?0:g.wormhole?BOOST.refill:3),0,100)
   let k=c.at(p.s).k
   if(g.wormhole&&!inputs[p.i]){const f=g.field||FIELD;top*=f.top[0]+g.level*f.top[1]}
+  if(g.wormhole)top*=1+FLOW.top*(p.flow||0)
   let cap=top*(p.fire?1.54:1)*(.46+.54*gas)-abs(slide)*24
   // Ease into the limiter, retaining momentum as the boost fades.
   const launch=1+.19*max(0,1-p.v/165)
@@ -348,11 +397,25 @@ export function tick(g,inputs=[]){
    if(abs(p.x-z.x)<=z.b){
     if(z.kind==='pad'||z.kind==='warp')p.turbo=z.kind==='warp'?2:1.1
     if(z.kind==='heal'){p.h=min(shield,p.h+repair);p.e=min(100,p.e+42)}
-    if(z.kind==='jump')p.jump=g.t+.94
+    if(z.kind==='jump'){p.jump=g.t+.94;p.air=.94}
+    if(z.kind==='jumpwell'){
+     if(p.fire||p.v>=specs[p.ship[0]-1][0]*JUMP.speed){
+      p.jump=g.t+JUMP.air;p.air=JUMP.air;p.v*=JUMP.bonus;p.e=min(100,p.e+BOOST.clean);p.cleared=(p.cleared||0)+1
+      mark(g,{kind:'jump-clear',by:p.i,to:p.i,s:p.s,x:p.x})
+     }else{
+      const shielded=p.active?.kind==='Aegis'&&p.active.until>g.t
+      p.fall={at:g.t,until:g.t+JUMP.fall[+shielded],to:gate+JUMP.gap,x:p.x};p.guard=p.fall.until+JUMP.immune
+      p.s=gate;p.v=0;p.turbo=0;p.flow=0
+      mark(g,{kind:'jump-fall',by:p.i,to:p.i,s:gate,x:p.x})
+     }
+    }
     if(z.kind==='ice')p.ice=g.t+2
     if(z.kind==='well')hit(g,p,52)
     if(z.kind==='meteor')hit(g,p,33)
     if(z.kind==='danger'||z.kind==='beam'&&sin(g.t*2)>0)hit(g,p,24)
+   }else if(g.wormhole&&['well','meteor','danger','beam'].includes(z.kind)&&abs(p.x-z.x)<=z.b+BOOST.nearBy){
+    // A near miss: past a hazard by a ship's width, untouched.
+    p.e=min(100,p.e+BOOST.near);p.near=g.t;mark(g,{kind:'near',by:p.i,to:p.i,s:p.s,x:p.x})
    }
   }
   if(!p.out&&p.s>=(p.lap+1)*c.length&&p.zone===(p.lap+1)*20){
@@ -363,7 +426,7 @@ export function tick(g,inputs=[]){
   // All cars advance first. Minimize relative separation over this tick to catch passes.
  }
  if(g.wormhole)ordnance(g)
- for(let p of cars)if(!p.out&&!p.done)for(let q of cars)if(q.i<p.i&&!q.out&&!q.done){
+ for(let p of cars)if(!p.out&&!p.done&&!p.fall)for(let q of cars)if(q.i<p.i&&!q.out&&!q.done&&!q.fall){
    const ds=p.s-q.s,dv=p.v-q.v,back=clamp(ds*dv/(dv*dv+.000001),0,step)
    if(abs(ds-back*dv)>=6||abs(p.x-q.x-back*(p.dx-q.dx))>=4.4)continue
    let n=p.x>=q.x?1:-1;p.dx=23*n;q.dx=-23*n

@@ -105,7 +105,7 @@ function instruments(){
  let p=game.cars[watch],c=game.c,rank=order(game).indexOf(p)+1,z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length
  hud.className=(p.fire?'fire ':'')+(p.immune>.31?'hit ':'')+(cam===3?'pilot':'')
  if(platform?.wormhole){
-  platform.wormhole.display.update(rank,game.cars.length,min(p.lap+1,game.laps),game.laps,fmt(game.t||.001),p.s,c.length,p.v,p.stored,p.charge||1,p.active&&p.active.until>game.t?{kind:p.active.kind,left:p.active.until-game.t,span:p.active.span}:null)
+  platform.wormhole.display.update(rank,game.cars.length,min(p.lap+1,game.laps),game.laps,fmt(game.t||.001),max(0,p.s-(c.start||0)),c.length-(c.start||0),p.v,p.stored,p.charge||1,p.active&&p.active.until>game.t?{kind:p.active.kind,left:p.active.until-game.t,span:p.active.span}:null)
  }else{
   $('place').innerHTML='<strong>'+rank+'</strong> / '+game.cars.length+(game.laps>1||mode==='Practice'?'　<small>LAP '+min(p.lap+1,game.laps)+' / '+(mode==='Practice'?'∞':game.laps)+'</small>':'')
   $('clock').innerHTML='<b>'+fmt(game.t-p.start||.001)+'</b><br><small>'+fmt(game.t||.001)+' · BEST '+fmt(p.best)+(online?' · '+ping+' MS':'')+'</small>'
@@ -116,13 +116,14 @@ function instruments(){
  $('shieldText').textContent=(p.h<26?'⚠ Low ':'Shield ')+Math.ceil(p.h)
  $('boostStatus').textContent=(p.fire?'Overdrive ':'Boost ')+Math.round(p.e)+'%'
  // A double tap on Gas with an empty meter does nothing: say why, at most once every twelve seconds.
- if(platform?.wormhole&&performance.now()<boostUntil&&!p.fire&&p.e<=1.5&&performance.now()>(p.dryAt||0)){p.dryAt=performance.now()+12000;say('Boost empty · it refills while you cruise',1.6)}
+ if(platform?.wormhole&&performance.now()<boostUntil&&!p.fire&&p.e<=1.5&&performance.now()>(p.dryAt||0)){p.dryAt=Infinity;say('Boost empty · it refills while you cruise',1.6)}
  if(platform?.wormhole&&p.used&&p.lastUsed!==p.usedAt){
   p.lastUsed=p.usedAt;say(p.used+' deployed',1);tone(880,.3)
  }
  $('speed').className=p.fire?'pushed':''
  const next=c.items?.[p.itemIndex||0],range=next?next.s-p.s:Infinity
  $('nextTurn').textContent=range>=0&&range<420?(next.x<0?'‹ ':next.x>0?'› ':'• ')+next.kind+' '+Math.ceil(range/10)*10+' m':abs(c.at(p.s+145).k)>.41?(c.at(p.s+145).k<0?'❮❮  LEFT':'RIGHT  ❯❯'):''
+ if(platform?.wormhole&&d>=0&&d<JUMP.warn&&z.kind==='jumpwell')$('nextTurn').textContent='JUMP · BOOST TO CLEAR · '+Math.ceil(d/10)*10+' m'
  if(platform?.wormhole&&d>=0&&d<550&&['meteor','well','beam'].includes(z.kind))
   $('nextTurn').textContent=({meteor:'METEOR',well:'BLACK HOLE',beam:'PULSAR'})[z.kind]+' · '+Math.ceil(d/10)*10+' m '+(z.x===0?'‹  ›':z.x>0?'‹ LEFT':'RIGHT ›')
  if(platform?.wormhole)$('notice').className=count>0?'counting':''
@@ -183,6 +184,11 @@ function loop(now){
    if(e.t<=(p.fxSeen||0))continue
    p.fxSeen=e.t
    if(e.kind==='EMP-wave'){if(e.by===p.i)say(p.caught?'EMP · '+p.caught+' jammed':'EMP · no rival in range',1.1);continue}
+   if(e.kind==='jump-clear'){if(e.by===p.i){say('Clean jump · boost +'+BOOST.clean,1);tone(660,.3,'sine',.3,1320)}continue}
+   if(e.kind==='jump-fall'){if(e.by===p.i){say('Fell short · boost at the lip to clear',1.6);tone(220,.7,'sawtooth',.3,40)}continue}
+   if(e.kind==='jump-reset'){if(e.by===p.i)tone(300,.3,'triangle',.3,900);continue}
+   if(e.kind==='near'){if(e.by===p.i){say('Near miss · boost +'+BOOST.near,.8);tone(980,.16,'sine',.2,1400)}continue}
+   if(e.final){if(e.by===p.i)say(e.kind+' · too close to the exit',1.1);continue}
    const place=q=>'P'+(order(game).indexOf(game.cars[q])+1)
    if(e.by===p.i&&e.to!==p.i){say(e.blocked?e.kind+' blocked · '+place(e.to):e.kind+' hit · '+place(e.to),1.1);tone(e.blocked?300:1040,.3,'triangle',.3,e.blocked?180:1500)}
    else if(e.to===p.i){say(e.blocked?'Aegis blocked '+e.kind:e.by===p.i?'Hit your own mine':'Hit by '+e.kind,1.1);if(!e.blocked)tone(140,.34,'sawtooth',.26,40)}

@@ -15,8 +15,9 @@ function person(skill,lag,noise,boost,seed){
  }
 }
 const drivers={ordinary:s=>person(2.2,10,.14,.6,s),skilled:s=>person(4.2,5,.05,1,s)}
-export function lap(stage,drive){
- const id=circuitFor(stage),g=rollingGrid(race(id,1,'Quick Race',1,[[1,'blue']]),stage),p=g.cars[0]
+// `layout` places the hazards; left out, it is the stage's default layout.
+export function lap(stage,drive,layout){
+ const id=circuitFor(stage),g=rollingGrid(race(id,1,'Quick Race',1,[[1,'blue']]),stage,layout),p=g.cars[0]
  let released=0,lead=0,changes=0,leader=-1,vmax=0,items=0
  while(g.t<600&&!p.done&&!(released=fieldHome(g)?g.t:0)){
   tick(g,[drive(g,p)])

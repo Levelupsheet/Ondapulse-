@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {RACE_RULES} from '../../quantum/src/sim.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
@@ -130,7 +131,7 @@ test('two signed-in flights with non-overlapping gates settle once and join the 
  for(const i of [0,1])assert.equal((await wing(i,3)).trip,'race')
  const seats=await Promise.all([0,1].map(i=>trip(i,'raceStart')))
  assert.notEqual(seats[0].seat,seats[1].seat)
- const gas=(i,seq)=>trip(i,'raceInput',{seq,drive:i?'ffA':'fAA'})
+ const gas=(i,seq)=>trip(i,'raceInput',{seq,drive:i?'ffA':'fAA',rules:RACE_RULES})
  await gas(0,1);await gas(1,1);now+=180
  const grid=await gas(0,2),peer=await gas(1,2)
  assert.deepEqual(grid.cars,peer.cars)
@@ -144,9 +145,9 @@ test('two signed-in flights with non-overlapping gates settle once and join the 
    g.cars[1].done=74
   }
  })
- assert((await trip(0,'raceFinish')).waiting)
+ assert((await trip(0,'raceFinish',{rules:RACE_RULES})).waiting)
  for(const i of [1,0]){
-  const result=await trip(i,'raceFinish')
+  const result=await trip(i,'raceFinish',{rules:RACE_RULES})
   assert(result.space.wing)
   assert.equal(result.rank,seats[i].seat+1)
   assert.equal(result.teamRank,1)

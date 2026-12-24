@@ -17,6 +17,9 @@ function embeddedRace(){
  const q=new URLSearchParams(location.search)
  if(parent===window||q.get('flight')!=='1')return null
  const stage=Number(q.get('stage')),hull=Number(q.get('hull')),paint=q.get('paint')
+ // The server chooses where this race's hazards are and names the layout; without one (a wing
+ // race, a local run) the stage's default layout is used on both sides.
+ const seed=/^\d{1,10}$/.test(q.get('layout')||'')?Number(q.get('layout')):undefined
  if(!Number.isSafeInteger(stage)||stage<2||![1,2,3].includes(hull)||!['red','blue','green','orange','purple'].includes(paint||''))throw Error('Unknown circuit')
  const preset:Record<string,number>={saver:0,balanced:1,high:2,ultra:3,auto:4}
  const selected=preset[q.get('graphics')||'auto']
@@ -54,7 +57,7 @@ function embeddedRace(){
    for(const car of snapshot.cars)Object.assign(game.cars[car.i],car)
    snapshot=null
   },
-  quality,track:circuitFor(stage),ship:[hull,paint],grid:(game:any)=>{const g=rollingGrid(game,stage);if(import.meta.env.MODE==='test')(window as any).__race=g;return g},model:selectedHull(hull,paint!,quality<2||quality===4&&innerWidth<900).catch(()=>null),
+  quality,track:circuitFor(stage),ship:[hull,paint],grid:(game:any)=>{const g=rollingGrid(game,stage,seed);if(import.meta.env.MODE==='test')(window as any).__race=g;return g},model:selectedHull(hull,paint!,quality<2||quality===4&&innerWidth<900).catch(()=>null),
   ready(){if(!ships)window.setInterval(flush,12000);meter.mark('load:race:end');meter.mark('cover:flight-race:end');notify('ready',{rules:RACE_RULES})},
   sample(input:[number,number,number,number,number,number]){
    const word=packDrive(input)

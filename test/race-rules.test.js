@@ -25,7 +25,8 @@ const send=(run,op,now,fields={})=>{
  return action?operatePlanet(run,action,now,{shards:9}):{status:400,data:{}}
 }
 function lap(run,rules,now=6100){
- const game=rollingGrid(race(0,1,'Quick Race',1,[[2,'red']])),replies=[]
+ // The page builds the race the server laid out: the layout comes back with the start.
+ const game=rollingGrid(race(0,1,'Quick Race',1,[[2,'red']]),2,run.visit.layout),replies=[]
  for(let seq=1;!game.cars[0].done&&seq<50;seq++){
   let drive=''
   for(let i=0;i<240&&!game.cars[0].done;i++){const word=packDrive(bot(game,game.cars[0]));drive+=word;tick(game,[unpackDrive(word)])}

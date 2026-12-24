@@ -60,13 +60,17 @@ test('the field-home rule leaves a finished or multi-lap race alone',()=>{
 
 // Human-like drivers: the rivals' own steering at a given skill, seen late, with a wandering hand.
 // These are models, not people: they show the shape of the field, the owner's play decides the feel.
-function person(skill,lag,noise,boost,seed){
- let n=seed*7919,queue=[],wob=0
+function person(skill,lag,noise,boost,seed,commit=.5+boost*.5){
+ let n=seed*7919,queue=[],wob=0,jump={}
  const r=()=>((n=Math.imul(1664525,n)+1013904223>>>0)/4294967296)
  return (g,p)=>{
   const keep=g.level;g.level=skill;const b=bot(g,p);g.level=keep
   queue.push(b);const seen=queue.length>lag?queue.shift():queue[0]
   wob=(wob+(r()-.5)*.2)*.97
+  // A jump-well is called out 400 m ahead: a driver decides once whether to go for it and
+  // then holds the boost, instead of tapping it by chance at the lip.
+  const z=g.c.zones[p.zone%20],d=z.s-p.s
+  if(z.kind==='jumpwell'&&d<400){if(jump.zone!==p.zone)jump={zone:p.zone,go:r()<commit};return [Math.max(-1,Math.min(1,seen[0]+wob*noise*6)),1,0,jump.go&&d<230?1:0,0,seen[5]]}
   return [Math.max(-1,Math.min(1,seen[0]+wob*noise*6)),1,0,seen[3]&&r()<boost?1:0,0,seen[5]]
  }
 }

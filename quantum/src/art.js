@@ -487,6 +487,19 @@ function circuit(g){
     const m=place(mesh(world,new T.CylinderGeometry(.58,.58,42,10),lit(k===1?white:0xff207b)),f,z.x+(k-1)*6,15)
     beams.push(m)
    }
+  }else if(z.kind==='jumpwell'){
+   // First version of a jump-well (directive V2.0 G-2): boost chevrons on the charging strip,
+   // a lit lip, the hole across the gap, and a landing bar on the far side.
+   const amber=0xffb11f,violet=0x8d3bff,chevron=lit(amber),lip=lit(white),pit=new T.MeshBasicMaterial({color:0x020207}),rim=lit(violet)
+   for(let back=JUMP.charge[1];back<=JUMP.charge[0];back+=34){
+    const a=frame(z.s-back)
+    for(const side of [-1,1]){const m=place(box(world,chevron,0,0,0,w*.42,.1,2.2),a,side*w*.2,.2);m.rotateY(-side*.5)}
+   }
+   place(box(world,lip,0,0,0,w*2,.5,1.2),frame(z.s-1),0,.4)
+   for(let along=6;along<JUMP.gap-6;along+=6)place(box(world,pit,0,0,0,w*2-1,.08,6.2),frame(z.s+along),0,.16)
+   for(const along of [5,JUMP.gap-5])place(box(world,rim,0,0,0,w*2,.3,1),frame(z.s+along),0,.3)
+   place(box(world,lip,0,0,0,w*2,.3,1.2),frame(z.s+JUMP.gap),0,.3)
+   wellLens.add({...z,s:z.s+JUMP.gap*.5},frame(z.s+JUMP.gap*.5).point(0,3))
   }else if(['warp','gate'].includes(z.kind)){
    place(hoop(world,w+2,.6,lit(color),0,0,0),f,0,2)
    if(z.kind==='warp')for(let j=1;j<=10;j++)place(hoop(world,w+1,.25,lit(j%2?cyan:color)),frame(z.s+j*7),0,2)
@@ -576,7 +589,12 @@ function circuit(g){
  paths=[contrails(),contrails()];sparks=feedbackFX()
  if(playback?.length){ghost=ship(selected,false);ghost.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=.27;o.material.depthWrite=false}})}
 }
-function lift(p){return p.jump>game.t?13*sin(Math.PI*(p.jump-game.t)/.94):0}
+// Height above the deck: an arc while airborne, and a drop into the hole during a fall.
+function lift(p){
+ if(p.fall){const k=clamp((game.t-p.fall.at)/(p.fall.until-p.fall.at),0,1);return -1.2-26*k*k}
+ const air=p.air||.94
+ return p.jump>game.t?(air>1?19:13)*sin(Math.PI*(p.jump-game.t)/air):0
+}
 function render(t){
  if(show){
   rotor.rotation.z=cfg.calm?0:t*.28
@@ -602,10 +620,12 @@ function render(t){
    let b=craft[i],pose=frame(a.s)
    let shadow=shadows[i];shadow.visible=!a.out
    shadow.position.copy(pose.point(a.x,.115));shadow.quaternion.copy(pose.q);shadow.rotateX(-Math.PI/2)
-   shadow.material.opacity=.92/(1+lift(a)*.47)
-   shadow.scale.setScalar(.79+lift(a)*.12)
+   const up=max(0,lift(a));shadow.visible=shadow.visible&&!a.fall
+   shadow.material.opacity=.92/(1+up*.47)
+   shadow.scale.setScalar(.79+up*.12)
    b.visible=!a.out&&!(cam===3&&watch===i)&&(i===watch||pose.o.distanceToSquared(f.o)<900**2)
    b.position.copy(pose.point(a.x,1.58+lift(a)+.085*sin(t*6+i)));b.quaternion.copy(pose.q);b.rotateZ(-a.dx*.009);b.rotateY(-a.dx*.002)
+   if(a.fall){const k=clamp((game.t-a.fall.at)/(a.fall.until-a.fall.at),0,1);b.rotateX(-.9*k);if(!reduced)b.rotateZ(7*k*k);b.scale.setScalar(1-.55*k)}else if(b.scale.x!==1)b.scale.setScalar(1)
    thrustFX(b,a.v,a.fire,i===me?max(lastInput[2]||0,abs(lastInput[4]||0)):0,t)
   })
   // Beyond three optical depths the towers disappear into the fog.
