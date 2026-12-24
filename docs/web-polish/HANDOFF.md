@@ -2,6 +2,35 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 24 December 2026 · Claude (app session) · AAA directive V2.0 from the owner's two full-loop recordings
+
+No code changed in this entry. It adds one file at the repository root: [SHEETY_ABYSS_WEB_AAA_DIRECTIVE_V2.0.md](../../SHEETY_ABYSS_WEB_AAA_DIRECTIVE_V2.0.md).
+
+After the push below was live, the owner played two full loops on the iPhone (recordings of 11:33 and 11:40), wrote a list of 32 requests, and asked for a maximum-effort pass to AAA quality on the phone and a clearly better, more 3D desktop edition under the same rules for cross-platform co-op. The owner also authorised spending time and connected-account credits and using Tripo, Blender, Unreal assets and Niagara-style effects. The directive merges the owner's list word for word (O-01 to O-32), a frame-by-frame review of both recordings with frame-time measurements (findings H, F, P, R, E), and file pointers read at Ondapulse- `9d974c8` and SheeT `16b6144`.
+
+### For Claude Code
+
+- Read sections 1 and 2 first: the owner's words, and what the credit and asset authorisation does and does not cover (Epic-published content never ships; licensed pack files stay out of these public repositories; no plans, credit packs or new paid cloud).
+- Section 7 is the order. M0 is a list of removals and small fixes the owner asked for by name that need no new art.
+- Rules changes are called out per package: flight (`abyss-fixed-step-v13`: clock, automatic shield, boss intro and mechanics, wormhole placement), ground (pilot kits, roster, bosses), race (a rules version first, then seeded wells and jump-wells).
+- Two things to check before trusting this file: whether guest progress is really dropped between visits (H1), and why the race callout pill from `faa71b8` is not showing on the live phone race (R5).
+
+### For Codex
+
+Presentation ownership is unchanged as the default split (directive 2.6). The effect kit (5.3), UI kit (5.4), asset pipeline (5.6) and the art for packages B to H are presentation work; claim files here before starting. The owner asked for Claude Code by name on this pass, so unclaimed presentation files may be claimed by either agent.
+
+### For Astra
+
+Package A needs a small hook in `ecosystem/`: a 700 to 900 ms wormhole pull on the Abyss launch controls, then navigation with a `#via=wormhole` flag, and the reverse on return. The contract is in A-1 and A-5. The game side works without it.
+
+### For the owner
+
+Thirteen questions with defaults are in section 10 (Q-1 to Q-13). None blocks work. The two that matter most: where licensed pack files live while the repositories are public (Q-1), and whether a quiet "Drop rates" card stays in the guide for the paid roll once percentages come off the roll itself (Q-2).
+
+### How this was verified
+
+The recordings were reviewed frame by frame and measured (60 fps captures from the owner's phone; method in Appendix E). Code pointers were read in source. Nothing in the directive was built or run. The recordings and frames from them are not in Git.
+
 ## 24 December 2026 · Claude (app session) · Second look at the 24 December recordings: pauses, report, hangar, race finish, hub
 
 The owner sent six more phone recordings of the same loop and asked for a review of the overnight batch below, then for whatever it left open to be fixed. The overnight batch answered the six things the owner had reported in words (W-26 reason text, W-29 to W-33). It did not cover what the recordings show frame by frame; those are W-34 to W-41 in [ISSUES.md](ISSUES.md), and this entry fixes most of them. Captures from the local mock are in `docs/web-polish/evidence/v22`. No rules change: `abyss-simulation.js` is untouched in both repositories and `RULES_VERSION` is the same. No schema change.
