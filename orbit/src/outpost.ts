@@ -11,33 +11,39 @@ import {weather} from './weather'
 import {map} from './destination.js'
 import {serviceDeck} from './apron'
 import * as T from 'three/webgpu'
+import {uv as lensUV,uniform,vec2,vec3,float,smoothstep,mix} from 'three/tsl'
 import {followPilot,type View} from './chase'
 import {relaySky} from './relay-sky'
 import {selectedHull} from './selected-hull'
 import {undercarriage} from './downwash'
 import {descent as createDescent,drives} from './descent'
 import {padMarkings,polish} from './airframe'
-import {fluxPool} from './flux'
+import {createFx} from './fx/kit'
+import {tierFor} from './fx/defs.js'
+import {groundFx,GROUND_EFFECTS} from './ground-fx'
 import {createSuit,createKeeper,Forge,type Livery} from './forge'
 import {skirmish} from './skirmish'
 import {environment as skyArt} from './environment'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {hull,disposeTree,ion} from './renderer'
-import {walkingRoute} from '../../server/expedition-sim.js'
+import {walkingRoute,wavesFor} from '../../server/expedition-sim.js'
 
 type Point={x:number,z:number}
-type Body=Point&{id:number,type:string,hp:number,max:number,hit:number,phase:number,open?:number,stun?:number,
+type Body=Point&{id:number,type:string,hp:number,max:number,hit:number,phase:number,open?:number,stun?:number,dash?:unknown,
  warn:{at:number,areas:(Point&{r:number})[],kind?:string,from?:Point,to?:Point,yaw?:number,reach?:number,half?:number}|null}
 export type Frame={fatalHit?:{source:string,damage:number},ally?:Point&{yaw:number,move:number,hp:number},defeat?:Point&{tick:number,id:number},pad?:Point,shard?:Point|null,shardTaken?:boolean,phase:string,tick:number,wave:number,spawnAt:number,progress:number,cache:boolean,loot:number[],
  player:Point&{hp:number,max:number,regenAt?:number,heavy:boolean,yaw:number,move:number,ready:number[],inv:number,hurt:number,chain?:number,chainAt?:number,heat?:number,heatAt?:number},enemies:Body[],
- shots?:(Point&{id:number,vx:number,vz:number})[],
- events:(Point&{kind:string,radius:number,start:number,end:number,from:number[]|null,step?:number,yaw?:number,half?:number})[]}
+ shots?:(Point&{id:number,vx:number,vz:number,end?:number,r?:number})[],
+ events:(Point&{id?:number,kind:string,radius:number,start:number,end:number,from:number[]|null,step?:number,yaw?:number,half?:number,hit?:boolean})[]}
 
 const pi=Math.PI,cyan=0x48eaff,amber=0xff9249,pink=0xff3d74
 const colors:Record<string,number>={blue:0x258aff,orange:0xfe692d,purple:0xa559ff,red:0xef3550,green:0x12d898}
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const smooth=(a:number)=>{a=Math.max(0,Math.min(1,a));return a*a*(3-2*a)}
-export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,livery?:Livery|null){
+/** What the page that hosts the outpost knows: its renderer (the effect kit is made for it), the
+ *  stored graphics preset and whether a wingmate lands too. */
+export type Host={renderer:T.WebGPURenderer,quality?:string,wing?:boolean}
+export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:boolean,livery:Livery|null|undefined,host:Host){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,140)
  if(hdr&&!compact){scene.environment=radiance(skyArt.sun);scene.environmentIntensity=.46}
  const terrain=new T.Group(),sky=new T.Group(),pilot=new T.Group(),ship=new T.Group()
@@ -61,6 +67,8 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
  const rnd=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
  const box=new T.BoxGeometry(),rounded=new RoundedBoxGeometry(1,1,1,1,.18),ball=new T.SphereGeometry(1,16,12)
  const drum=new T.CylinderGeometry(.5,.5,1,12),rock=new T.DodecahedronGeometry(1,0)
+ // One unit quad for every contact shadow, health bar and ground mark.
+ const flat=new T.PlaneGeometry()
  const paints=new Map<number,T.Material>()
  function mat(c:number){
   if(!paints.has(c))paints.set(c,new T.MeshStandardMaterial({color:c,roughness:.58,metalness:.36}))
@@ -83,7 +91,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
  }
  const shadow=new T.MeshBasicMaterial({color:0x010412,transparent:true,opacity:.98,map:glowTex,depthWrite:false})
  function shade(parent:T.Object3D,x:number,z:number,w:number,h:number){
-  const o=part(parent,new T.PlaneGeometry(),shadow,x,.063,z,w,h,1);o.rotation.x=-pi/2;return o
+  const o=part(parent,flat,shadow,x,.063,z,w,h,1);o.rotation.x=-pi/2;return o
  }
  // The north end of one continuous UV layout lines up with the buried relay.
  const deckTint=map.id==='rime-3'?0x8acffe:map.id==='cinder-7'?0xff9461:0xd5d4cb
@@ -233,8 +241,12 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
  const strip=ion(0x62eaff)
  for(const side of [-1,1])for(let i=0;i<3;i++)
   part(terrain,box,strip,side*1.78,.057,12.35+i*.35,.44,.021,.043)
+ // The vents share one rim material: its colour is set each frame, so the change from warning
+ // to flare never swaps in a material the renderer has not seen.
+ const hazardRim=new T.MeshBasicMaterial({color:amber,toneMapped:false})
  const hazards=map.hazards.map(([x,z])=>{
   const m=ring(terrain,x,.082,z,1.6,.064,amber)
+  m.material=hazardRim
   // A camera-facing flare intersects the deck and cuts off at a hard
   // horizontal seam. Project the heat onto the vent footprint instead.
   const heat=shade(terrain,x,z,4.4,4.4)
@@ -263,11 +275,33 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
  }
  prism.build(cache,new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.56}))
  const beacon=glow(terrain,map.cache[0],.75,map.cache[1],3,0x964bff)
- const flux=fluxPool(terrain,glowTex)
  const fray=skirmish(terrain)
  const atmosphere=weather(terrain,map.id,compact)
- const impulse=new T.PointLight(0x61eaff,0,8,2)
- terrain.add(impulse)
+ // The effect kit (docs/abyss/EFFECT_KIT.md): every pool, its sheet and its lights are made here,
+ // linked in the hidden ground pass (prepareGround) and only written to during play.
+ const touch=matchMedia('(hover: none) and (pointer: coarse)').matches
+ const fxTier=tierFor(compact?'saver':ultra?'ultra':shadows?'high':host.quality==='auto'?'auto':'balanced',touch),fxSaver=tierFor('saver',touch)
+ const fx=createFx(T,host.renderer,terrain,{tier:fxTier,camera,plane:'xz',unit:1,effects:GROUND_EFFECTS})
+ const effects=groundFx(fx)
+ // Distortion reads the picture behind it and soft particles read its depth: both are built by
+ // the hidden draw that follows the compile, not by the compile (see optics.ts, prepare).
+ for(const name of fx.stats().soft?['fx distort','fx sprite']:['fx distort']){
+  const batch=fx.group.getObjectByName(name)
+  if(batch)batch.userData.drawOnly=true
+ }
+ // The kit's full-screen flash and vignette, drawn in the scene on one quad in front of the lens.
+ // A page layer was tried first: the browser paints such a layer the first time it shows, and
+ // that paint was a 60 to 80 ms stall in the middle of the fight.
+ const uVeil=uniform(0),uFlash=uniform(0)
+ const glareFinish=new T.MeshBasicNodeMaterial({transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false})
+ const rimShade=smoothstep(.54,1.41,lensUV().sub(vec2(.5,.52)).mul(2).length()).mul(.85).mul(uVeil)
+ const cover=float(1).sub(float(1).sub(rimShade).mul(float(1).sub(uFlash)))
+ glareFinish.colorNode=mix(vec3(.008,.016,.047),vec3(1),uFlash.div(cover.max(.0001)).clamp())
+ glareFinish.opacityNode=cover
+ const glare=new T.Mesh(flat,glareFinish)
+ glare.visible=false;glare.position.z=-.2;glare.renderOrder=1990;glare.frustumCulled=false;glare.name='fx screen'
+ camera.add(glare)
+ let fxLow=false,poseTime=0
  const armour=shadows?finishMaps(.84):undefined
  let wingmate:T.Group|undefined,wingStride:ReturnType<typeof createSuit>|undefined
  const stride=createSuit(pilot,'pilot',false,armour,livery||undefined)
@@ -312,6 +346,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
  let keeper:Awaited<ReturnType<typeof loadKeeper>>|null=null
  let closed=false
  const units=new Map<string,ReturnType<typeof enemy>>()
+ const barBacking=new T.MeshBasicMaterial({color:0x160d22,transparent:true,opacity:.88,depthWrite:false})
  function enemy(kind:string){
   const group=new T.Group();terrain.add(group)
   const body=new T.Group();group.add(body)
@@ -354,14 +389,32 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
   const lens=glow(body,0,walk?1.94:1.8,walk?.28:1.45,walk?.86:2.34,0xff5925)
   const bar=new T.Group()
   group.add(bar);bar.position.set(0,elite?3.42:2.57,0)
-  const backing=new T.MeshBasicMaterial({color:0x160d22,transparent:true,opacity:.88,depthWrite:false})
-  part(bar,new T.PlaneGeometry(),backing,0,0,0,1.06,.106,1)
-  const fill=part(bar,new T.PlaneGeometry(),neon(pink),0,0,.012,1,.049,1)
+  part(bar,flat,barBacking,0,0,0,1.06,.106,1)
+  // Its own material: the bar changes colour in the second phase without a material swap.
+  const fill=part(bar,flat,new T.MeshBasicMaterial({color:pink,toneMapped:false}),0,0,.012,1,.049,1) as T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>
   bar.visible=!boss
-  const marks=Array.from({length:boss?4:map.id==='kestrel-9'?1:3},()=>flux.warning(group))
-  const attack=rig?{field:keeperField(group,marks),track:strikeTracker()}:null
-  return {group,body,bar,fill,marks,walk,creature,lens,rig,attack}
+  const attack=rig?{field:keeperField(group),track:strikeTracker()}:null
+  return {group,body,bar,fill,walk,creature,lens,rig,attack,boss}
  }
+ // Every hostile this world can field at once is built before the landing and kept hidden: a wave
+ // that spawns, and the two guards the Keeper calls in its second phase, only become visible.
+ const roster:Record<string,number>={guard:2}
+ for(const wave of wavesFor(Number(new URLSearchParams(location.search).get('stage'))||1) as [string,number,number][][]){
+  const n:Record<string,number>={}
+  for(const [type] of wave){n[type]=(n[type]||0)+1;roster[type]=Math.max(roster[type]||0,n[type])}
+ }
+ async function muster(wait:boolean){
+  for(const [type,count] of Object.entries(roster))for(let i=1;i<=count;i++){
+   // The refinery's Keeper is the streamed relay; it joins when its file arrives (preload).
+   if(closed||units.has(type+i)||(type==='keeper'&&map.id==='kestrel-9'&&!keeperMissing))continue
+   const unit=enemy(type)
+   unit.group.visible=false
+   units.set(type+i,unit)
+   // Each one is a few milliseconds of mesh building: let the page on screen draw between them.
+   if(wait)await new Promise(done=>setTimeout(done,0))
+  }
+ }
+ let keeperMissing=false
  const xyz=[]
  for(let i=0;i<300;i++)xyz.push(rnd()*38-19,rnd()*6,rnd()*48-24)
  const haze=spray(new T.InstancedBufferAttribute(new Float32Array(xyz),3),glowTex,0xffdeb1,.084,.43)
@@ -379,20 +432,30 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
  ship.add(detail)
  let shot:Awaited<ReturnType<typeof createDescent>>|undefined
  let model:T.Group|undefined,showing=false,obscured=false,keeperBlend=0,previousTime=0,settled=1
+ // The hull has two finishes, solid and see-through, both linked in the hidden ground pass.
+ // Changing one material in place (transparent, depth write) rebuilt every hull pipeline in
+ // the frame the pilot first stood under the ship: the frame play begins in.
+ const hullSkins:[T.Mesh,T.Material,T.Material][]=[]
+ const skinHull=(root:T.Object3D)=>{
+  const made=new Map<T.Material,T.Material>()
+  root.traverse(o=>{
+   if(!(o instanceof T.Mesh)||Array.isArray(o.material))return
+   const solid=o.material as T.Material
+   let faded=made.get(solid)
+   if(!faded){
+    // The cutout hull discards alpha below .45. Scale its mask with
+    // opacity so an obstructing hull becomes translucent, never invisible.
+    faded=solid.clone()
+    faded.transparent=true;faded.opacity=.21;faded.alphaTest=solid.alphaTest*.21;faded.depthWrite=false
+    made.set(solid,faded)
+   }
+   hullSkins.push([o,solid,faded])
+  })
+ }
  const fadeHull=(value:boolean)=>{
   if(obscured===value||!model)return
   obscured=value
-  model.traverse(o=>{if(o instanceof T.Mesh){
-   // The cutout hull discards alpha below .45. Scale its mask with
-   // opacity so an obstructing hull becomes translucent, never invisible.
-   const material=o.material
-   const cutoff=material.userData.solidCutoff??=material.alphaTest
-   material.transparent=value
-   material.opacity=value?.21:1
-   material.alphaTest=cutoff*material.opacity
-   material.depthWrite=!value
-   material.needsUpdate=true
-  }})
+  for(const [mesh,solid,faded] of hullSkins)mesh.material=value?faded:solid
  }
  // Auto can cross into the compact tier AFTER the desktop world loads.
  // Retain the authored meshes, colour maps, vertex lighting and actors.
@@ -432,7 +495,11 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
     const unit=enemy('keeper')
     unit.group.visible=false
     units.set('keeper1',unit)
-   }).catch(error=>console.warn('Relay unavailable, retaining legacy Keeper',error))
+   }).catch(error=>{
+    console.warn('Relay unavailable, retaining legacy Keeper',error)
+    keeperMissing=true
+    return muster(false)
+   })
   }
   const loader=new T.TextureLoader()
   const [texture,rockMap]=await Promise.all([
@@ -462,6 +529,8 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
   texture.dispose()
   floor.needsUpdate=true
   prepareTerrain()
+  await muster(true)
+  if(host.wing)wingman()
   if(!Object.hasOwn(colors,tint))throw Error('Missing hull finish')
   const paint=colors[tint]
   // Never substitute a generic ship when one of the 15 flight meshes is missing.
@@ -471,6 +540,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
   model.name='Hull '+n+' / '+tint
   ship.add(model);cast(model)
   if(!selected)polish(model,n)
+  skinHull(model)
   const axis=selected?.mounts.span??[1.14,1.95,2.48][n-1]
   gear=undercarriage(dock,axis)
   burn=drives(dock,n,glowTex,low,selected?.mounts)
@@ -499,8 +569,14 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
   const entry=smooth((k-.46)/.36),descent=smooth((k-.46)/.43)
   const chase=!!view&&!film
   const dt=Math.min(.15,Math.max(0,t-previousTime));previousTime=t
+  // Effects first: they read the frame, and the camera below reads their shake and zoom.
+  if((tier===0)!==fxLow){fxLow=tier===0;fx.setTier(fxLow?fxSaver:fxTier)}
+  effects.update(g,dt,motion)
+  // Hit-stop holds poses for a tick or two. The simulation, the camera and the effects run on.
+  if(!(effects.hitStop>0))poseTime+=dt
+  const pt=poseTime
   settled=film&&!outbound&&motion?0:Math.min(1,settled+dt*1.25)
-  const fov=(aspect<.9?46:39)+(chase?smooth(settled)*(aspect<.9?18:16):0)
+  const fov=((aspect<.9?46:39)+(chase?smooth(settled)*(aspect<.9?18:16):0))*(1-(motion?fx.camera.zoom:0))
   if(camera.aspect!==aspect||camera.fov!==fov||camera.far!==(film?900:140)){
    camera.far=film?900:140
    camera.aspect=aspect;camera.fov=fov
@@ -510,24 +586,19 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
   const evadeTicks=p.ready[1]-g.tick-39
   const dodge=motion&&evadeTicks>0?Math.sin(pi*Math.min(1,evadeTicks/12)):0
   const hurt=motion?Math.min(1,Math.max(0,p.hurt-g.tick)/8):0
-  stride(t,p.move,Math.max(0,(p.ready[0]-g.tick-4)/5),p.heavy,dodge,hurt,motion)
+  stride(pt,p.move,Math.max(0,(p.ready[0]-g.tick-4)/5),p.heavy,dodge,hurt,motion)
   flash.material.opacity=motion?Math.max(0,(p.ready[0]-g.tick-5)/4):0
   flash.visible=flash.material.opacity>0
   trail.visible=p.ready[1]-g.tick>39&&motion
   if(trail.visible)trail.scale.set(1.1,2.7,1)
   underfoot.position.copy(pilot.position);underfoot.visible=!film
   aura.visible=g.tick<p.inv
-  if(g.ally&&!wingmate){
-   wingmate=new T.Group();terrain.add(wingmate)
-   wingStride=createSuit(wingmate,'pilot',compact,armour)
-   const marker=shade(wingmate,0,0,2.4,2.4)
-   marker.material=new T.MeshBasicMaterial({color:0x31ff9c,map:glowTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
-  }
+  if(g.ally&&!wingmate)wingman()
   if(wingmate){
    wingmate.visible=!!g.ally&&!film
    if(g.ally){
     wingmate.position.set(g.ally.x,0,g.ally.z);wingmate.rotation.y=g.ally.yaw
-    wingStride?.(t,g.ally.move,0,false,0,0,motion)
+    wingStride?.(pt,g.ally.move,0,false,0,0,motion)
    }
   }
   pilot.visible=k>.91&&(!film||!outbound);pilot.scale.setScalar(1.09)
@@ -639,6 +710,13 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
    rim.intensity=2.56
   }else rim.color.setHex(skyArt.rim)
   camera.position.copy(pos);camera.lookAt(aim)
+  // The kit's shake, in the camera's own frame: a hand's width at most, and none in calm mode
+  // (the reduced variants ask for none).
+  const jolt=fx.camera
+  if(motion&&jolt.trauma>0&&!film){camera.translateX(jolt.x*.14);camera.translateY(jolt.y*.1);camera.rotateZ(jolt.roll*.012)}
+  uVeil.value=film?0:fx.screen.vignette;uFlash.value=film?0:fx.screen.flash
+  glare.visible=uVeil.value>.004||uFlash.value>.004
+  if(glare.visible){const h=.42*Math.tan(camera.fov*Math.PI/360);glare.scale.set(h*aspect,h,1)}
   if(shot&&(film||showing||d&&age>=51&&age<=100))shot(film?k:.57+.43*arrived,t,aspect,film&&outbound)
   showing=film
   for(const [z,group] of sectors)group.visible=chase||Math.abs(z-p.z)<(film?65:tier===0&&aspect>=.9?13:17)
@@ -658,10 +736,10 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
   }
   // Match the 1.6 m radius and 111–134 active ticks in expedition-sim.
   // Only the intensity changes. A vent never appears wider than its hit area.
+  hazardRim.color.setHex(g.tick%135>=111?pink:amber)
   for(const {rim,heat} of hazards){
    const cycle=g.tick%135
    rim.visible=heat.visible=!d
-   rim.material=neon(cycle>=111?pink:amber)
    heat.material.opacity=cycle>=111?.93:cycle>96?.57:.32
   }
   const route=g.phase==='return'?walkingRoute(p,g.shard||site):null
@@ -683,7 +761,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
    counts[e.type]=(counts[e.type]||0)+1;const key=e.type+counts[e.type];if(!units.has(key))units.set(key,enemy(e.type))
    const u=units.get(key)!;u.group.visible=true;u.group.position.set(e.x,0,e.z)
    u.body.rotation.y=Math.atan2(p.x-e.x,p.z-e.z)
-   u.body.position.y=u.rig?0:e.hit>g.tick?.04:u.walk?0:.16*Math.sin(t*3+e.id)
+   u.body.position.y=u.rig?0:e.hit>g.tick?.04:u.walk?0:.16*Math.sin(pt*3+e.id)
    // A leaping elite leaves the deck for the last eight ticks of its wind-up.
    if(e.warn?.kind==='leap'&&e.warn.at-g.tick<=8)u.body.position.y+=2.4*Math.sin(Math.PI*Math.min(1,Math.max(0,1-(e.warn.at-g.tick)/8)))
    else if(e.warn?.kind==='leap'||e.warn?.kind==='charge')u.body.position.y-=.12
@@ -691,18 +769,16 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
    u.body.rotation.z=motion?impact*.11:0;u.body.rotation.x=motion&&!u.rig?-impact*.14:0
    const strike=u.attack?.track(g.tick,e,g.events)
    if(u.rig){
-    u.rig.animate(t,g.tick,e,e.phase,e.warn?e.warn.at-g.tick:0,strike?g.tick-strike.at:-1,motion?impact:0,0,motion)
+    u.rig.animate(pt,g.tick,e,e.phase,e.warn?e.warn.at-g.tick:0,strike?g.tick-strike.at:-1,motion?impact:0,0,motion)
    }
-   u.walk?.(t+e.id*.42,e.warn?0:1,e.warn?1:0,false,0,0,motion)
-   u.creature?.(t,e.phase,e.warn?e.warn.at-g.tick:0,motion)
+   u.walk?.(pt+e.id*.42,e.warn?0:1,e.warn?1:0,false,0,0,motion)
+   u.creature?.(pt,e.phase,e.warn?e.warn.at-g.tick:0,motion)
    u.lens.material.opacity=e.warn?1:.67
    const proximity=chase?Math.min(1,Math.hypot(e.x-p.x,e.z-p.z)/5):1
    u.bar.quaternion.copy(camera.quaternion)
    u.bar.scale.x=.92+.63*proximity
    u.fill.scale.x=e.hp/e.max;u.fill.position.x=(u.fill.scale.x-1)/2
-   u.fill.material=neon(e.phase===2?amber:pink)
-   const circles=!e.warn?.kind||e.warn.kind==='mortar'||e.warn.kind==='leap'||e.type==='keeper'
-   u.marks.forEach((m,i)=>{const a=circles?e.warn?.areas[i]:undefined;m.visible=!!a;if(a){m.position.set(a.x-e.x,.13,a.z-e.z);m.scale.setScalar(a.r*2);m.material.color.setHex(e.warn!.at-g.tick<9?0xff223a:amber)}})
+   u.fill.material.color.setHex(e.phase===2?amber:pink)
    u.attack?.field(g.tick,strike,u.body,motion)
   }
   if(d&&age<46&&!skip){
@@ -712,37 +788,53 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
    u.body.rotation.set(motion?fall*.75:0,Math.atan2(p.x-d.x,p.z-d.z),motion?-fall*1.07:0)
    u.body.position.y=.16-1.5*fall;u.body.scale.setScalar(1.01-.93*smooth((age-30)/16))
    u.attack?.field(g.tick,null,u.body,motion)
-   u.rig?.animate(t,g.tick,d,2,0,-1,0,fall,motion)
-   u.creature?.(t,2,0,motion);u.lens.material.opacity=1-fall
-   u.bar.visible=false;u.marks.forEach(m=>m.visible=false)
+   u.rig?.animate(pt,g.tick,d,2,0,-1,0,fall,motion)
+   u.creature?.(pt,2,0,motion);u.lens.material.opacity=1-fall
+   u.bar.visible=false
   }
   atmosphere(t,!film,motion)
-  const hit=[...g.events].reverse().find(e=>e.kind==='impact'||e.kind==='arc'||e.kind==='pulse'||e.kind==='surge')
-  impulse.intensity=0
-  if(hit){
-   const power=1-(g.tick-hit.start)/(hit.end-hit.start)
-   impulse.position.set(hit.x,1.7,hit.z)
-   impulse.color.setHex(hit.kind==='impact'?0xff623e:hit.kind==='arc'?cyan:0x975aff)
-   impulse.intensity=(motion?power*power:0.14)*(hit.kind==='arc'?8:26)
-   if(motion&&hit.kind==='impact'&&Math.hypot(p.x-hit.x,p.z-hit.z)<3.5)
-    camera.rotateZ(.012*Math.sin(g.tick*2)*power)
-  }
-  flux.update(g.events,g.tick,motion)
   fray.update(g,t,motion)
  }
- // Only called for the hidden ground pass. Use the real skinned mesh and
- // warning material so the first attack does not pay for shader linking.
- function prepareKeeper(){
-  const unit=units.get('keeper1')
-  if(!unit?.rig)return
-  unit.group.position.copy(pilot.position)
-  unit.group.position.z-=4
-  unit.group.traverse(o=>{o.visible=true})
-  unit.bar.visible=false
-  flux.prepare(unit.group.position)
-  fray.prepare(unit.group.position)
+ // Only called for the hidden ground pass, straight after a draw. Everything the fight can show
+ // is made visible once, in front of the pilot, so the compile and the draw that follow create
+ // its buffers and link its pipelines: hostiles, bars, markers, the pad and shard, the status
+ // rings and the effect kit's batches. The next draw() puts every flag back.
+ function prepareGround(other=false){
+  // A second hidden pass links the hull's other finish.
+  if(other){fadeHull(!obscured);return}
+  let i=0
+  for(const unit of units.values()){
+   unit.group.position.set(pilot.position.x+(i%4-1.5)*2.4,0,pilot.position.z-4-2.5*Math.floor(i/4));i++
+   unit.group.traverse(o=>{o.visible=true})
+   unit.bar.visible=!unit.boss
+  }
+  for(const group of sectors.values())group.visible=true
+  for(const {rim,heat} of hazards)rim.visible=heat.visible=true
+  skyline.visible=shelf.visible=true
+  marker.visible=guidance.visible=aura.visible=flash.visible=trail.visible=underfoot.visible=true
+  recovery.visible=crystal.visible=contacts.visible=embers.visible=haze.visible=true
+  recovery.position.copy(pilot.position);crystal.position.set(pilot.position.x,1.14,pilot.position.z-2)
+  if(wingmate){wingmate.visible=true;wingmate.position.copy(pilot.position).x+=1.5}
+  fray.prepare(pilot.position)
+  glare.visible=true
+  // The engines light at take-off, and reduced motion has no film to have shown them first.
+  dock.visible=true;burn?.(.5,0)
+  if(gear)gear.visible=true
+  fx.stage(3)
  }
- return {scene,camera,draw,preload,prepareKeeper,get identity(){
+ function wingman(){
+  if(wingmate)return
+  wingmate=new T.Group();terrain.add(wingmate)
+  wingStride=createSuit(wingmate,'pilot',compact,armour)
+  const marker=shade(wingmate,0,0,2.4,2.4)
+  marker.material=new T.MeshBasicMaterial({color:0x31ff9c,map:glowTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
+  wingmate.visible=false
+ }
+ return {scene,camera,draw,preload,prepareGround,
+  /** Full-screen values from the effect kit (flash, vignette), for the page's overlay. */
+  screen:fx.screen,
+  /** Live effect counts, for tests. */
+  get effects(){return fx.stats()},get identity(){
   return {keeper:keeper?.detail,name:model?.name,visible:!!model?.visible&&ship.visible,gear:!!gear?.visible,
    flightMesh:!!model?.getObjectByName('Flight plating')}
  },get hasFilm(){return !!shot},dispose:()=>{
@@ -750,6 +842,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,li
   terrainTier(false)
   for(const m of new Set(variants.map(v=>v.baked)))m.dispose()
   variants.length=0
-  scene.environment?.dispose();disposeTree(scene);sun.shadow.dispose();flux.dispose();fray.dispose();paints.forEach(m=>m.dispose())
+  for(const skin of hullSkins)skin[2].dispose()
+  fx.dispose();scene.environment?.dispose();disposeTree(scene);sun.shadow.dispose();fray.dispose();paints.forEach(m=>m.dispose())
  }}
 }

@@ -37,6 +37,9 @@ export type FxOptions={
  lightScale?:number
  /** renderOrder of the ground batch; the others follow it. */
  renderOrder?:number
+ /** A table of definitions to play instead of EFFECTS: a runtime's own retimed or extra effects
+  *  beside the shared ones (the planet's 30 Hz telegraphs). Same format, same validation. */
+ effects?:Record<string,any>
 }
 // TSL's own types do not follow instanced interleaved attributes through swizzles; the node
 // graph below is checked by running it (orbit/fx-demo.html) rather than by the type checker.
@@ -47,7 +50,7 @@ const sq=(v:any)=>v.mul(v)
 
 export function createFx(THREE:Three,renderer:Renderer,scene:Scene,options:FxOptions={}){
  const tier=options.tier||tierFor(options.quality||'auto',options.touch??matchMedia('(hover: none) and (pointer: coarse)').matches)
- const core=createCore({tier,reducedMotion:options.reducedMotion,plane:options.plane||'xz',unit:options.unit||1,linear:true})
+ const core=createCore({tier,reducedMotion:options.reducedMotion,plane:options.plane||'xz',unit:options.unit||1,linear:true,effects:options.effects})
  const cap=core.cap,lightScale=options.lightScale??8,order=options.renderOrder??3
  const group=new THREE.Group();group.name='Effect kit';scene.add(group)
  const uTime=uniform(0),uUp=uniform(new THREE.Vector3(...core.up)),uForward=uniform(new THREE.Vector3(...core.forward)),uRight=uniform(new THREE.Vector3(1,0,0))
@@ -299,6 +302,13 @@ export function createFx(THREE:Three,renderer:Renderer,scene:Scene,options:FxOpt
    for(const b of batches)b.mesh.visible=true
    if(viewCamera)await renderer.compileAsync(scene as any,viewCamera)
    warm=3;ready=true
+  },
+  /** For a host that compiles its scene itself (the planet links its pipelines against its own
+   *  render target): show every batch now and for the next `frames` updates, so the host's
+   *  compile and its first draws create the buffers, the sheet and the pipelines. */
+  stage(frames=3){
+   for(const b of batches)b.mesh.visible=true
+   warm=frames;ready=true
   },
   /** Live counts and what this back end is doing. The same object every call. */
   stats(){const s=Object.assign(info,core.stats());s.drawCalls=drawCalls;s.ready=ready;return s},

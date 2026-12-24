@@ -189,13 +189,17 @@ export function optics(renderer:T.WebGPURenderer){
   // Three r180 updates its frustum in render(), but compileAsync can
   // still see the previous shot's frustum. Compile the visible groups
   // without spatial culling, then restore every object's original flag.
-  const culled:T.Object3D[]=[]
+  const culled:T.Object3D[]=[],held:T.Object3D[]=[]
   scene.traverseVisible(object=>{
+   // A material that reads the picture behind it (the effect kit's distortion) copies the
+   // framebuffer when it is built, and a compile has none bound. The caller's next draw builds it.
+   if(object.userData.drawOnly)held.push(object)
    if(object.frustumCulled){
     culled.push(object)
     object.frustumCulled=false
    }
   })
+  for(const object of held)object.visible=false
   try{
    scene.updateMatrixWorld()
    configure(scene,camera,tier,still,phase)
@@ -207,6 +211,7 @@ export function optics(renderer:T.WebGPURenderer){
    console.warn('Deferred pipeline compilation',error)
   }finally{
    for(const object of culled)object.frustumCulled=true
+   for(const object of held)object.visible=true
   }
  }
  function draw(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,still:boolean,phase:string){

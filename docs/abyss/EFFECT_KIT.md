@@ -4,8 +4,9 @@ Directive V2.0, foundation 5.3 ("One effect kit"), with the budgets of 5.5 and t
 One set of effect definitions, one runtime that plays them, and two thin renderers: WebGPU/TSL for the
 planet and the race, WebGL for the flight.
 
-**State on 2026-12-24: the kit is built, tested and shown in two demo pages. It is not yet called by
-any game runtime.** The integration plan at the end of this file is the work that remains.
+**State on 2026-12-24: the kit is built, tested and shown in two demo pages, and the planet (ground
+combat) draws its combat effects with it** (see "Planet: what was done" under the integration plan).
+Flight and race do not call it yet.
 
 ## Files
 
@@ -233,7 +234,7 @@ Rebuild a demo with `npx vite build --config fx-demo.vite.config.mjs --outDir <s
 
 ## Integration plan
 
-Not done: the kit touches no existing file. The order below is by player-visible gain per change, and
+Step 1 is done (notes at the end of it); steps 2 to 4 are not. The order below is by player-visible gain per change, and
 each step is one runtime change that can ship alone.
 
 ### 1. Planet (`orbit/src`), first
@@ -276,6 +277,52 @@ the pilot's own effects, then delete `flux.ts`'s blast and warning atlases and t
 event effects, and stay.
 
 A cancelled attack must call `fx.stop(handle)`: keep the telegraph's handle on the enemy's view record.
+
+#### Planet: what was done (2026-12-24)
+
+Files: `orbit/src/ground-fx.ts` (new: the director that turns a simulation frame into kit calls),
+`outpost.ts`, `skirmish.ts`, `keeper-field.ts`, `optics.ts`, `planet.ts`, and two additions to `fx/kit.ts`.
+`defs.js` and `core.js` are unchanged, so the SheeT copies stay byte-identical.
+
+- **Kit additions.** `createFx(..., {effects})` takes a replacement effect table, and `fx.stage(frames)`
+  shows every batch for the host's own compile and first draws. The planet uses `stage`, not `prewarm`,
+  because it links its pipelines itself in `prepareScene` (`lens.prepare`, then a hidden draw).
+- **Tick mapping.** The simulation runs at 30 Hz and kit ticks are 60 a second, so `ground-fx.ts`
+  multiplies by `K = 2` and keeps a smooth clock clamped to a few ticks around the last simulation tick.
+  A jump in the tick (new visit, resume) calls `fx.reset()`.
+- **Planet-local effects** (`GROUND_EFFECTS` in `ground-fx.ts`, built from `EFFECTS`): telegraphs turn hot
+  nine simulation ticks before release; `ground.telegraph.aim` (a lane with no cues, re-laid while a shot
+  tracks the pilot); `ground.bolt.flight` (a bolt whose flight the simulation owns, so no ribbon);
+  `ground.zone.circle|lane|cone` (held ground: pools, painted lines, the Keeper's turning arm);
+  `ground.mark` (the fallback ring).
+- **Shape comes from the data.** A warning with `from`/`to` and kind `charge` is a lane; one with no
+  areas is a tracking lane; one with `reach` and `yaw` is a cone; anything else is one circle per area.
+  An event kind the director does not know is still drawn from its fields (`from`, `yaw`, `half`,
+  `radius`, life), so a new ability or hostile is never invisible. Presentation never decides timing
+  or damage: every size and time is read from the frame.
+- **Camera and screen.** `fx.camera` shake is applied after `lookAt` and zoom to the field of view;
+  hit-stop freezes a pose clock only (never the simulation or the camera). Reduced motion calls
+  `fx.setReducedMotion(true)` and skips the shake. `fx.screen` flash and vignette are one quad in front
+  of the lens (`fx screen` in `outpost.ts`). A page layer was tried first and removed: its first paint
+  was a 60 to 80 ms raster stall in the browser's GPU process, in the middle of the fight.
+- **Reads of the framebuffer cannot be compiled ahead.** The distortion batch (`viewportSharedTexture`)
+  and soft particles (`viewportDepthTexture`) throw inside `compileAsync` on the WebGL 2 back end when a
+  render target is bound. `outpost.ts` marks those two batches `userData.drawOnly`; `optics.ts` `prepare`
+  hides such objects for the compile and the hidden draw that follows builds them.
+- **Pre-created for the hand-over** (`muster` and `prepareGround` in `outpost.ts`): every hostile body
+  of every wave of the stage (`wavesFor(stage)`), health bars, status rings, hazard rims, markers, the
+  shard and pad, the wingmate when present, the engine jets, and both hull finishes. The hull used to
+  switch one material between solid and see-through with `needsUpdate`, which rebuilt six pipelines in
+  the frame play began; it now swaps between two materials that are both linked and drawn in preparation.
+- **Removed:** the telegraph, bolt, slash and ring pools in `skirmish.ts` (status rings remain), the
+  Keeper's floor marks and glyph texture in `keeper-field.ts` (its targeting ray remains), the impulse
+  light and the `flux` pool in `outpost.ts`. `orbit/src/flux.ts` is no longer imported and can be deleted.
+- **Not wired:** audio cues (`fx.cues()` is drained and dropped), `fringe` and `speedLines` screen values.
+- **Measured** (frame gate, Chromium, WebGL 2, phone balanced): `cut:film-ground` and `play:ground`
+  create no geometry, texture or program. What is left over budget there is not GPU object creation:
+  traces show the browser's own raster of HUD elements the first time they paint (`#lock`, `#damage`,
+  cooldown buttons), a shader compile in the GPU process. Fixing that is HUD work: paint each HUD state
+  once behind the loading cover.
 
 ### 2. Flight (`SheeT/src/render3d.js`), second
 

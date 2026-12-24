@@ -474,7 +474,8 @@ async function prepareScene(generation:number){
   const shadows=quality.tier>=2
   graphics.renderer.shadowMap.enabled=shadows
   timing.mark('load:planet-build:start')
-  const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable,pilotChoice.livery)
+  const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable,pilotChoice.livery,
+   {renderer:graphics.renderer,quality:quality.preset,wing:params.get('wing')==='1'})
   try{
    timing.mark('load:planet-build:end');timing.mark('load:planet-assets:start')
    await temp.preload(shipNumber,paint,quality.tier===0,!box('calm'))
@@ -498,8 +499,15 @@ async function prepareScene(generation:number){
       timing.mark('load:planet-'+phase+':start')
       const tier=quality.tier
       temp.draw(state,innerWidth/innerHeight,0,!calm,k,false,tier,false,k===null?stick.look??undefined:undefined)
-      if(k===null)temp.prepareKeeper()
+      if(k===null)temp.prepareGround()
       await graphics.lens.prepare(temp.scene,temp.camera,tier,phase,calm,breathe)
+      if(k===null&&!disposed&&mode==='loading'&&generation===loadGeneration){
+       // The hull has a second, see-through finish for when the pilot stands under it, which is
+       // where play begins. Draw the first for real, then link and draw the other.
+       graphics.lens.draw(temp.scene,temp.camera,tier,calm,phase)
+       temp.prepareGround(true)
+       await graphics.lens.prepare(temp.scene,temp.camera,tier,phase,calm,breathe)
+      }
       if(disposed||mode!=='loading'||generation!==loadGeneration)break
       graphics.lens.draw(temp.scene,temp.camera,tier,calm,phase)
       await renderer.waitForGPU()
@@ -614,7 +622,7 @@ window.addEventListener('pagehide',releaseWorld)
 // A back-forward cache restore may revive the document after GPU teardown.
 // Restore from the authority checkpoint rather than showing an inert canvas.
 window.addEventListener('pageshow',e=>{if(e.persisted&&disposed)location.reload()})
-if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,look:stick.look,shipNumber,paint,identity:world?.identity,draws:graphics?.renderer.info.render.drawCalls,
+if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,look:stick.look,shipNumber,paint,identity:world?.identity,effects:world?.effects,draws:graphics?.renderer.info.render.drawCalls,
  resources:graphics&&{...graphics.renderer.info.memory,backend:graphics.backend,tier:quality.tier,
   pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length}})})
 // The hangar's pilot choice sets the suit; an explicit loadout in the address still wins.
