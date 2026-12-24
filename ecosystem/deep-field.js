@@ -226,11 +226,15 @@ export function deepField(main){
    cloud.material.opacity=cloud.userData.opacity*(.85+.15*Math.sin(clock*.2+cloud.userData.y));
   }
   const span=96;
+  // On a phone the page's text runs edge to edge and a far rock placed in world units lands on it.
+  // Hold every rock at the edge of the view at its own depth there, and make it smaller.
+  const narrow=width<700,reach=Math.tan(camera.fov*Math.PI/360)*camera.aspect;
   belt.items.forEach((rock,i)=>{
    const y=((rock.y+travel*.018*rock.slide+clock*rock.drift*.35+span/2)%span+span)%span-span/2;
-   pose.position.set(rock.x+Math.sin(clock*.11+i)*.6,y,rock.z);
+   const sway=Math.sin(clock*.11+i)*.6,edge=narrow?-rock.z*reach*.94+rock.size*.6:0;
+   pose.position.set(Math.sign(rock.x)*Math.max(Math.abs(rock.x+sway),edge),y,rock.z);
    pose.rotation.set(rock.spin[0]+clock*rock.rate[0],rock.spin[1]+clock*rock.rate[1],rock.spin[2]+clock*rock.rate[2]);
-   pose.scale.setScalar(rock.size);
+   pose.scale.setScalar(narrow?rock.size*.6:rock.size);
    pose.updateMatrix();
    belt.mesh.setMatrixAt(i,pose.matrix);
   });

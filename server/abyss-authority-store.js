@@ -2,7 +2,7 @@ import {parseExpedition,planetOperation} from './expedition.js';
 import {matchOperation} from './abyss-match.js';
 import {storeChrono,launch,hull,settle,saveProgress,loadWarps} from './abyss-progress.js';
 import {expeditionInProgress,reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
-import {startAuthority,advanceAuthority,inspectAuthority,parseAuthorityAction,MAX_INPUT_GAP_MS} from './abyss-authority.js';
+import {startAuthority,advanceAuthority,inspectAuthority,parseAuthorityAction,MAX_INPUT_GAP_MS,holdAuthority,resumeAuthority,holdsEnabled,holdsLeft} from './abyss-authority.js';
 import {RULES_VERSION,TERMINAL} from './abyss-simulation.js';
 import {factionsEnabled,stowFlight} from './abyss-faction-store.js';
 // The run table predates extraction. An extracted run is stored as 'completed' (a
@@ -53,7 +53,7 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
    run.ship=flight.ship;run.loaner=flight.loaner;run.requestId=action.requestId;
    await db.query("INSERT INTO sheet_abyss_authoritative_runs(id,subject,session_hash,rules_version,status,private_state) VALUES($1,$2,$3,$4,'active',$5::jsonb)",[run.runId,subject,sessionHash,RULES_VERSION,JSON.stringify(run)]);
    await trimHistory(db,subject);
-   return await finish(200,{...inspectAuthority(run),ship:run.ship,loaner:run.loaner});
+   return await finish(200,{...inspectAuthority(run),ship:run.ship,loaner:run.loaner,...(holdsEnabled()?{holds:holdsLeft(run)}:{})});
   }
   const row=(await db.query('SELECT * FROM sheet_abyss_authoritative_runs WHERE id=$1 AND subject=$2 AND session_hash=$3 FOR UPDATE',[action.runId,subject,sessionHash])).rows[0];
   if(!row)return await finish(404,{error:'Run unavailable'});
@@ -64,6 +64,15 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
   }
   if(row.rules_version!==RULES_VERSION)return await finish(409,{error:'Rules changed; start a new run'});
   const run=row.private_state;
+  if(action.action==='hold'||action.action==='resume'){
+   // Pausing and coming back. Only the server's clock decides whether a pause is still open.
+   if(row.status!=='active'){if(row.status==='abandoned')run.simulation.status='abandoned';return await finish(200,{...inspectAuthority(run),ship:run.ship,loaner:run.loaner});}
+   const paused=action.action==='hold'?holdAuthority(run,now):resumeAuthority(run,now);
+   if(paused.status!==200)return await finish(paused.status,{error:paused.error});
+   await db.query("UPDATE sheet_abyss_authoritative_runs SET private_state=$4::jsonb,status=$5,updated_at=clock_timestamp(),finished_at=CASE WHEN $5='active' THEN NULL ELSE clock_timestamp() END WHERE id=$1 AND subject=$2 AND session_hash=$3 AND status='active'",
+    [action.runId,subject,sessionHash,JSON.stringify(run),storedStatus(run.simulation.status)]);
+   return await finish(200,{...paused.state,ship:run.ship,loaner:run.loaner});
+  }
   if(run.partner)return await finish(409,{error:'Use wing input'});
   if(row.status==='abandoned'){run.simulation.status='abandoned';return await finish(200,inspectAuthority(run));}
   if(row.status!=='active')return await finish(200,inspectAuthority(run));

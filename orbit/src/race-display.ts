@@ -59,7 +59,7 @@ export function raceDisplay(){
   // `charge` 2 is an overcharged item. `active` is the effect now running: its kind, seconds left and full length.
   update(rank:number,count:number,lap:number,laps:number,clock:string,distance:number,length:number,v:number,stored?:Item,charge=1,active?:{kind:string,left:number,span:number}|null){
    put(position,String(rank))
-   put(field,' / '+count+'　LAP '+lap+' / '+laps)
+   put(field,' / '+count+(laps>1?'　LAP '+lap+' / '+laps:''))
    put(timer,clock)
    const remaining=raceRemaining(distance,length)
    put(left,(remaining<1000?Math.ceil(remaining)+' M':(remaining/1000).toFixed(1)+' KM')+' LEFT')

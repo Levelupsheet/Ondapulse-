@@ -107,7 +107,7 @@ function instruments(){
  if(platform?.wormhole){
   platform.wormhole.display.update(rank,game.cars.length,min(p.lap+1,game.laps),game.laps,fmt(game.t||.001),p.s,c.length,p.v,p.stored,p.charge||1,p.active&&p.active.until>game.t?{kind:p.active.kind,left:p.active.until-game.t,span:p.active.span}:null)
  }else{
-  $('place').innerHTML='<strong>'+rank+'</strong> / '+game.cars.length+'　<small>LAP '+min(p.lap+1,game.laps)+' / '+(mode==='Practice'?'∞':game.laps)+'</small>'
+  $('place').innerHTML='<strong>'+rank+'</strong> / '+game.cars.length+(game.laps>1||mode==='Practice'?'　<small>LAP '+min(p.lap+1,game.laps)+' / '+(mode==='Practice'?'∞':game.laps)+'</small>':'')
   $('clock').innerHTML='<b>'+fmt(game.t-p.start||.001)+'</b><br><small>'+fmt(game.t||.001)+' · BEST '+fmt(p.best)+(online?' · '+ping+' MS':'')+'</small>'
   $('speed').innerHTML='<strong>'+Math.round(p.v*3.6)+'</strong> <small>KM/H</small>'
   $('raceLine').value=(p.s%c.length)/c.length
@@ -115,6 +115,8 @@ function instruments(){
  $('shield').value=p.h/specs[p.ship[0]-1][6];$('energy').value=p.e/100
  $('shieldText').textContent=(p.h<26?'⚠ Low ':'Shield ')+Math.ceil(p.h)
  $('boostStatus').textContent=(p.fire?'Overdrive ':'Boost ')+Math.round(p.e)+'%'
+ // A double tap on Gas with an empty meter does nothing: say why, at most once every twelve seconds.
+ if(platform?.wormhole&&performance.now()<boostUntil&&!p.fire&&p.e<=1.5&&performance.now()>(p.dryAt||0)){p.dryAt=performance.now()+12000;say('Boost empty · it refills while you cruise',1.6)}
  if(platform?.wormhole&&p.used&&p.lastUsed!==p.usedAt){
   p.lastUsed=p.usedAt;say(p.used+' deployed',1);tone(880,.3)
  }
@@ -172,7 +174,7 @@ function loop(now){
   if(p.pickup&&p.shown!==p.pickupAt){
    p.shown=p.pickupAt;tone(600,.32,'sine',.33,1270)
    if(p.pickup==='Overcharge'){tone(900,.3,'sine',.3,1900);say(p.stored+' overcharged ×2',1.3)}
-   else say(p.pickup+(p.charge===2?' ×2':'')+' · '+(matchMedia('(pointer:coarse)').matches?'Tap FIRE':'F / X to fire'),1.3)
+   else say(p.pickup+(p.charge===2?' ×2':'')+(matchMedia('(pointer:coarse)').matches?' ready · tap it to use':' · F / X to fire'),1.6)
   }
   // What the pilot's items did, and what was done to the pilot.
   if(platform?.wormhole&&game.fx)for(const e of game.fx){

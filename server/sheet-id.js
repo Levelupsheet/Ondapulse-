@@ -4,7 +4,7 @@ import {stagingPayBridge} from './pay/staging-bridge.js';
 import {rewardCatalog,redeemReward,unlockedResearch} from './portal-rewards.js';
 import {upgradeSelected,workshop,repairSelected,hull,buyWarpSelected,ownedWarps,WARP_PRICE,ownedChargers,CHARGER_PRICE} from './abyss-progress.js';
 import {RULES_VERSION} from './abyss-simulation.js';
-import {RESPIN_PRICE,replaceDestroyed,respinsEnabled,respinOperation,recoverRespin} from './abyss-respin.js';
+import {RESPIN_PRICE,replaceDestroyed,respinsEnabled,respinOperation,recoverRespin,respinsReady,waitingRespin} from './abyss-respin.js';
 import {closeAbyssSession} from './abyss-lifecycle.js';
 import {authorityEnabled,authorityOperation} from './abyss-authority-store.js';
 import {sellShards,rewardsEnabled,rewardReceipt,rewardBalance,retryRewards} from './abyss-rewards.js';
@@ -269,6 +269,9 @@ export function sheetIdentity(pool,google,env,ledger=null) {
         }
         if(input?.action==='respin'){
           if(!respin)return reply(res,503,{error:'Respins are not available yet'});
+          // Never take a new order the ledger cannot settle; a saved one may still be retried.
+          const rolls=await respinsReady(ledger);
+          if(!rolls.ready&&!await waitingRespin(pool,subject))return reply(res,503,{error:'Boosted rolls are unavailable right now.',reason:rolls.why});
           if((![2,3].includes(Object.keys(input).length)||(Object.keys(input).length===3&&!validShip(input.removeShip)))||typeof input.requestId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.requestId))return reply(res,400,{error:'Invalid request'});
           const result=await respinOperation(pool,ledger,subject,input.requestId,input.removeShip);
           return reply(res,result.status,result.data);
@@ -277,13 +280,17 @@ export function sheetIdentity(pool,google,env,ledger=null) {
         const result=await abyssShipOperation(pool,subject,input.action,input.ship);
         return reply(res,result.status,result.data);
       }
-      const recovery=respin?await recoverRespin(pool,ledger,subject):null;
+      // Boosted rolls are offered only while the ledger can settle them. While it cannot,
+      // a saved order is reported as waiting and the ledger is left alone.
+      const rolls=respin?await respinsReady(ledger):null;
+      const recovery=rolls?.ready?await recoverRespin(pool,ledger,subject):null;
+      const waiting=recovery?.data.pendingRespin||(respin&&!rolls.ready?await waitingRespin(pool,subject,rolls.why):null);
       // A slow or missing standings read must never keep a pilot out of the hangar.
       const factions=await factionsOpen()?await factionBoard(pool).catch(()=>null):null;
       const ship=(await pool.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1',[subject])).rows[0];
       const pending=(await pool.query('SELECT ship_number,color FROM sheet_abyss_pending_rolls WHERE subject=$1',[subject])).rows[0];
       const profile=(await pool.query('SELECT display_name FROM sheet_identity_profiles WHERE subject=$1',[subject])).rows[0];
-      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,warps:ownedWarps(ship?.progression),warpPrice:WARP_PRICE,chargers:ownedChargers(ship?.progression),chargerPrice:CHARGER_PRICE,...(earn&&ship?{workshop:workshop(ship.progression)}:{}),ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),...(recovery?.data.pendingRespin?{pendingRespin:recovery.data.pendingRespin}:{}),...(process.env.ABYSS_ENCOUNTERS_V2==='1'?{encounters:true}:{}),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:respin,...(respin?{}:{rerollsOff:earn?'switch-off':'sp-ledger-off'}),rewardsEnabled:earn,...(factions?{faction:membership(ship?.progression),factions,vault:vaultWorth(ship?.progression)}:{}),...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
+      return reply(res,200,{signedIn:true,displayName:typeof profile?.display_name==='string'?profile.display_name.slice(0,100):null,ship:shipFromRow(ship),rulesVersion:RULES_VERSION,shards:ship?.progression?.shards??0,warps:ownedWarps(ship?.progression),warpPrice:WARP_PRICE,chargers:ownedChargers(ship?.progression),chargerPrice:CHARGER_PRICE,...(earn&&ship?{workshop:workshop(ship.progression)}:{}),ownedShips:(await ownedShips(pool,subject)).map(s=>({...s,progress:hull(ship?.progression,s)})),pendingShip:shipFromRow(pending),...(waiting?{pendingRespin:waiting}:{}),...(process.env.ABYSS_ENCOUNTERS_V2==='1'?{encounters:true}:{}),rerollPrice:ABYSS_REROLL_PRICE,rerollsEnabled:!!rolls?.ready,...(rolls?.ready?{}:{rerollsOff:!earn?'sp-ledger-off':!respin?'switch-off':rolls.why}),rewardsEnabled:earn,...(factions?{faction:membership(ship?.progression),factions,vault:vaultWorth(ship?.progression)}:{}),...(earn?{pointsBalance:await (async()=>{try{await retryRewards(pool,ledger,subject);return await rewardBalance(ledger,subject);}catch{return null;}})() }:{})});
     }
     return reply(res,404,{error:'Unavailable'});
   };

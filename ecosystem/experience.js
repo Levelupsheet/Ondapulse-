@@ -1,5 +1,12 @@
 import { drawScenes, createGalaxyDepth, renderObservatorySky, renderHorizonDepth } from './scenes.js';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+// Which kind of input was used last. Focus rings are for keyboards: after a tap, a closing
+// dialog hands focus back to its opener and Safari would ring it.
+{
+ const root=document.documentElement;
+ addEventListener('pointerdown',()=>root.classList.add('pointer-input'),true);
+ addEventListener('keydown',e=>{if(!e.metaKey&&!e.ctrlKey&&!e.altKey)root.classList.remove('pointer-input');},true);
+}
 const desktopMotion=matchMedia('(min-width: 861px) and (pointer: fine)');
 function motionDuration(desktopMs,mobileMs){return reduced.matches?0:desktopMotion.matches?desktopMs:mobileMs;}
 
@@ -199,6 +206,12 @@ if (preview) {
       preview.querySelector('#preview-role').textContent = card.querySelector('.kicker').textContent;
       preview.querySelector('#preview-title').textContent = card.querySelector('h1')?.textContent || button.textContent;
       preview.querySelector('#preview-detail').textContent = button.dataset.preview;
+      // A briefing may come as numbered steps (the Abyss loop). Text only, never markup.
+      const steps = (button.dataset.steps || '').split('|').filter(Boolean), list = preview.querySelector('#preview-steps');
+      if (list) {
+        list.replaceChildren(...steps.map(text => { const li = document.createElement('li'); li.textContent = text; return li; }));
+        list.hidden = !steps.length;
+      }
       const action = card.querySelector('.launch,small').cloneNode(true);
       if (action.matches('a') && card.classList.contains('abyss')) action.dataset.abyss = '';
       if (action.matches('a') && !card.classList.contains('abyss')) action.addEventListener('click', event => {

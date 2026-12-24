@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {PGlite} from '@electric-sql/pglite'
-import {recoverRespin,replaceDestroyed,respinOperation} from '../../server/abyss-respin.js'
+import {recoverRespin,replaceDestroyed,respinOperation,respinsReady} from '../../server/abyss-respin.js'
 
 test('50 SP receipt, failed acknowledgement, insufficient balance, flight lock and one free replacement per wreck',async t=>{
  const db=new PGlite()
@@ -69,3 +69,18 @@ test('50 SP receipt, failed acknowledgement, insufficient balance, flight lock a
  assert.equal(await balance(),0)
  assert.equal((await query('SELECT * FROM sheet_abyss_owned_ships')).rows.length,3)
 })
+
+test('the readiness check reads a real ledger: closed before migration 012, open after it',async t=>{
+ const db=new PGlite()
+ t.after(()=>db.close())
+ const ledger={query:(sql,args)=>db.query(sql,args)}
+ const quiet=console.error;console.error=()=>{}
+ t.after(()=>{console.error=quiet})
+ for(const file of ['001-identity-points','003-identity-resolver','006-abyss-respin'])
+  await db.exec(await readFile(new URL('../../universe/migrations/'+file+'.sql',import.meta.url),'utf8'))
+ // The ledger as it stood before the 50 SP roll existed: the older entry point only.
+ assert.deepEqual({...await respinsReady(ledger,1000),at:0},{ready:false,why:'ledger-function-missing',at:0})
+ await db.exec(await readFile(new URL('../../universe/migrations/012-abyss-boosted-roll.sql',import.meta.url),'utf8'))
+ assert.equal((await respinsReady(ledger,70000)).ready,true)
+})
+

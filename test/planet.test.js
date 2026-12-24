@@ -59,7 +59,9 @@ test('serialized checkpoint, pause, duplicate input, receipt, idempotent return 
  assert.equal(first.state.enemies.length,0)
  assert.equal(cmd('resume',t+4750).status,409)
  assert.deepEqual(advanceAuthority(run,next,t+4800).state,first.state)
- assert.equal(advanceAuthority(run,{...next,sequence:next.sequence+1},t+7800).state.status,'abandoned')
+ // Three seconds late: refused until the page resumes (a solo flight may be paused), ended once the reconnect window has passed.
+ assert.equal(advanceAuthority(run,{...next,sequence:next.sequence+1},t+7800).status,409)
+ assert.equal(advanceAuthority(run,{...next,sequence:next.sequence+1},t+4800+20001).state.status,'abandoned')
  assert.equal(advanceAuthority(stale,next,t+91000).state.status,'abandoned')
  assert.equal(inv.shards,102)
 })

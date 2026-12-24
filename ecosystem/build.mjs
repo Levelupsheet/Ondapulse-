@@ -28,9 +28,9 @@ const flagship = `<article class="card abyss" id="destination-abyss">
   <div class="flight-copy">
     <p class="kicker">Space combat</p>
     <h1>SheeTy <em>Abyss</em></h1>
-    <p class="objective">Roll your ship. Dodge asteroids and survive the first wave. Extract to keep your shards.</p>
+    <p class="objective">Fly your ship, beat each guardian, land on its planet and race the wormhole. Extract to keep your shards.</p>
     <div class="flight-actions">${launch(abyss)}
-      <button type="button" class="preview-open" aria-label="Mission briefing for SheeTy Abyss" aria-haspopup="dialog" data-preview="${abyss.preview}">Mission briefing</button>
+      <button type="button" class="preview-open" aria-label="Mission briefing for SheeTy Abyss" aria-haspopup="dialog" data-preview="${abyss.preview}" data-steps="${abyss.steps.join('|')}">Mission briefing</button>
     </div>
     <p class="progress-note">Play as a guest. Log in to save your ship.</p>
   </div>
@@ -80,7 +80,7 @@ const arcClip=creatorConfig.videos.find(v=>v.id==='6FOUe6u3dUA');
 if(arcClip)Object.assign(arcClip,{type:'short',category:'Arc Raiders',featured:true});
 else creatorConfig.videos.unshift({type:'short',id:'6FOUe6u3dUA',title:'Arc Raiders · SheeT Gaming',category:'Arc Raiders',featured:true});
 const template=await readFile(file('template.html'),'utf8');
-await publish('index',template.replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->','<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo) .replace('<!--flagship-->',flagship).replace('<!--products-->',cards).replace('<!--project-faq-->',faqSection()));
+await publish('index',template.replace('data-sheet-broker=""',`data-sheet-broker="${links.onda||''}"`).replace('<section id="entrance"',video ? '<section id="entrance" class="horizon-loading"' : '<section id="entrance"').replace('<!--horizon-loader-->',video ? '<div class="horizon-loader" role="status" aria-live="polite"><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span>Preparing the Universe…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '').replace('<!--horizon-art-->','<canvas class="sky"></canvas><div class="accretion"><i></i></div>').replace('<!--video-->',video).replace('<!--universe-video-->',universeVideo) .replace('<!--flagship-->',flagship).replace('<!--faction-pledge-->',links.abyss?`<a class="badge-link faction-pledge" href="${links.abyss}">Pledge in the hangar →</a>`:'').replace('<!--products-->',cards).replace('<!--project-faq-->',faqSection()));
 await publish('gaming', creatorPage(creatorConfig));
 await publish('whitepaper', whitepaperPage(origin));
 

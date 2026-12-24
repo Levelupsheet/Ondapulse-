@@ -19,6 +19,7 @@ Use the root-owned 0600 OndaPulse service environment file. Keep credentials out
 | ZEROX_API_KEY | Optional authenticated indicative estimates. Execution remains disabled. |
 | BIND_ADDRESS, PORT | Loopback and 3197 on EC2. |
 | ONDAPULSE_NODE_BIN, ONDAPULSE_NPM_BIN | Installer overrides for absolute Node/npm paths. |
+| ABYSS_HOLDS_V1 | Abyss solo-flight pauses. On unless set to 0. Three pauses of up to 90 seconds per flight, and 20 seconds for a stalled connection to return; 0 restores the two-second lease with no pause. |
 
 Jupiter, Stripe, brokerage, email and browser push credentials are not consumed by current code. Add their exact keys and rotation instructions only when the integrations are implemented.
 

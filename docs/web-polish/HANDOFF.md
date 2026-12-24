@@ -2,6 +2,53 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 24 December 2026 · Claude (app session) · Second look at the 24 December recordings: pauses, report, hangar, race finish, hub
+
+The owner sent six more phone recordings of the same loop and asked for a review of the overnight batch below, then for whatever it left open to be fixed. The overnight batch answered the six things the owner had reported in words (W-26 reason text, W-29 to W-33). It did not cover what the recordings show frame by frame; those are W-34 to W-41 in [ISSUES.md](ISSUES.md), and this entry fixes most of them. Captures from the local mock are in `docs/web-polish/evidence/v22`. No rules change: `abyss-simulation.js` is untouched in both repositories and `RULES_VERSION` is the same. No schema change.
+
+### Contracts published in this batch
+
+**Pause and resume a solo flight (`server/abyss-authority.js`, store, sweeper, guest path).** `POST /api/sheet/authority` accepts `{action:'hold',runId}` and `{action:'resume',runId}` beside `start`, `input` and `abandon`. The start answer carries `holds` (pauses left, 3 at launch). `hold` answers the flight state plus `hold:{left,ms}`; `resume` answers the state plus `holds`. While a pause is open nothing is simulated, and `resume` restarts the clock where the run stood, with neutral input. A pause lasts at most 90 seconds (`HOLD_MS`). A connection that stalls past the two-second lease can come back within 20 seconds (`RECONNECT_MS`) and that spends a pause too. A late `input` on a run that can still come back answers `409 {error:'Flight paused; resume first'}` instead of abandoning it. Past either limit the run is abandoned exactly as before. Co-op runs, landings and races are never paused. `ABYSS_HOLDS_V1=0` on the server turns all of it off and restores the old behaviour; the game then gets no `holds` in the start answer and behaves as it did.
+
+**Game side (SheeT `src/flight.js`, `src/authority-client.js`).** The pause menu holds the flight when a pause is left and says how long and how many remain. Hiding the page (`visibilitychange`, `pagehide` into the back-forward cache) holds it with a beacon. A lost connection shows "Reconnecting…" and resumes by itself. With no pauses left the menu says the flight keeps running, and the report names why an unsaved flight ended (`stats.reason`: `away`, `pauses`, `hidden`, `connection`).
+
+**Boosted rolls are not sold when they cannot finish (`server/abyss-respin.js`, `server/sheet-id.js`).** `respinsReady(ledger)` asks the ledger once whether `universe.abyss_respin_v2` exists and may be executed (yes is cached; no is asked again after 60 seconds). The profile's `rerollsEnabled` is true only when the switch is on and the ledger is ready; otherwise `rerollsOff` is `switch-off`, `sp-ledger-off`, `ledger-function-missing`, `ledger-permission-denied` or the ledger reason. A new order while not ready answers `503 {reason}` and takes nothing. A saved order is still shown (`pendingRespin`) without touching the ledger, and the hangar calls it "Boosted roll saved", retries quietly a few times for transient reasons only, and never says "charged".
+
+**Race finish (`quantum/src/ui.js`, `orbit/src/racing.ts`, SheeT `src/wormhole.js`, `src/race-result.js`).** The embedded race's `finish` message now carries `time` (seconds), `behind` (seconds to the ship ahead) and `lead` (metres to second place) beside `rank`. They only decorate the host's finish card; out-of-range values are dropped and a rank outside 1 to 6 is no finish. The place and the reward stay the server's: if `raceFinish` answers a different place, the tunnel says that one.
+
+### What changed, by issue
+
+- **W-34 pauses** as above.
+- **W-35 flight report.** Hull line used hit points instead of wear and showed on unsettled flights; card was taller than a phone; metrics relabelled (Score, Stage, Time, Enemies, Accuracy, Bosses); "Deposit N crystals · +X FXP" and "Repair hull · a/b" buttons appear only when the server settled the flight; a lost flight no longer advertises selling shards.
+- **W-36 hangar.** "Launch — Stage 1" when the checkpoint is stage 1; My ships and Mission briefing open in place and scroll into view (they used to pin a sheet over Launch and hide the ship); notices float instead of pushing Launch; the deposit button stays put and says "Deposited · +N FXP"; hull bar only when damaged; shards labelled; focus rings after keyboard input only.
+- **W-37 flight screen.** One hull number (HP); the Solo/Join queue hint once per flight; toasts and chips yield to the landing prompt; the wormhole label says what it is worth and counts down; large shockwaves are a thin ring; "Stage n cleared".
+- **W-38 race.** Finish card over the last frame of the race (place, time, gap, reward), then the tunnel; "Hyperdrive ready · tap it to use"; no "LAP 1 / 1"; hazard callouts on a dark pill; "Boost empty · it refills while you cruise"; the race's page, scripts and styles are fetched when the stage's landing choice appears; the tunnel keeps moving on the compositor while the race loads.
+- **W-39 planet.** Only the cargo counter wording ("Cargo 4 / 4 · +1 crystal"). The frame drops are open, see below.
+- **W-40 hub.** Background asteroids hold the screen edge on a phone; the member count is hidden until it arrives; hero copy and a five-step Mission briefing describe the real loop; Display preferences is a card; shorter board notes; "Pledge in the hangar" under the faction board; focus rings after keyboard input only.
+- **W-27** the standalone race page is regenerated from source in its own commit (same media and Three.js bytes, current code with the touch guard).
+
+### For Codex
+
+- I changed one line in your C-2 file `orbit/src/race-display.ts` (the lap readout is hidden for a one-lap race). Nothing else in C-1 to C-4 files was touched.
+- C-2, new: pulse the item bay (`#item`) while an item is held; the hint now tells the pilot to tap it.
+- C-3, measured on the owner's phone (Low Power Mode, 30 fps cap): 10 to 15 frames a second for 1 to 2.5 seconds when the boss dies, and a 0.4 second freeze as the exit film starts. Likely overdraw from the death effects and a first-use compile in `film(true)`. Building the exit film during the 2.2 second boarding countdown should hide the second one. Planet sounds for Strike, Pulse, Surge and Dodge are still missing (five events reach the host today).
+
+### Verified
+- Server tests 220 of 220; planet and race tests 55 of 55 (two new: ledger readiness before and after migration 012, and the pause life cycle against the real store and sweeper on PGlite); `tsc --noEmit` clean; Quantum and Nexus package tests, `portal-test.py`, `test_release` pass. Flight tests 109 of 109.
+- Chromium, phone size with real touch events, against the game's mock server: pause freezes the server tick and resume continues; a hidden page holds and resumes; a five-second outage reconnects by itself; no pauses left and a pause past the limit both end with a report that says why; hangar, panels, extraction report; `tests/phone-hangar.py` passes. Finish card through the real host code with a stand-in race page. Hub at 390 wide. The regenerated standalone race through `quantum/runtime.py`, desktop and touch.
+
+### Not verified
+- Anything on production: the ledger, a real paid roll, a signed-in flight against the real server.
+- A physical iPhone. Safari's `pagehide` beacon timing is the part of the pause most worth a real test: lock the phone mid-flight, unlock inside 90 seconds, and the flight should be waiting.
+- The race preload and the tunnel on a phone: measured only by reasoning, not by frame times.
+
+### Owner decisions, not implemented
+- The stage 1 guardian dies in about six seconds without touching the ship. Making it bite is a rules change with a `RULES_VERSION` bump.
+- Sound with the ring switch on silent: all five recordings are silent because Web Audio follows the switch. `navigator.audioSession.type='playback'` would play through it on iOS 17 and later. Some players want silent to mean silent.
+
+### Next exact action
+Owner runs the server update for both repositories. Then W-26: read the text beside the roll button; if it names the ledger function, run `sudo python3 deploy/universe/activate-abyss-sp.py --activate` after a ledger backup. Then one flight on the phone: lock the screen for ten seconds mid-wave and come back.
+
 ## 24 December 2026 · Claude · Owner round after deploy: reel, pilots, race items, ground attacks
 
 The owner deployed and reported six things. All six are answered in this batch; the paid roll (W-26) still needs one line from the owner. Evidence is in `docs/web-polish/evidence/v21`.

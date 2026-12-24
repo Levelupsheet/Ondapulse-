@@ -48,8 +48,11 @@ test('server clock and sequence prevent fast-forward, duplicate or retroactive c
  assert.equal(advanceAuthority(r,msg(3),1190).status,409);
  assert.equal(advanceAuthority(r,msg(2),1200).state.tick,12);assert.ok(r.simulation.player.x>x);assert.equal(r.simulation.ammo,499);
  assert.equal(advanceAuthority(r,msg(3),1199).status,503);
- assert.equal(advanceAuthority(r,msg(3),4000).state.status,'abandoned');
- assert.equal(advanceAuthority(r,msg(4),4100).state.status,'abandoned');
+ // A late input no longer ends a solo flight that can still be resumed; it is refused until the page resumes.
+ assert.deepEqual(advanceAuthority(r,msg(3),4000),{status:409,error:'Flight paused; resume first'});assert.equal(r.simulation.status,'active');assert.equal(r.simulation.tick,12);
+ // Past the reconnect window the old rule stands.
+ assert.equal(advanceAuthority(r,msg(3),1200+20001).state.status,'abandoned');
+ assert.equal(advanceAuthority(r,msg(4),1200+20100).state.status,'abandoned');
  assert.equal('rng' in inspectAuthority(r),false);
 });
 import {authorityEnabled,authorityOperation} from '../server/abyss-authority-store.js';
@@ -121,3 +124,84 @@ test('a pilot can request stage one but cannot set a stage, charge or score',()=
   assert.equal(parseAuthorityAction({...start,...extra}),null);
  }
 });
+
+test('a solo flight can be paused and resumed a bounded number of times, and the time away is never simulated',async()=>{
+ const {holdAuthority,resumeAuthority,resumable,holdsLeft,HOLD_LIMIT,HOLD_MS,RECONNECT_MS,MAX_INPUT_GAP_MS}=await import('../server/abyss-authority.js');
+ assert.deepEqual([HOLD_LIMIT,HOLD_MS,RECONNECT_MS,MAX_INPUT_GAP_MS],[3,90000,20000,2000]);
+ assert.deepEqual(parseAuthorityAction({action:'hold',runId:'00000000-0000-4000-8000-000000000000'}),{action:'hold',runId:'00000000-0000-4000-8000-000000000000'});
+ assert.deepEqual(parseAuthorityAction({action:'resume',runId:'00000000-0000-4000-8000-000000000000'}),{action:'resume',runId:'00000000-0000-4000-8000-000000000000'});
+ assert.equal(parseAuthorityAction({action:'hold',runId:'00000000-0000-4000-8000-000000000000',ms:999999}),null);
+ const r=startAuthority(1000,42),msg=(sequence,input=NEUTRAL_INPUT)=>({action:'input',runId:r.runId,sequence,input});
+ let t=1000,seq=0;
+ const fly=ms=>{for(const end=t+ms;t<end;){t+=100;assert.equal(advanceAuthority(r,msg(++seq,{dx:1,dy:0,fire:true}),t).status,200);}};
+ fly(1000);
+ const tick=r.simulation.tick,before=JSON.stringify(r.simulation);
+ // The page is hidden: an asked-for pause.
+ const held=holdAuthority(r,t+40);
+ assert.equal(held.status,200);assert.deepEqual(held.state.hold,{left:2,ms:HOLD_MS});assert.equal(holdsLeft(r),2);
+ assert.equal(holdAuthority(r,t+60).state.hold.left,2,'asking twice is one pause');
+ assert.equal(resumable(r,t+60000),true);
+ // An input that was already on its way when the pause landed is refused once the lease has lapsed, not fatal.
+ assert.equal(advanceAuthority(r,msg(seq+1),t+30000).status,409);assert.equal(r.simulation.status,'active');
+ // A minute later the pilot is back. Nothing was simulated and the held input is cleared.
+ const back=resumeAuthority(r,t+60000);
+ assert.equal(back.status,200);assert.equal(back.state.holds,2);assert.equal(back.state.tick,tick);
+ assert.equal(JSON.stringify(r.simulation),before);assert.deepEqual(r.input,NEUTRAL_INPUT);assert.equal('hold' in r,false);
+ t+=60000;
+ const next=advanceAuthority(r,msg(++seq),t+100);t+=100;
+ assert.equal(next.status,200);assert.equal(next.state.tick,tick+6,'the clock restarts at the resume, one input step later');
+ // The connection stalls for five seconds: coming back spends a pause without one being asked for.
+ fly(500);
+ const stalledAt=r.simulation.tick;
+ assert.equal(advanceAuthority(r,msg(seq+1),t+5000).status,409);
+ const again=resumeAuthority(r,t+5000);
+ assert.equal(again.state.holds,1);assert.equal(again.state.tick,stalledAt);t+=5000;
+ // Resuming a flight that is not paused changes nothing.
+ fly(300);assert.equal(resumeAuthority(r,t+50).state.holds,1);assert.equal(holdsLeft(r),1);
+ // Third and last pause, then none left: a later stall ends the flight as it always did.
+ assert.equal(holdAuthority(r,t+10).state.hold.left,0);assert.equal(resumeAuthority(r,t+1000).state.holds,0);t+=1000;
+ fly(300);
+ assert.deepEqual(holdAuthority(r,t+10),{status:409,error:'No pauses left'});
+ assert.equal(resumable(r,t+3000),false);
+ assert.equal(advanceAuthority(r,msg(seq+1),t+3000).state.status,'abandoned');
+ // A pause that outlives its 90 seconds is over.
+ const late=startAuthority(1000,7);
+ holdAuthority(late,1500);
+ assert.equal(resumable(late,1500+HOLD_MS+1),false);
+ assert.equal(resumeAuthority(late,1500+HOLD_MS+1).state.status,'abandoned');
+ // A stall longer than the reconnect window is over even with pauses left.
+ const gone=startAuthority(1000,7);
+ assert.equal(resumeAuthority(gone,1000+RECONNECT_MS+1).state.status,'abandoned');
+ // Co-op flights and landings are never paused this way.
+ const wing=startAuthority(1000,7);wing.partner={id:'x'};
+ assert.equal(holdAuthority(wing,1100).status,409);assert.equal(resumeAuthority(wing,1100).status,409);assert.equal(resumable(wing,1100),false);
+ const landed=startAuthority(1000,7);landed.visit={};
+ assert.equal(holdAuthority(landed,1100).status,409);
+ // The owner's switch.
+ process.env.ABYSS_HOLDS_V1='0';
+ try{
+  const off=startAuthority(1000,7);
+  assert.equal(holdAuthority(off,1100).status,409);assert.equal(resumable(off,4000),false);
+  assert.equal(advanceAuthority(off,{action:'input',runId:off.runId,sequence:1,input:NEUTRAL_INPUT},4000).state.status,'abandoned');
+ }finally{delete process.env.ABYSS_HOLDS_V1;}
+});
+
+test('a guest flight pauses and resumes the same way',async()=>{
+ const {guestStep}=await import('../server/abyss-guest.js');
+ const g={rolls:1,flights:0,ship:{shipNum:1,color:'red'},key:'1-red',progress:{shards:0,hulls:{}}};
+ let now=50000;
+ const started=guestStep(g,{action:'start',requestId:'00000000-0000-4000-8000-0000000000aa'},now);
+ assert.equal(started.status,200);assert.equal(started.data.holds,3);
+ const runId=started.data.runId;
+ for(let seq=1;seq<=5;seq++){now+=100;assert.equal(guestStep(g,{action:'input',runId,sequence:seq,input:NEUTRAL_INPUT},now).status,200);}
+ const tick=g.run.simulation.tick;
+ const held=guestStep(g,{action:'hold',runId},now+30);
+ assert.equal(held.status,200);assert.equal(held.data.hold.left,2);assert.deepEqual(held.data.ship,{shipNum:1,color:'red'});
+ now+=45000;
+ const late=guestStep(g,{action:'input',runId,sequence:6,input:NEUTRAL_INPUT},now);
+ assert.equal(late.status,409);assert.match(late.data.error,/resume first/);
+ const back=guestStep(g,{action:'resume',runId},now);
+ assert.equal(back.status,200);assert.equal(back.data.tick,tick);assert.equal(back.data.holds,2);assert.equal(back.data.status,'active');
+ now+=100;assert.equal(guestStep(g,{action:'input',runId,sequence:6,input:NEUTRAL_INPUT},now).data.status,'active');
+});
+

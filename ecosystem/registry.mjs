@@ -1,6 +1,8 @@
 export const products = [
   { id:'onda', preview:'Coming soon: a unified workspace for market research, watchlists, portfolios and financial health.', name:'OndaSheeT', role:'Financial intelligence', tagline:'Explore the preview of a financial research workspace.', action:'Preview · Coming soon', status:'In development' },
-  { id:'abyss', preview:'Fly solo as a guest or sign in to save your ship. Dodge asteroids and enemy fire. Extract to bank the shards you collect.', name:'SheeTy Abyss', role:'Space combat', tagline:'Roll your first ship, dodge asteroids and break through the first wave. Extract to bank your shards.', action:'Play Abyss', status:'Launch awaiting deployment' },
+  { id:'abyss', preview:'One flight, five steps. Play as a guest, or sign in to keep your ship.',
+    steps:['Roll a ship in the hangar and launch.','Clear the wave, then beat the guardian of the stage.','Land on its planet for salvage and a boss crystal, or fly on.','Fly into a wormhole to race. A better place skips more of the wave.','Hold Extract to bank your shards. Then deposit crystals with your faction and repair the hull.'],
+    name:'SheeTy Abyss', role:'Space combat', tagline:'Fly, beat the guardian, land on its planet and race the wormhole. Extract to bank your shards.', action:'Play Abyss', status:'Launch awaiting deployment' },
   { id:'gaming', preview:'Watch public clips and find the creators behind them.', name:'SheeT Gaming', role:'Creator Corner', tagline:'Watch selected gameplay clips from SheeT Gaming.', action:'Explore highlights' }
 ];
 export const games = [

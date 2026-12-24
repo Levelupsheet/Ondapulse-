@@ -31,7 +31,7 @@ summary{margin:8px 0;background:#192d45}#main{background:var(--ice);color:#03172
 #actions{right:var(--r);display:grid;grid-template-columns:repeat(2,var(--key));gap:7px}
 .left #actions{left:var(--l);right:auto}.left #stick{right:var(--r);left:auto}
 @media(pointer:coarse),(max-width:760px){#controls{display:block}#hint{display:none}header>*{padding:6px 8px;font-size:12px}header>div:first-child{min-width:94px}#ui small{font-size:8px}#task{max-width:44%}dialog{padding:17px}}
-@media(max-width:460px){header{flex-wrap:wrap;gap:5px}#task{position:absolute;top:56px;left:0;max-width:100%;text-align:left;min-height:0}#bag{margin-left:auto}#task small{display:none}label{font-size:13px}}
+@media(max-width:460px){#bag::before{content:'Cargo ';font-size:.8em;letter-spacing:.08em;text-transform:uppercase;color:#d6af74}header{flex-wrap:wrap;gap:5px}#task{position:absolute;top:56px;left:0;max-width:100%;text-align:left;min-height:0}#bag{margin-left:auto}#task small{display:none}label{font-size:13px}}
 /* Keep the low-frame-rate notice clear of the boss, aim point and thumb zones. */
 #hint.warning{display:block;pointer-events:none;bottom:var(--b);margin:0;max-width:min(290px,calc(100% - var(--key)*4 - 2*max(var(--l),var(--r)) - 36px));width:max-content;padding:6px 10px;text-align:center;color:#ffe1a6;font-size:11px;white-space:normal}
 @media(max-width:590px){#hint.warning{bottom:calc(var(--b) + 2*var(--key) + 14px);max-width:90%}}

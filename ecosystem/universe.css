@@ -1086,3 +1086,20 @@ body.inside .board-tabs button[aria-pressed=true] {background:linear-gradient(18
   .rank-list li:nth-child(n+4) {animation-delay:.2s}
 }
 @keyframes board-rise {from {opacity:0;transform:translateY(12px)}}
+
+/* Owner recordings, 24 Dec. */
+/* The member count is shown once it has arrived, never as a dash. */
+.splash-members[hidden],#standings .kicker[hidden]{display:none!important}
+/* The briefing dialog can list numbered steps. */
+#preview-steps{margin:.2rem 0 1rem;padding:0 0 0 1.35rem;display:grid;gap:.5rem;text-align:left;line-height:1.4}
+#preview-steps[hidden]{display:none}
+#preview-steps li::marker{color:var(--space-ice,#9fe8f2);font-weight:700}
+/* Display preferences is a card like its neighbours, not a flat band. */
+body.inside #universe .display-options{padding:.1rem clamp(1rem,3vw,1.6rem);border:1px solid var(--rim);border-radius:var(--radius);background:var(--surface)}
+body.inside #universe .display-options[open]{padding-bottom:1rem}
+.space-3d #universe .display-options{border:1px solid transparent;border-radius:1.1rem;
+  background:linear-gradient(rgba(7,10,22,.55),rgba(7,10,22,.55)) padding-box,linear-gradient(135deg,#ffc27a66,#5fe3f222 40%,#9d7bff44 75%,#ffc27a33) border-box;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 18px 50px #0006,inset 0 1px 0 #ffffff12}
+#standings .faction-pledge{margin:.9rem 0 0}
+/* Focus rings after keyboard input only. */
+html.pointer-input :focus-visible:not(input,textarea,select){outline:none!important}

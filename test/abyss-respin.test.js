@@ -102,3 +102,30 @@ test('a refused ledger call is named for the pilot without leaking the ledger te
  assert.equal(ledgerReason({code:'23514',message:'violates check constraint "points_entries_reason_check"'}),'ledger-error-23514');
  assert.equal(ledgerReason(null),'ledger-error');
 });
+
+test('boosted rolls are offered only while the ledger can settle them',async()=>{
+ const {respinsReady,waitingRespin}=await import('../server/abyss-respin.js');
+ const quiet=console.error;console.error=()=>{};
+ try{
+  assert.deepEqual(await respinsReady(null),{ready:false,why:'sp-ledger-off'});
+  // A ledger activated before migration 012: the function is not there.
+  let rows=[],asked=0;
+  const old={async query(sql){asked++;assert.match(sql,/pg_proc/);assert.match(sql,/abyss_respin_v2/);return {rows};}};
+  assert.equal((await respinsReady(old,1000)).why,'ledger-function-missing');
+  // A no is not asked again for a minute, then it is.
+  assert.equal((await respinsReady(old,30000)).ready,false);assert.equal(asked,1);
+  rows=[{ok:false}];
+  assert.equal((await respinsReady(old,62000)).why,'ledger-permission-denied');assert.equal(asked,2);
+  rows=[{ok:true}];
+  assert.equal((await respinsReady(old,123000)).ready,true);assert.equal(asked,3);
+  // A yes is kept.
+  rows=[];assert.equal((await respinsReady(old,999000)).ready,true);assert.equal(asked,3);
+  const down={async query(){throw Object.assign(Error('connect ECONNREFUSED'),{code:'ECONNREFUSED'});}};
+  assert.equal((await respinsReady(down)).why,'ledger-unreachable');
+  // A saved order is described without touching the ledger.
+  const pool={async query(sql,args){assert.match(sql,/sheet_abyss_respin_orders/);assert.match(sql,/pending/);return {rows:args[0]==='google:1'?[{request_id:'r-1',remove_ship_number:2,remove_color:'blue'}]:[]};}};
+  assert.deepEqual(await waitingRespin(pool,'google:1','ledger-function-missing'),{requestId:'r-1',reason:'ledger-function-missing',removeShip:{shipNum:2,color:'blue'}});
+  assert.equal(await waitingRespin(pool,'google:2'),null);
+ }finally{console.error=quiet;}
+});
+

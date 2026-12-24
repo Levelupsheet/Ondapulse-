@@ -6,7 +6,7 @@
   <div class="cosmos" aria-hidden="true"><!--horizon-art--><!--video--><div class="warp"></div></div>
   <!--horizon-loader-->
   <button class="target" aria-label="Enter through the black hole"></button>
-  <div class="intro"><p class="kicker">Beyond the event horizon</p><h1 id="horizon-title">One Universe.<br><em>Infinite Possibilities.</em></h1><p>Explore. Play. Connect.</p><a class="enter" href="#universe">Enter the Universe <span>↗</span></a><p class="splash-members"><strong data-community-counter>—</strong> <span data-member-label>registered members</span></p></div>
+  <div class="intro"><p class="kicker">Beyond the event horizon</p><h1 id="horizon-title">One Universe.<br><em>Infinite Possibilities.</em></h1><p>Explore. Play. Connect.</p><a class="enter" href="#universe">Enter the Universe <span>↗</span></a><p class="splash-members" hidden><strong data-community-counter>—</strong> <span data-member-label>registered members</span></p></div>
 </section>
 <main id="universe" tabindex="-1" data-sheet-broker="">
   <div class="flight-deck">
@@ -32,7 +32,7 @@
   <section id="standings" class="panel" tabindex="-1">
     <div class="standings-head">
       <div>
-        <p class="kicker"><strong data-community-counter>—</strong> <span data-member-label>registered members</span></p>
+        <p class="kicker" hidden><strong data-community-counter>—</strong> <span data-member-label>registered members</span></p>
         <h2>Community standings</h2>
       </div>
       <div class="scene-slot" data-scene="crystal" aria-hidden="true"></div>
@@ -46,12 +46,12 @@
     <div class="leaderboards" data-show="scores">
       <section data-board="scores" aria-labelledby="scores-title">
         <h3 id="scores-title">Abyss · recent best</h3>
-        <p>Your best verified score across all ships in your last ten finished flights.</p>
+        <p>Best verified score from your last ten flights.</p>
         <div id="scores-board"></div>
       </section>
       <section data-board="days" aria-labelledby="days-title">
         <h3 id="days-title">Participation</h3>
-        <p>All-time activity days. Open the hub or start an Abyss flight while signed in. Each UTC day counts once.</p>
+        <p>Days you were active while signed in, all time.</p>
         <div id="days-board"></div>
       </section>
       <section id="factions" data-board="factions" aria-labelledby="factions-title" hidden>
@@ -61,9 +61,10 @@
         <div id="faction-rows"></div>
         <h4 id="faction-pilots-title" hidden>Top contributors</h4>
         <div id="faction-pilots"></div>
+        <!--faction-pledge-->
       </section>
     </div>
-    <p class="board-note">One entry per Google account on each board. Your Google display name appears here.</p>
+    <p class="board-note">One entry per Google account, shown under your Google display name.</p>
     <a class="badge-link" href="/rewards.html#badges">Explore participation badges →</a>
   </section>
   <details class="display-options"><summary>Display preferences</summary><label><input type="checkbox" id="remember"> Skip entrance on return</label><div class="graphics-controls"><label for="universe-quality">Graphics quality</label><select id="universe-quality"><option value="auto">Automatic</option><option value="low">Low · static</option><option value="high">High · dynamic</option></select></div></details>
@@ -71,7 +72,7 @@
   <div class="scene-band" aria-hidden="true"><div class="scene-slot" data-scene="planet"></div></div>
   <!--project-faq-->
   <aside class="token-disclaimer" aria-labelledby="token-disclaimer-title"><h2 id="token-disclaimer-title">$SheeT disclaimer</h2><p>$SheeT is a meme coin with no intrinsic value or expectation of financial return. There is no formal team or roadmap. Not financial advice. Always DYOR.</p></aside></main>
-<dialog id="project-preview" aria-labelledby="preview-title"><form method="dialog"><button aria-label="Close project preview" autofocus>Close</button></form><p class="kicker" id="preview-role"></p><h2 id="preview-title"></h2><p id="preview-detail"></p><div id="preview-action"></div></dialog>
+<dialog id="project-preview" aria-labelledby="preview-title"><form method="dialog"><button aria-label="Close project preview" autofocus>Close</button></form><p class="kicker" id="preview-role"></p><h2 id="preview-title"></h2><p id="preview-detail"></p><ol id="preview-steps" hidden></ol><div id="preview-action"></div></dialog>
 <!--site-footer--><div id="universe-transit" class="horizon-loader transit-loader" role="status" aria-live="polite" hidden><div class="loader-orbit" aria-hidden="true"><div class="loader-pulse"></div><div class="loader-pulse second"></div><img src="/universe-icon.svg" width="72" height="72" alt=""></div><span data-transit-message>Entering your experience…</span><div class="loader-indicator" aria-hidden="true"><i></i><i></i><i></i></div></div></body></html>
 
 

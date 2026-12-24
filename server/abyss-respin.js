@@ -33,6 +33,30 @@ export function ledgerReason(e){
  if(code==='P0001')return 'ledger-rejected';
  return /^[0-9A-Z]{5}$/.test(code)?'ledger-error-'+code:'ledger-error';
 }
+// Boosted rolls are sold only when the SP ledger can settle them: the function the server
+// calls must exist and be open to the game's role. A ledger activated before migration 012
+// has neither, and every order placed against it stays pending (W-26). A yes is kept for
+// the life of the process; a no is asked again after a minute.
+const probes=new WeakMap();
+export async function respinsReady(ledger,now=Date.now()){
+ if(!ledger)return {ready:false,why:'sp-ledger-off'};
+ const seen=probes.get(ledger);
+ if(seen&&(seen.ready||now-seen.at<60000))return seen;
+ let next;
+ try{
+  const row=(await ledger.query("SELECT has_function_privilege(p.oid,'EXECUTE') AS ok FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='universe' AND p.proname='abyss_respin_v2' ORDER BY 1 DESC LIMIT 1")).rows[0];
+  next={ready:row?.ok===true,why:!row?'ledger-function-missing':row.ok===true?'':'ledger-permission-denied',at:now};
+ }catch(e){next={ready:false,why:ledgerReason(e),at:now};}
+ if(!next.ready)console.error('Abyss boosted rolls closed:',next.why);
+ probes.set(ledger,next);
+ return next;
+}
+// The saved order, described without asking the ledger anything.
+export async function waitingRespin(pool,subject,reason=''){
+ const row=await pending(pool,subject);
+ if(!row)return null;
+ return {requestId:row.request_id,...(reason?{reason}:{}),...(row.remove_ship_number!=null?{removeShip:{shipNum:row.remove_ship_number,color:row.remove_color}}:{})};
+}
 const reply=(status,data)=>({status,data});
 async function transaction(pool,work){
  const db=await pool.connect();

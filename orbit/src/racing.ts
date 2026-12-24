@@ -50,7 +50,7 @@ function embeddedRace(){
    if(drive.length>=720)flush()
    return unpackDrive(word)
   },
-  finish(rank:number){flush();notify('finish',{rank})},
+  finish(rank:number,facts:{time?:number,behind?:number|null,lead?:number|null}={}){flush();notify('finish',{rank,...facts})},
   exit(){notify('exit')}
  }
 }

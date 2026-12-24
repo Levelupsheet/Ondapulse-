@@ -65,7 +65,14 @@ test('production portal: direct launch, account dialog, current destinations, an
     for(const file of await readdir(dir))assert.doesNotMatch(file,/^(?:pay\.html|pay\.css|sheet-market\.js|community\.css|rewards\.css|whitepaper\.css)$/);
     assert.match(html,/id="universe-quality"/);
     assert.match(html,/class="observatory"/);
-    assert.match(html,/Fly solo as a guest/);
+    // The Abyss briefing describes the whole loop in five text steps, and the member count
+    // stays hidden until it has loaded.
+    assert.match(html,/data-preview="One flight, five steps\. Play as a guest, or sign in to keep your ship\."/);
+    assert.equal(html.match(/data-steps="([^"]+)"/)?.[1].split('|').length,5);
+    assert.match(html,/land on its planet and race the wormhole/);
+    assert.match(html,/<ol id="preview-steps" hidden><\/ol>/);
+    assert.doesNotMatch(html,/<p class="(?:splash-members|kicker)"><strong data-community-counter>/,'the member count starts hidden');
+    assert.match(html,/<a class="badge-link faction-pledge" href="https:\/\/[^"]+">Pledge in the hangar →<\/a>/);
     assert.match(html,/id="project-preview"/);
     assert.match(html,/data-play/);
     assert.match(html,/<section class="universe-faq"/);

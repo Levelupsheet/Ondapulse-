@@ -1,5 +1,5 @@
 import {randomInt} from 'node:crypto'
-import {advanceAuthority,inspectAuthority,parseAuthorityAction,startAuthority} from './abyss-authority.js'
+import {advanceAuthority,inspectAuthority,parseAuthorityAction,startAuthority,holdAuthority,resumeAuthority,holdsEnabled,holdsLeft} from './abyss-authority.js'
 import {loadWarps,launch,settle} from './abyss-progress.js'
 import {enableEncounters,TERMINAL} from './abyss-simulation.js'
 import {operatePlanet,parseExpedition} from './expedition.js'
@@ -38,15 +38,21 @@ export function guestStep(g,raw,now,roll){
   Object.assign(next,{requestId:action.requestId,ship:g.ship,loaner:false})
   loadWarps(next,f)
   g.run=next
-  return snapshot(next)
+  return ok({...snapshot(next).data,...(holdsEnabled()?{holds:holdsLeft(next)}:{})})
  }
  if(!run||action.runId!==run.runId)return denied
  if(action.action==='planet')return operatePlanet(run,action,now,g.progress)
  if(run.visit)return denied
  if(run.simulation.status!=='active')return snapshot(run)
  if(action.action==='abandon'){run.simulation.status='abandoned';return snapshot(run)}
+ // Guests on a phone get the same pause as signed-in pilots: a hidden page or a short stall does not end the flight.
+ if(action.action==='hold'||action.action==='resume'){
+  const paused=action.action==='hold'?holdAuthority(run,now):resumeAuthority(run,now)
+  return paused.status===200?ok({...paused.state,ship:run.ship,loaner:false}):{status:paused.status,data:{error:paused.error}}
+ }
  if(action.sequence!==run.sequence&&now-run.lastAt<45)return {status:429,data:{error:'Wait for next frame'}}
  const result=advanceAuthority(run,action,now)
+ if(result.status===409&&result.error?.startsWith('Flight paused'))return {status:409,data:{error:result.error}}
  if(result.status!==200)return denied
  const s=run.simulation
  if(TERMINAL.includes(s.status)){

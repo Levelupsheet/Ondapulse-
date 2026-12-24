@@ -1,3 +1,4 @@
+import {HOLD_LIMIT,HOLD_MS,RECONNECT_MS,holdsEnabled} from './abyss-authority.js';
 export const HISTORY_LIMIT=10;
 export const PRACTICE_LEASE_SECONDS=30;
 export const AUTHORITY_LEASE_SECONDS=2;
@@ -28,9 +29,15 @@ export async function expireRuns(db,subject=null){
  await db.query("UPDATE sheet_abyss_practice_runs SET status='abandoned',finished_at=clock_timestamp() WHERE status='active' AND (COALESCE(last_seen_at,started_at)<clock_timestamp()-interval '30 seconds' OR started_at<clock_timestamp()-interval '45 minutes')"+filter,args);
  await expireAuthoritativeRuns(db,subject);
 }
+// A solo flight that asked for a pause keeps its place for 90 seconds; one whose connection
+// stalled keeps it for 20 while it still has a pause to spend (HOLD_MS, RECONNECT_MS and
+// HOLD_LIMIT in abyss-authority.js). Everything else follows the two-second lease.
+const HELD="(private_state ? 'hold')";
+const STALLED="(NOT (private_state ? 'hold') AND COALESCE(NULLIF(private_state->>'holds','')::int,0)<"+HOLD_LIMIT+" AND updated_at>=clock_timestamp()-interval '"+RECONNECT_MS/1000+" seconds')";
 export async function expireAuthoritativeRuns(db,subject=null){
  const filter=subject===null?'':' AND subject=$1',args=subject===null?[]:[subject];
- await db.query("UPDATE sheet_abyss_authoritative_runs SET status='abandoned',finished_at=clock_timestamp() WHERE status='active' AND updated_at<clock_timestamp()-interval '2 seconds' AND (NOT (private_state ? 'partner') OR updated_at<clock_timestamp()-interval '5 seconds') AND (updated_at<clock_timestamp()-interval '90 seconds' OR (NOT (private_state ? 'visit') AND ((private_state ? 'partner') OR COALESCE(private_state#>>'{simulation,encounter,phase}','')<>'choice')))"+filter,args);
+ const kept=holdsEnabled()?" AND NOT ("+HELD+" OR "+STALLED+")":'';
+ await db.query("UPDATE sheet_abyss_authoritative_runs SET status='abandoned',finished_at=clock_timestamp() WHERE status='active' AND updated_at<clock_timestamp()-interval '2 seconds' AND (NOT (private_state ? 'partner') OR updated_at<clock_timestamp()-interval '5 seconds') AND (updated_at<clock_timestamp()-interval '"+HOLD_MS/1000+" seconds' OR (NOT (private_state ? 'visit') AND ((private_state ? 'partner') OR (COALESCE(private_state#>>'{simulation,encounter,phase}','')<>'choice'"+kept+"))))"+filter,args);
 }
 export function startAbyssSweeper(pool){
  if(!pool)return ()=>{};

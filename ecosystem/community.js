@@ -188,7 +188,7 @@ if (login && opener && (!opener.href || opener.origin === location.origin)) {
     const note = hub?.querySelector('.progress-note');
     if (note) note.textContent = signedIn ? 'You’re logged in. Launch to continue with your account.' :
       'Play as a guest. Log in to save your ship.';
-    for (const link of document.querySelectorAll('[data-play],.abyss .launch,#preview-action [data-abyss]')) {
+    for (const link of document.querySelectorAll('[data-play],.abyss .launch,#preview-action [data-abyss],.faction-pledge')) {
       link.dataset.guestHref ||= link.href;
       link.href = signedIn ? new URL('/api/sheet/login',link.dataset.guestHref).href : link.dataset.guestHref;
     }

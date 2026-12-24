@@ -234,7 +234,7 @@ function hud(){
  }
  if(kill&&age>=51&&!inbound){inbound=true;if(age<96)tell('k9-inbound')}
  if(state.shardTaken&&!taken){taken=true;tell('k9-shard')}
- put('bag',state.loot.length+' / '+map.capacity+(state.shardTaken?'  +1 ◆':''))
+ put('bag',state.loot.length+' / '+map.capacity+(state.shardTaken?' · +1 crystal':''))
  document.body.classList.toggle('hurt',p.hurt>state.tick&&!box('calm'))
  const dest=state.shard||state.pad||map.extraction
  const meters=state.phase==='return'?walkingRoute(p,dest).length:0
