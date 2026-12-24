@@ -14,11 +14,18 @@ const links = {
 };
 const [onda, abyss, gaming] = products;
 const launch = p => links[p.id]
-  ? `<a class="launch" href="${links[p.id]}">${p.action} <span aria-hidden="true">↗</span></a>`
+  ? `<a class="launch" href="${links[p.id]}"${p.id==='abyss'?' data-play':''}>${p.action} <span aria-hidden="true">↗</span></a>`
   : `<small>${p.status}</small>`;
+const symbols = {
+  quantum:'<ellipse rx="21" ry="12" cx="32" cy="32" transform="rotate(-42 32 32)"/><ellipse rx="28" ry="17" cx="32" cy="32" transform="rotate(-42 32 32)"/><path d="m7 50 31-26-6 11-9 1"/>',
+  gaming:'<path d="M15 15h34l9 17-9 17H15L6 32Z"/><path d="M27 23v18l14-9Z"/><path d="M22 9h19m-19 46h19"/>',
+  ascension:'<path d="m8 48 24-38 24 38-24-13zM19 50l13-8 13 8M32 10v25"/><circle cx="32" cy="52" r="2"/>',
+  onda:'<circle cx="32" cy="32" r="23"/><path d="M4 35h14l7-12 8 18 7-13 4 7h16M23 53h18"/>'
+};
 const cards = [...games,gaming,...futureExperiences,onda].map(p => `
   <article id="destination-${p.id}" class="card ${p.id}">
     <div class="copy">
+      <svg class="route-emblem" aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round">${symbols[p.id]}</svg>
       <p class="kicker">${p.role}</p>
       <h3><button type="button" class="preview-open" aria-haspopup="dialog" data-preview="${p.preview}">${p.name}</button></h3>
       ${launch(p)}
@@ -56,13 +63,23 @@ if (env.PORTAL_APPROVED_VIDEO) {
 let universeVideo='',pageBackdrop='';
 if (env.PORTAL_UNIVERSE_VIDEO) {
   if(env.PORTAL_UNIVERSE_VIDEO_RIGHTS_VERIFIED!=='true') throw Error('Universe video rights verification required');
-  await copyFile(env.PORTAL_UNIVERSE_VIDEO,file('universe-background.mp4'));
+  // The approved 4K/60 source can saturate a phone decoder alongside WebGL.
+  // Only the published sky is resized. Keep the pinned inputs, splash and URL intact.
+  const sky=file('universe-background.mp4');
+  const encode=spawnSync('ffmpeg',[
+    '-nostdin','-loglevel','error','-y','-i',env.PORTAL_UNIVERSE_VIDEO,
+    '-map','0:v:0','-an','-vf',"scale='min(iw,1920)':-2:flags=lanczos",
+    '-fpsmax','30','-c:v','libx264','-pix_fmt','yuv420p','-preset','fast',
+    '-crf','17','-maxrate','6M','-bufsize','12M','-movflags','+faststart',
+    fileURLToPath(sky)
+  ],{timeout:120000});
+  if(encode.status!==0)await copyFile(env.PORTAL_UNIVERSE_VIDEO,sky);
   const still=fileURLToPath(file('universe-poster.jpg'));
   await rm(still,{force:true});
   const frame=spawnSync('ffmpeg',['-nostdin','-loglevel','error','-y','-i',fileURLToPath(file('universe-background.mp4')),'-vf','scale=960:-2','-frames:v','1',still],{timeout:10000});
   if(frame.status===0)pageBackdrop='<div class="page-backdrop" aria-hidden="true"><img src="/universe-poster.jpg" alt=""></div>';
   else await rm(still,{force:true});
-  universeVideo='<div class="observatory-sky" aria-hidden="true"><video id="universe-video" data-src="/universe-background.mp4" muted loop playsinline preload="none" tabindex="-1"></video><canvas class="sky-composite" hidden></canvas></div>';
+  universeVideo='<div class="combat-sky" aria-hidden="true"><video id="universe-video" data-src="/universe-background.mp4" muted loop playsinline preload="none" tabindex="-1"></video></div>';
 }
 const origin = env.PORTAL_ORIGIN || 'https://www.sheethole.net';
 if (!['https://www.sheethole.net','https://www-staging.sheethole.net'].includes(origin)) {
