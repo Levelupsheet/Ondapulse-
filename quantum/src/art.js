@@ -2,7 +2,7 @@ const T=THREE,V=(...a)=>new T.Vector3(...a),cyan=0x43faff,white=0xe5faff,dark=0x
 const renderer=platform?.renderer??new T.WebGLRenderer({antialias:quality>=2,powerPreference:'high-performance'})
 $('view').append(renderer.domElement)
 const camera=new T.PerspectiveCamera(62,1,.18,11000),scene=new T.Scene()
-let ordnanceArt=()=>{},pods=[],spans,wellLens,shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
+let barrier=null,ordnanceArt=()=>{},pods=[],spans,wellLens,shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
 function mesh(parent,geo,material,x=0,y=0,z=0){
  let m=new T.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m
 }
@@ -423,21 +423,48 @@ function circuit(g){
    for(let sign of [-1,1])inst(f,(w+1)*side,8+sign*1.25,0,4,.88,1.2,0xffd22b,side*sign*.74)
   }
   for(let k of [-1,1]){
-   inst(f,(w+.7)*k,2,0,1.8,5,3,0x647892)
-   if(g.wormhole&&s%126===0){
-    inst(f,k*(w+4),3,0,6,10,8,0x2d3951)
-    inst(f,k*(w+4),7.8,0,6.1,.61,8.4,k<0?cyan:0xff7596)
+   if(g.wormhole)emitter(f,w,k,s,inst)
+   else{
+    inst(f,(w+.7)*k,2,0,1.8,5,3,0x647892)
+    inst(f,w*k,4.6,0,1.8,.65,3,k>0?0xff3093:cyan)
    }
-   inst(f,w*k,4.6,0,1.8,.65,3,k>0?0xff3093:cyan)
    if(!g.wormhole&&s%168===0){
     inst(f,(w+6)*k,9,0,2,24,4,0x475570,-k*.26)
     inst(f,(w+6)*k,9,-2.1,1,23,.3,cyan,-k*.26)
     inst(f,(w+6)*k,9,2.1,1,23,.3,cyan,-k*.26)
    }
   }
-  if(s%504===0||id===2&&s%210===0)station(f,w,s,id,inst)
+  // Nothing overhead on the approach to a jump-well.
+  const jumpAhead=g.wormhole&&c.zones.some(z=>z.kind==='jumpwell'&&s>z.s-560&&s<z.s+JUMP.gap+80)
+  if(g.wormhole){if(s%504===0&&!jumpAhead)arch(f,w,s,id,inst)}
+  else if(s%504===0||id===2&&s%210===0)station(f,w,s,id,inst)
   else if(id===1&&s<c.length*.2){
    inst(f,0,21,0,w*2+20,2,5,0x465d83);inst(f,0,20,2.6,w*2,.7,.2,themes[id])
+  }
+ }
+ if(g.wormhole){
+  // The energy barrier: one translucent ribbon a side above the wall, between the emitter
+  // posts, pulsing in the direction of travel and broken where a hazard is near.
+  const map=texture(64,64,d=>{
+   const fade=d.createLinearGradient(0,0,0,64);fade.addColorStop(0,'#ffffff');fade.addColorStop(.18,'#8a8a8a');fade.addColorStop(.75,'#3a3a3a');fade.addColorStop(1,'#d0d0d0')
+   d.fillStyle=fade;d.fillRect(0,0,64,64)
+   d.fillStyle='#000000aa';for(let x=0;x<64;x+=16)d.fillRect(x,0,2,64)
+   d.fillStyle='#ffffff';d.fillRect(0,30,40,2)
+  })
+  map.wrapS=T.RepeatWrapping;barrier=map
+  const hazards=c.zones.filter(z=>['well','jumpwell','meteor','beam'].includes(z.kind)),from=(c.start||0)-800,to=c.length+700
+  for(const k of [-1,1]){
+   const at=[],uv=[],tint=[],index=[]
+   for(let s=from,n=0;s<=to;s+=14,n++){
+    const f=frame(s),low=f.point((w+.6)*k,2.7),high=f.point((w+1.1)*k,6.1)
+    const near=hazards.some(z=>abs(z.s-s)<150),lit=near?(n%5<2?0:.45):1
+    at.push(low.x,low.y,low.z,high.x,high.y,high.z);uv.push(s/28,0,s/28,1);tint.push(lit,lit,lit,lit,lit,lit)
+    if(n)index.push(n*2-2,n*2-1,n*2,n*2-1,n*2+1,n*2)
+   }
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.Float32BufferAttribute(at,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('color',new T.Float32BufferAttribute(tint,3));geo.setIndex(index)
+   const field=mesh(world,geo,new T.MeshBasicMaterial({map,color:k>0?0xff3093:cyan,vertexColors:true,transparent:true,opacity:.5,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:false}))
+   field.frustumCulled=false;field.renderOrder=3
   }
  }
  if(id===0)gateway(c,w,inst)
@@ -628,6 +655,7 @@ function render(t){
    })
   }
   let p=cars[watch],f=frame(p.s),reduced=cfg.calm
+  if(barrier&&!reduced)barrier.offset.x=-t*.8
   cars.forEach((a,i)=>{
    // A falling ship is carried out over the gap as it drops, so it is seen to go into the hole.
    const sink=a.fall?clamp((game.t-a.fall.at)/(a.fall.until-a.fall.at),0,1):0

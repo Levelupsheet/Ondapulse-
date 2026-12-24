@@ -202,6 +202,31 @@ function station(f,w,s,id,inst){
  inst(f,0,28,0,w*.47,5,5,0x0d142e)
  for(let i=-2;i<=2;i++)inst(f,2*i,28,-2.6,1.38,2.8,.4,i===0?white:cyan,-.37)
 }
+// Wormhole track kit, second version (directive V2.0 G-6). Slim emitter posts on the wall in
+// place of the slab posts and block piers, and a slender arch in place of the block gantry.
+// All of it is boxes in the shared instanced batch: no new draw call.
+function emitter(f,w,k,s,inst){
+ const tone=k>0?0xff3093:cyan,x=(w+1.2)*k
+ inst(f,x,2.9,0,1.5,.9,2.2,0x1b2740)
+ inst(f,x+k*.25,4.6,0,.42,3.2,.7,0x93a8cc,-k*.16)
+ inst(f,x+k*.5,6.2,0,.9,.3,1.6,tone)
+ inst(f,x,3.5,0,.2,.2,2.6,tone)
+ if(s%126===0){
+  inst(f,x+k*1.6,6.2,0,.6,9,1.4,0x31405f,-k*.22)
+  inst(f,x+k*2.6,10.8,0,2.6,.25,.5,tone)
+ }
+}
+function arch(f,w,s,id,inst){
+ const c=themes[id],metal=0x3a4a6c,top=27
+ for(const sign of [-1,1]){
+  inst(f,sign*(w+6.5),top/2,0,1,top+2,1.4,metal,sign*.12)
+  inst(f,sign*(w+7.1),top/2,-.9,.25,top,.2,c,sign*.12)
+  inst(f,sign*(w*.58+2.4),top+2.4,0,w*.95,.7,1.2,metal,-sign*.2)
+  for(let j=0;j<5;j++)inst(f,sign*(3+j*(w-4)/5),top+3.4-j*.9,-1,1.6,.28,.3,j%2?white:c)
+ }
+ inst(f,0,top+4.7,0,w*.5,.8,1.2,metal)
+ inst(f,0,top+3.9,-.8,w*.45,.22,.25,white)
+}
 function architecture(id,w,c,inst,clear,rng){
  // Several skyline districts with real facades and stepped silhouettes.
  let skin=texture(256,512,d=>{
