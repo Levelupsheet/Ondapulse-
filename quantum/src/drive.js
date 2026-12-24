@@ -139,6 +139,8 @@ function loop(now){
  requestAnimationFrame(loop)
  let raw=max(0,(now-last)/1000),dt=min(.25,raw);last=now;cameraDt=dt
  if(document.hidden)return
+ // Frame times for the gate (directive 5.1); the host decides whether anyone can read them.
+ if(platform?.meter){const m=renderer.info.memory;platform.meter.sample(now,m&&{textures:m.textures,geometries:m.geometries})}
  lastInput=input()
  let active=game&&!game.finished&&(!paused||online)
  if(active){

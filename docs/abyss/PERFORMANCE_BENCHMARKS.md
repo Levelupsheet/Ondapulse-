@@ -45,3 +45,25 @@ All p50 samples were 16.7 ms. Desktop at the adaptive floor used 683 × 384 in b
 ## Follow-up on e0e31f9b
 
 The [low-tier art pass](evidence/warp.json) replaces the solid floor of the streak field with an interpolated warm center. It uses the same background draw, no additional texture and a precomputed grid of 825 vertices. Higher tiers retain the procedural sky. The same 2-blue single run recorded desktop 47.55 FPS at 16.7 / 33.4 / 66.8 ms, desktop spread 47.46 at 16.7 / 33.4 / 50.1 ms, touch 41.57 at 16.7 / 66.6 / 100 ms. The art improvement is visible in [matched captures](evidence/warp.jpg). No steady frame-rate gain is established. Check upload cost and shader compilation at the tier boundary and compare longer controlled runs before enabling a release.
+
+## Frame-time gate baseline · directive V2.0 M1 · 24 December 2026
+
+Source: SheeT `tests/frame-gate.py --gpu --timed`, test builds of `b15e49d`-era code plus the recorder, one seeded loop (stage 1, scripted pilot, Balanced tier) at 390x844 in headless Chromium on the development PC's GPU (D3D11). **Not a phone.** Use it to compare builds with each other, and for causes; device numbers come from captures (Appendix E of the directive).
+
+| Span | Length | Worst gap | p99 | Stall causes inside | Verdict |
+|---|---|---|---|---|---|
+| play:flight (wave and guardian) | 57.8 s | 183 ms | 17 ms | textures and geometries created in play | debt · D-6, D-8 |
+| cut:flight-planet | 2.4 s | 783 ms | | three long tasks (209, 377, 107 ms) | debt · E-1, E-2 |
+| load:planet (hidden) | 1.8 s | | | long tasks 377, 107 ms | not judged |
+| play:descent | 6.4 s | 783 ms (first frames) | 17 ms | none | debt · E-1 |
+| cut:film-ground | 1.5 s | 50 ms | | 38 geometries created | debt · E-5 |
+| play:ground (Relay Keeper) | 30.0 s | 17 ms | 17 ms | geometries created on attacks | debt · effect kit pooling, F-2 |
+| play:ascent | 6.4 s | 17 ms | 17 ms | none | pass |
+| cut:planet-flight | 0.7 s | 184 ms | | long task 176 ms; a program, textures, geometries | debt · E-7 |
+| cover:flight-race (tunnel) | 1.7 s | | | compile and upload behind the tunnel, as designed | not judged |
+| cut:flight-race | 0.5 s | 17 ms | | none | pass |
+| play:race | 148.6 s | 83 ms | 17 ms | geometries created in play | debt · G-5 |
+| cover:race-flight (tunnel) | 1.7 s | | | none | not judged |
+| cut:race-flight | 0.5 s | 17 ms | | none | pass |
+
+The shape matches the owner's phone recordings (directive 3.1): the three games hold their rate, the race's two seams are clean, and the landing, the film-to-control hand-over and the return from the planet are where frames are lost. The gate's allowed-debt list is exactly the rows marked debt; a row leaves the list when its package closes it.

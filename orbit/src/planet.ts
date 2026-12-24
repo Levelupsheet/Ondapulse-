@@ -6,7 +6,7 @@ import {rotationGuide} from './orientation'
 
 import {survey} from './survey'
 import {Budget,makeRenderer} from './renderer'
-import {frameMeter} from './frame-meter.js'
+import {pageMeter} from './frame-meter.js'
 import {buildOutpost,type Frame} from './outpost'
 import {storedPilot} from './pilots.js'
 import {inputs} from './input'
@@ -19,7 +19,10 @@ const box=(key:string)=>id<HTMLInputElement>(key).checked
 const panel=id<HTMLDialogElement>('panel'),start=id<HTMLButtonElement>('main'),canvas=document.querySelector('canvas')!
 const prefs=['view','auto','left','size','opacity','tier','calm']
 const params=new URLSearchParams(location.search),runId=params.get('run'),stage=Number(params.get('stage')),hosted=window.parent!==window
-const timing=frameMeter()
+// Frame times and transition marks for the gate (directive 5.1). Published on a debug or test page only.
+const timing=pageMeter(import.meta.env.MODE==='test'||undefined)
+timing.mark('load:planet:start')
+let settle=0
 const practice=!runId,quality=new Budget(),stick=inputs()
 // The stick, the four actions and the ground itself are pointer driven. On iOS a double
 // tap or a hold on them must never reach Safari, or it zooms and opens the text magnifier.
@@ -296,6 +299,10 @@ function draw(ms=16){
 }
 function frame(now:number){
  if(disposed||!['film','play'].includes(mode))return
+ const info=graphics?.renderer.info.memory
+ timing.sample(now,info&&{textures:info.textures,geometries:info.geometries})
+ // The first second and a half of control is the seam the recordings measured; after it, play.
+ if(settle&&now>=settle){settle=0;timing.mark('cut:film-ground:end',now);timing.mark('play:ground:start',now)}
  const raw=prev?Math.max(0,now-prev):16;prev=now;elapsed+=Math.min(raw,200)/1000
  if(mode==='film'){
   filmPace(raw)
@@ -308,7 +315,6 @@ function frame(now:number){
  }else{
   const resized=quality.update(raw)
   if(pace(raw)||resized)resize()
-  timing.sample(now)
   if(practice){
    acc+=Math.min(raw,200)
    while(acc>=1000/30){stepExpedition(state as any,stick.read());acc-=1000/30}
@@ -335,6 +341,8 @@ function film(exit:boolean){
  resize()
  id('ui').hidden=true;id('letter').hidden=false
  id('caption').textContent=(exit?'Leaving ':'')+destination.title
+ if(exit)timing.mark('play:ground:end')
+ timing.mark('play:'+(exit?'ascent':'descent')+':start')
  tell(exit?'k9-ascent':'k9-entry')
  raf=requestAnimationFrame(frame)
 }
@@ -390,7 +398,9 @@ function result(){
 async function handoff(){
  if(mode==='loading')return
  mode='loading';stop();id('letter').hidden=true
- if(outbound){result();return}
+ timing.mark('play:'+(outbound?'ascent':'descent')+':end')
+ if(outbound){timing.mark('cut:planet-flight:start');result();return}
+ timing.mark('cut:film-ground:start')
  resize()
  save('seen','1')
  if(practice)state.phase='active'
@@ -404,7 +414,7 @@ async function handoff(){
  play()
 }
 function play(){
- timing.reset();stop();displayed.clear();lastPacket=0;panel.close();mode='play';hud();id('ui').hidden=false;id('letter').hidden=true
+ settle=performance.now()+1500;stop();displayed.clear();lastPacket=0;panel.close();mode='play';hud();id('ui').hidden=false;id('letter').hidden=true
  if(!practice)void poll()
  raf=requestAnimationFrame(frame)
 }
@@ -512,7 +522,7 @@ async function enter(){
   if(practice)state=expedition(val('kit'),stage||1) as Frame
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
   // The host keeps the flight on screen until this arrives, so no loading card is seen.
-  panel.classList.remove('loading');panel.close();tell('k9-loaded')
+  panel.classList.remove('loading');panel.close();timing.mark('load:planet:end');tell('k9-loaded')
   if(state.phase==='landing')film(false)
   else if(['failed','extracted'].includes(state.phase))result()
   else{

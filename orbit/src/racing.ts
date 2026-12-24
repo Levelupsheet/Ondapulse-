@@ -9,6 +9,10 @@ import {skyline,mirrorDeck,orbitalWorld} from './afterglow'
 import {selectedHull} from './selected-hull'
 import {circuitFor,packDrive,rollingGrid,unpackDrive} from '../../quantum/src/wormhole.mjs'
 import {RACE_RULES} from '../../quantum/src/sim.mjs'
+import {pageMeter} from './frame-meter.js'
+// Frame times and transition marks for the gate (directive 5.1). Published on a debug or test page only.
+const meter=pageMeter(import.meta.env.MODE==='test'||undefined)
+meter.mark('load:race:start')
 function embeddedRace(){
  const q=new URLSearchParams(location.search)
  if(parent===window||q.get('flight')!=='1')return null
@@ -23,6 +27,13 @@ function embeddedRace(){
  let drive='',last=performance.now()
  let waiting=false,latched=false
  let snapshot:any
+ window.addEventListener('message',event=>{
+  // The grid is released: the cut into the race is over and the pilot has control.
+  if(event.source===parent&&event.origin===location.origin&&event.data?.type==='quantum-go'){
+   // The tunnel lifts as the grid is released; the first half second of the race is the cut.
+   meter.mark('cut:flight-race:start');setTimeout(()=>{meter.mark('cut:flight-race:end');meter.mark('play:race:start')},500)
+  }
+ })
  if(ships)window.addEventListener('message',event=>{
   if(event.source===parent&&event.origin===location.origin&&event.data?.type==='wing-grid')snapshot=event.data.snapshot
  })
@@ -44,15 +55,15 @@ function embeddedRace(){
    snapshot=null
   },
   quality,track:circuitFor(stage),ship:[hull,paint],grid:(game:any)=>{const g=rollingGrid(game,stage);if(import.meta.env.MODE==='test')(window as any).__race=g;return g},model:selectedHull(hull,paint!,quality<2||quality===4&&innerWidth<900).catch(()=>null),
-  ready(){if(!ships)window.setInterval(flush,12000);notify('ready',{rules:RACE_RULES})},
+  ready(){if(!ships)window.setInterval(flush,12000);meter.mark('load:race:end');meter.mark('cover:flight-race:end');notify('ready',{rules:RACE_RULES})},
   sample(input:[number,number,number,number,number,number]){
    const word=packDrive(input)
    drive+=word
    if(drive.length>=720)flush()
    return unpackDrive(word)
   },
-  finish(rank:number,facts:{time?:number,behind?:number|null,lead?:number|null}={}){flush();notify('finish',{rank,rules:RACE_RULES,...facts})},
-  exit(){notify('exit')}
+  finish(rank:number,facts:{time?:number,behind?:number|null,lead?:number|null}={}){meter.mark('play:race:end');meter.mark('cover:race-flight:start');flush();notify('finish',{rank,rules:RACE_RULES,...facts})},
+  exit(){meter.mark('play:race:end');meter.mark('cover:race-flight:start');notify('exit')}
  }
 }
 import * as THREE from 'three/webgpu'
@@ -69,6 +80,6 @@ async function launch(){
  // @ts-expect-error virtual module assembled from the same sources as the offline build
  const {mount}=await import('virtual:quantum')
  window.addEventListener('pagehide',lens.reset)
- mount(THREE,{spray,raceDensity,engines,viaduct,raceLens,orbitalWorld,radiance,finishMaps,lens,skyline,mirrorDeck,wormhole,playerHull:await wormhole?.model,renderer,atmosphere,disk,hull,disposeTree})
+ mount(THREE,{spray,raceDensity,engines,viaduct,raceLens,orbitalWorld,radiance,finishMaps,lens,skyline,mirrorDeck,wormhole,meter,playerHull:await wormhole?.model,renderer,atmosphere,disk,hull,disposeTree})
 }
 launch().catch(e=>{console.error(e);if(parent!==window)parent.postMessage({type:'quantum-flight',event:'exit'},location.origin);document.querySelector('article')!.textContent='Unable to load the circuit. Check graphics acceleration and reload.'})
