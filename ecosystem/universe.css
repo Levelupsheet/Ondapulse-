@@ -975,3 +975,114 @@ body.inside #login-dialog :is(.kicker,.sheet-signout-button),body.inside #projec
 body.inside #project-preview #preview-action .launch {display:inline-flex;align-items:center;gap:.45rem}
 body.inside #login-dialog .sheet-signout-button {border-color:#607b9f;background:var(--space-panel)}
 body.inside #project-preview #preview-action small {color:var(--subtle)}
+
+/* ---- 24 December 2026 · depth below the station, and standings rebuilt as boards ---- */
+/* One 3D scene behind the hub. The page stays the document: the canvas is decoration. */
+.deep-field {position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.deep-field[hidden] {display:none}
+.scene-slot {pointer-events:none}
+.scene-band {height:clamp(12.5rem,50vw,18rem);display:grid;place-items:center;margin:clamp(.4rem,2vw,1.4rem) 0;pointer-events:none}
+.scene-band .scene-slot {width:min(100%,36rem);height:100%}
+body:not(.deep-space) :is(.scene-band,.standings-head .scene-slot) {display:none}
+/* Let the field show through the page: glass panels instead of slabs, with no blur to pay for. */
+body.deep-space #universe :is(.universe-faq,.token-disclaimer,.display-options) {background:color-mix(in srgb,var(--surface) 80%,transparent)}
+body.deep-space #universe .grid .card {background:linear-gradient(160deg,color-mix(in srgb,var(--wash,#1b2436) 34%,transparent),rgba(10,13,22,.74) 70%)}
+
+#standings {--slot:clamp(4.6rem,19vw,7rem);--pad:clamp(1.15rem,3vw,2rem);position:relative;isolation:isolate}
+.standings-head {display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:var(--slot)}
+.standings-head .scene-slot {flex:none;width:var(--slot);height:var(--slot)}
+#universe #standings h2 {margin:.35rem 0 0}
+/* The panel's own background, with a porthole where the faction crystal turns behind it. */
+body.deep-space #universe #standings {background:none}
+body.deep-space #universe #standings::before {content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 90%,transparent),color-mix(in srgb,var(--surface) 82%,transparent));
+  -webkit-mask:radial-gradient(circle calc(var(--slot)*.66) at calc(100% - var(--pad) - var(--slot)/2) calc(var(--pad) + var(--slot)/2),transparent 58%,#000 100%);
+  mask:radial-gradient(circle calc(var(--slot)*.66) at calc(100% - var(--pad) - var(--slot)/2) calc(var(--pad) + var(--slot)/2),transparent 58%,#000 100%)}
+#standings #board-state {margin:.35rem 0 0;font-size:.86rem}
+#standings .board-note {font-size:.82rem;color:#b7b0a8;margin:1rem 0 .4rem}
+
+.board-tabs {display:flex;gap:.25rem;width:fit-content;max-width:100%;margin:1rem 0 0;padding:.25rem;border:1px solid var(--rim);border-radius:999px;background:#090c13cc}
+body.inside .board-tabs button {min-height:40px;padding:.4rem 1rem;border:0;border-radius:999px;background:none;color:var(--subtle);font-weight:650;font-size:.9rem;white-space:nowrap;cursor:pointer}
+body.inside .board-tabs button[aria-pressed=true] {background:linear-gradient(180deg,#ffd6b0,#f2a56e);color:#21130a;box-shadow:0 2px 14px #f2a56e44}
+.board-tabs button[hidden] {display:none}
+#standings .leaderboards {display:block;margin:.6rem 0 0}
+#standings .leaderboards > section {border-top:0;padding-block:.6rem 0}
+#standings .leaderboards[data-show] > section {display:none}
+#standings .leaderboards[data-show=scores] > [data-board=scores],
+#standings .leaderboards[data-show=days] > [data-board=days],
+#standings .leaderboards[data-show=factions] > [data-board=factions]:not([hidden]) {display:block}
+#standings .leaderboards h3 {font-size:1.05rem}
+#standings .leaderboards h3 + p {margin-top:.15rem;font-size:.86rem}
+
+#standings p.mine {display:inline-flex;align-items:center;gap:.5rem;margin:.7rem 0 0;padding:.4rem .85rem;border:1px solid color-mix(in srgb,var(--space-ice) 55%,transparent);border-radius:999px;background:color-mix(in srgb,var(--space-ice) 10%,transparent);font-size:.9rem}
+#standings p.mine::before {content:"";width:.5rem;height:.5rem;border-radius:50%;background:var(--space-ice);box-shadow:0 0 10px var(--space-ice)}
+
+.podium,.rank-list {list-style:none;margin:0;padding:0}
+.podium {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;align-items:end;margin:1.6rem 0 .6rem}
+.podium li {--metal:#8fa0b8;position:relative;display:grid;justify-items:center;gap:.3rem;min-width:0;padding:1.55rem .4rem .8rem;border:1px solid color-mix(in srgb,var(--metal) 50%,transparent);border-radius:1rem;text-align:center;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--metal) 16%,#0d1119),#0d1119 72%)}
+.podium li:nth-child(1) {order:2;padding-bottom:1.5rem}
+.podium li:nth-child(2) {order:1}
+.podium li:nth-child(3) {order:3;padding-bottom:.55rem}
+.podium li:only-child {grid-column:2}
+.podium li[data-medal="1"] {--metal:#ffcf6b;box-shadow:0 0 26px #ffb84a26}
+.podium li[data-medal="2"] {--metal:#cdd7e6}
+.podium li[data-medal="3"] {--metal:#e0935c}
+.podium .rank {position:absolute;top:-.85rem;left:50%;transform:translateX(-50%);min-width:1.75rem;height:1.75rem;padding:0 .45rem;display:grid;place-items:center;border-radius:999px;background:var(--metal);color:#17110a;font:800 .8rem/1 Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 10px #0008}
+.avatar {display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:50%;background:linear-gradient(140deg,#2a3550,#141a28);border:1px solid #ffffff2e;color:var(--ink);font:700 .85rem/1 Inter,system-ui,sans-serif}
+.podium .avatar {width:2.75rem;height:2.75rem;font-size:1.1rem;border-color:var(--metal);background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--metal) 45%,#1a2132),#111723)}
+.podium li:nth-child(1) .avatar {width:3.3rem;height:3.3rem;font-size:1.3rem}
+.who {display:block;min-width:0;max-width:100%;font-weight:650;font-size:.88rem;line-height:1.25;color:var(--ink)}
+.who bdi {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#standings .who em {display:block;font:700 .68rem/1.3 Inter,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--space-ice)}
+.rank-list .who em {display:inline;margin-left:.4rem}
+.rank-list .who bdi {display:inline-block;max-width:100%;vertical-align:bottom}
+#standings .who small {display:block;margin:0;font-size:.74rem;line-height:1.2;color:var(--side,var(--subtle));font-weight:650}
+#standings :is(.podium,.rank-list) b {font:800 1.02rem/1.1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+.podium li:nth-child(1) b {font-size:1.3rem;color:var(--metal)}
+#standings .podium li.mine {border-color:var(--space-ice);box-shadow:0 0 0 1px var(--space-ice),0 0 22px color-mix(in srgb,var(--space-ice) 28%,transparent)}
+
+.rank-list {display:grid;gap:.35rem;margin:.4rem 0 0}
+.rank-list li {position:relative;display:grid;grid-template-columns:minmax(2.2rem,auto) 2rem minmax(0,1fr) auto;align-items:center;gap:.6rem;padding:.5rem .8rem;border:1px solid #ffffff12;border-radius:.8rem;background:#ffffff08;overflow:hidden}
+.rank-list .rank {font:700 .82rem/1 Inter,system-ui,sans-serif;color:var(--subtle);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rank-list .bar {position:absolute;left:0;bottom:0;height:2px;width:var(--fill,0%);background:linear-gradient(90deg,var(--side,var(--amber)),transparent)}
+#standings .rank-list li.mine {border-color:color-mix(in srgb,var(--space-ice) 65%,transparent);background:color-mix(in srgb,var(--space-ice) 9%,transparent)}
+
+/* Faction war: the same two colours as the game. The Concord is cyan, The Dominion violet. */
+#standings [data-faction=concord] {--side:#5fe3f2;--side-ink:#04222b}
+#standings [data-faction=dominion] {--side:#b48cff;--side-ink:#160a33}
+#faction-war {position:relative;display:flex;justify-content:space-between;align-items:center;height:2rem;margin:.8rem 0;padding:0 .8rem;border-radius:999px;overflow:hidden;background:linear-gradient(90deg,#3a2470,#6a48c8);box-shadow:inset 0 0 0 1px #ffffff22}
+#faction-war[hidden] {display:none}
+#faction-war i {position:absolute;inset:0 auto 0 0;width:var(--share,50%);background:linear-gradient(90deg,#0f6f86,#27c6dd);box-shadow:2px 0 0 #fffa,8px 0 18px #7ff6ff}
+#standings #faction-war span {position:relative;margin:0;font:800 .78rem/1 Inter,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000a;white-space:nowrap}
+#faction-rows {display:grid;gap:.6rem;grid-template-columns:minmax(0,1fr)}
+#faction-rows article {padding:.9rem 1rem;border:1px solid color-mix(in srgb,var(--side) 45%,transparent);border-radius:1rem;background:linear-gradient(160deg,color-mix(in srgb,var(--side) 13%,#0c1018),#0c1018 72%);min-width:0}
+#faction-rows .faction-head {display:flex;align-items:center;gap:.6rem}
+#faction-rows .crest {flex:none;width:2.1rem;height:2.1rem;border-radius:50%;background:radial-gradient(circle,var(--side) 0 22%,transparent 24% 44%,var(--side) 46% 62%,transparent 64%);box-shadow:0 0 16px color-mix(in srgb,var(--side) 40%,transparent)}
+#faction-rows [data-faction=dominion] .crest {border-radius:28%;transform:rotate(45deg);background:radial-gradient(circle,var(--side) 0 26%,transparent 28% 48%,var(--side) 50%)}
+#standings #faction-rows h4 {margin:0;font-size:1.05rem}
+#standings #faction-rows strong {display:block;margin:.45rem 0 0;font:800 1.5rem/1.1 Inter,system-ui,sans-serif;color:var(--side);font-variant-numeric:tabular-nums}
+#standings #faction-rows .creed {font-size:.84rem;color:#c2bbb3;margin:.35rem 0}
+#factions #faction-rows progress {appearance:none;-webkit-appearance:none;display:block;width:100%;height:.45rem;border:0;border-radius:999px;overflow:hidden;background:#0a0d14;accent-color:var(--side)}
+#faction-rows progress::-webkit-progress-bar {background:#0a0d14}
+#faction-rows progress::-webkit-progress-value {background:var(--side)}
+#faction-rows progress::-moz-progress-bar {background:var(--side)}
+#standings #faction-pilots-title {margin:1.1rem 0 .2rem;font-size:.78rem;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}
+#faction-pilots .avatar {border-color:var(--side)}
+
+@media (min-width:960px) {
+  .board-tabs {display:none}
+  #standings .leaderboards[data-show] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem;align-items:start}
+  #standings .leaderboards[data-show] > section:not([hidden]) {display:block}
+  #standings .leaderboards[data-show] > [data-board=factions] {grid-column:1/-1;border-top:1px solid var(--rim);padding-top:1.4rem}
+  #faction-rows {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .scene-band {height:clamp(14rem,24vw,22rem)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .podium li,.rank-list li {animation:board-rise .55s cubic-bezier(.2,.8,.2,1) both}
+  .podium li:nth-child(1) {animation-delay:.08s}
+  .podium li:nth-child(3) {animation-delay:.16s}
+  .rank-list li:nth-child(n+2) {animation-delay:.1s}
+  .rank-list li:nth-child(n+4) {animation-delay:.2s}
+}
+@keyframes board-rise {from {opacity:0;transform:translateY(12px)}}

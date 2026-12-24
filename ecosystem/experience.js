@@ -539,3 +539,25 @@ if (flightSwitch) {
   reduced.addEventListener('change',prepareOrbit);
   nearby.observe(station);
 }
+
+// Below the station the whole page shares one more scene: stars with depth, drifting rock
+// and a set piece for each `.scene-slot`. It loads after the hub is on screen, never blocks
+// a link, and every fact it decorates stays in the HTML. Low graphics and data saver skip it.
+if (main && main.querySelector('.scene-slot')) {
+  const quality = document.getElementById('universe-quality');
+  let started = false;
+  const prepareDepth = () => {
+    if (started || main.hidden || document.hidden || quality.value === 'low') return;
+    if (quality.value !== 'high' && navigator.connection?.saveData) return;
+    started = true;
+    quality.removeEventListener('change',prepareDepth);
+    document.removeEventListener('visibilitychange',prepareDepth);
+    watcher.disconnect();
+    import('./deep-field.js').then(({deepField})=>deepField(main)).catch(()=>{});
+  };
+  const watcher = new MutationObserver(prepareDepth);
+  watcher.observe(main,{attributes:true,attributeFilter:['hidden']});
+  quality.addEventListener('change',prepareDepth);
+  document.addEventListener('visibilitychange',prepareDepth);
+  prepareDepth();
+}

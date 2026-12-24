@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 // Shared faction progress for SheeTy Abyss (web directive V1.6, sections 0.7 and 0.8).
 // Pure rules only: storage and membership live in abyss-faction-store.js. A boss
 // crystal's weight is faction experience (FXP). It is not shards, SP or carry weight.
@@ -18,11 +19,13 @@ export const FACTION_RULES=Object.freeze({
  // FXP for one ground boss crystal, by the stage the planet was reached at.
  // Rows are [first stage, FXP]; the last row whose stage is not above the visit applies.
  ground:Object.freeze([[1,10],[5,25],[9,60],[13,150],[17,300],[21,500]]),
- // Space bosses drop no crystal in the current game. The values are reserved so a
- // later drop does not need a new rules version to be priced.
+ // A stage guardian's shard and a major boss's shard, secured by extracting the flight.
+ // Priced since version 1; credited from the pilot's vault since 24 December 2026.
  spaceMini:1,spaceMajor:5,
  // Hard bound on any single settlement, against a corrupted or forged quantity.
- maxCrystals:4
+ maxCrystals:4,
+ // Boss loot a pilot may hold before depositing. The oldest lines merge past this.
+ vaultLines:48
 })
 // No level cap: this is only the largest lifetime total the arithmetic stays exact for.
 export const MAX_FXP=1e15
@@ -88,6 +91,43 @@ export function contribution(subject,faction,receipt,stage){
  const fxp=crystalWeight('ground',stage,receipt.shards)
  if(!fxp)return null
  return Object.freeze({key:'ground:'+receipt.id+':'+subject,subject,faction,kind:'ground',stage,crystals:receipt.shards,fxp,rules:FACTION_RULES.version,at:receipt.at})
+}
+// Boss loot waits in the pilot's vault (`progression.vault`) until they deposit it with
+// their faction in the hangar. A line is priced when it is stowed, from the server's own
+// run record, so a later change of weights never reprices loot already carried home.
+// `id` is the visit receipt ('<run>/<stage>') or the run id; the key makes a replay a no-op.
+export function vaultLine(kind,id,stage,count,at){
+ if(typeof id!=='string'||!id||!Number.isSafeInteger(count)||count<1)return null
+ // A long flight can pass more guardians than one settlement may carry: price in bounded lots.
+ let fxp=0
+ for(let left=count;left>0;left-=FACTION_RULES.maxCrystals){
+  const lot=crystalWeight(kind,stage,Math.min(left,FACTION_RULES.maxCrystals))
+  if(!lot)return null
+  fxp+=lot
+ }
+ return Object.freeze({key:(kind==='ground'?'ground:':kind+':')+id,kind,stage,crystals:count,fxp,at})
+}
+// Returns true when the line was added. The same key is never stowed twice.
+export function stow(progress,line){
+ if(!progress||!line)return false
+ const vault=Array.isArray(progress.vault)?progress.vault:progress.vault=[]
+ if(vault.some(v=>v.key===line.key))return false
+ vault.push({...line})
+ // Never drop loot: past the bound the two oldest lines become one, under a key that
+ // still identifies exactly that pair, so the merged line is as replay-safe as its parts.
+ while(vault.length>FACTION_RULES.vaultLines){
+  const [a,b]=vault.splice(0,2)
+  vault.unshift({key:'merged:'+createHash('sha256').update(a.key+'\n'+b.key).digest('hex').slice(0,40),kind:a.kind===b.kind?a.kind:'mixed',
+   stage:Math.max(a.stage,b.stage),crystals:a.crystals+b.crystals,fxp:a.fxp+b.fxp,at:Math.max(a.at||0,b.at||0)})
+ }
+ return true
+}
+const validLine=v=>v&&typeof v.key==='string'&&v.key.length>0&&v.key.length<=200&&whole(v.fxp)&&v.fxp>0&&Number.isSafeInteger(v.crystals)&&v.crystals>0&&Number.isSafeInteger(v.stage)&&v.stage>=1
+export const vaultLines=progress=>(Array.isArray(progress?.vault)?progress.vault:[]).filter(validLine)
+// What the hangar shows before a deposit: how much loot is waiting and what it is worth.
+export function vaultWorth(progress){
+ const lines=vaultLines(progress)
+ return {lines:lines.length,crystals:lines.reduce((n,v)=>n+v.crystals,0),fxp:lines.reduce((n,v)=>n+v.fxp,0)}
 }
 // Dense ranking with shared ranks for equal totals and a stable order by name.
 // Every faction appears, with zero when it has no ledger line yet.

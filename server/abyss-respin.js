@@ -52,7 +52,12 @@ export async function settleRespin(pool,ledger,subject,order){
    const result=await ledger.query('SELECT universe.abyss_respin_v2($1,$2,$3,$4) AS data',[subject.slice(7),row.request_id,row.ship_number,row.color]);
    data=result.rows[0].data;
    if(!data||typeof data.charged!=='boolean'||!Number.isSafeInteger(data.balance)||data.balance<0)throw Error('Invalid receipt');
-  }catch{return reply(503,{error:'Respin pending. Retry to recover your ship without another charge.'});}
+  }catch(e){
+   // The pilot only ever sees the retry text. Keep the ledger's own reason where the
+   // owner can read it: an order that fails the same way every time needs a person.
+   console.error('Abyss respin ledger:',row.request_id,e?.code||e?.name||'error',String(e?.message||'').slice(0,160));
+   return reply(503,{error:'Respin pending. Retry to recover your ship without another charge.'});
+  }
   if(!data.charged){await db.query("UPDATE sheet_abyss_respin_orders SET status='insufficient' WHERE request_id=$1",[row.request_id]);return reply(402,{error:'Not enough SP',pointsBalance:data.balance});}
   await installShip(db,subject,ship,row.remove_ship_number==null?null:{shipNum:row.remove_ship_number,color:row.remove_color});
   await db.query("UPDATE sheet_abyss_respin_orders SET status='complete' WHERE request_id=$1",[row.request_id]);
@@ -133,18 +138,28 @@ export async function replaceDestroyed(pool,subject,oldShip){
  if(!validReplacement(oldShip))return reply(400,{error:'Select a destroyed ship.'});
  return transaction(pool,async db=>{
   if(!await lock(db,subject))return reply(401,{error:'Account unavailable'});
-  if(await pending(db,subject)||await inFlight(db,subject))return reply(409,{error:'Resolve the current flight or roll first.'});
+  if(await inFlight(db,subject))return reply(409,{error:'Finish or leave the current flight first.'});
+  // A paid roll that has not settled yet must never strand a pilot without a ship
+  // (owner recording, 23 December 2026: wreck, unsettled roll, no way forward).
+  // The free replacement goes ahead; the paid roll keeps its reserved hull and its place.
+  const order=await pending(db,subject);
   const row=(await db.query('SELECT ship_number,color,progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0];
   const ships=await owned(db,subject);
   if(!row?.progression?.hulls?.[oldShip.shipNum+'-'+oldShip.color]?.destroyed||
      !ships.some(s=>s.ship_number===oldShip.shipNum&&s.color===oldShip.color)){
    return reply(409,{error:'This wreck has already been replaced. Refresh the hangar.'});
   }
-  const ship=chooseUnowned(ships,randomInt,FREE_WEIGHTS);
+  // Never draw the hull the paid roll has already been promised.
+  const taken=order?[...ships,{ship_number:order.ship_number,color:order.color}]:ships;
+  const ship=chooseUnowned(taken,randomInt,FREE_WEIGHTS);
   if(!ship)return reply(409,{error:'No eligible hulls.'});
   const wreck=row.progression.hulls[oldShip.shipNum+'-'+oldShip.color];
   const stage=(wreck.saved??wreck.stage>1)?Math.max(1,Math.floor(wreck.stage||1)):1;
   await installShip(db,subject,ship,oldShip,stage);
-  return reply(200,{ship,stage});
+  // If the paid roll was going to take the wreck's berth, it takes the replacement's
+  // instead when it settles, so the hangar never grows past its limit.
+  const moved=order&&order.remove_ship_number===oldShip.shipNum&&order.remove_color===oldShip.color;
+  if(moved)await db.query('UPDATE sheet_abyss_respin_orders SET remove_ship_number=$2,remove_color=$3 WHERE request_id=$1',[order.request_id,ship.shipNum,ship.color]);
+  return reply(200,{ship,stage,...(order?{pendingRoll:moved?'replaces':'kept'}:{})});
  });
 }

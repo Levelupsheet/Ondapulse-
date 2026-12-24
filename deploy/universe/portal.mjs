@@ -34,6 +34,7 @@ const routes=new Map(Object.entries({
   '/orbital-observatory.webp':['orbital-observatory.webp','image/webp'],
   '/station-flight.js':['station-flight.js','text/javascript'],
   '/galaxy-map.js':['galaxy-map.js','text/javascript'],
+  '/deep-field.js':['deep-field.js','text/javascript'],
   '/three.module.min.js':['three.module.min.js','text/javascript'],
   '/three-LICENSE.txt':['three-LICENSE.txt','text/plain'],
   '/experience.js':['experience.js','text/javascript'],
@@ -55,8 +56,11 @@ const aliases=new Map([['/pay','/pay.html'],['/pay/','/pay.html'],['/wallet','/p
   ['/nexus/','/nexus'],['/nexus.html','/nexus'],['/sheety-nexus.html','/nexus'],['/sheety-nexus-mobile.html','/nexus']]);
 const gone=new Map();
 const cache=new Map();
+// Decoration only: the hub must start and every link must work without it (the page checks before it draws).
+const optional=new Set(['/deep-field.js']);
 for(const [path,[file,type]] of routes){
   if(retired.has(path)&&!(await stat(new URL(file,root)).catch(()=>null))?.isFile()){gone.set(path,retired.get(path));continue}
+  if(optional.has(path)&&!(await stat(new URL(file,root)).catch(()=>null))?.isFile())continue
   cache.set(path,{body:await readFile(new URL(file,root)),type});
 }
 const portalPolicy="default-src 'none'; connect-src 'self' https://onda.sheethole.net https://onda-staging.sheethole.net; style-src 'self'; img-src 'self' https://abyss.sheethole.net https://abyss-staging.sheethole.net; script-src 'self'; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.tiktok.com; frame-ancestors 'none'; base-uri 'none'";

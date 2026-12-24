@@ -3,7 +3,7 @@ import {worldFor,HZ,expedition,controls,REST,stepExpedition} from './expedition-
 import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
 import {extractionOpen,leaveOrbit,NEUTRAL_INPUT,RULES_VERSION,TICK_HZ} from './abyss-simulation.js'
 import {saveProgress} from './abyss-progress.js'
-import {factionsEnabled,settleContribution} from './abyss-faction-store.js'
+import {factionsEnabled,stowGround} from './abyss-faction-store.js'
 
 export const PLANET_GRACE=90000
 const ok=data=>({status:200,data}),reject=(status=409)=>({status,data:{error:'Expedition unavailable'}})
@@ -114,10 +114,11 @@ export async function planetOperation(db,subject,hash,body,now){
  const result=operatePlanet(run,body,now,inventory)
  if(result.status!==200)return result
  if(!prior&&run.visit?.receipt){
-  // Same transaction as the receipt: the crystal and its faction credit land together or not at all.
+  // Same transaction as the receipt: the boss crystal is stowed in the pilot's vault with it,
+  // or not at all. It becomes faction XP when the pilot deposits it in the hangar.
   if(factionsEnabled()){
-   const credit=await settleContribution(db,subject,inventory,run.visit.receipt,run.visit.stage)
-   if(credit)run.visit.receipt.faction=credit
+   const loot=stowGround(inventory,run.visit.receipt,run.visit.stage)
+   if(loot)run.visit.receipt.loot=loot
   }
   await saveProgress(db,subject,inventory)
  }

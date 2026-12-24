@@ -28,7 +28,7 @@ export default defineConfig({
   resolveId(id){if(id==='virtual:quantum')return '\0'+id},
   load(id){
    if(id!=='\0virtual:quantum')return
-   const source=['sim.mjs','state.js','detail.js','gateway.js','art.js','ui.js','online.js','drive.js'].map(name=>read('src/'+name).replace(/^export /gm,'')).join('\n')
+   const source=['sim.mjs','state.js','detail.js','gateway.js','art.js','ui.js','online.js','touch-guard.js','drive.js'].map(name=>read('src/'+name).replace(/^export /gm,'')).join('\n')
    return 'export function mount(THREE,platform){const media='+JSON.stringify(paths)+';\n'+source+'\n}'
   },
   transformIndexHtml:{order:'pre',handler(html,ctx){

@@ -157,7 +157,7 @@ def build(app, out, work, config, local):
             shutil.copy2(REPO/'quantum/quantum-sheet.html',source/'quantum-sheet.html')
         # Master directive V1.9: SheeTy Nexus, SheeTy Pay and the page-specific stylesheets are no longer
         # part of the hub. portal.mjs redirects their old addresses once the files are absent.
-        files=['quantum-sheet.html','dock-shuttle.png','station-flight.js','galaxy-map.js','three.module.min.js','three-LICENSE.txt','orbital-observatory.webp','index.html','gaming.html','rewards.html','sweepstakes.html','community.js','rewards.js','sheet.html','whitepaper.html','privacy.html','universe.css','experience.js','scenes.js','universe-icon.svg']
+        files=['quantum-sheet.html','dock-shuttle.png','station-flight.js','galaxy-map.js','deep-field.js','three.module.min.js','three-LICENSE.txt','orbital-observatory.webp','index.html','gaming.html','rewards.html','sweepstakes.html','community.js','rewards.js','sheet.html','whitepaper.html','privacy.html','universe.css','experience.js','scenes.js','universe-icon.svg']
         if modular: files.append('orbit')
         if (source/'horizon.mp4').is_file():
             if video_env.get('PORTAL_VIDEO_RIGHTS_VERIFIED') != 'true':

@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {chooseUnowned,respinsEnabled,respinOperation} from '../server/abyss-respin.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {chooseUnowned,respinsEnabled,respinOperation,replaceDestroyed,recoverRespin} from '../server/abyss-respin.js';
 test('respin never selects owned ships and stops for complete collections',()=>{
  const all=[];for(let n=1;n<=3;n++)for(const color of ['red','green','blue','orange','purple'])all.push({ship_number:n,color});
  assert.equal(chooseUnowned(all),null);assert.deepEqual(chooseUnowned(all.slice(0,-1),()=>0),{shipNum:3,color:'purple'});
@@ -29,4 +29,64 @@ test('durable respin survives a lost ledger acknowledgement and never buys twice
  assert.equal((await respinOperation(pool,ledger,'google:123','r1')).status,200);assert.equal(balance,46);
  assert.equal((await respinOperation(pool,ledger,'google:123','r2')).status,402);assert.equal(ships.length,2);assert.equal(balance,46);
  balance=150;assert.equal((await respinOperation(pool,ledger,'google:123','r3')).status,200);assert.equal(ships.length,3);const remove={shipNum:ships[0].ship_number,color:ships[0].color};assert.equal((await respinOperation(pool,ledger,'google:123','r4')).status,409);assert.equal(balance,100);assert.equal((await respinOperation(pool,ledger,'google:123','r4',remove)).status,200);assert.equal(ships.length,3);assert.equal(balance,50);assert.ok(!ships.some(s=>s.ship_number===remove.shipNum&&s.color===remove.color));
+});
+
+// Owner recording, 23 December 2026: hull destroyed, a paid roll the ledger would not
+// settle, and the free replacement answered "Resolve the current flight or roll first".
+test('an unsettled paid roll never blocks the free replacement of a wreck',async()=>{
+ const subject='google:9';
+ const world=()=>{
+  const w={orders:[],ships:[{ship_number:1,color:'blue'},{ship_number:2,color:'blue'},{ship_number:3,color:'blue'}],
+   profile:{ship_number:2,color:'blue',progression:{shards:5,hulls:{'2-blue':{destroyed:true,stage:6,saved:true,xp:900},'1-blue':{xp:4000,stage:3}}}},flying:false,ledgerUp:false,balance:500};
+  const db={release(){},async query(sql,a=[]){
+   if(['BEGIN','COMMIT','ROLLBACK'].includes(sql))return {rows:[]};
+   if(sql.startsWith('SELECT id FROM sheet_abyss_authoritative_runs'))return {rows:w.flying?[{id:'x'}]:[]};
+   if(sql.startsWith('UPDATE sheet_abyss_authoritative_runs')||sql.startsWith('SELECT id,private_state'))return {rows:[],rowCount:0};
+   if(sql.startsWith('SELECT subject'))return {rows:[{subject:a[0]}]};
+   if(sql.startsWith('SELECT ship_number,color,progression'))return {rows:[structuredClone(w.profile)]};
+   if(sql.startsWith('SELECT ship_number'))return {rows:w.ships.map(s=>({...s}))};
+   if(sql.includes("status='pending'")&&sql.startsWith('SELECT'))return {rows:w.orders.filter(o=>o.status==='pending')};
+   if(sql.startsWith('SELECT *'))return {rows:w.orders.filter(o=>o.request_id===a[1])};
+   if(sql.startsWith('DELETE FROM sheet_abyss_owned_ships')){w.ships=w.ships.filter(s=>!(s.ship_number===a[1]&&s.color===a[2]));return {rows:[]};}
+   if(sql.startsWith('INSERT INTO sheet_abyss_owned_ships')){if(!w.ships.some(s=>s.ship_number===a[1]&&s.color===a[2]))w.ships.push({ship_number:a[1],color:a[2]});return {rows:[]};}
+   if(sql.startsWith('UPDATE sheet_abyss_profiles')){w.profile={ship_number:a[1],color:a[2],progression:JSON.parse(a[3])};return {rows:[]};}
+   if(sql.startsWith('UPDATE sheet_abyss_respin_orders SET remove_ship_number')){Object.assign(w.orders.find(o=>o.request_id===a[0]),{remove_ship_number:a[1],remove_color:a[2]});return {rows:[],rowCount:1};}
+   if(sql.startsWith('UPDATE sheet_abyss_respin_orders')){w.orders.find(o=>o.request_id===a[0]).status=sql.includes("'complete'")?'complete':'insufficient';return {rows:[]};}
+   throw Error(sql);
+  }};
+  w.pool={connect:async()=>db,query:db.query};
+  w.ledger={async query(){if(!w.ledgerUp)throw Error('Conflicting respin');w.balance-=50;return {rows:[{data:{charged:true,balance:w.balance}}]};}};
+  return w;
+ };
+ const quiet=console.error;console.error=()=>{};
+ try{
+  // The paid roll was going to take the wreck's berth.
+  let w=world();
+  w.orders.push({request_id:'r1',subject,ship_number:1,color:'purple',remove_ship_number:2,remove_color:'blue',status:'pending'});
+  assert.equal((await recoverRespin(w.pool,w.ledger,subject)).status,503,'the ledger still refuses the roll');
+  const free=await replaceDestroyed(w.pool,subject,{shipNum:2,color:'blue'});
+  assert.equal(free.status,200);assert.equal(free.data.stage,6);assert.equal(free.data.pendingRoll,'replaces');
+  assert.notDeepEqual(free.data.ship,{shipNum:1,color:'purple'},'the promised hull is never drawn for free');
+  assert.equal(w.ships.length,3);assert.ok(!w.ships.some(s=>s.ship_number===2&&s.color==='blue'));
+  assert.deepEqual([w.orders[0].remove_ship_number,w.orders[0].remove_color],[free.data.ship.shipNum,free.data.ship.color]);
+  assert.equal(w.orders[0].status,'pending','the paid roll is still owed');
+  // When the ledger answers, the paid hull arrives in that berth and the hangar stays at three.
+  w.ledgerUp=true;
+  const paid=await recoverRespin(w.pool,w.ledger,subject);
+  assert.equal(paid.status,200);assert.deepEqual(paid.data.ship,{shipNum:1,color:'purple'});
+  assert.equal(w.ships.length,3);assert.ok(w.ships.some(s=>s.ship_number===1&&s.color==='purple'));
+  assert.ok(!w.ships.some(s=>s.ship_number===free.data.ship.shipNum&&s.color===free.data.ship.color));
+  // The paid roll was going to replace a different ship: nothing about it changes.
+  w=world();
+  w.orders.push({request_id:'r2',subject,ship_number:1,color:'purple',remove_ship_number:3,remove_color:'blue',status:'pending'});
+  const other=await replaceDestroyed(w.pool,subject,{shipNum:2,color:'blue'});
+  assert.equal(other.status,200);assert.equal(other.data.pendingRoll,'kept');
+  assert.deepEqual([w.orders[0].remove_ship_number,w.orders[0].remove_color],[3,'blue']);
+  // No paid roll: the answer is unchanged. In flight: still refused.
+  w=world();
+  const plain=await replaceDestroyed(w.pool,subject,{shipNum:2,color:'blue'});
+  assert.equal(plain.status,200);assert.equal('pendingRoll' in plain.data,false);
+  w=world();w.flying=true;
+  assert.equal((await replaceDestroyed(w.pool,subject,{shipNum:2,color:'blue'})).status,409);
+ }finally{console.error=quiet;}
 });

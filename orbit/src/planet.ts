@@ -9,6 +9,7 @@ import {Budget,makeRenderer} from './renderer'
 import {frameMeter} from './frame-meter.js'
 import {buildOutpost,type Frame} from './outpost'
 import {inputs} from './input'
+import {guardTouch} from './touch-guard.js'
 import {walkingRoute,expedition,stepExpedition} from '../../server/expedition-sim.js'
 
 const id=<T extends HTMLElement=HTMLElement>(name:string)=>document.getElementById(name) as T
@@ -19,6 +20,9 @@ const prefs=['view','auto','left','size','opacity','tier','calm']
 const params=new URLSearchParams(location.search),runId=params.get('run'),stage=Number(params.get('stage')),hosted=window.parent!==window
 const timing=frameMeter()
 const practice=!runId,quality=new Budget(),stick=inputs()
+// The stick, the four actions and the ground itself are pointer driven. On iOS a double
+// tap or a hold on them must never reach Safari, or it zooms and opens the text magnifier.
+guardTouch({held:'canvas,#stick,#actions,#shade,#letter'})
 const orientation=rotationGuide(hosted&&params.get('rotate')==='1')
 const sector=Number.isSafeInteger(stage)&&stage>0?String(stage).padStart(2,'0'):'04'
 let shipNumber=Number(params.get('hull')||(hosted?0:1)),paint=params.get('paint')||(hosted?'':'blue')

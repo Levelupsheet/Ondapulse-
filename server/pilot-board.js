@@ -1,7 +1,7 @@
 // Rank Google accounts, independent of which hull earned each score.
 // Google sign-in can store the email as display_name when the claim is absent.
 // Never return that fallback or a raw provider identifier to the public board.
-function playerName(row) {
+export function playerName(row) {
   const name = typeof row.display_name === 'string'
     ? row.display_name.normalize('NFKC').replace(/[\p{Cc}\p{Cf}]/gu,'').replace(/\s+/gu,' ').trim()
     : '';

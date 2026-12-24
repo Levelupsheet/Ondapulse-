@@ -268,6 +268,19 @@ function element(tag, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
+// A pilot's initial in a small disc: a face for the row without asking for a picture.
+function avatar(name) {
+  const node = element('span', (Array.from(name.trim())[0] || '?').toUpperCase());
+  node.className = 'avatar';
+  node.setAttribute('aria-hidden','true');
+  return node;
+}
+function place(rows, row) {
+  const tie = rows.some(other => row !== other && row.rank === other.rank);
+  return (tie ? 'Tie ' : '') + row.rank;
+}
+// One board: the visitor's own line, a podium for the first three, then the rest with bars.
+// Ranks are the server's; nothing is sorted, ranked or filled in here.
 function renderRanks(key, rows, me, rank, value) {
   const root = $(key+'-board');
   const unit = key === 'days' ? 'Days' : 'Score';
@@ -276,32 +289,55 @@ function renderRanks(key, rows, me, rank, value) {
     summary.className = 'mine';
   }
   if (!rows.length) return line(root, key === 'days' ? 'No activity days yet.' : 'No finished scores yet.');
-  const table = element('table');
-  table.setAttribute('aria-labelledby',key+'-title');
-  const header = table.createTHead().insertRow();
-  for (const label of ['Rank','Player',unit]) {
-    const th = element('th',label);
-    th.scope = 'col';
-    header.append(th);
-  }
-  const body = table.createTBody();
-  for (const row of rows) {
-    const tr = body.insertRow();
-    const tie = rows.some(other => row !== other && row.rank === other.rank);
-    if (row.mine) tr.className = 'mine';
-    tr.insertCell().textContent = (tie ? 'Tie ' : '') + row.rank;
-    const name = tr.insertCell();
+  const top = rows[0].value;
+  const podium = element('ol');
+  podium.className = 'podium';
+  podium.setAttribute('aria-label','Top three');
+  const rest = element('ol');
+  rest.className = 'rank-list';
+  rest.setAttribute('aria-label','Places four to ten');
+  rows.forEach((row,i) => {
+    const item = element('li');
+    if (row.mine) item.classList.add('mine');
+    const label = place(rows,row);
+    const medal = element('span',label);
+    medal.className = 'rank';
+    const name = element('span');
+    name.className = 'who';
     name.append(element('bdi',row.pilot));
-    if (row.mine) name.append(' (you)');
-    tr.insertCell().textContent = format(row.value);
-  }
-  root.append(table);
+    // Its own line: a long name keeps its width and the marker is never clipped.
+    if (row.mine) name.append(element('em','(you)'));
+    const score = element('b',format(row.value));
+    score.setAttribute('aria-label',unit+' '+format(row.value));
+    if (i < 3) {
+      item.dataset.medal = String(Math.min(row.rank,4));
+      item.append(medal,avatar(row.pilot),name,score);
+      podium.append(item);
+    } else {
+      const bar = element('i');
+      bar.className = 'bar';
+      bar.setAttribute('aria-hidden','true');
+      bar.style.setProperty('--fill',Math.max(4,Math.round(100*row.value/top))+'%');
+      item.append(medal,avatar(row.pilot),name,score,bar);
+      rest.append(item);
+    }
+  });
+  root.append(podium);
+  if (rest.children.length) root.append(rest);
 }
 
 function typeLabel(n) {
   if (n > 39) return 'Type ' + n;
   return 'Type ' + 'X'.repeat(Math.floor(n/10)) +
     ['','I','II','III','IV','V','VI','VII','VIII','IX'][n%10];
+}
+const sides = ['concord','dominion'];
+function validPilots(rows) {
+  return rows === undefined || (Array.isArray(rows) && rows.length <= 10 &&
+    rows.every((r,i) => positive(r?.value) && sides.includes(r.faction) &&
+      typeof r.pilot === 'string' && r.pilot.trim().length > 0 && r.pilot.length <= 96 &&
+      !/[@<>]|google\s*:|^\d+$/iu.test(r.pilot) && (!i || r.value <= rows[i-1].value) &&
+      r.rank === (i && r.value === rows[i-1].value ? rows[i-1].rank : i+1)));
 }
 function renderFactions(data) {
   const rows = data?.standings;
@@ -310,18 +346,38 @@ function renderFactions(data) {
       !rows.every(r => r?.rules === 1 && whole(r.total) && positive(r.level) &&
         whole(r.levelInto) && positive(r.levelNeed) && r.levelInto < r.levelNeed &&
         r.nextTypeLevel === 5*(1+Math.floor(r.level/5)) &&
-        ['concord','dominion'].includes(r.id) && typeof r.name === 'string' && r.name.trim() &&
+        sides.includes(r.id) && typeof r.name === 'string' && r.name.trim() &&
         data.factions.some(f => f.id === r.id && f.name === r.name)) ||
       rows[0].id === rows[1].id || rows[0].total < rows[1].total || rows[0].rank !== 1 ||
-      rows[1].rank !== (rows[0].total === rows[1].total ? 1 : 2)) throw Error();
+      rows[1].rank !== (rows[0].total === rows[1].total ? 1 : 2) || !validPilots(data.pilots)) throw Error();
   const tie = rows[1].rank === 1;
-  $('faction-state').textContent = !rows[0].total ? 'No contributions yet' :
-    (tie ? 'Tied · ' : '') + 'Lifetime faction XP from successful extractions';
+  const sum = rows[0].total + rows[1].total;
+  $('faction-state').textContent = !sum ? 'No boss crystals deposited yet. The first deposit takes the lead.' :
+    tie ? 'Level at '+format(rows[0].total)+' FXP each · Lifetime faction XP from deposited boss crystals' :
+    rows[0].name+' leads by '+format(rows[0].total-rows[1].total)+' FXP · Lifetime faction XP from deposited boss crystals';
+  // The Concord is always on the left, whoever leads: the bar is a front line, not a ranking.
+  const left = rows.find(r => r.id === 'concord'), right = rows.find(r => r.id === 'dominion');
+  const share = sum ? Math.round(100*left.total/sum) : 50;
+  const war = $('faction-war');
+  const front = element('i');
+  front.style.setProperty('--share',Math.min(94,Math.max(6,share))+'%');
+  war.replaceChildren(front,element('span',left.name+' '+share+'%'),element('span',(100-share)+'% '+right.name));
+  war.hidden = false;
+  war.setAttribute('role','img');
+  war.setAttribute('aria-label',left.name+' '+share+' percent, '+right.name+' '+(100-share)+' percent of all faction XP');
   for (const row of rows) {
     const card = element('article');
+    card.dataset.faction = row.id;
     const type = Math.floor(row.level/5);
-    card.append(element('h4',(tie ? '' : '#'+row.rank+' · ') + row.name));
-    card.append(element('strong',format(row.total)+' FXP'));
+    const head = element('div');
+    head.className = 'faction-head';
+    const crest = element('span');
+    crest.className = 'crest';
+    crest.setAttribute('aria-hidden','true');
+    head.append(crest,element('h4',(tie ? '' : '#'+row.rank+' · ') + row.name));
+    card.append(head,element('strong',format(row.total)+' FXP'));
+    const creed = data.factions.find(f => f.id === row.id)?.creed;
+    if (typeof creed === 'string' && creed.trim()) line(card,creed).className = 'creed';
     line(card,'Level '+row.level+(type ? ' · '+typeLabel(type) : '')+' · '+typeLabel(type+1)+' at level '+row.nextTypeLevel);
     const bar = element('progress');
     bar.max = row.levelNeed;
@@ -330,6 +386,46 @@ function renderFactions(data) {
     card.append(bar,element('small',format(row.levelInto)+' / '+format(row.levelNeed)+' FXP this level'));
     $('faction-rows').append(card);
   }
+  const pilots = data.pilots || [];
+  $('faction-pilots-title').hidden = !pilots.length;
+  if (pilots.length) {
+    const list = element('ol');
+    list.className = 'rank-list';
+    list.setAttribute('aria-label','Top faction contributors');
+    const top = pilots[0].value;
+    for (const row of pilots) {
+      const item = element('li');
+      item.dataset.faction = row.faction;
+      const medal = element('span',place(pilots,row));
+      medal.className = 'rank';
+      const name = element('span');
+      name.className = 'who';
+      name.append(element('bdi',row.pilot),element('small',data.factions.find(f => f.id === row.faction).name));
+      const bar = element('i');
+      bar.className = 'bar';
+      bar.setAttribute('aria-hidden','true');
+      bar.style.setProperty('--fill',Math.max(4,Math.round(100*row.value/top))+'%');
+      item.append(medal,avatar(row.pilot),name,element('b',format(row.value)+' FXP'),bar);
+      list.append(item);
+    }
+    $('faction-pilots').append(list);
+  }
+}
+
+// One board at a time on a phone; all of them side by side where there is room.
+const boardTabs = [...document.querySelectorAll('.board-tabs button')];
+function showBoard(key) {
+  const boards = document.querySelector('.leaderboards[data-show]');
+  if (!boards || !boardTabs.some(tab => tab.dataset.board === key && !tab.hidden)) return;
+  boards.dataset.show = key;
+  for (const tab of boardTabs) tab.setAttribute('aria-pressed',String(tab.dataset.board === key));
+}
+for (const tab of boardTabs) tab.addEventListener('click',() => showBoard(tab.dataset.board));
+function factionTab(open) {
+  const tab = boardTabs.find(item => item.dataset.board === 'factions');
+  if (!tab) return;
+  tab.hidden = !open;
+  if (!open && tab.getAttribute('aria-pressed') === 'true') showBoard('scores');
 }
 
 // Refresh on return without letting a previous session's delayed result win.
@@ -360,6 +456,10 @@ watchPanel($('universe'), () => {
   $('scores-board').replaceChildren();
   $('factions').hidden = true;
   $('faction-rows').replaceChildren();
+  $('faction-pilots').replaceChildren();
+  $('faction-pilots-title').hidden = true;
+  $('faction-war').hidden = true;
+  factionTab(false);
 }, current => {
   read('community/leaderboard').then(data => {
     if (!current()) return;
@@ -375,10 +475,16 @@ watchPanel($('universe'), () => {
     if (!current()) return;
     renderFactions(data);
     $('factions').hidden = false;
+    factionTab(true);
   }).catch(error => {
     // Off is a 404 the browser cannot read across origins, so any failure looks the same:
     // show nothing about factions unless the feed answered.
-    if (current()) $('factions').hidden = true;
+    if (current()) {
+      $('factions').hidden = true;
+      $('faction-rows').replaceChildren();
+      $('faction-pilots').replaceChildren();
+      factionTab(false);
+    }
   });
 });
 

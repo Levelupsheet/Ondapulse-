@@ -4,6 +4,7 @@ import {storeChrono,launch,hull,settle,saveProgress,loadWarps} from './abyss-pro
 import {expeditionInProgress,reserveStart,abandonActive,trimHistory,expireRuns} from './abyss-lifecycle.js';
 import {startAuthority,advanceAuthority,inspectAuthority,parseAuthorityAction,MAX_INPUT_GAP_MS} from './abyss-authority.js';
 import {RULES_VERSION,TERMINAL} from './abyss-simulation.js';
+import {factionsEnabled,stowFlight} from './abyss-faction-store.js';
 // The run table predates extraction. An extracted run is stored as 'completed' (a
 // finished, rewarded run); the exact outcome stays in private_state.
 const storedStatus=status=>status==='extracted'?'completed':status;
@@ -78,6 +79,9 @@ export async function authorityOperation(pool,subject,sessionHash,raw,earn=false
   if(terminal&&earn){
    const progression=(await db.query('SELECT progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[subject])).rows[0].progression??{shards:0,hulls:{}};
    settle(progression,run);
+   // Boss shards carried out of the flight wait in the vault for the pilot to deposit.
+   const loot=factionsEnabled()?stowFlight(progression,run,now):null;
+   if(loot)advanced.state={...advanced.state,bossLoot:loot};
    await saveProgress(db,subject,progression);
 
   }

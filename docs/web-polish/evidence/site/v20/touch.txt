@@ -1,0 +1,21 @@
+Real touch events (Chrome DevTools Input.dispatchTouchEvent), 390 x 844, touch emulation, packaged builds.
+Not an iPhone: Safari's loupe cannot be reproduced here. What is checked is the condition that
+prevents it (a cancelled touchstart on every held control and on the second tap of a double tap).
+
+Race (orbit/quantum.html, as the game embeds it)
+  hold Gas ............. 246 -> 770 km/h, button has the held state
+  double tap + hold Gas . both touchstarts defaultPrevented, no click, no dblclick
+                          (before the guard: touchstart not prevented, click and dblclick delivered)
+  tap Pause ............. menu opens
+
+Planet (orbit/planet.html)
+  Strike x3 ............. three touchstarts prevented, three pointerdowns delivered, held state set
+  double tap on canvas .. both prevented
+
+Flight (SheeTyGame.html against tools/mock-api.mjs, signed in)
+  drag on the canvas .... touchstart prevented, ship follows the finger
+  double tap on canvas .. both touchstarts prevented, no click, no dblclick
+  double tap + hold Fire  both prevented, Fire held state set, released on lift
+  tap Pause, Resume ..... menu opens and closes; two quick taps still open it
+  hold Extract .......... warp, flight report, Hangar button returns to the hangar
+  hangar ................ faction strip and "Deposit 2 boss crystals · +16 FXP" shown, no page errors

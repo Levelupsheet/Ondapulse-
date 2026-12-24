@@ -2,6 +2,24 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 23 December 2026 · Claude · Owner recordings: boss-loot deposits, hub deep field, touch guard
+
+The owner sent five phone recordings of one full loop (hub, hangar, flight, Kestrel IX, wormhole race, extraction) and asked for the errors fixed, factions and repairs made visible, boss loot deposited for faction XP, new standings, three.js through the whole hub, and no magnifier on a double tap. Evidence: [phone standings](evidence/site/v20/standings-390.jpg), [factions](evidence/site/v20/factions-390.jpg), [desktop](evidence/site/v20/standings-1440.jpg), [hangar](evidence/site/v20/hangar-390.jpg), [flight report](evidence/site/v20/report-390.jpg), [touch checks](evidence/site/v20/touch.txt).
+
+**Factions (W-17).** On by default now; `ABYSS_FACTIONS_V1=0` turns them off, and they stay closed on a database that does not have both faction tables yet (`factionsReady`). Boss crystals are no longer credited the moment a receipt is written. They go to the pilot's **vault** (in `progression.vault`, priced when stowed, at most 48 lines) and the pilot deposits them with `{action:'depositLoot'}`. Ground receipts carry `receipt.loot`; a verified flight extraction carries `bossLoot`. Deposits use the same ledger key shape as before, so a line can only ever be credited once. The public board gained `pilots` (top ten contributors). No schema change. Contract: [SITE_CONTRACT.md §5](SITE_CONTRACT.md).
+
+**Boosted roll stuck (W-26, not solved).** In the recordings the hangar loops between "Recover respin" and "Resolve the current flight or roll first." The paid order never settles because the SP ledger keeps refusing it; I could not find why from this repository. Two mitigations: `abyss-respin.js` now logs the ledger's answer (`Abyss respin ledger: <request> <code> <message>`), and a destroyed hull's free replacement is no longer blocked by an unsettled paid roll (the order is retargeted or kept, never charged twice). Whoever can read the production log for that line can close this.
+
+**Hub.** `ecosystem/deep-field.js` is a second, page-long WebGL layer behind the content: star field that travels with the scroll, asteroids down the margins, and three set pieces (faction crystal in the standings header, a galaxy before the standings, a ringed planet before the FAQ). 30 fps cap, pixel budget, paused when hidden, off on low graphics and data saver, a still frame under reduced motion. The standings are rebuilt: tabs (Abyss scores, Activity, Factions), your-rank chip, podium, ranked bars, faction front line with cards and top contributors. `portal.mjs` serves `/deep-field.js` (optional, so an older package still starts) and `release.py` packages it. The CSP is unchanged: no inline styles, every dynamic value goes through the CSSOM.
+
+**Touch.** `touch-guard.js` (same file in `orbit/src`, `quantum/src` and SheeT `src/`) cancels the touchstart on held controls and on the second tap of a double tap, and hands click-driven buttons their tap back. That is the only thing that stops Safari's loupe; the "bubble" over the race item slot in the recordings was that loupe. The tracked standalone `quantum/quantum-sheet.html` was already behind `quantum/src` and is **not** regenerated here, so the standalone /quantum page does not have the guard yet (W-27).
+
+**SheeT (same day, pinned below).** Hangar: hull bar with a repair button, faction strip and sheet, deposit, "Finish boosted roll". Report: bosses defeated and mission time corrected, planet salvage, race places, boss loot and hull wear listed, short flight reference instead of the UUID. Flight checkpoints are called Stage everywhere (they clashed with hull Level). The race return screen says the place and what it skipped.
+
+**Checks.** `node --test test/*.test.js` 216 pass. `orbit` 38 pass (new: `faction-vault`, `faction-routes` on PGlite with the real handler and a real verified extraction). `quantum`, `nexus`, `portal-test.py`, `test_release` pass. SheeT 102 pass. Real touch events in Chromium for race, planet and flight. **Not checked:** a physical iPhone (W-28), production data, the deployed Google flow.
+
+**For the owner.** A push to `main` still does not update the live site (W-18). The next server update creates nothing new in the database beyond what `schema.sql` already declared, but it does open factions to players: take the usual backup first, or set `ABYSS_FACTIONS_V1=0` to hold them back.
+
 ## 23 December 2026 · Codex · Mobile flight, station and standings
 
 Integrated the station from PR 7 with the existing entrance and direct Abyss link. Both standings use the Google display name. The server groups by account, strips unsafe labels and keeps the numbered fallback when Google supplies an email instead of a name.

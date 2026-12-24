@@ -7,6 +7,7 @@ import {storeChrono,launch,saveProgress,settle} from './abyss-progress.js';
 import {withLock,cachedPair,pairKey,adopt,drop,idlePairs,livePairs,PERSIST_MS} from './abyss-live.js';
 import {reserveStart,trimHistory} from './abyss-lifecycle.js';
 import {startWing,advanceWing,wingView} from './abyss-wing.js';
+import {factionsEnabled,stowFlight} from './abyss-faction-store.js';
 
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
 const runs='sheet_abyss_authoritative_runs';
@@ -83,7 +84,9 @@ async function saveWing(db,row){
  if(written.rowCount===0)return 'abandoned';
  if(terminal){
   const p=(await db.query('SELECT progression FROM sheet_abyss_profiles WHERE subject=$1 FOR UPDATE',[row.subject])).rows[0].progression??{shards:0,hulls:{}};
-  settle(p,run);await saveProgress(db,row.subject,p);
+  settle(p,run);
+  if(factionsEnabled())stowFlight(p,run,Date.now());
+  await saveProgress(db,row.subject,p);
  }
  return status;
 }

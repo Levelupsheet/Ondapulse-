@@ -59,7 +59,7 @@ test('the server starts on the packaged file list and serves every page of the h
   let up=false
   for(let i=0;i<100&&!up;i++){try{await get('/');up=true}catch{await new Promise(r=>setTimeout(r,50))}}
   assert.ok(up,'the hub server did not start on the packaged files')
-  for(const path of ['/','/gaming.html','/rewards.html','/sweepstakes.html','/privacy.html','/sheet.html','/whitepaper.html','/quantum','/universe.css','/community.js','/experience.js','/rewards.js','/scenes.js','/galaxy-map.js','/station-flight.js','/three.module.min.js','/universe-icon.svg','/dock-shuttle.png','/orbital-observatory.webp'])
+  for(const path of ['/','/gaming.html','/rewards.html','/sweepstakes.html','/privacy.html','/sheet.html','/whitepaper.html','/quantum','/universe.css','/community.js','/experience.js','/rewards.js','/scenes.js','/galaxy-map.js','/deep-field.js','/station-flight.js','/three.module.min.js','/universe-icon.svg','/dock-shuttle.png','/orbital-observatory.webp'])
    assert.equal((await get(path)).status,200,path)
   for(const [path,to] of [['/pay.html','/rewards.html'],['/nexus','/#universe'],['/community.css','/universe.css'],['/rewards.css','/universe.css'],['/whitepaper.css','/universe.css']])
    assert.equal((await get(path)).headers.get('location'),to,path)

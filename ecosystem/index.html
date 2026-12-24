@@ -74,32 +74,47 @@
     <a class="free-entry" href="/sweepstakes.html"><span class="prize-mark" aria-hidden="true">✦</span><span><strong>Free giveaway</strong><small>Check status and eligibility</small></span><span aria-hidden="true">↗</span></a>
     <a href="#standings" class="standings-link">Community standings <span aria-hidden="true">↓</span></a>
   </div>
+  <div class="scene-band" aria-hidden="true"><div class="scene-slot" data-scene="galaxy"></div></div>
   <section id="standings" class="panel" tabindex="-1">
-    <p class="kicker"><strong data-community-counter>—</strong> <span data-member-label>registered members</span></p>
-    <h2>Community standings</h2>
-    <p>One entry per Google account on each board. Your Google display name appears here.</p>
+    <div class="standings-head">
+      <div>
+        <p class="kicker"><strong data-community-counter>—</strong> <span data-member-label>registered members</span></p>
+        <h2>Community standings</h2>
+      </div>
+      <div class="scene-slot" data-scene="crystal" aria-hidden="true"></div>
+    </div>
     <p id="board-state" role="status">Loading standings…</p>
-    <div class="leaderboards">
-      <section aria-labelledby="days-title">
-        <h3 id="days-title">Participation</h3>
-        <p>All-time activity days. Open the hub or start an Abyss flight while signed in. Each UTC day counts once.</p>
-        <div id="days-board"></div>
-      </section>
-      <section aria-labelledby="scores-title">
+    <div class="board-tabs" role="group" aria-label="Choose a board">
+      <button type="button" data-board="scores" aria-pressed="true">Abyss scores</button>
+      <button type="button" data-board="days" aria-pressed="false">Activity</button>
+      <button type="button" data-board="factions" aria-pressed="false" hidden>Factions</button>
+    </div>
+    <div class="leaderboards" data-show="scores">
+      <section data-board="scores" aria-labelledby="scores-title">
         <h3 id="scores-title">Abyss · recent best</h3>
         <p>Your best verified score across all ships in your last ten finished flights.</p>
         <div id="scores-board"></div>
       </section>
+      <section data-board="days" aria-labelledby="days-title">
+        <h3 id="days-title">Participation</h3>
+        <p>All-time activity days. Open the hub or start an Abyss flight while signed in. Each UTC day counts once.</p>
+        <div id="days-board"></div>
+      </section>
+      <section id="factions" data-board="factions" aria-labelledby="factions-title" hidden>
+        <h3 id="factions-title">Faction war</h3>
+        <p id="faction-state" role="status"></p>
+        <div id="faction-war" hidden></div>
+        <div id="faction-rows"></div>
+        <h4 id="faction-pilots-title" hidden>Top contributors</h4>
+        <div id="faction-pilots"></div>
+      </section>
     </div>
+    <p class="board-note">One entry per Google account on each board. Your Google display name appears here.</p>
     <a class="badge-link" href="/rewards.html#badges">Explore participation badges →</a>
-    <section id="factions" aria-labelledby="factions-title" hidden>
-      <h3 id="factions-title">Faction standings</h3>
-      <p id="faction-state" role="status"></p>
-      <div id="faction-rows" class="leaderboards"></div>
-    </section>
   </section>
   <details class="display-options"><summary>Display preferences</summary><label><input type="checkbox" id="remember"> Skip entrance on return</label><div class="graphics-controls"><label for="universe-quality">Graphics quality</label><select id="universe-quality"><option value="auto">Automatic</option><option value="low">Low · static</option><option value="high">High · dynamic</option></select></div></details>
 
+  <div class="scene-band" aria-hidden="true"><div class="scene-slot" data-scene="planet"></div></div>
   <section class="universe-faq" aria-labelledby="faq-title"><div class="faq-heading"><div><p class="kicker">Explore the project</p><h2 id="faq-title">Frequently asked questions</h2></div><a class="paper-button" href="/whitepaper.html">Read the whitepaper <span aria-hidden="true">↗</span></a></div><div class="faq-list"><details><summary>What is SheeTy Universe?</summary><p>One portal for financial intelligence, arcade gaming and creator content. Each experience has its own purpose and release status.</p></details><details><summary>Do I need an account?</summary><p>No. The portal, OndaSheeT preview, Creator Corner and guest Abyss play are available without signing in. Log in to save your ship.</p></details><details><summary>Can I use one login for all experiences?</summary><p>Yes, use Google sign-in to launch supported experiences. Each app maintains its own secure session, so signing out of the portal may not sign you out of every app.</p></details><details><summary>What are SheeT Points?</summary><p>Account credits for eligible activity and rewards. You cannot trade them or exchange them for cash. See Rewards for current availability.</p></details><details><summary>What is $SheeT?</summary><p>A separately launched Base meme coin. It is not SheeT Points and does not represent ownership, access rights or a claim on platform revenue. The official contract is on the token transparency page.</p></details><details><summary>Is OndaSheeT available now?</summary><p>The public preview is available. The full workspace, live integrations, alerts and premium research are still in development. Any illustrative data is not a prediction or investment recommendation.</p></details><details><summary>How does Abyss save my progress?</summary><p>Signed-in ship selections can be saved to your profile. Guest results stay on the device. Account-backed practice history is not a verified leaderboard or reward balance.</p></details><details><summary>Where can I watch gameplay?</summary><p>Open SheeT Gaming for featured clips and creator channels.</p></details><details><summary>Where can I read about the ecosystem?</summary><p>The public whitepaper explains the apps, identity, planned points economy, security, privacy and release boundaries. No sign-in is required.</p></details></div></section>
   <aside class="token-disclaimer" aria-labelledby="token-disclaimer-title"><h2 id="token-disclaimer-title">$SheeT disclaimer</h2><p>$SheeT is a meme coin with no intrinsic value or expectation of financial return. There is no formal team or roadmap. Not financial advice. Always DYOR.</p></aside></main>
 <dialog id="project-preview" aria-labelledby="preview-title"><form method="dialog"><button aria-label="Close project preview" autofocus>Close</button></form><p class="kicker" id="preview-role"></p><h2 id="preview-title"></h2><p id="preview-detail"></p><div id="preview-action"></div></dialog>

@@ -54,6 +54,9 @@ function updatePedals(){
 }
 window.onblur=()=>{keys={};pointers.clear();updatePedals();clearTilt();if(game&&!online&&!paused&&!game.finished)pause()}
 let gasTap=-1000,itemUntil=0,boostUntil=0,arming=false,warm=0
+// Gas is held and double tapped for boost: on iOS that is exactly the gesture that opens
+// the text magnifier over the button. Pedals, stick and track never hand a touch to Safari.
+guardTouch({held:'canvas,#view,#joy,#touch'})
 for(const b of document.querySelectorAll('#touch button,#joy')){
  function drag(e){
   if(!pointers.has(e.pointerId))return

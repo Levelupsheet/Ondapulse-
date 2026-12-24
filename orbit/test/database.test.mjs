@@ -72,8 +72,11 @@ test('real PostgreSQL transactions · session isolation, checkpoint, rollback, r
  }
  assert(retried)
  assert.equal(g.phase,'extracted')
- const {artifacts,...preserved}=await read()
+ const {artifacts,vault,...preserved}=await read()
  assert.deepEqual(preserved,{...before,shards:before.shards+1})
+ // The Keeper's crystal is stowed once, with the receipt, at the server's price for the stage.
+ assert.deepEqual(vault.map(v=>[v.key,v.kind,v.stage,v.crystals,v.fxp]),[['ground:'+run.runId+'/1','ground',1,1,10]])
+ assert.deepEqual(g.phase==='extracted'&&(await stored()).visit.receipt.loot,{crystals:1,fxp:10})
  assert.deepEqual(Object.values(artifacts),[1,1,1])
  const restored=(await command('space')).data
  assert.deepEqual((await command('space')).data,restored)

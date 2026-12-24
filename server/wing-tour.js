@@ -5,6 +5,7 @@ import {leaveOrbit,endRace,touchingGate,NEUTRAL_INPUT,TICK_HZ} from './abyss-sim
 import {saveProgress} from './abyss-progress.js'
 import {race,tick,order} from '../quantum/src/sim.mjs'
 import {rollingGrid,circuitFor,unpackDrive} from '../quantum/src/wormhole.mjs'
+import {factionsEnabled,stowGround} from './abyss-faction-store.js'
 
 const tracks=new Map()
 const ok=data=>({status:200,data})
@@ -97,6 +98,11 @@ export async function tourAction(db,row,other,action,now,view){
        const shards=Number(!!g.shardTaken)
        bag.shards=(bag.shards||0)+shards
        r.private_state.visit.receipt={shards,items:[...g.loot],id:r.id+'/'+stage,at:now}
+       // Both pilots carry the Keeper's crystal home: one vault line each, keyed by their own run.
+       if(factionsEnabled()){
+        const loot=stowGround(bag,r.private_state.visit.receipt,stage)
+        if(loot)r.private_state.visit.receipt.loot=loot
+       }
        await saveProgress(db,r.subject,bag)
       }
       host.banked=true

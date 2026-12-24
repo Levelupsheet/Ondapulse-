@@ -57,8 +57,9 @@ show 0 for unavailable.
 `GET {broker}api/auth/sheet/abyss-factions` · no cookie, no account data · `Cache-Control: public, max-age=30`
 · `server/sheet-id.js`, `server/abyss-faction.js`
 
-**Off in production today.** While `ABYSS_FACTIONS_V1` is not set the answer is `404 {"error":"Unavailable"}`.
-Build the standings block so that 404 hides it completely. It turns on only after the owner approves it.
+**On by default since 23 December** (owner request). The answer is `404 {"error":"Unavailable"}` while
+`ABYSS_FACTIONS_V1=0`, or while the database does not have both faction tables yet; `503` if the standings
+cannot be read. Build the standings block so that anything but 200 hides it completely.
 
 ```json
 {"rules":1,
@@ -79,6 +80,34 @@ Build the standings block so that 404 hides it completely. It turns on only afte
 
 The sample numbers are invented for shape only. Empty state: both totals 0, "No contributions yet".
 Use only `name` and `creed` for wording; do not invent lore.
+
+The answer also carries `pilots`, the ten largest contributors, in the same shape as the community boards:
+
+```json
+"pilots":[{"rank":1,"pilot":"Nova","faction":"concord","value":610,"crystals":31}]
+```
+
+`value` is lifetime faction XP deposited by that account, `crystals` the boss crystals behind it. Names are
+the cleaned Google display name with the numbered Pilot fallback; excluded accounts never appear; equal
+values share a rank. Empty array until someone deposits.
+
+### Boss loot: vault and deposit (game, signed in)
+
+Boss crystals are not credited when they are won. They wait in the pilot's vault until the pilot deposits them.
+
+| Where | Field | Meaning |
+|---|---|---|
+| Ground receipt (`visit.receipt`) | `loot:{crystals,fxp}` | What this extraction added to the vault. Absent when nothing was added. |
+| Verified flight, extracted | `bossLoot:{crystals,fxp}` | Boss shards carried out, priced: 5 FXP for a major boss, 1 for a guardian. Loaners never stow. |
+| Profile `GET` | `faction` | The pilot's side or `null`: `{id,name,creed,joinedAt,contributed}`. |
+| Profile `GET` | `factions` | The public board above, or `null` when factions are closed or unreadable. |
+| Profile `GET` | `vault:{lines,crystals,fxp}` | What a deposit would credit now. |
+| Profile `POST {"action":"joinFaction","faction":"concord"}` | | Permanent. Returns the membership and the vault. `503` while closed. |
+| Profile `POST {"action":"depositLoot"}` | | Exactly this body: no amount is accepted. `200 {deposited:{crystals,fxp,levels,types},faction,vault,standing,shards}`; `409` without a ship or a faction; `503` while closed. |
+
+Ground crystals are priced by stage when stowed (10, 25, 60, 150, 300, 500 FXP from stages 1, 5, 9, 13, 17, 21).
+A vault line is credited once, ever: the ledger key is the receipt or flight plus the account. Depositing
+does not spend Sheet Shards. An empty vault answers 200 with zeros.
 
 ## 6 · Giveaway
 
