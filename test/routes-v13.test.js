@@ -81,7 +81,10 @@ test('distinct ground routes support component recovery and upgraded gear',()=>{
    const {next,length}=walkingRoute(p,goal)
    const dx=next.x-p.x,dz=next.z-p.z
    const factor=length>(s.phase==='return'?1:3)?1/(Math.hypot(dx,dz)||1):0
-   stepExpedition(s,{x:dx*factor,z:dz*factor,buttons:13})
+   // Step sideways out of anything that is marked; otherwise close in and use the whole kit.
+   const marked=s.enemies.flatMap(e=>e.warn?.areas||[]).some(a=>Math.hypot(a.x-p.x,a.z-p.z)<a.r+.4)||(s.shots||[]).some(o=>Math.hypot(o.x-p.x,o.z-p.z)<2.2)
+   const k=1/(Math.hypot(dx,dz)||1)
+   stepExpedition(s,marked?{x:dz*k,z:-dx*k,buttons:31}:{x:dx*factor,z:dz*factor,buttons:s.phase==='return'?0:29})
   }
   assert.equal(s.phase,'extracted',map.id);assert(s.shardTaken);assert(s.loot.includes(2))
  }

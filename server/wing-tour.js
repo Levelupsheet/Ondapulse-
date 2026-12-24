@@ -52,7 +52,7 @@ export async function tourAction(db,row,other,action,now,view){
   v.joined=true
   if(ground){
    const profile=await inventory(db,row.subject)
-   const suit=expedition(action.loadout,stage,profile.upgrades)
+   const suit=expedition(action.pilot||action.loadout,stage,profile.upgrades)
    v.suit=suit.player;v.suit.x=seat?1:-1;v.gear=suit.upgrades
    if(!host.world)host.world=suit
   }else if(!host.world){

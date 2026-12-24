@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {HOSTILE,PILOT,KEEPER,REST,OUTPOST,worldFor,expedition,stepExpedition} from '../../server/expedition-sim.js'
+import {HOSTILE,PILOT,KITS,KEEPER,REST,OUTPOST,worldFor,expedition,stepExpedition} from '../../server/expedition-sim.js'
 
 // One hostile `gap` metres north of the pilot on the open centre lane of Kestrel IX.
-function arena(type,gap,kit='scout',stage=1){
+function arena(type,gap,kit='wraith',stage=1){
  const g=expedition(kit,stage);g.phase='active';g.spawnAt=0
  g.player.x=0;g.player.z=5
  const max=type==='elite'?146:type==='guard'?58:46
@@ -33,7 +33,7 @@ test('guard: a marked lane, a charge that a side step clears, then an exposed re
  assert(Math.hypot(e.x-lane.x,e.z-lane.z)<2.6,'the charge ends near the marked end')
  assert.equal(e.open-g.tick,C.rest)
  const hp=e.hp;p.ready[0]=0;p.x=e.x;p.z=e.z+6;stepExpedition(g,{x:0,z:0,buttons:1})
- assert.equal(hp-e.hp,Math.round(11*KEEPER.exposed),'recovering guards take the exposed bonus')
+ assert.equal(hp-e.hp,Math.round(KITS.wraith.knife.damage*KEEPER.exposed),'recovering guards take the exposed bonus')
  ;({g,e,p}=arena('guard',5))
  run(g,REST,()=>e.warn)
  run(g,{x:1,z:0,buttons:0},()=>e.open>g.tick)
@@ -97,12 +97,12 @@ test('elite: leaps onto a marked circle from range, sweeps a marked arc up close
  assert.equal(p.hp,p.max,'behind the elite is safe')
 })
 
-test('pilot: blade chain with a cleaving finisher, a rail shot every fifth round, and a dash strike',()=>{
- const K=PILOT.blade,R=PILOT.rail
- // Blade: 11, 11, then 22 with a stagger. Hostiles are held so only the pilot acts.
+test('pilots: the Wraith\'s blade chain, the Vanguard\'s rail shot every fifth round, the Bulwark\'s shoulder charge',()=>{
+ const K=KITS.wraith.blade,R=PILOT.rail,C=KITS.vanguard.carbine.damage
+ // Blade: 10, 12, then 22 with a stagger. Hostiles are held so only the pilot acts.
  let {g,e,p}=arena('elite',2.6);e.next=1e9;e.stun=1e9
  const hit=()=>{const hp=e.hp;run(g,{x:0,z:0,buttons:1},()=>e.hp<hp,40);return hp-e.hp}
- assert.deepEqual([hit(),hit(),hit()],[11,11,Math.round(11*K.finisher)])
+ assert.deepEqual([hit(),hit(),hit()],K.hits)
  assert.deepEqual(g.events.filter(o=>o.kind==='slash').map(o=>o.step).slice(-1),[3])
  assert.equal(p.chain,0)
  // The finisher cleaves a second hostile in the arc and breaks its wind-up.
@@ -112,27 +112,28 @@ test('pilot: blade chain with a cleaving finisher, a rail shot every fifth round
  stepExpedition(g,{x:0,z:0,buttons:1})
  assert.equal(other.hp,46-22);assert.equal(other.warn,null);assert(other.stun>g.tick)
  // Rail: rounds 1-4 are ordinary, the fifth doubles and passes through the line.
- ;({g,e,p}=arena('sentry',8));e.next=1e9;e.stun=1e9;e.hp=e.max=1000
+ ;({g,e,p}=arena('sentry',8,'vanguard'));e.next=1e9;e.stun=1e9;e.hp=e.max=1000
  const behind={...e,id:++g.serial,z:e.z-2,hp:1000,max:1000};g.enemies.push(behind)
  const shots=[]
  for(let i=0;i<5;i++){const hp=e.hp;run(g,{x:0,z:0,buttons:1},()=>e.hp<hp,40);shots.push(hp-e.hp)}
- assert.deepEqual(shots,[11,11,11,11,11*R.damage])
- assert.equal(1000-behind.hp,11*R.damage,'the rail passes through to the hostile behind')
+ assert.deepEqual(shots,[C,C,C,C,C*R.damage])
+ assert.equal(1000-behind.hp,C*R.damage,'the rail passes through to the hostile behind')
  assert(g.events.some(o=>o.kind==='rail'&&o.from))
- // The warden's heavier suit hits for 9 and 18.
+ // An older page's 'warden' loadout is the Bulwark: slugs at range, every one the same.
  ;({g,e,p}=arena('sentry',8,'warden'));e.next=1e9;e.stun=1e9;e.hp=e.max=1000
+ assert.equal(p.kit,'bulwark')
  const heavy=[]
- for(let i=0;i<5;i++){const hp=e.hp;run(g,{x:0,z:0,buttons:1},()=>e.hp<hp,40);heavy.push(hp-e.hp)}
- assert.deepEqual(heavy,[9,9,9,9,18])
- // Dash strike: dodge through a guard with strike held.
- ;({g,e,p}=arena('guard',2.2));e.next=1e9;e.warn={kind:'charge',at:1e9,areas:[],ux:0,uz:1,length:3,from:{x:0,z:0},to:{x:0,z:3}}
+ for(let i=0;i<3;i++){const hp=e.hp;run(g,{x:0,z:0,buttons:1},()=>e.hp<hp,40);heavy.push(hp-e.hp)}
+ assert.deepEqual(heavy,Array(3).fill(KITS.bulwark.slug.damage))
+ // Shoulder charge: the Bulwark's dodge strikes and staggers what it crosses.
+ ;({g,e,p}=arena('guard',2.2,'bulwark'));e.next=1e9;e.warn={kind:'charge',at:1e9,areas:[],ux:0,uz:1,length:3,from:{x:0,z:0},to:{x:0,z:3}}
  p.ready[0]=1e9
  const hp=e.hp
- stepExpedition(g,{x:0,z:-1,buttons:3})
- assert.equal(hp-e.hp,PILOT.dash.damage);assert.equal(e.warn,null,'the wind-up is broken')
+ stepExpedition(g,{x:0,z:-1,buttons:2})
+ assert.equal(hp-e.hp,KITS.bulwark.dodge.damage);assert.equal(e.warn,null,'the wind-up is broken')
  assert(g.events.some(o=>o.kind==='dashstrike'))
- // A plain dodge does no damage.
- ;({g,e,p}=arena('guard',2.2));e.next=1e9
+ // Every other pilot's dodge does no damage.
+ ;({g,e,p}=arena('guard',2.2,'vanguard'));e.next=1e9
  stepExpedition(g,{x:0,z:-1,buttons:2})
  assert.equal(e.hp,e.max)
 })

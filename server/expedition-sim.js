@@ -87,21 +87,66 @@ export const PILOT=Object.freeze({
  rail:Object.freeze({every:5,damage:2,reach:13,width:.9,keep:30,recover:18}),
  dash:Object.freeze({damage:12,width:.9,stagger:20})
 })
+// Four pilots, four kits (directive V2.0 package C). Times are ticks at HZ, sizes metres, damage
+// on the scale where a guard has 58 health. Buttons: 1 strike, 2 dodge, 4 skill one, 8 skill two,
+// 16 ultimate. The ultimate charges from damage dealt and three times the damage taken, to ULT.
+// Workshop upgrades keep their worth for every kit: suit is health, rifle is weapon damage,
+// pulse is skill one's damage and recovery.
+export const ULT=900
+const frozen=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')frozen(v);return Object.freeze(o)}
+export const KITS=frozen({
+ // Marksman. Steady carbine; every fifth round in a run is a rail shot down the line.
+ vanguard:{hp:120,speed:6.4,dodge:{reach:4.5,inv:8,cool:45},
+  carbine:{damage:9,every:9},
+  frag:{damage:38,r:2.2,flight:18,stagger:20,cool:150,range:9},
+  drone:{life:240,damage:3,every:10,mark:45,bonus:1.15,cool:420,range:9},
+  lance:{paint:30,length:14,width:2.4,damage:110}},
+ // Juggernaut. Heavy slugs with a splash; a shield bash up close; the dodge is a shoulder charge
+ // that halves damage instead of avoiding it.
+ bulwark:{hp:155,speed:5.35,dodge:{reach:3.5,guard:12,damage:12,stagger:14,push:1,cool:60},
+  slug:{damage:19,every:14,splash:1,share:.5},
+  bash:{reach:1.8,damage:17,stagger:20,every:14},
+  bastion:{length:4,ahead:1.6,life:150,cool:360},
+  slam:{lead:26,reach:4.5,half:.7,damage:48,stagger:30,cool:210},
+  siege:{life:150,damage:12,every:5,taken:.6,speed:.5}},
+ // Blade. Three-hit chain with a lunge, the third hit a cleave that staggers; a knife at range.
+ wraith:{hp:110,speed:7,dodge:{reach:5,inv:10,cool:36},
+  blade:{hits:[10,12,22],lunge:4,reach:1.7,arc:1.2,cleave:2.6,keep:26,stagger:24,recover:18},
+  knife:{damage:6,every:9},
+  blink:{damage:34,range:8,charges:2,recharge:120,gap:12},
+  veil:{life:60,ambush:150,cool:300},
+  flurry:{dashes:6,every:7,damage:28,repeat:.6,range:7}},
+ // Caster. Cinder bolts at range, a flame cone up close that overheats, and burning ground.
+ ember:{hp:120,speed:5.9,dodge:{reach:4.5,inv:6,cool:54,trail:{dps:10,life:60,width:.9}},
+  bolt:{damage:9,every:10},
+  flame:{reach:5,half:.5,damage:4,every:5,limit:90,cooldown:45,burn:60},
+  burn:{damage:1,every:10},
+  meteor:{damage:70,r:2.6,fall:24,dps:12,life:90,cool:210,range:9},
+  wall:{length:7,ahead:3,life:150,dps:16,slow:.7,width:.8,cool:300},
+  nova:{reach:8,spread:30,damage:95}}
+})
+export const PILOT_IDS=Object.freeze(Object.keys(KITS))
+// An older client sends one of two loadouts; they are the first two pilots.
+export const kitOf=v=>KITS[v]?v:v==='warden'?'bulwark':'vanguard'
 const bodyRadius=e=>e.type==='keeper'?3.47:e.type==='elite'?1.52:1.09
 const turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 export const REST={x:0,z:0,buttons:0}
+// `aim` is optional: a heading in 256ths of a turn (0 is +z, 64 is +x). Without it the rules
+// aim at the nearest hostile in sight. Every platform sends the same four fields.
 export function controls(value){
- if(!value||Object.keys(value).length!==3||!Number.isFinite(value.x)||!Number.isFinite(value.z)||
-  Math.abs(value.x)>1||Math.abs(value.z)>1||!Number.isInteger(value.buttons)||value.buttons<0||value.buttons>15)return null
- return {x:value.x,z:value.z,buttons:value.buttons}
+ const keys=value&&Object.keys(value).length
+ if(!value||keys<3||keys>4||keys===4&&!(Number.isInteger(value.aim)&&value.aim>=0&&value.aim<=255)||
+  !Number.isFinite(value.x)||!Number.isFinite(value.z)||
+  Math.abs(value.x)>1||Math.abs(value.z)>1||!Number.isInteger(value.buttons)||value.buttons<0||value.buttons>31)return null
+ return keys===4?{x:value.x,z:value.z,buttons:value.buttons,aim:value.aim}:{x:value.x,z:value.z,buttons:value.buttons}
 }
-export function expedition(loadout='scout',stage=1,upgrades={}){
- const map=worldFor(stage),hp=(loadout==='warden'?155:120)+12*(upgrades.suit||0)
- const heavy=loadout==='warden'
+export function expedition(pilot='vanguard',stage=1,upgrades={}){
+ const kit=kitOf(pilot),map=worldFor(stage),hp=KITS[kit].hp+12*(upgrades.suit||0)
+ const heavy=kit==='bulwark'
  return {stage,upgrades,version:validateManifest(map).version,planet:map.id,phase:'landing',tick:0,wave:0,spawnAt:1,progress:0,
-  player:{stage,x:0,z:12.7,yaw:Math.PI,hp,max:hp,heavy,ready:[0,0,0,0],inv:0,hurt:0,move:0},
+  player:{stage,x:0,z:12.7,yaw:Math.PI,kit,hp,max:hp,heavy,ready:[0,0,0,0,0],ult:0,inv:0,hurt:0,move:0},
   enemies:[],events:[],loot:[],cache:false,serial:0}
 }
 function event(s,kind,x,z,radius=1,duration=10,from=null){
@@ -124,6 +169,9 @@ function move(o,dx,dz,r=.49){
 function hurt(s,n,source){
  const p=s.player
  if(p.inv>s.tick)return
+ if(p.guard>s.tick)n=Math.ceil(n/2)
+ if(p.siege>s.tick)n=Math.ceil(n*KITS.bulwark.siege.taken)
+ p.ult=Math.min(ULT,(p.ult||0)+3*n)
  p.regenAt=s.tick+5*HZ;p.hp=Math.max(0,p.hp-n);p.inv=s.tick+13;p.hurt=s.tick+8
  if(!p.hp){s.fatalHit={source,damage:n};s.phase='failed';s.loot=[];s.progress=0}
 }
@@ -170,6 +218,70 @@ function stagger(s,e,ticks){
  if(e.type==='keeper'||e.dash||(e.warn?.kind==='leap'&&s.tick>=e.warn.at-HOSTILE.leap.air))return
  if(e.warn?.kind||!e.warn){e.warn=null;e.volley=null}
  e.stun=s.tick+ticks;e.next=Math.max(e.next,s.tick+ticks)
+}
+// A pilot's hit. A veiled strike lands double and ends the veil; a marked target takes more.
+// What it actually removes charges that pilot's ultimate.
+function deal(s,q,e,n){
+ if(e.hp<=0)return
+ if(q.ambush>s.tick){n*=2;q.ambush=0;q.veil=0}
+ if(e.marked>s.tick)n*=KITS.vanguard.drone.bonus
+ const before=e.hp
+ attack(s,e,Math.round(n))
+ q.ult=Math.min(ULT,(q.ult||0)+before-e.hp)
+}
+const along=(z,e)=>{
+ const ax=z.x2-z.x,az=z.z2-z.z,k=clamp(((e.x-z.x)*ax+(e.z-z.z)*az)/(ax*ax+az*az||1),0,1)
+ return Math.hypot(z.x+ax*k-e.x,z.z+az*k-e.z)
+}
+// Things a pilot leaves in the world: a grenade in the air, a painted line, burning ground, a
+// wall. Plain data, so a saved visit resumes with them. `owner` is 0 for the pilot the visit
+// belongs to and 1 for the wingmate.
+function zone(s,z){
+ s.zones??=[]
+ if(s.zones.length>=24)return null
+ z.id=++s.serial;s.zones.push(z)
+ return z
+}
+function zones(s,pilots){
+ const t=s.tick,E=KITS.ember
+ for(const e of s.enemies)if(e.burn>t&&t%E.burn.every===0&&pilots[e.burnBy||0])deal(s,pilots[e.burnBy||0],e,E.burn.damage)
+ if(!s.zones?.length)return
+ const keep=[]
+ for(const z of s.zones){
+  const q=pilots[z.owner]||pilots[0]
+  if(z.kind==='frag'||z.kind==='meteor'){
+   if(t<z.at){keep.push(z);continue}
+   for(const e of s.enemies)if(dist(e,z)<=z.r+bodyRadius(e)*.5){deal(s,q,e,z.damage);if(z.stagger)stagger(s,e,z.stagger)}
+   event(s,z.kind==='frag'?'blast':'meteor',z.x,z.z,z.r,12)
+   if(z.kind==='meteor')keep.push({id:z.id,kind:'burn',owner:z.owner,x:z.x,z:z.z,r:z.r,until:t+z.life,dps:z.dps})
+   continue
+  }
+  if(z.kind==='lance'){
+   if(t<z.at){keep.push(z);continue}
+   const end={x:z.x+z.ux*z.length,z:z.z+z.uz*z.length}
+   for(const e of s.enemies)if(along({x:z.x,z:z.z,x2:end.x,z2:end.z},e)<=z.width/2+bodyRadius(e)*.5)deal(s,q,e,z.damage)
+   event(s,'lancefire',end.x,end.z,z.width/2,16,[z.x,z.z])
+   continue
+  }
+  if(z.kind==='nova'){
+   const r=z.reach*Math.min(1,(t-z.start)/z.spread)
+   for(const e of s.enemies)if(!z.hit.includes(e.id)&&dist(e,z)<=r+bodyRadius(e)*.5){
+    z.hit.push(e.id);deal(s,q,e,z.damage);e.burn=t+E.flame.burn;e.burnBy=z.owner
+   }
+   if(t<z.start+z.spread)keep.push(z)
+   continue
+  }
+  if(t>=z.until)continue
+  keep.push(z)
+  if(z.kind==='bastion')continue
+  const inside=e=>z.kind==='burn'?dist(e,z)<=z.r+bodyRadius(e)*.5:along(z,e)<=z.w+bodyRadius(e)*.5
+  for(const e of s.enemies){
+   if(!inside(e))continue
+   if(z.slow)e.slow=t+3
+   if((t-z.id)%10===0)deal(s,q,e,z.dps/3)
+  }
+ }
+ s.zones=keep
 }
 function hostileTurn(s,e){
  const p=s.player,t=s.tick,d=dist(p,e),[,base,reach,dmg]=stats[e.type]
@@ -228,7 +340,7 @@ function hostileTurn(s,e){
  else ready=d<=HOSTILE.sweep.inside||d<=HOSTILE.leap.from&&sight
  if(!ready){
   const goal=walkingRoute(e,p).next
-  const f=Math.min(1,speed/HZ/Math.max(.01,dist(e,goal)))
+  const f=Math.min(1,speed*(e.slow>t?KITS.ember.wall.slow:1)/HZ/Math.max(.01,dist(e,goal)))
   let x=(goal.x-e.x)*f,z=(goal.z-e.z)*f
   for(const o of s.enemies)if(o!==e&&dist(e,o)<1.35){x+=(e.x-o.x)*.031;z+=(e.z-o.z)*.031}
   const old={x:e.x,z:e.z}
@@ -264,7 +376,8 @@ function flyShots(s){
  for(const b of s.shots){
   b.x+=b.vx;b.z+=b.vz
   const blocked=s.tick>=b.end||Math.abs(b.x)>18||Math.abs(b.z)>20||map.obstacles.some(([x,z,r])=>Math.hypot(b.x-x,b.z-z)<r)
-  if(blocked){if(s.tick<b.end)event(s,'spark',b.x,b.z,.7,6);continue}
+  const walled=s.zones?.some(z=>z.kind==='bastion'&&along(z,b)<.55)
+  if(blocked||walled){if(s.tick<b.end)event(s,'spark',b.x,b.z,.7,6);continue}
   if(strikeBoth(s,B.damage,b.source,o=>dist(o,b)<B.r+.45)){const mark=event(s,'impact',b.x,b.z,.8,8);if(mark)mark.hit=true;continue}
   if(dist(s.player,b)<B.r+.45||s.ally&&dist(s.ally,b)<B.r+.45)continue
   keep.push(b)
@@ -307,7 +420,7 @@ function enemyTurn(s,e){
   // Move around the column before winding up. Once telegraphed, the ground
   // impact stays where it was marked even if the pilot dodges behind cover.
   const goal=walkingRoute(e,p).next
-  const f=Math.min(1,(speed+(e.phase===2?1:0))/HZ/Math.max(.01,dist(e,goal)))
+  const f=Math.min(1,(speed+(e.phase===2?1:0))*(e.slow>s.tick?KITS.ember.wall.slow:1)/HZ/Math.max(.01,dist(e,goal)))
   let x=(goal.x-e.x)*f,z=(goal.z-e.z)*f
   for(const o of s.enemies)if(o!==e&&dist(e,o)<1.35){x+=(e.x-o.x)*.031;z+=(e.z-o.z)*.031}
   const old={x:e.x,z:e.z}
@@ -456,99 +569,272 @@ export function stepExpedition(s,input,allyInput=REST){
   s.spawnAt=0
  }
  let boarding=false
- function pilot(p,input){
+ const lead=p
+ // Stand a pilot beside a hostile: behind it if the floor allows, in front otherwise.
+ function beside(q,e){
+  const d=dist(q,e)||1,fx=(e.x-q.x)/d,fz=(e.z-q.z)/d,gap=bodyRadius(e)+.7
+  for(const side of [1,-1]){
+   const spot={stage:q.stage,x:clamp(e.x+fx*gap*side,-17,17),z:clamp(e.z+fz*gap*side,-19.5,19.5)}
+   if(!walkable(spot,spot))continue
+   q.x=spot.x;q.z=spot.z;q.yaw=Math.atan2(e.x-q.x,e.z-q.z)
+   return true
+  }
+  return false
+ }
+ function pilot(q,input){
+ const K=KITS[q.kit]||KITS.vanguard,kit=KITS[q.kit]?q.kit:'vanguard',up=s.upgrades||{}
+ const rank=1+.18*(up.rifle||0),art=1+.2*(up.pulse||0),quick=6*(up.pulse||0),owner=q===lead?0:1
+ const hit=(e,n)=>deal(s,q,e,n)
  const mag=Math.max(1,Math.hypot(input.x,input.z)),dx=input.x/mag,dz=input.z/mag
- p.move=Math.hypot(dx,dz)
- const speed=(p.heavy?5.35:6.4)/HZ
- if(p.move>.02)p.yaw=Math.atan2(dx,dz)
- if(input.buttons&2&&t>=p.ready[1]){
-  const heading=p.move?p.yaw:dodgeHeading(s,p)
-  p.inv=Math.max(p.inv,t+12);p.ready[1]=t+51
-  event(s,'dodge',p.x,p.z,1.15)
-  const from={x:p.x,z:p.z}
-  for(let i=0;i<8;i++)move(p,(p.move?dx:Math.sin(heading))*.43,(p.move?dz:Math.cos(heading))*.43)
-  if(input.buttons&1&&s.phase==='active'){
-   // Dash strike: everything the dash crossed is cut and staggered.
-   const D=PILOT.dash,ax=p.x-from.x,az=p.z-from.z,len=ax*ax+az*az||1
-   let cut=false
-   for(const e of s.enemies){
-    const k=clamp(((e.x-from.x)*ax+(e.z-from.z)*az)/len,0,1)
-    if(Math.hypot(from.x+k*ax-e.x,from.z+k*az-e.z)>bodyRadius(e)+D.width)continue
-    attack(s,e,D.damage+2*(s.upgrades?.rifle||0));stagger(s,e,D.stagger);cut=true
+ const held=!!(q.wind||q.flurry)
+ q.move=held?0:Math.hypot(dx,dz)
+ const speed=K.speed*(q.siege>t?KITS.bulwark.siege.speed:1)/HZ
+ if(q.move>.02)q.yaw=Math.atan2(dx,dz)
+ if(input.buttons&2&&t>=q.ready[1]&&!held){
+  const D=K.dodge,heading=q.move?q.yaw:dodgeHeading(s,q)
+  if(D.inv)q.inv=Math.max(q.inv,t+D.inv)
+  if(D.guard)q.guard=t+D.guard
+  q.ready[1]=t+D.cool
+  event(s,'dodge',q.x,q.z,1.15)
+  const from={x:q.x,z:q.z},hx=q.move?dx:Math.sin(heading),hz=q.move?dz:Math.cos(heading)
+  for(let i=Math.round(D.reach/.43);i>0;i--)move(q,hx*.43,hz*.43)
+  if(s.phase==='active'){
+   if(D.damage){
+    // Shoulder charge: whatever it crosses is struck, staggered and shoved along.
+    const ax=q.x-from.x,az=q.z-from.z,len=ax*ax+az*az||1,l=Math.sqrt(len)
+    let cut=false
+    for(const e of s.enemies){
+     const k=clamp(((e.x-from.x)*ax+(e.z-from.z)*az)/len,0,1)
+     if(Math.hypot(from.x+k*ax-e.x,from.z+k*az-e.z)>bodyRadius(e)+PILOT.dash.width)continue
+     hit(e,D.damage*rank);stagger(s,e,D.stagger);cut=true
+     if(e.type!=='keeper'&&!e.dash&&!e.warn)move(e,ax/l*D.push,az/l*D.push)
+    }
+    if(cut)event(s,'dashstrike',q.x,q.z,.5,10,[from.x,from.z])
    }
-   if(cut)event(s,'dashstrike',p.x,p.z,.5,10,[from.x,from.z])
+   if(D.trail&&dist(from,q)>.5){
+    zone(s,{kind:'trail',owner,x:from.x,z:from.z,x2:q.x,z2:q.z,w:D.trail.width,until:t+D.trail.life,dps:D.trail.dps})
+    event(s,'trail',q.x,q.z,D.trail.width,D.trail.life,[from.x,from.z])
+   }
   }
  }
- move(p,dx*speed,dz*speed)
+ if(!held)move(q,dx*speed,dz*speed)
  // Do not let the suit disappear inside the Keeper's carapace. Resolve
  // against the terrain too, including after a dodge or a wave transition.
  for(const e of s.enemies){
   const r=e.type==='keeper'?3.47:e.type==='elite'?1.52:1.09
-  const d=dist(p,e)
+  const d=dist(q,e)
   if(d<r){
-   const a=d?Math.atan2(p.x-e.x,p.z-e.z):p.yaw+Math.PI
-   move(p,Math.sin(a)*(r-d),Math.cos(a)*(r-d))
+   const a=d?Math.atan2(q.x-e.x,q.z-e.z):q.yaw+Math.PI
+   move(q,Math.sin(a)*(r-d),Math.cos(a)*(r-d))
   }
  }
- if(!s.cache&&Math.hypot(p.x-worldFor(s.stage).cache[0],p.z-worldFor(s.stage).cache[1])<1.8){s.cache=true;pickup(s,3)}
- if(p.hp>0&&p.hp<p.max&&t>=p.regenAt){p.hp=Math.min(p.max,p.hp+2);p.regenAt=t+12}
- if(!s.defeat)for(const [x,z] of worldFor(s.stage).hazards)if(t%135>=111&&Math.hypot(p.x-x,p.z-z)<1.6)hurt(s,7,'hazard')
- if(!p.hp)return
+ if(!s.cache&&Math.hypot(q.x-worldFor(s.stage).cache[0],q.z-worldFor(s.stage).cache[1])<1.8){s.cache=true;pickup(s,3)}
+ if(q.hp>0&&q.hp<q.max&&t>=q.regenAt){q.hp=Math.min(q.max,q.hp+2);q.regenAt=t+12}
+ if(!s.defeat)for(const [x,z] of worldFor(s.stage).hazards)if(t%135>=111&&Math.hypot(q.x-x,q.z-z)<1.6)hurt(s,7,'hazard')
+ if(!q.hp)return
  if(s.phase==='return'){
-  if(s.shard&&dist(p,s.shard)<1.85){
+  q.wind=null;q.flurry=null
+  if(s.shard&&dist(q,s.shard)<1.85){
    s.shardTaken=true;event(s,'salvage',s.shard.x,s.shard.z,1.8,18);s.shard=null
   }
   if(s.defeat&&t-s.defeat.tick<96)return
-  if(dist(p,s.pad||worldFor(s.stage).extraction)<=worldFor(s.stage).extraction.radius)boarding=true
+  if(dist(q,s.pad||worldFor(s.stage).extraction)<=worldFor(s.stage).extraction.radius)boarding=true
   return
  }
+ // Aim. A sent heading is the pilot's own; without one the nearest hostile in sight is faced.
+ const aimed=Number.isInteger(input.aim),heading=aimed?input.aim*Math.PI/128:0
  let foe=null,near=Infinity
- for(const e of s.enemies)if(dist(p,e)<near&&walkable(p,e,0)){foe=e;near=dist(p,e)}
- if(foe&&near<=9){
-  p.yaw=Math.atan2(foe.x-p.x,foe.z-p.z)
-  if(input.buttons&1&&t>=p.ready[0]){
-   const power=(p.heavy?9:11)+2*(s.upgrades?.rifle||0),K=PILOT.blade,R=PILOT.rail
-   if(near-bodyRadius(foe)<=K.reach){
-    const step=(t<=(p.chainAt||0)?p.chain||0:0)%3+1
-    p.heat=0
-    if(step<3){
-     p.chain=step;p.chainAt=t+K.keep;p.ready[0]=t+9
-     attack(s,foe,Math.round(power*K.step))
-     const mark=event(s,'slash',p.x,p.z,2.4,7);if(mark){mark.step=step;mark.yaw=p.yaw}
-    }else{
-     p.chain=0;p.chainAt=0;p.ready[0]=t+K.recover
-     for(const e of s.enemies){
-      if(dist(p,e)-bodyRadius(e)>K.cleave||(e!==foe&&Math.abs(turn(Math.atan2(e.x-p.x,e.z-p.z)-p.yaw))>K.arc))continue
-      attack(s,e,Math.round(power*K.finisher));stagger(s,e,K.stagger)
-     }
-     const mark=event(s,'slash',p.x,p.z,K.cleave+1.2,11);if(mark){mark.step=3;mark.yaw=p.yaw}
-    }
+ for(const e of s.enemies){
+  const d=dist(q,e)
+  if(e.hp<=0||!walkable(q,e,0)||aimed&&(d>13||Math.abs(turn(Math.atan2(e.x-q.x,e.z-q.z)-heading))>.42))continue
+  if(d<near){foe=e;near=d}
+ }
+ if(!aimed&&near>9)foe=null
+ if(aimed)q.yaw=turn(heading)
+ else if(foe)q.yaw=Math.atan2(foe.x-q.x,foe.z-q.z)
+ const ux=Math.sin(q.yaw),uz=Math.cos(q.yaw),act=aimed||!!foe
+ const reach=foe?near-bodyRadius(foe):Infinity
+ const spot=range=>foe&&near<=range?{x:foe.x,z:foe.z}:{x:clamp(q.x+ux*Math.min(range,6),-17,17),z:clamp(q.z+uz*Math.min(range,6),-19.5,19.5)}
+ const inCone=(e,far,half)=>dist(q,e)-bodyRadius(e)<=far&&(e===foe||Math.abs(turn(Math.atan2(e.x-q.x,e.z-q.z)-q.yaw))<=half)
+ const onLine=(e,far,width)=>{
+  const k=clamp((e.x-q.x)*ux+(e.z-q.z)*uz,0,far)
+  return e===foe||Math.hypot(q.x+ux*k-e.x,q.z+uz*k-e.z)<=width+bodyRadius(e)*.5&&walkable(q,e,0)
+ }
+ const full=input.buttons&16&&(q.ult||0)>=ULT&&act
+ const press=(bit,slot)=>input.buttons&bit&&t>=q.ready[slot]&&act
+ const tracer=(kind,r=.25,life=5)=>foe?event(s,kind,foe.x,foe.z,r,life,[q.x,q.z]):event(s,kind,q.x+ux*9,q.z+uz*9,r,life,[q.x,q.z])
+
+ if(kit==='vanguard'){
+  const R=PILOT.rail,C=K.carbine
+  if(q.drone>t&&t%K.drone.every===0){
+   let mark=null,best=K.drone.range
+   for(const e of s.enemies)if(e.hp>0&&dist(q,e)<=best&&walkable(q,e,0)){mark=e;best=dist(q,e)}
+   if(mark){hit(mark,K.drone.damage);mark.marked=t+K.drone.mark;event(s,'drone',mark.x,mark.z,.3,6,[q.x,q.z])}
+  }
+  if(press(1,0)){
+   const heat=(t<=(q.heatAt||0)?q.heat||0:0)+1
+   q.heatAt=t+R.keep
+   if(heat>=R.every){
+    q.heat=0;q.ready[0]=t+R.recover
+    for(const e of s.enemies)if(onLine(e,R.reach,R.width))hit(e,C.damage*rank*R.damage)
+    event(s,'rail',q.x+ux*R.reach,q.z+uz*R.reach,.6,10,[q.x,q.z])
    }else{
-    const heat=(t<=(p.heatAt||0)?p.heat||0:0)+1
-    p.chain=0;p.heatAt=t+R.keep
-    if(heat>=R.every){
-     p.heat=0;p.ready[0]=t+R.recover
-     const ux=(foe.x-p.x)/near,uz=(foe.z-p.z)/near,end={x:p.x+ux*R.reach,z:p.z+uz*R.reach}
-     for(const e of s.enemies){
-      const k=clamp((e.x-p.x)*ux+(e.z-p.z)*uz,0,R.reach)
-      if(e!==foe&&(Math.hypot(p.x+ux*k-e.x,p.z+uz*k-e.z)>R.width+bodyRadius(e)*.5||!walkable(p,e,0)))continue
-      attack(s,e,Math.round(power*R.damage))
-     }
-     event(s,'rail',end.x,end.z,.6,10,[p.x,p.z])
-    }else{
-     p.heat=heat;p.ready[0]=t+9
-     attack(s,foe,power);event(s,'arc',foe.x,foe.z,.25,5,[p.x,p.z])
-    }
+    q.heat=heat;q.ready[0]=t+C.every
+    if(foe)hit(foe,C.damage*rank)
+    tracer('arc')
    }
   }
-  if(input.buttons&4&&t>=p.ready[2]){
-   p.ready[2]=t+102-6*(s.upgrades?.pulse||0);event(s,'pulse',p.x,p.z,5,16)
-   for(const e of s.enemies)if(dist(p,e)<5)attack(s,e,41+8*(s.upgrades?.pulse||0))
+  if(press(4,2)){
+   const F=K.frag,at=spot(F.range)
+   q.ready[2]=t+F.cool-quick
+   zone(s,{kind:'frag',owner,x:at.x,z:at.z,r:F.r,at:t+F.flight,damage:F.damage*art,stagger:F.stagger})
+   event(s,'frag',at.x,at.z,F.r,F.flight,[q.x,q.z])
   }
-  if(input.buttons&8&&t>=p.ready[3]){
-   p.ready[3]=t+180;event(s,'surge',foe.x,foe.z,3.4,20)
-   for(const e of s.enemies)if(dist(foe,e)<3.4)attack(s,e,54)
-   p.hp=Math.min(p.max,p.hp+14)
+  if(press(8,3)){q.ready[3]=t+K.drone.cool;q.drone=t+K.drone.life;event(s,'dronecall',q.x,q.z,1.2,20)}
+  if(full){
+   const L=K.lance
+   q.ult=0
+   zone(s,{kind:'lance',owner,x:q.x,z:q.z,ux,uz,length:L.length,width:L.width,at:t+L.paint,damage:L.damage})
+   event(s,'lancepaint',q.x+ux*L.length,q.z+uz*L.length,L.width/2,L.paint,[q.x,q.z])
+  }
+ }else if(kit==='bulwark'){
+  const G=K.siege
+  if(q.wind){
+   if(t<q.wind.at)return
+   const M=K.slam
+   q.yaw=q.wind.yaw;q.wind=null
+   for(const e of s.enemies)if(dist(q,e)-bodyRadius(e)<=M.reach&&Math.abs(turn(Math.atan2(e.x-q.x,e.z-q.z)-q.yaw))<=M.half){hit(e,M.damage);stagger(s,e,M.stagger)}
+   const mark=event(s,'slam',q.x,q.z,M.reach,12);if(mark){mark.yaw=q.yaw;mark.half=M.half}
+   return
+  }
+  if(q.siege>t){
+   if(t>=q.ready[0]&&act){
+    q.ready[0]=t+G.every
+    let left=2
+    for(const e of [...s.enemies].sort((a,b)=>dist(q,a)-dist(q,b)))if(left&&e.hp>0&&onLine(e,13,.7)){hit(e,G.damage*rank);left--}
+    tracer('arc')
+   }
+  }else if(press(1,0)){
+   if(foe&&reach<=K.bash.reach){
+    q.ready[0]=t+K.bash.every
+    hit(foe,K.bash.damage*rank);stagger(s,foe,K.bash.stagger)
+    const mark=event(s,'bash',q.x,q.z,2.2,8);if(mark)mark.yaw=q.yaw
+   }else{
+    const S=K.slug
+    q.ready[0]=t+S.every
+    if(foe){
+     hit(foe,S.damage*rank)
+     for(const e of s.enemies)if(e!==foe&&dist(e,foe)<=S.splash+bodyRadius(e)*.5)hit(e,S.damage*S.share*rank)
+    }
+    tracer('slug',K.slug.splash,7)
+   }
+  }
+  if(press(4,2)){
+   const W=K.bastion,cx=q.x+ux*W.ahead,cz=q.z+uz*W.ahead,h=W.length/2
+   q.ready[2]=t+W.cool-quick*4
+   zone(s,{kind:'bastion',owner,x:cx+uz*h,z:cz-ux*h,x2:cx-uz*h,z2:cz+ux*h,until:t+W.life+30*(up.pulse||0)})
+   const mark=event(s,'bastion',cx,cz,h,W.life+30*(up.pulse||0));if(mark)mark.yaw=q.yaw
+  }
+  if(press(8,3)){
+   const M=K.slam
+   q.ready[3]=t+M.cool;q.wind={at:t+M.lead,yaw:q.yaw}
+   const mark=event(s,'slamwind',q.x,q.z,M.reach,M.lead);if(mark){mark.yaw=q.yaw;mark.half=M.half}
+  }
+  if(full){q.ult=0;q.siege=t+G.life;q.ready[0]=t;event(s,'siege',q.x,q.z,1.6,G.life)}
+ }else if(kit==='wraith'){
+  const B=K.blade,J=K.blink
+  q.charges??=J.charges
+  if(q.charges<J.charges&&t>=q.chargeAt){q.charges++;q.chargeAt=t+J.recharge}
+  if(q.flurry){
+   const F=K.flurry,f=q.flurry
+   if(t<f.at)return
+   let next=null,score=Infinity
+   for(const e of s.enemies){
+    if(e.hp<=0||dist(q,e)>F.range+bodyRadius(e))continue
+    const v=dist(q,e)+(f.hit.includes(e.id)?100:0)
+    if(v<score){next=e;score=v}
+   }
+   if(next){
+    const from=[q.x,q.z]
+    beside(q,next)
+    hit(next,F.damage*(f.hit.includes(next.id)?F.repeat:1))
+    f.hit.push(next.id);f.left--;f.at=t+F.every
+    event(s,'cut',q.x,q.z,1.4,8,from)
+   }
+   if(!next||!f.left){q.flurry=null;q.inv=Math.max(q.inv,t+6)}
+   return
+  }
+  if(press(1,0)){
+   if(foe&&reach<=B.lunge){
+    const d=near||1,gap=reach-B.reach*.8
+    if(gap>0)move(q,(foe.x-q.x)/d*gap,(foe.z-q.z)/d*gap)
+    const step=(t<=(q.chainAt||0)?q.chain||0:0)%3+1
+    if(step<3){
+     q.chain=step;q.chainAt=t+B.keep;q.ready[0]=t+9
+     hit(foe,B.hits[step-1]*rank)
+     const mark=event(s,'slash',q.x,q.z,2.4,7);if(mark){mark.step=step;mark.yaw=q.yaw}
+    }else{
+     q.chain=0;q.chainAt=0;q.ready[0]=t+B.recover
+     for(const e of s.enemies){
+      if(dist(q,e)-bodyRadius(e)>B.cleave||(e!==foe&&Math.abs(turn(Math.atan2(e.x-q.x,e.z-q.z)-q.yaw))>B.arc))continue
+      hit(e,B.hits[2]*rank);stagger(s,e,B.stagger)
+     }
+     const mark=event(s,'slash',q.x,q.z,B.cleave+1.2,11);if(mark){mark.step=3;mark.yaw=q.yaw}
+    }
+   }else{
+    q.chain=0;q.ready[0]=t+K.knife.every
+    if(foe)hit(foe,K.knife.damage*rank)
+    tracer('knife')
+   }
+  }
+  if(input.buttons&4&&t>=q.ready[2]&&q.charges>0&&foe&&near<=J.range){
+   const from=[q.x,q.z]
+   if(beside(q,foe)){
+    if(q.charges===J.charges)q.chargeAt=t+J.recharge-quick
+    q.charges--;q.ready[2]=t+J.gap;q.inv=Math.max(q.inv,t+6)
+    hit(foe,J.damage*art)
+    event(s,'blink',q.x,q.z,1.2,10,from)
+   }
+  }
+  if(press(8,3)){q.ready[3]=t+K.veil.cool;q.veil=t+K.veil.life;q.ambush=t+K.veil.ambush;event(s,'veil',q.x,q.z,1.4,K.veil.life)}
+  if(input.buttons&16&&(q.ult||0)>=ULT&&s.enemies.some(e=>e.hp>0&&dist(q,e)<=K.flurry.range+bodyRadius(e))){
+   const F=K.flurry
+   q.ult=0;q.flurry={left:F.dashes,at:t,hit:[]};q.inv=Math.max(q.inv,t+F.dashes*F.every+3)
+   event(s,'flurry',q.x,q.z,F.range,F.dashes*F.every)
+  }
+ }else{
+  const F=K.flame
+  if(input.buttons&1&&act){
+   if(foe&&reach<=F.reach&&!(q.overheat>t)){
+    q.flame=(q.flameAt===t-1?q.flame||0:0)+1;q.flameAt=t
+    if(q.flame%F.every===1){
+     for(const e of s.enemies)if(e.hp>0&&inCone(e,F.reach,F.half)){hit(e,F.damage*rank);e.burn=t+F.burn;e.burnBy=owner}
+     const mark=event(s,'flame',q.x,q.z,F.reach,F.every+1);if(mark){mark.yaw=q.yaw;mark.half=F.half}
+    }
+    if(q.flame>=F.limit){q.overheat=t+F.cooldown;q.flame=0;event(s,'overheat',q.x,q.z,1,F.cooldown)}
+   }else if(t>=q.ready[0]){
+    q.ready[0]=t+K.bolt.every
+    if(foe)hit(foe,K.bolt.damage*rank)
+    tracer('cinder')
+   }
+  }
+  if(press(4,2)){
+   const M=K.meteor,at=spot(M.range)
+   q.ready[2]=t+M.cool-quick
+   zone(s,{kind:'meteor',owner,x:at.x,z:at.z,r:M.r,at:t+M.fall,damage:M.damage*art,dps:M.dps,life:M.life})
+   event(s,'meteormark',at.x,at.z,M.r,M.fall,[q.x,q.z])
+  }
+  if(press(8,3)){
+   const W=K.wall,far=foe&&near<W.ahead+3?near:W.ahead,cx=q.x+ux*far,cz=q.z+uz*far,h=W.length/2
+   q.ready[3]=t+W.cool
+   zone(s,{kind:'firewall',owner,x:cx+uz*h,z:cz-ux*h,x2:cx-uz*h,z2:cz+ux*h,w:W.width,until:t+W.life,dps:W.dps,slow:1})
+   const mark=event(s,'firewall',cx,cz,h,W.life);if(mark)mark.yaw=q.yaw
+  }
+  if(input.buttons&16&&(q.ult||0)>=ULT){
+   const N=K.nova
+   q.ult=0
+   zone(s,{kind:'nova',owner,x:q.x,z:q.z,reach:N.reach,start:t,spread:N.spread,damage:N.damage,hit:[]})
+   event(s,'nova',q.x,q.z,N.reach,N.spread)
   }
  }
  }
@@ -567,14 +853,17 @@ export function stepExpedition(s,input,allyInput=REST){
   if(s.progress>=worldFor(s.stage).extraction.hold)s.phase='extracted'
  }
  if(s.phase!=='active')return
+ zones(s,[p,s.ally])
  const keeper=s.enemies.find(e=>e.type==='keeper'&&e.hp===0)
  if(keeper){defeat(s,keeper);return}
  s.enemies=s.enemies.filter(e=>e.hp>0)
  flyShots(s)
  if(s.phase==='failed')return
  for(const e of s.enemies){
-  if(s.ally&&dist(s.ally,e)<dist(p,e)){s.player=s.ally;s.ally=p}
-  enemyTurn(s,e)
+  const unseen=q=>q.veil>t
+  if(s.ally&&(unseen(p)&&!unseen(s.ally)||!unseen(s.ally)&&dist(s.ally,e)<dist(p,e))){s.player=s.ally;s.ally=p}
+  if(unseen(s.player)&&!e.warn&&!e.dash&&!e.volley)e.next=Math.max(e.next,t+6)
+  else enemyTurn(s,e)
   if(s.player!==p){s.ally=s.player;s.player=p}
   if(s.phase==='failed')return
  }

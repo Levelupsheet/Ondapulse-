@@ -1,5 +1,5 @@
 import {raceOperation} from './wormhole.js'
-import {worldFor,HZ,expedition,controls,REST,stepExpedition} from './expedition-sim.js'
+import {worldFor,HZ,expedition,controls,REST,stepExpedition,PILOT_IDS} from './expedition-sim.js'
 import {inspectAuthority,MAX_INPUT_GAP_MS} from './abyss-authority.js'
 import {extractionOpen,leaveOrbit,NEUTRAL_INPUT,RULES_VERSION,TICK_HZ} from './abyss-simulation.js'
 import {saveProgress} from './abyss-progress.js'
@@ -11,11 +11,12 @@ export function parseExpedition(body){
  if(!body||body.action!=='planet'||typeof body.runId!=='string'||!(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(body.runId)))return null
  const {op,stage,seq}=body
  if(!['offer','land','resume','activate','input','pause','abort','space','raceStart','raceExit','raceInput','raceFinish'].includes(op)||!Number.isSafeInteger(stage)||stage<1)return null
- if(op==='land'&&!['warden','scout'].includes(body.loadout))return null
+ // A landing names its pilot. A page from before the four kits names one of two loadouts instead.
+ if(op==='land'&&(body.pilot===undefined?!['warden','scout'].includes(body.loadout):body.loadout!==undefined||!PILOT_IDS.includes(body.pilot)))return null
  if(op==='input'&&(!controls(body.input)||!Number.isSafeInteger(seq)||seq<1))return null
  if(op==='raceInput'&&(!Number.isSafeInteger(seq)||seq<1||typeof body.drive!=='string'||body.drive.length>720||body.drive.length%3||!/^[a-zA-Z0-9_-]*$/.test(body.drive)))return null
  if(body.rules!==undefined&&(!['raceInput','raceFinish','raceExit'].includes(op)||typeof body.rules!=='string'||!/^[a-z0-9-]{1,40}$/.test(body.rules)))return null
- const allowed=['action','runId','op','stage',...(op==='raceInput'?['seq','drive','rules']:['raceFinish','raceExit'].includes(op)?['rules']:op==='input'?['seq','input']:op==='land'?['loadout']:[])]
+ const allowed=['action','runId','op','stage',...(op==='raceInput'?['seq','drive','rules']:['raceFinish','raceExit'].includes(op)?['rules']:op==='input'?['seq','input']:op==='land'?['loadout','pilot']:[])]
  return Object.keys(body).every(k=>allowed.includes(k))?body:null
 }
 function space(run){
@@ -56,7 +57,7 @@ export function operatePlanet(run,body,now,inventory){
   // The untouched private simulation is the checkpoint. No client-supplied ship or inventory values.
   visit=run.visit={version:1,stage,ship:{...run.ship},hp:s.player.hp,hullDamage:s.wear??s.player.maxHP-s.player.hp,
    onboard:s.loot,bankedAtEntry:inventory.shards,itemsAtEntry:{...inventory.artifacts},started:now,last:now,
-   state:expedition(body.loadout,stage,inventory.upgrades),sequence:0,carry:0,held:{...REST},paused:false}
+   state:expedition(body.pilot||body.loadout,stage,inventory.upgrades),sequence:0,carry:0,held:{...REST},paused:false}
  }
  const g=visit.state
  if(visit.stage!==stage||g.planet!==worldFor(stage).id||g.version!==worldFor(stage).version||now<visit.last||now-visit.last>PLANET_GRACE)return reject()

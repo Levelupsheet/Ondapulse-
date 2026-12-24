@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {KEEPER,HZ,REST,expedition,stepExpedition} from '../server/expedition-sim.js'
+import {KEEPER,KITS,HZ,REST,expedition,stepExpedition} from '../server/expedition-sim.js'
 
 // A Keeper alone on the deck, the pilot `gap` metres in front of it, nothing else alive.
 function duel(stage=1,gap=5){
@@ -57,8 +57,9 @@ test('venting takes half again as much damage; the second phase ends a vent and 
  const {g,k}=duel();g.player.max=g.player.hp=1e6
  k.n=2;until(g,()=>k.open>g.tick)
  const strike=()=>{const hp=k.hp;g.player.ready[0]=0;stepExpedition(g,{x:0,z:0,buttons:1});return hp-k.hp}
- assert.equal(strike(),Math.round(11*KEEPER.exposed))
- until(g,()=>!(k.open>g.tick));assert.equal(strike(),11)
+ const shot=KITS.vanguard.carbine.damage
+ g.player.heat=0;assert.equal(strike(),Math.round(shot*KEEPER.exposed))
+ until(g,()=>!(k.open>g.tick));g.player.heat=0;assert.equal(strike(),shot)
  k.n=2;k.warn=null;k.next=g.tick;until(g,()=>k.open>g.tick)
  k.hp=Math.floor(k.max/2)+5;strike()
  assert.equal(k.phase,2);assert.equal(k.open,0);assert.equal(g.enemies.length,3)
