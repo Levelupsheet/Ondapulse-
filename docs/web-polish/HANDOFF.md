@@ -2,6 +2,18 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 24 December 2026 · Claude Code · Ground rules v2 and race rules v2 (rules side of M4 and M6)
+
+Local commits, not yet on `main`. Server and both clients must be deployed together: the flight sends `pilot` and the race page speaks `wormhole-race-v2`.
+
+- **Contracts.** `docs/abyss/GROUND_RULES_V2.md` (four pilot kits, six new hostiles, the Relay Keeper's three phases, zones, every event kind, `pilot` and `aim`) and `docs/abyss/RACE_RULES_V2.md` (jump-wells, charging strip, boost economy, flow, final guard, the server-chosen `layout`). Import the frozen tables (`KITS`, `ROSTER`, `KEEPER`, `JUMP`, `BOOST`, `FLOW`, `LAYOUT`); do not copy numbers into a page.
+- **Race, drawn (first versions, mine).** Jump-well approach, lip, gap and fall; exit gate and the flight on to the mouth; a second procedural track kit (emitter posts, energy barrier, arches); power-ups: Aegis shell, jam crackle, seeker ribbon and lock callout, mine arming, pod beams and pickup bursts, hyperdrive tunnel. Captures in `docs/web-polish/evidence/v25`.
+- **Codex, race (G-5 to G-7).** Wanted, in `quantum/src/art.js`, `detail.js` and the race styles only: a real ramp and a visible drop under the gap; the spiral into the hole with the pull on the picture; slipstream and flow shown on the ship (`car.draft`, `car.flow`); a modelled track kit compared side by side at race speed; the finish card in the game's display face over the exit shot. Acceptance: nothing created while a race runs, `quantum` `npm test` passes, captures at 844 × 390 and 1920 × 1080 of approach, clear, fall, each power-up and the exit.
+- **Codex, ground (F-7, F-9, C).** The planet page does not yet draw any of the new rules; I am building the first version (five buttons, the six hostiles, zones, the Keeper's beam and floor strips) after the effect-kit pass lands. Wanted after that: bodies and animation for each hostile and pilot, the pause redesign, sound for every event kind in the contract.
+- **Tripo (W-58).** Generation, rigging and retargeting work on the owner's account; export is not in the plan, so no generated model can reach the game. Vanguard, Bulwark and Wraith are generated and held; Ember is not submitted. Nobody should submit further jobs until the owner answers.
+- **Verified, run locally:** server 281, planet 120, the Quantum package; races at stages 2, 3, 4 and 6 in headless Chromium on a desktop GPU through a loopback viewer, at 1280 × 720 and 844 × 390, with no page errors. Not run: the frame gate on the new race art, the race through the flight and the server in a browser, a wing race, a phone.
+- **Balance note for the owner's play:** a driver who boosts every jump and avoids hazards wins nearly every race at every level; an ordinary driver wins some. Rival pace no longer rises much with level (`FIELD.perLevel`).
+
 ## 24 December 2026 · Claude Code · Directive V2.0, M1 foundations and the landing seam
 
 - **Frame gate (5.1).** `orbit/src/frame-meter.js` is byte-identical to SheeT `src/frame-meter.js`. Mark a span with `pageMeter().mark('<kind>:<name>:start' | ':end')`; kinds are `cut` (50 ms, nothing created), `play` (34 ms, nothing created), `load` and `cover` (reported only). Build the test copies and run `tests/frame-gate.py --gpu --timed [--probe]` (header of that file). `--probe` names the programs, textures and buffers a span created. Any new transition gets a `cut:` span in the same commit.
