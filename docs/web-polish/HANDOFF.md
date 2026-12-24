@@ -2,6 +2,19 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 24 December 2026 · Claude Code · Directive V2.0, M1 foundations and the landing seam
+
+- **Frame gate (5.1).** `orbit/src/frame-meter.js` is byte-identical to SheeT `src/frame-meter.js`. Mark a span with `pageMeter().mark('<kind>:<name>:start' | ':end')`; kinds are `cut` (50 ms, nothing created), `play` (34 ms, nothing created), `load` and `cover` (reported only). Build the test copies and run `tests/frame-gate.py --gpu --timed [--probe]` (header of that file). `--probe` names the programs, textures and buffers a span created. Any new transition gets a `cut:` span in the same commit.
+- **Warm planet (5.2).** Host: `prewarmPlanet(session, ship, stage, loadout)` and `coolPlanet()` in SheeT `src/landing.js`, called from `routes({warm})` when the approach begins. Planet: `?warm=1` builds and compiles without opening its dialog and posts `k9-warm`; the host posts `k9-enter` once its glow covers; `?join=1` makes the film hold its first frame and post `k9-loaded` after drawing it; the host posts `k9-shown` when the planet is on screen. `compileInSlices` in `orbit/src/optics.ts` is the reusable piece.
+- **Landing join.** `.planet-dive` in SheeT `style.css`: three region tints, opacity and transform only. **Codex:** this is a first version (a gradient and streaks). Wanted: the E-1 camera tilt and HUD slide on the flight side, and a glow that matches each planet's atmosphere colour. Keep it compositor-only; captures at 390 × 844 and 1920 × 1080, frames every 90 ms through the join.
+- **Effect kit (5.3).** `orbit/src/fx` and SheeT `src/fx` (`defs.js` and `core.js` shared and byte-identical). Integration order is in `docs/abyss/EFFECT_KIT.md`. **Codex:** tune looks in `defs.js` only; the names are the contract the rules' events map to.
+- **UI kit (5.4).** `orbit/src/ui-kit`, mirrored in SheeT `src/ui-kit`. Blocker before any screen moves: `font-src 'self'` in the three CSPs (mine). Then pause, settings, report, HUDs in that order; no screen is left half-moved at a milestone end.
+- **Asset pipeline (5.6).** `node tools/assets/validate.mjs <file.glb> --class <class>` and `node tools/assets/private-guard.mjs`. Textures are WebP inside the GLB (the CSP forbids the Basis transcoder; see DECISIONS). Existing hulls and the Keeper fail the new budgets and stay out of the manifest until rebuilt.
+- **Audio (K-1).** `orbit/src/audio-layer.js` = SheeT `src/audio-layer.js`. Not wired in.
+- **Pilots (Appendix F row 1).** T-03 Vanguard generated and rigged on the owner's Tripo account (text prompt only); T-04 to T-06 claimed by Claude. Files stay in `F:\SheeTyWeb\private-assets` until validated.
+- **Verified:** server 249, planet 120, flight 116, Quantum package, both builds, run locally. Gate numbers are a desktop GPU in headless Chromium. Nothing here was seen on a phone or on the live site.
+- **Next exact action:** close `cut:film-ground` and `cut:planet-flight` (probe first), wire the effect kit into the planet (telegraphs first) to clear `play:ground`, then the pilot kits in `server/expedition-sim.js` (package C).
+
 ## 24 December 2026 · Claude Code · Directive V2.0, M1 first item: race rules version (G-3)
 
 - **Contract:** `RACE_RULES` is exported from `quantum/src/sim.mjs`. `raceStart` replies carry `rules`. `raceInput`, `raceFinish` and `raceExit` accept an optional `rules` (lower-case tag, 40 characters at most). A mismatch answers 409 `{reason:'race-rules', rules}`. The race page posts `rules` on its `ready`, `drive` and `finish` messages; the host forwards it only when the server named its own, so a new page still works against an older server and an old page against a new one.

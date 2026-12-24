@@ -67,3 +67,19 @@ Source: SheeT `tests/frame-gate.py --gpu --timed`, test builds of `b15e49d`-era 
 | cut:race-flight | 0.5 s | 17 ms | | none | pass |
 
 The shape matches the owner's phone recordings (directive 3.1): the three games hold their rate, the race's two seams are clean, and the landing, the film-to-control hand-over and the return from the planet are where frames are lost. The gate's allowed-debt list is exactly the rows marked debt; a row leaves the list when its package closes it.
+
+
+## Landing seam after the warm planet and the glow join · 24 December 2026
+
+Same machine and method as the baseline above (headless Chromium, desktop GPU, 390 × 844, `tests/frame-gate.py --gpu --timed`). Not a phone.
+
+| Span | Before | After | What changed |
+|---|---|---|---|
+| `cut:flight-planet` | 2.4 s, worst gap 783 ms, long tasks of 209, 377 and 107 ms | 1.07 s, worst gap 50 to 67 ms over three runs, nothing created | The planet builds during the approach; it takes the landing under the glow |
+| `cover:flight-planet` | (did not exist; a loading card) | about 0.2 s, one 166 ms gap, hidden by the compositor-driven glow | The flight draws the stage it will return to here |
+| `cut:planet-reveal` | (part of the freeze) | 0.7 s, worst gap 17 ms | The film holds its first frame until shown |
+| `play:descent` | first frames 783 ms | worst gap 33 ms | |
+| `play:approach` | (did not exist) | 4.0 s, worst gap 250 to 330 ms, long tasks about 280, 75 and 80 ms | The warm-up's cost, moved to where only the planet grows. A debt: scene construction is not sliced yet |
+| `cut:planet-flight` | worst gap 184 ms, a program, textures and geometries | worst gap 100 to 117 ms; one 128 × 128 texture | The return stage is drawn under the landing glow. Still over budget |
+
+Open debts, unchanged: `cut:film-ground` (about 35 geometries created at the hand-over, worst gap 67 to 83 ms), `play:flight`, `play:ground`, `play:race` (objects created on first use; the effect kit's pools are the fix).
