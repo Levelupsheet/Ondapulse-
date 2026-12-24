@@ -1,5 +1,7 @@
 import {map as site} from './destination.js'
 import type {Frame} from './outpost'
+import {storedPilot} from './pilots.js'
+const chosen=storedPilot()
 
 
 // North-up plot in simulation units. Reuse markers rather than re-parsing SVG
@@ -51,7 +53,7 @@ export function survey(){
   if(signature===last)return
   last=signature
   data.textContent=g.phase==='return'?'Board at beacon':g.enemies.length+' hostile'+(g.enemies.length===1?'':'s')
-  suit.textContent=g.player.heavy?'Warden':'Scout'
+  suit.textContent=(chosen.loadout===(g.player.heavy?'warden':'scout')?chosen.name+' · ':'')+(g.player.heavy?'Warden':'Scout')
   cargo.forEach((slot,i)=>{
    const item=site.loot[g.loot[i]]
    slot.dataset.grade=item?String(item[1]):''

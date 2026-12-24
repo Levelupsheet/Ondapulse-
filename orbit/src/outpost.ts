@@ -18,23 +18,26 @@ import {undercarriage} from './downwash'
 import {descent as createDescent,drives} from './descent'
 import {padMarkings,polish} from './airframe'
 import {fluxPool} from './flux'
-import {createSuit,createKeeper,Forge} from './forge'
+import {createSuit,createKeeper,Forge,type Livery} from './forge'
+import {skirmish} from './skirmish'
 import {environment as skyArt} from './environment'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {hull,disposeTree,ion} from './renderer'
 import {walkingRoute} from '../../server/expedition-sim.js'
 
 type Point={x:number,z:number}
-type Body=Point&{id:number,type:string,hp:number,max:number,hit:number,phase:number,warn:{at:number,areas:(Point&{r:number})[]}|null}
+type Body=Point&{id:number,type:string,hp:number,max:number,hit:number,phase:number,open?:number,stun?:number,
+ warn:{at:number,areas:(Point&{r:number})[],kind?:string,from?:Point,to?:Point,yaw?:number,reach?:number,half?:number}|null}
 export type Frame={fatalHit?:{source:string,damage:number},ally?:Point&{yaw:number,move:number,hp:number},defeat?:Point&{tick:number,id:number},pad?:Point,shard?:Point|null,shardTaken?:boolean,phase:string,tick:number,wave:number,spawnAt:number,progress:number,cache:boolean,loot:number[],
- player:Point&{hp:number,max:number,regenAt?:number,heavy:boolean,yaw:number,move:number,ready:number[],inv:number,hurt:number},enemies:Body[],
- events:(Point&{kind:string,radius:number,start:number,end:number,from:number[]|null})[]}
+ player:Point&{hp:number,max:number,regenAt?:number,heavy:boolean,yaw:number,move:number,ready:number[],inv:number,hurt:number,chain?:number,chainAt?:number,heat?:number,heatAt?:number},enemies:Body[],
+ shots?:(Point&{id:number,vx:number,vz:number})[],
+ events:(Point&{kind:string,radius:number,start:number,end:number,from:number[]|null,step?:number,yaw?:number,half?:number})[]}
 
 const pi=Math.PI,cyan=0x48eaff,amber=0xff9249,pink=0xff3d74
 const colors:Record<string,number>={blue:0x258aff,orange:0xfe692d,purple:0xa559ff,red:0xef3550,green:0x12d898}
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const smooth=(a:number)=>{a=Math.max(0,Math.min(1,a));return a*a*(3-2*a)}
-export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
+export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true,livery?:Livery|null){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,140)
  if(hdr&&!compact){scene.environment=radiance(skyArt.sun);scene.environmentIntensity=.46}
  const terrain=new T.Group(),sky=new T.Group(),pilot=new T.Group(),ship=new T.Group()
@@ -261,12 +264,13 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
  prism.build(cache,new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.56}))
  const beacon=glow(terrain,map.cache[0],.75,map.cache[1],3,0x964bff)
  const flux=fluxPool(terrain,glowTex)
+ const fray=skirmish(terrain)
  const atmosphere=weather(terrain,map.id,compact)
  const impulse=new T.PointLight(0x61eaff,0,8,2)
  terrain.add(impulse)
  const armour=shadows?finishMaps(.84):undefined
  let wingmate:T.Group|undefined,wingStride:ReturnType<typeof createSuit>|undefined
- const stride=createSuit(pilot,'pilot',false,armour)
+ const stride=createSuit(pilot,'pilot',false,armour,livery||undefined)
  const cast=(root:T.Object3D)=>{
   if(shadows)root.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true})
  }
@@ -680,6 +684,9 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
    const u=units.get(key)!;u.group.visible=true;u.group.position.set(e.x,0,e.z)
    u.body.rotation.y=Math.atan2(p.x-e.x,p.z-e.z)
    u.body.position.y=u.rig?0:e.hit>g.tick?.04:u.walk?0:.16*Math.sin(t*3+e.id)
+   // A leaping elite leaves the deck for the last eight ticks of its wind-up.
+   if(e.warn?.kind==='leap'&&e.warn.at-g.tick<=8)u.body.position.y+=2.4*Math.sin(Math.PI*Math.min(1,Math.max(0,1-(e.warn.at-g.tick)/8)))
+   else if(e.warn?.kind==='leap'||e.warn?.kind==='charge')u.body.position.y-=.12
    const impact=Math.max(0,(e.hit-g.tick)/4)
    u.body.rotation.z=motion?impact*.11:0;u.body.rotation.x=motion&&!u.rig?-impact*.14:0
    const strike=u.attack?.track(g.tick,e,g.events)
@@ -694,7 +701,8 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
    u.bar.scale.x=.92+.63*proximity
    u.fill.scale.x=e.hp/e.max;u.fill.position.x=(u.fill.scale.x-1)/2
    u.fill.material=neon(e.phase===2?amber:pink)
-   u.marks.forEach((m,i)=>{const a=e.warn?.areas[i];m.visible=!!a;if(a){m.position.set(a.x-e.x,.13,a.z-e.z);m.scale.setScalar(a.r*2);m.material.color.setHex(e.warn!.at-g.tick<9?0xff223a:amber)}})
+   const circles=!e.warn?.kind||e.warn.kind==='mortar'||e.warn.kind==='leap'||e.type==='keeper'
+   u.marks.forEach((m,i)=>{const a=circles?e.warn?.areas[i]:undefined;m.visible=!!a;if(a){m.position.set(a.x-e.x,.13,a.z-e.z);m.scale.setScalar(a.r*2);m.material.color.setHex(e.warn!.at-g.tick<9?0xff223a:amber)}})
    u.attack?.field(g.tick,strike,u.body,motion)
   }
   if(d&&age<46&&!skip){
@@ -720,6 +728,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
     camera.rotateZ(.012*Math.sin(g.tick*2)*power)
   }
   flux.update(g.events,g.tick,motion)
+  fray.update(g,t,motion)
  }
  // Only called for the hidden ground pass. Use the real skinned mesh and
  // warning material so the first attack does not pay for shader linking.
@@ -731,6 +740,7 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   unit.group.traverse(o=>{o.visible=true})
   unit.bar.visible=false
   flux.prepare(unit.group.position)
+  fray.prepare(unit.group.position)
  }
  return {scene,camera,draw,preload,prepareKeeper,get identity(){
   return {keeper:keeper?.detail,name:model?.name,visible:!!model?.visible&&ship.visible,gear:!!gear?.visible,
@@ -740,6 +750,6 @@ export function buildOutpost(shadows=false,compact=false,ultra=false,hdr=true){
   terrainTier(false)
   for(const m of new Set(variants.map(v=>v.baked)))m.dispose()
   variants.length=0
-  scene.environment?.dispose();disposeTree(scene);sun.shadow.dispose();flux.dispose();paints.forEach(m=>m.dispose())
+  scene.environment?.dispose();disposeTree(scene);sun.shadow.dispose();flux.dispose();fray.dispose();paints.forEach(m=>m.dispose())
  }}
 }

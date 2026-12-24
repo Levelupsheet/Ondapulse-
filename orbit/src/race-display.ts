@@ -5,7 +5,9 @@ import {raceRemaining} from './readouts.js'
 const signs={
  Hyperdrive:{color:'#ffbd56',path:'M25 75 64 30 103 75H82L64 55 46 75ZM37 94 64 64 91 94H71L64 86 57 94Z'},
  EMP:{color:'#ff68cf',path:'M71 21 36 70H57L51 108 92 54H69ZM30 38Q10 64 30 90L38 82Q25 64 38 46ZM98 38Q118 64 98 90L90 82Q103 64 90 46Z'},
- Aegis:{color:'#60fff4',path:'M64 25 99 39 94 74Q88 92 64 105 40 92 34 74L29 39ZM64 40 44 48 48 71Q54 83 64 88 74 83 80 71L84 48ZM64 47 76 53 73 69 64 80Z'}
+ Aegis:{color:'#60fff4',path:'M64 25 99 39 94 74Q88 92 64 105 40 92 34 74L29 39ZM64 40 44 48 48 71Q54 83 64 88 74 83 80 71L84 48ZM64 47 76 53 73 69 64 80Z'},
+ Seeker:{color:'#ff8a5c',path:'M64 16 84 58H73V92L64 106 55 92V58H44ZM38 84 51 70V98ZM90 84 77 70V98ZM26 30H40V36H32V44H26ZM102 30H88V36H96V44H102Z'},
+ Mine:{color:'#c8ff62',path:'M64 38A26 26 0 1 0 64 90A26 26 0 1 0 64 38ZM64 53A11 11 0 1 1 64 75A11 11 0 1 1 64 53ZM57 33 64 14 71 33ZM57 95 64 114 71 95ZM33 57 14 64 33 71ZM95 57 114 64 95 71Z'}
 }
 type Item=keyof typeof signs
 export function drawInsignia(ctx:CanvasRenderingContext2D,kind:Item){
@@ -54,7 +56,8 @@ export function raceDisplay(){
  meter.setAttribute('aria-label','Race progress')
  return {
   drawInsignia,
-  update(rank:number,count:number,lap:number,laps:number,clock:string,distance:number,length:number,v:number,stored?:Item){
+  // `charge` 2 is an overcharged item. `active` is the effect now running: its kind, seconds left and full length.
+  update(rank:number,count:number,lap:number,laps:number,clock:string,distance:number,length:number,v:number,stored?:Item,charge=1,active?:{kind:string,left:number,span:number}|null){
    put(position,String(rank))
    put(field,' / '+count+'　LAP '+lap+' / '+laps)
    put(timer,clock)
@@ -64,17 +67,25 @@ export function raceDisplay(){
    put(speed,String(Math.round(v*3.6)))
    dial.style.setProperty('--velocity',Math.round(Math.min(1,Math.max(0,v/440))*250)+'deg')
    const item=stored&&Object.hasOwn(signs,stored)?stored:''
-   if(button.dataset.held===item)return
+   const running=!item&&active&&active.left>0&&Object.hasOwn(signs,active.kind)?active.kind as Item:''
+   const shown=item||running,over=item&&charge===2
+   // While nothing is held, the bay shows the effect that is running and how long is left.
+   put(title,item?item.toUpperCase()+(over?' ×2':''):running?running.toUpperCase()+' '+active!.left.toFixed(1)+' S':'NO ITEM')
+   button.style.setProperty('--left',running?String(Math.max(0,Math.min(1,active!.left/active!.span))):'0')
+   const key=shown+(over?'+':'')+(running?'~':'')
+   if(button.dataset.state===key)return
+   button.dataset.state=key
    button.dataset.held=item
-   icon.hidden=!item
-   if(item){
+   button.dataset.charge=over?'2':item?'1':''
+   button.dataset.active=running
+   icon.hidden=!shown
+   if(shown){
     const ctx=icon.getContext('2d')!
     ctx.clearRect(0,0,128,128)
-    drawInsignia(ctx,item)
-    button.style.setProperty('--item',signs[item].color)
+    drawInsignia(ctx,shown)
+    button.style.setProperty('--item',signs[shown].color)
    }else button.style.removeProperty('--item')
-   put(title,item?item.toUpperCase():'NO ITEM')
-   button.setAttribute('aria-label',item?'Use '+item:'No power-up stored')
+   button.setAttribute('aria-label',item?'Use '+item+(over?', overcharged':''):running?running+' active':'No power-up stored')
   }
  }
 }

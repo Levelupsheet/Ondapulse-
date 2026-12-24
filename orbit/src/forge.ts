@@ -169,11 +169,12 @@ export class Forge {
   }
 }
 
-export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal', compact=false, coat?:Coating) {
+export type Livery={trim:number,enamel:number,energy:number,plate:number,accent:number}
+export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal', compact=false, coat?:Coating, livery?:Livery) {
   const hero = role === 'pilot'
-  const trim = role === "marshal" ? 0x9aebff : hero ? gold : 0xc46227
-  const enamel = role === "marshal" ? 0x4263ab : hero ? ivory : role === 'guard' ? 0x982819 : 0xce4623
-  const energy = hero || role === "marshal" ? frost : hot
+  const trim = role === "marshal" ? 0x9aebff : hero ? livery?.trim??gold : 0xc46227
+  const enamel = role === "marshal" ? 0x4263ab : hero ? livery?.enamel??ivory : role === 'guard' ? 0x982819 : 0xce4623
+  const energy = role === "marshal" ? frost : hero ? livery?.energy??frost : hot
   const material = new T.MeshStandardMaterial({vertexColors:true, metalness:.48, roughness:.29})
   if(coat){Object.assign(material,coat);material.roughness*=1.34;material.normalScale.setScalar(.24)}
   const body = new Forge(compact)
@@ -253,9 +254,9 @@ export function createSuit(root: T.Group, role: 'pilot'|'guard'|'elite'|'marshal
     body.link(graphite,[-.27,1.56,-.253],[-.31,2.04,-.32],.022)
     body.oval(energy,[-.31,2.04,-.32],[.022,.025,.022],0,0,true)
   }
-  if(hero||role==='marshal')body.armour(role,[hero?0x9db9ca:0x344b79,0x061428,hero?0xcd9255:0xb8def1,energy])
+  if(hero||role==='marshal')body.armour(role,[hero?livery?.plate??0x9db9ca:0x344b79,0x061428,hero?livery?.accent??0xcd9255:0xb8def1,energy])
   if(hero){
-    const pack=casting(reactor,0x38679e,0x5efbff)
+    const pack=casting(reactor,0x38679e,livery?.energy??0x5efbff)
     body.mount(pack);pack.dispose()
   }
   const torso=body.build(root,material)

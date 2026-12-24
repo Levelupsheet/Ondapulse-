@@ -105,7 +105,7 @@ function instruments(){
  let p=game.cars[watch],c=game.c,rank=order(game).indexOf(p)+1,z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length
  hud.className=(p.fire?'fire ':'')+(p.immune>.31?'hit ':'')+(cam===3?'pilot':'')
  if(platform?.wormhole){
-  platform.wormhole.display.update(rank,game.cars.length,min(p.lap+1,game.laps),game.laps,fmt(game.t||.001),p.s,c.length,p.v,p.stored)
+  platform.wormhole.display.update(rank,game.cars.length,min(p.lap+1,game.laps),game.laps,fmt(game.t||.001),p.s,c.length,p.v,p.stored,p.charge||1,p.active&&p.active.until>game.t?{kind:p.active.kind,left:p.active.until-game.t,span:p.active.span}:null)
  }else{
   $('place').innerHTML='<strong>'+rank+'</strong> / '+game.cars.length+'　<small>LAP '+min(p.lap+1,game.laps)+' / '+(mode==='Practice'?'∞':game.laps)+'</small>'
   $('clock').innerHTML='<b>'+fmt(game.t-p.start||.001)+'</b><br><small>'+fmt(game.t||.001)+' · BEST '+fmt(p.best)+(online?' · '+ping+' MS':'')+'</small>'
@@ -170,7 +170,18 @@ function loop(now){
   if(p.hits!==hit){tone(160,.28,'sawtooth',.2,28);navigator.getGamepads?.()[0]?.vibrationActuator?.playEffect?.('dual-rumble',{duration:140,strongMagnitude:.45,weakMagnitude:.25})?.catch(()=>{})}
   if(abs(lastInput[4])>.2&&now>brakeCue){tone(740,.24,'triangle',.084,95);brakeCue=now+430}
   if(p.pickup&&p.shown!==p.pickupAt){
-   p.shown=p.pickupAt;tone(600,.32,'sine',.33,1270);say(p.pickup+' · '+(matchMedia('(pointer:coarse)').matches?'Tap FIRE':'F / X to fire'),1.3)
+   p.shown=p.pickupAt;tone(600,.32,'sine',.33,1270)
+   if(p.pickup==='Overcharge'){tone(900,.3,'sine',.3,1900);say(p.stored+' overcharged ×2',1.3)}
+   else say(p.pickup+(p.charge===2?' ×2':'')+' · '+(matchMedia('(pointer:coarse)').matches?'Tap FIRE':'F / X to fire'),1.3)
+  }
+  // What the pilot's items did, and what was done to the pilot.
+  if(platform?.wormhole&&game.fx)for(const e of game.fx){
+   if(e.t<=(p.fxSeen||0))continue
+   p.fxSeen=e.t
+   if(e.kind==='EMP-wave'){if(e.by===p.i)say(p.caught?'EMP · '+p.caught+' jammed':'EMP · no rival in range',1.1);continue}
+   const place=q=>'P'+(order(game).indexOf(game.cars[q])+1)
+   if(e.by===p.i&&e.to!==p.i){say(e.blocked?e.kind+' blocked · '+place(e.to):e.kind+' hit · '+place(e.to),1.1);tone(e.blocked?300:1040,.3,'triangle',.3,e.blocked?180:1500)}
+   else if(e.to===p.i){say(e.blocked?'Aegis blocked '+e.kind:e.by===p.i?'Hit your own mine':'Hit by '+e.kind,1.1);if(!e.blocked)tone(140,.34,'sawtooth',.26,40)}
   }
   if(p.fire&&!turbo)tone(110,.46,'triangle',.48,780)
   if(zone!==p.zone&&game.c.zones[zone%20].kind==='heal'&&abs(p.x-game.c.zones[zone%20].x)<8){tone(410,.33,'sine',.36,990);say('Recharged',.55)}

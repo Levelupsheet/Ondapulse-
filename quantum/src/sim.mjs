@@ -192,7 +192,9 @@ export function bot(g,p){
   if(pod&&!p.stored&&pod.s-p.s<210&&d>260)target=pod.x
   if(danger&&d<230)target=z.x>=0?-c.w*.52:c.w*.52
   steer=clamp((target-p.x)*(.116+l*.018)-p.dx*.024+near.k*.75,-1,1)
-  const use=!!p.stored&&(p.stored==='EMP'?g.cars.some(q=>q!==p&&q.s>=p.s&&q.s-p.s<265):p.stored==='Aegis'?danger&&d<430:sharp<.55)
+  const ahead=range=>g.cars.some(q=>q!==p&&!q.done&&!q.out&&q.s>p.s&&q.s-p.s<range)
+  const use=!!p.stored&&(p.stored==='EMP'?ahead(265):p.stored==='Aegis'?danger&&d<430:
+   p.stored==='Seeker'?ahead(520)&&sharp<.6:p.stored==='Mine'?g.cars.some(q=>q!==p&&!q.done&&!q.out&&q.s<p.s&&p.s-q.s<150):sharp<.55)
   // Rivals ease off by a fixed amount each, so the field strings out instead of
   // arriving as one pack. The numbers come from the race's own tuning table.
   // They also lift into a sharp bend, more the further back they started, so a pilot
@@ -210,6 +212,59 @@ function hit(g,p,d){
   p.x=p.dx=p.steer=p.turbo=0;p.h=54;p.immune=2;p.v=68
  }
 }
+// Race power-ups (rolling wormhole race). Five kinds; a second pod while one is held, or any
+// pod collected in the back third of the field, overcharges the held item (charge 2).
+export const POWERS=Object.freeze({
+ Hyperdrive:{turbo:[3,4.6]},
+ Aegis:{immune:[5,7],repair:[25,45]},
+ EMP:{range:[300,460],jam:[1.6,2.6]},
+ Seeker:{shots:[1,2],reach:900,damage:22,slow:.5},
+ Mine:{count:[1,3],damage:26,slow:.5,arm:.6,life:25}
+})
+// A pod is taken by the first racer through it and returns after POD_RESPAWN seconds, so the
+// field cannot all arm from one pod. A racer struck by a seeker, mine or EMP cannot be struck
+// by another for STRUCK_GUARD seconds.
+export const POD_RESPAWN=1.2,STRUCK_GUARD=3
+// One line per thing that happened, for the HUD and the track art. Kept short and bounded.
+function mark(g,e){(g.fx||=[]).push({...e,t:g.t});if(g.fx.length>16)g.fx.shift()}
+function fireSeeker(g,p){
+ const target=g.cars.filter(q=>q!==p&&!q.done&&!q.out&&q.s>p.s&&q.s-p.s<POWERS.Seeker.reach).sort((a,b)=>a.s-b.s)[0]
+ ;(g.shots||=[]).push({s:p.s+6,x:p.x,v:max(p.v,150)+165,by:p.i,to:target?target.i:-1,life:4})
+}
+function struck(g,q,by,kind,damage,slow){
+ if(q.guard>g.t)return
+ if(q.immune>0){mark(g,{kind,by,to:q.i,blocked:true,s:q.s,x:q.x});return}
+ q.v*=slow;q.turbo=0;q.spin=g.t+.8;q.guard=g.t+STRUCK_GUARD;hit(g,q,damage)
+ mark(g,{kind,by,to:q.i,s:q.s,x:q.x})
+}
+function ordnance(g){
+ const live=q=>!q.done&&!q.out
+ if(g.shots?.length){
+  for(const shot of g.shots){
+   const q=g.cars[shot.to],before=shot.s
+   shot.s+=shot.v*step;shot.life-=step
+   if(q&&live(q)){
+    shot.x+=clamp(q.x-shot.x,-70*step,70*step)
+    // Closing speed is high: test the whole step, not only where the shot ends up.
+    if(before<=q.s+4&&shot.s>=q.s-4&&abs(shot.x-q.x)<6){struck(g,q,shot.by,'Seeker',POWERS.Seeker.damage,POWERS.Seeker.slow);shot.life=0}
+   }
+  }
+  g.shots=g.shots.filter(shot=>shot.life>0)
+ }
+ if(g.mines?.length){
+  for(const mine of g.mines){
+   mine.life-=step
+   if(g.t<mine.arm)continue
+   for(const q of g.cars){
+    if(!live(q)||(q.i===mine.by&&g.t<mine.arm+1.5))continue
+    const was=q.s-q.v*step
+    if(was<=mine.s&&q.s>=mine.s&&abs(q.x-mine.x)<mine.r){struck(g,q,mine.by,'Mine',POWERS.Mine.damage,POWERS.Mine.slow);mine.life=0;break}
+   }
+  }
+  g.mines=g.mines.filter(mine=>mine.life>0)
+ }
+ for(const p of g.cars)if(p.volley&&g.t>=p.volley&&live(p)){p.volley=0;fireSeeker(g,p)}
+}
 export function tick(g,inputs=[]){
  const {c,cars}=g;g.t+=step
  for(let p of cars){
@@ -219,14 +274,29 @@ export function tick(g,inputs=[]){
   p.immune-=step;p.turbo-=step
   if(g.wormhole){
    if(recover&&!p.recoverHeld&&p.stored){
-    const kind=p.stored;p.stored=null;p.used=kind;p.usedAt=g.t
-    if(kind==='Aegis'){p.immune=5;p.h=min(shield,p.h+25)}
-    if(kind==='Hyperdrive'){p.turbo=3;p.e=100}
+    const kind=p.stored,n=p.charge===2?1:0;p.stored=null;p.charge=0;p.used=kind;p.usedAt=g.t;p.usedCharge=n+1
+    // `active` tells the HUD how long the effect it just started will last.
+    p.active=null
+    if(kind==='Aegis'){p.immune=POWERS.Aegis.immune[n];p.h=min(shield,p.h+POWERS.Aegis.repair[n]);p.active={kind,until:g.t+p.immune,span:p.immune}}
+    if(kind==='Hyperdrive'){p.turbo=POWERS.Hyperdrive.turbo[n];p.e=100;p.active={kind,until:g.t+p.turbo,span:p.turbo}}
     if(kind==='EMP'){
-     for(const rival of cars)if(rival!==p&&rival.immune<=0&&abs(rival.s-p.s)<300){
-      rival.v*=.44;rival.turbo=0;rival.immune=1
+     let caught=0
+     for(const rival of cars)if(rival!==p&&!rival.done&&!rival.out&&abs(rival.s-p.s)<POWERS.EMP.range[n]){
+      if(rival.guard>g.t)continue
+      if(rival.immune>0){mark(g,{kind,by:p.i,to:rival.i,blocked:true,s:rival.s,x:rival.x});continue}
+      rival.v*=.44;rival.turbo=0;rival.immune=1;rival.jam=g.t+POWERS.EMP.jam[n];rival.guard=g.t+STRUCK_GUARD;caught++
+      mark(g,{kind,by:p.i,to:rival.i,s:rival.s,x:rival.x})
      }
-     p.e=min(100,p.e+35)
+     p.e=min(100,p.e+35);p.caught=caught
+     mark(g,{kind:'EMP-wave',by:p.i,to:-1,s:p.s,x:p.x,range:POWERS.EMP.range[n]})
+    }
+    if(kind==='Seeker'){fireSeeker(g,p);if(POWERS.Seeker.shots[n]>1)p.volley=g.t+.35}
+    if(kind==='Mine'){
+     const r=5.5
+     for(let j=0;j<POWERS.Mine.count[n];j++){
+      const x=clamp(p.x+(j?j===1?-11:11:0),-c.w+4,c.w-4)
+      ;(g.mines||=[]).push({s:p.s-9,x,by:p.i,r,arm:g.t+POWERS.Mine.arm,life:POWERS.Mine.life})
+     }
     }
    }
    const zone=c.zones[p.zone%20],d=zone.s-p.s
@@ -235,7 +305,8 @@ export function tick(g,inputs=[]){
   }
   if(!g.wormhole&&recover&&!p.recoverHeld&&p.immune<=0){p.x=p.dx=p.steer=0;p.v*=.45;p.immune=1;p.turbo=0}
   p.recoverHeld=!!recover
-  p.fire=p.turbo>0||!!boost&&p.e>1&&gas>0&&brake<.1
+  // A jammed drive (EMP) cannot boost until it recovers.
+  p.fire=p.turbo>0||!!boost&&p.e>1&&gas>0&&brake<.1&&!(p.jam>g.t)
   p.e=clamp(p.e+step*(p.fire&&p.turbo<=0?-cost:boost?0:3),0,100)
   let k=c.at(p.s).k
   if(g.wormhole&&!inputs[p.i]){const f=g.field||FIELD;top*=f.top[0]+g.level*f.top[1]}
@@ -255,9 +326,15 @@ export function tick(g,inputs=[]){
   let before=p.s;p.s+=p.v*step
   const item=c.items?.[p.itemIndex||0]
   if(item&&before<item.s&&p.s>=item.s){
-   p.itemIndex=(p.itemIndex||0)+1
-   if(!p.stored&&abs(p.x-item.x)<8){
-    p.stored=p.pickup=item.kind;p.pickupAt=g.t
+   const index=p.itemIndex||0
+   p.itemIndex=index+1
+   if(abs(p.x-item.x)<8&&!((g.taken||={})[index]>g.t)){
+    g.taken[index]=g.t+POD_RESPAWN
+    // No pod is wasted: an empty bay takes the item, a full bay is overcharged and topped up.
+    const behind=cars.filter(q=>!q.out&&q.s>p.s).length,trailing=cars.length>=4&&behind>=cars.length-Math.ceil(cars.length/3)
+    if(!p.stored){p.stored=p.pickup=item.kind;p.charge=trailing?2:1}
+    else{p.charge=2;p.e=min(100,p.e+30);p.pickup='Overcharge'}
+    p.pickupAt=g.t
    }
   }
   let z=c.zones[p.zone%20],gate=z.s+floor(p.zone/20)*c.length
@@ -280,6 +357,7 @@ export function tick(g,inputs=[]){
   }
   // All cars advance first. Minimize relative separation over this tick to catch passes.
  }
+ if(g.wormhole)ordnance(g)
  for(let p of cars)if(!p.out&&!p.done)for(let q of cars)if(q.i<p.i&&!q.out&&!q.done){
    const ds=p.s-q.s,dv=p.v-q.v,back=clamp(ds*dv/(dv*dv+.000001),0,step)
    if(abs(ds-back*dv)>=6||abs(p.x-q.x-back*(p.dx-q.dx))>=4.4)continue

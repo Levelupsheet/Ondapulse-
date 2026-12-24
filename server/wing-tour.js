@@ -112,7 +112,8 @@ export async function tourAction(db,row,other,action,now,view){
      if(!tracks.has(id))tracks.set(id,rollingGrid(race(id,1,'Quick Race',1,ships),stage).c)
      const live={...g,c:tracks.get(id)}
      for(let i=0;i<ticks;i++)tick(live,inputs)
-     g.t=live.t
+     // Clock, shots, mines and events all carry to the next batch.
+     const {c:_course,...after}=live;Object.assign(g,after)
     }
    }
    if(ground)v.held=action.input

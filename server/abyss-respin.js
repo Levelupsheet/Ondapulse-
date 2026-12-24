@@ -21,6 +21,18 @@ export function chooseUnowned(owned,draw=randomInt,weights=BOOST_WEIGHTS){
  return {shipNum:available[draw(available.length)],color};
 }
 export function respinsEnabled(env,earn){return earn&&env.ABYSS_RESPINS_ENABLED==='1';}
+// A short, secret-free name for why the SP ledger refused a roll. It is shown to the pilot
+// beside the retry text so a stuck order can be diagnosed from the hangar, without the log.
+const LEDGER_SAYS={'Invalid respin':'invalid-order','Conflicting respin':'conflicting-order','Insufficient SP':'insufficient-sp','Invalid receipt':'bad-receipt','Invalid identity':'not-a-google-account'};
+export function ledgerReason(e){
+ const code=String(e?.code||''),text=String(e?.message||'');
+ if(code==='42883'||code==='3F000')return 'ledger-function-missing';
+ if(code==='42501')return 'ledger-permission-denied';
+ if(/^(08|57P|53)/.test(code)||/^(ECONN|ETIMEDOUT|ENOTFOUND|EPIPE)/.test(code)||/timeout|terminat/i.test(text))return 'ledger-unreachable';
+ for(const [said,name] of Object.entries(LEDGER_SAYS))if(text.includes(said))return name;
+ if(code==='P0001')return 'ledger-rejected';
+ return /^[0-9A-Z]{5}$/.test(code)?'ledger-error-'+code:'ledger-error';
+}
 const reply=(status,data)=>({status,data});
 async function transaction(pool,work){
  const db=await pool.connect();
@@ -56,7 +68,7 @@ export async function settleRespin(pool,ledger,subject,order){
    // The pilot only ever sees the retry text. Keep the ledger's own reason where the
    // owner can read it: an order that fails the same way every time needs a person.
    console.error('Abyss respin ledger:',row.request_id,e?.code||e?.name||'error',String(e?.message||'').slice(0,160));
-   return reply(503,{error:'Respin pending. Retry to recover your ship without another charge.'});
+   return reply(503,{error:'Respin pending. Retry to recover your ship without another charge.',reason:ledgerReason(e)});
   }
   if(!data.charged){await db.query("UPDATE sheet_abyss_respin_orders SET status='insufficient' WHERE request_id=$1",[row.request_id]);return reply(402,{error:'Not enough SP',pointsBalance:data.balance});}
   await installShip(db,subject,ship,row.remove_ship_number==null?null:{shipNum:row.remove_ship_number,color:row.remove_color});
@@ -71,7 +83,7 @@ export async function recoverRespin(pool,ledger,subject){
  // Recover the original debit even if the remaining balance is below 50 SP.
  // Only the request and the pilot's removal choice are exposed before settlement.
  if(result.status===503||result.status===409){
-  result.data.pendingRespin={requestId:row.request_id};
+  result.data.pendingRespin={requestId:row.request_id,...(result.data.reason?{reason:result.data.reason}:{})};
   if(row.remove_ship_number!=null)result.data.pendingRespin.removeShip={shipNum:row.remove_ship_number,color:row.remove_color};
  }
  return result;

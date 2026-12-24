@@ -90,3 +90,15 @@ test('an unsettled paid roll never blocks the free replacement of a wreck',async
   assert.equal((await replaceDestroyed(w.pool,subject,{shipNum:2,color:'blue'})).status,409);
  }finally{console.error=quiet;}
 });
+
+test('a refused ledger call is named for the pilot without leaking the ledger text',async()=>{
+ const {ledgerReason}=await import('../server/abyss-respin.js');
+ assert.equal(ledgerReason({code:'42883',message:'function universe.abyss_respin_v2(text, uuid, integer, text) does not exist'}),'ledger-function-missing');
+ assert.equal(ledgerReason({code:'42501',message:'permission denied for function abyss_respin_v2'}),'ledger-permission-denied');
+ assert.equal(ledgerReason({code:'ECONNREFUSED',message:'connect ECONNREFUSED 127.0.0.1:5432'}),'ledger-unreachable');
+ assert.equal(ledgerReason({code:'P0001',message:'Conflicting respin'}),'conflicting-order');
+ assert.equal(ledgerReason({code:'P0001',message:'Unknown account for someone@example.com'}),'ledger-rejected');
+ assert.equal(ledgerReason(Error('Invalid receipt')),'bad-receipt');
+ assert.equal(ledgerReason({code:'23514',message:'violates check constraint "points_entries_reason_check"'}),'ledger-error-23514');
+ assert.equal(ledgerReason(null),'ledger-error');
+});

@@ -25,3 +25,9 @@ body.riftRace #raceLine::-webkit-progress-value{background:linear-gradient(90deg
 @media (max-width:420px){
  body.riftRace #touch #item{font-size:10px;letter-spacing:.025em;padding:4px;gap:4px}
 }
+/* Overcharged item and running effect in the item bay. */
+body.riftRace #touch #item[data-charge="2"]{box-shadow:inset 3px 0 var(--item),0 0 18px var(--item);animation:itemOver .9s ease-in-out infinite alternate}
+body.riftRace #touch #item[data-active]:not([data-active=""]){color:#fff;border-color:var(--item);
+ background:linear-gradient(90deg,color-mix(in srgb,var(--item) 40%,#0a1626) calc(var(--left,0)*100%),#0a1626e6 0)}
+@keyframes itemOver{to{filter:brightness(1.45)}}
+@media(prefers-reduced-motion:reduce){body.riftRace #touch #item[data-charge="2"]{animation:none}}

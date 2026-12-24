@@ -8,6 +8,7 @@ import {survey} from './survey'
 import {Budget,makeRenderer} from './renderer'
 import {frameMeter} from './frame-meter.js'
 import {buildOutpost,type Frame} from './outpost'
+import {storedPilot} from './pilots.js'
 import {inputs} from './input'
 import {guardTouch} from './touch-guard.js'
 import {walkingRoute,expedition,stepExpedition} from '../../server/expedition-sim.js'
@@ -34,6 +35,7 @@ id('sector').textContent=destination.title
 id('task').querySelector('small')!.textContent=destination.site.toUpperCase()+'  /  '+sector
 id('title').textContent=destination.title
 const tell=(type:string,data:object={})=>{if(hosted)parent.postMessage({type,...data},location.origin)}
+const pilotChoice=storedPilot()
 const saved=(k:string)=>{try{return localStorage.getItem('k9.'+k)}catch{return null}}
 const save=(k:string,v:string)=>{try{localStorage.setItem('k9.'+k,v)}catch{}}
 let world:ReturnType<typeof buildOutpost>|null=null,graphics:Awaited<ReturnType<typeof makeRenderer>>|null=null
@@ -99,7 +101,7 @@ function configure(graphicsChanged=true){
  if(id('hint').dataset.warn){
   slow=0;delete id('hint').dataset.warn
   id('hint').classList.remove('warning')
-  id('hint').textContent='WASD move  •  Space strike  •  Shift dodge  •  Q pulse  •  E surge'
+  id('hint').textContent='WASD move  •  Space strike (blade up close, 5th shot rails)  •  Shift dodge (+Space dash strike)  •  Q pulse  •  E surge'
  }
  relief=false;pressure=headroom=0
  if(quality.preset!==val('tier')){renderScale=1;overBudget=underBudget=0}
@@ -317,7 +319,7 @@ function frame(now:number){
    id('hint').classList.add('warning')
    setTimeout(()=>{
     id('hint').classList.remove('warning')
-    id('hint').textContent='WASD move  •  Space strike  •  Shift dodge  •  Q pulse  •  E surge'
+    id('hint').textContent='WASD move  •  Space strike (blade up close, 5th shot rails)  •  Shift dodge (+Space dash strike)  •  Q pulse  •  E surge'
    },3000)
   }
   hud()
@@ -463,7 +465,7 @@ async function enter(){
   if(!world){
    const shadows=quality.tier>=2
    graphics.renderer.shadowMap.enabled=shadows
-   const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable)
+   const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable,pilotChoice.livery)
    try{
     await temp.preload(shipNumber,paint,quality.tier===0,!box('calm'))
     if(!disposed&&mode==='loading'&&generation===loadGeneration){
@@ -554,6 +556,8 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&disposed)location.reload(
 if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,look:stick.look,shipNumber,paint,identity:world?.identity,draws:graphics?.renderer.info.render.drawCalls,
  resources:graphics&&{...graphics.renderer.info.memory,backend:graphics.backend,tier:quality.tier,
   pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length}})})
-if(params.get('loadout')==='warden')id<HTMLSelectElement>('kit').value='warden'
+// The hangar's pilot choice sets the suit; an explicit loadout in the address still wins.
+id<HTMLSelectElement>('kit').value=params.get('loadout')==='warden'?'warden':params.get('loadout')==='scout'?'scout':pilotChoice.loadout
+id('pilot-name').textContent='Pilot · '+pilotChoice.name
 if(hosted){panel.showModal();tell('k9-ready');void enter()}
 else panel.showModal()

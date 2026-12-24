@@ -1,0 +1,429 @@
+{
+ "pages": {
+  "hub-desktop": {
+   "url": "https://www.sheethole.net/?skip#universe",
+   "title": "SheeTy Universe \u00b7 Beyond the Event Horizon",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 2278
+  },
+  "splash-desktop": {
+   "url": "https://www.sheethole.net/",
+   "title": "SheeTy Universe \u00b7 Beyond the Event Horizon",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 213
+  },
+  "gaming-desktop": {
+   "url": "https://www.sheethole.net/gaming.html",
+   "title": "SheeT Gaming \u00b7 Creator Corner",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 361
+  },
+  "rewards-desktop": {
+   "url": "https://www.sheethole.net/rewards.html",
+   "title": "SheeT Rewards \u00b7 SheeTy Universe",
+   "overflow_px": 0,
+   "errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+   ],
+   "failed": [
+    "401 https://onda.sheethole.net/api/auth/sheet/rewards"
+   ],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 986
+  },
+  "sweepstakes-desktop": {
+   "url": "https://www.sheethole.net/sweepstakes.html",
+   "title": "Community Giveaway \u00b7 SheeTy Universe",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 501
+  },
+  "sheet-desktop": {
+   "url": "https://www.sheethole.net/sheet.html",
+   "title": "SHEET \u00b7 Token transparency",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 960
+  },
+  "whitepaper-desktop": {
+   "url": "https://www.sheethole.net/whitepaper.html",
+   "title": "Whitepaper \u00b7 SheeTy Universe",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 11260
+  },
+  "privacy-desktop": {
+   "url": "https://www.sheethole.net/privacy.html",
+   "title": "Privacy \u00b7 SheeTy Universe",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 3112
+  },
+  "account-desktop": {
+   "url": "https://www.sheethole.net/#universe",
+   "title": "SheeTy Universe \u00b7 Beyond the Event Horizon",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": true,
+   "chars": 2392
+  },
+  "old-pay-desktop": {
+   "url": "https://www.sheethole.net/rewards.html",
+   "title": "SheeT Rewards \u00b7 SheeTy Universe",
+   "overflow_px": 0,
+   "errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+   ],
+   "failed": [
+    "401 https://onda.sheethole.net/api/auth/sheet/rewards"
+   ],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 986
+  },
+  "old-nexus-desktop": {
+   "url": "https://www.sheethole.net/#universe",
+   "title": "SheeTy Universe \u00b7 Beyond the Event Horizon",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 2278
+  },
+  "quantum-desktop": {
+   "url": "https://www.sheethole.net/quantum-sheet.html",
+   "title": "",
+   "overflow_px": 0,
+   "errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "failed": [
+    "404 https://www.sheethole.net/quantum-sheet.html"
+   ],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": null,
+   "chars": 0
+  },
+  "onda-desktop": {
+   "url": "https://onda.sheethole.net/",
+   "title": "OndaSheeT \u00b7 Coming soon",
+   "overflow_px": 0,
+   "errors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ],
+   "failed": [
+    "503 https://onda.sheethole.net/api/market",
+    "FAILED https://onda.sheethole.net/api/market net::ERR_ABORTED"
+   ],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": null,
+   "chars": 4569
+  },
+  "abyss-desktop": {
+   "url": "https://abyss.sheethole.net/",
+   "title": "SheeTy Abyss",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": null,
+   "chars": 332
+  },
+  "paper-host-desktop": {
+   "url": "https://whitepaper.sheethole.net/",
+   "title": "Whitepaper \u00b7 SheeTy Universe",
+   "overflow_px": 0,
+   "errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "failed": [
+    "404 https://whitepaper.sheethole.net/community.js",
+    "FAILED https://whitepaper.sheethole.net/community.js net::ERR_ABORTED"
+   ],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 11260
+  },
+  "hub-phone": {
+   "url": "https://www.sheethole.net/?skip#universe",
+   "title": "SheeTy Universe \u00b7 Beyond the Event Horizon",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 1557
+  },
+  "splash-phone": {
+   "url": "https://www.sheethole.net/",
+   "title": "SheeTy Universe \u00b7 Beyond the Event Horizon",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 213
+  },
+  "gaming-phone": {
+   "url": "https://www.sheethole.net/gaming.html",
+   "title": "SheeT Gaming \u00b7 Creator Corner",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 361
+  },
+  "rewards-phone": {
+   "url": "https://www.sheethole.net/rewards.html",
+   "title": "SheeT Rewards \u00b7 SheeTy Universe",
+   "overflow_px": 0,
+   "errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+   ],
+   "failed": [
+    "401 https://onda.sheethole.net/api/auth/sheet/rewards"
+   ],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 986
+  },
+  "sweepstakes-phone": {
+   "url": "https://www.sheethole.net/sweepstakes.html",
+   "title": "Community Giveaway \u00b7 SheeTy Universe",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 501
+  },
+  "sheet-phone": {
+   "url": "https://www.sheethole.net/sheet.html",
+   "title": "SHEET \u00b7 Token transparency",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 960
+  },
+  "whitepaper-phone": {
+   "url": "https://www.sheethole.net/whitepaper.html",
+   "title": "Whitepaper \u00b7 SheeTy Universe",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 11260
+  },
+  "privacy-phone": {
+   "url": "https://www.sheethole.net/privacy.html",
+   "title": "Privacy \u00b7 SheeTy Universe",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 3112
+  },
+  "account-phone": {
+   "url": "https://www.sheethole.net/#universe",
+   "title": "SheeTy Universe \u00b7 Beyond the Event Horizon",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": true,
+   "chars": 1671
+  },
+  "old-pay-phone": {
+   "url": "https://www.sheethole.net/rewards.html",
+   "title": "SheeT Rewards \u00b7 SheeTy Universe",
+   "overflow_px": 0,
+   "errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+   ],
+   "failed": [
+    "401 https://onda.sheethole.net/api/auth/sheet/rewards"
+   ],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 986
+  },
+  "old-nexus-phone": {
+   "url": "https://www.sheethole.net/#universe",
+   "title": "SheeTy Universe \u00b7 Beyond the Event Horizon",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 1557
+  },
+  "quantum-phone": {
+   "url": "https://www.sheethole.net/quantum-sheet.html",
+   "title": "",
+   "overflow_px": 0,
+   "errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "failed": [
+    "404 https://www.sheethole.net/quantum-sheet.html"
+   ],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": null,
+   "chars": 0
+  },
+  "onda-phone": {
+   "url": "https://onda.sheethole.net/",
+   "title": "OndaSheeT \u00b7 Coming soon",
+   "overflow_px": 0,
+   "errors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ],
+   "failed": [
+    "503 https://onda.sheethole.net/api/market",
+    "FAILED https://onda.sheethole.net/api/market net::ERR_ABORTED"
+   ],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": null,
+   "chars": 4569
+  },
+  "abyss-phone": {
+   "url": "https://abyss.sheethole.net/",
+   "title": "SheeTy Abyss",
+   "overflow_px": 0,
+   "errors": [],
+   "failed": [],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": null,
+   "chars": 332
+  },
+  "paper-host-phone": {
+   "url": "https://whitepaper.sheethole.net/",
+   "title": "Whitepaper \u00b7 SheeTy Universe",
+   "overflow_px": 0,
+   "errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "failed": [
+    "404 https://whitepaper.sheethole.net/community.js",
+    "FAILED https://whitepaper.sheethole.net/community.js net::ERR_ABORTED"
+   ],
+   "retired_words": [],
+   "broken_images": [],
+   "dialog_open": false,
+   "chars": 11260
+  }
+ },
+ "links": {
+  "https://abyss.sheethole.net/": 200,
+  "https://abyss.sheethole.net/api/sheet/login?select_account=1": 200,
+  "https://onda.sheethole.net/": 200,
+  "https://onda.sheethole.net/api/auth/google?return=giveaway": 200,
+  "https://onda.sheethole.net/api/auth/google?return=preview": 200,
+  "https://onda.sheethole.net/api/auth/google?return=rewards": 200,
+  "https://onda.sheethole.net/api/auth/google?return=universe": 200,
+  "https://whitepaper.sheethole.net/": 200,
+  "https://www.sheethole.net/": 200,
+  "https://www.sheethole.net/?skip": 200,
+  "https://www.sheethole.net/gaming.html": 200,
+  "https://www.sheethole.net/pay.html": 200,
+  "https://www.sheethole.net/privacy.html": 200,
+  "https://www.sheethole.net/quantum": 200,
+  "https://www.sheethole.net/rewards.html": 200,
+  "https://www.sheethole.net/sheet.html": 200,
+  "https://www.sheethole.net/sweepstakes.html": 200,
+  "https://www.sheethole.net/whitepaper.html": 200
+ },
+ "external": [
+  "https://algorand.co/faqs-about-algorand",
+  "https://basescan.org/address/0xe2a762499bC8553C9103314d19D4a16a8A9aCccc",
+  "https://basescan.org/tx/0x5a0f7938b495f0db160377717a5d188bd95369e61df3fdf3e8373ec203876d65",
+  "https://coinmarketcap.com/historical/20131004/",
+  "https://coinmarketcap.com/historical/20150808/",
+  "https://coinmarketcap.com/historical/20171231/",
+  "https://coinmarketcap.com/historical/20181231/",
+  "https://coinmarketcap.com/historical/20201230/",
+  "https://coinmarketcap.com/historical/20221231/",
+  "https://coinmarketcap.com/historical/20241231/",
+  "https://coinmarketcap.com/historical/20251231/",
+  "https://coinmarketcap.com/historical/20261204/",
+  "https://ir.amprius.com/stock-data/quote-chart",
+  "https://techupscale.com/crypto-market-watch-december-5-2026-bitcoin-at-42306-down-18-6-in-24-hours/",
+  "https://www.coingecko.com/en/coins/algorand",
+  "https://www.sec.gov/Archives/edgar/data/1899287/000189928726000069/ampx-2026x11x03x8kex991.htm",
+  "https://www.statmuse.com/money/ask/microsoft-stock-price-august-2015",
+  "https://www.statmuse.com/money/ask/microsoft-stock-price-december-2020",
+  "https://www.statmuse.com/money/ask/microsoft-stock-prices-october-2013",
+  "https://www.statmuse.com/money/ask/msft-closing-price-every-year",
+  "https://www.statmuse.com/money/ask/nvidia-stock-price-august-2015",
+  "https://www.statmuse.com/money/ask/nvidia-stock-price-december-2020",
+  "https://www.statmuse.com/money/ask/nvidia-stock-price-october-2013",
+  "https://www.statmuse.com/money/ask/nvidia-stock-price-year-by-year",
+  "https://www.youtube.com/watch?v=6FOUe6u3dUA"
+ ]
+}

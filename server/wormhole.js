@@ -34,7 +34,10 @@ export function raceOperation(run,{stage,op,seq,drive},now){
   let inputs=[]
   try{for(let i=0;i<drive.length;i+=3)inputs.push(unpackDrive(drive.slice(i,i+3)))}catch{return denied}
   for(const input of inputs)if(!g.cars[0].done)tick(g,[input])
-  v.game.t=g.t;v.steps+=inputs.length;v.sequence=seq;v.last=now
+  // Keep everything the race rules wrote on the working copy (clock, shots, mines, events),
+  // not only the clock: the next batch must resume from the same state the pilot's client has.
+  const {c:_course,...after}=g;Object.assign(v.game,after)
+  v.steps+=inputs.length;v.sequence=seq;v.last=now
   return ok({sequence:seq})
  }
  if(op!=='raceExit'&&op!=='raceFinish')return denied

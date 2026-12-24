@@ -2,7 +2,7 @@ const T=THREE,V=(...a)=>new T.Vector3(...a),cyan=0x43faff,white=0xe5faff,dark=0x
 const renderer=platform?.renderer??new T.WebGLRenderer({antialias:quality>=2,powerPreference:'high-performance'})
 $('view').append(renderer.domElement)
 const camera=new T.PerspectiveCamera(62,1,.18,11000),scene=new T.Scene()
-let pods=[],spans,wellLens,shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
+let ordnanceArt=()=>{},pods=[],spans,wellLens,shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
 function mesh(parent,geo,material,x=0,y=0,z=0){
  let m=new T.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m
 }
@@ -316,6 +316,47 @@ function circuit(g){
   let geo=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(a,3)).setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();mesh(world,geo,m)
  }
  pods=[]
+ // Live race items: seeker shots, mines with their trigger ring, and the EMP wave.
+ // First-version shapes from the rules' own state (g.shots, g.mines, g.fx).
+ ordnanceArt=()=>{}
+ if(g.wormhole){
+  const glow=(color,opacity)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending})
+  const shotGeo=new T.ConeGeometry(.6,3.6,8).rotateX(-Math.PI/2),shotMat=lit(0xffd9c4),haloGeo=new T.SphereGeometry(1.7,10,8),haloMat=glow(0xff8a5c,.5)
+  const mineGeo=new T.OctahedronGeometry(1.3,0),mineMat=lit(0xc8ff62),idleMat=lit(0x5f7f38),ringGeo=new T.TorusGeometry(1,.05,6,40).rotateX(Math.PI/2),ringMat=glow(0xc8ff62,.6)
+  const shots=[],mines=new Map(),wave=mesh(world,new T.TorusGeometry(1,.02,6,72).rotateX(Math.PI/2),glow(0xff61ce,0))
+  wave.visible=false
+  let waved=g.t,waveAt=-9,waveRange=1
+  ordnanceArt=(p,dt)=>{
+   const live=g.shots||[]
+   for(let i=0;i<max(live.length,shots.length);i++){
+    let m=shots[i]
+    if(i>=live.length){m.visible=false;continue}
+    if(!m){m=shots[i]=mesh(world,shotGeo,shotMat);mesh(m,haloGeo,haloMat)}
+    const f=frame(live[i].s);m.visible=true;m.position.copy(f.point(live[i].x,1.7));m.quaternion.copy(f.q)
+   }
+   const laid=g.mines||[]
+   for(const [mine,m] of mines)if(!laid.includes(mine)){world.remove(m);mines.delete(mine)}
+   for(const mine of laid){
+    let m=mines.get(mine)
+    if(!m){
+     m=place(new T.Group(),frame(mine.s),mine.x,1.5);world.add(m)
+     mesh(m,mineGeo,idleMat);mesh(m,ringGeo,ringMat,0,-1.25,0).scale.setScalar(mine.r)
+     mines.set(mine,m)
+    }
+    const armed=g.t>=mine.arm,core=m.children[0]
+    m.visible=mine.s>p.s-40&&mine.s<p.s+760
+    core.material=armed?mineMat:idleMat;core.rotation.y+=dt*(armed?4:1);core.scale.setScalar(armed?1+.2*sin(g.t*9):.6)
+    m.children[1].visible=armed
+   }
+   for(const e of g.fx||[])if(e.kind==='EMP-wave'&&e.t>waved){
+    waved=e.t;waveAt=g.t;waveRange=e.range
+    const f=frame(e.s);wave.position.copy(f.point(e.x,1.2));wave.quaternion.copy(f.q)
+   }
+   const k=(g.t-waveAt)/.6
+   wave.visible=k>=0&&k<1
+   if(wave.visible){wave.scale.setScalar(4+waveRange*.28*k);wave.material.opacity=.95*(1-k)}
+  }
+ }
  spans=g.wormhole?platform.viaduct(world,frame,c.length,w,quality===0):null
  wellLens=g.wormhole?platform.raceLens(T):null
  if(wellLens)world.add(wellLens.root)
@@ -345,7 +386,7 @@ function circuit(g){
   // One texture per power, shared across all 18 track placements.
   const plates=new Map()
   for(const item of c.items){
-   const f=frame(item.s),x=item.x,color={EMP:0xff61ce,Hyperdrive:0xffbf50,Aegis:0x56fff6}[item.kind]
+   const f=frame(item.s),x=item.x,color={EMP:0xff61ce,Hyperdrive:0xffbf50,Aegis:0x56fff6,Seeker:0xff8a5c,Mine:0xc8ff62}[item.kind]
    const core=place(new T.Group(),f,x,3.3);world.add(core)
    let plate=plates.get(item.kind)
    if(!plate){
@@ -573,10 +614,13 @@ function render(t){
    const bounds=group.boundingSphere
    group.visible=bounds.center.distanceToSquared(f.o)<(bounds.radius+3/scene.fog.density)**2
   }
-  for(const {core,icon,s} of pods){
-   core.visible=icon.visible=s>p.s-5&&s<p.s+860
+  for(let i=0;i<pods.length;i++){
+   const {core,icon,s}=pods[i]
+   // A pod just taken is gone from the track until it returns.
+   core.visible=icon.visible=s>p.s-5&&s<p.s+860&&!(game.taken?.[i]>game.t)
    if(core.visible&&!reduced)core.rotateZ(cameraDt*1.6)
   }
+  if(game.wormhole)ordnanceArt(p,cameraDt)
   if(sprayWake)sprayWake(p,t)
   if(wash)wash(p,reduced?0:t)
   traffic(game.t);paths[0](p,-1);paths[1](p,1);sparks(p)

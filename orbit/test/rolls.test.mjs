@@ -59,7 +59,7 @@ test('50 SP receipt, failed acknowledgement, insufficient balance, flight lock a
  assert.equal(await balance(),0)
  const offline={query:async()=>{throw Error('offline')}}
  const pending=(await recoverRespin(pool,offline,subject)).data.pendingRespin
- assert.deepEqual(pending,{requestId:second})
+ assert.deepEqual(pending,{requestId:second,reason:'ledger-error'})
  const recovered=await respinOperation(pool,ledger,subject,pending.requestId)
  assert.equal(recovered.data.pointsBalance,0)
  const equipped=(await query('SELECT ship_number AS "shipNum", color FROM sheet_abyss_profiles')).rows[0]

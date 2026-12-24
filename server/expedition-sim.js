@@ -31,7 +31,7 @@ export function validateManifest(m){
    !m.loot?.length||!m.extraction?.hold||!m.assets?.includes('hull'))throw Error('Unknown expedition content')
  return m
 }
-const stats={guard:[44,2.35,1.9,9],sentry:[35,1.33,8,8],elite:[118,2.2,2.9,15],keeper:[550,2.45,6.4,24]}
+const stats={guard:[58,2.35,1.9,9],sentry:[46,1.33,8,8],elite:[146,2.2,2.9,15],keeper:[550,2.45,6.4,24]}
 // The Relay Keeper of Kestrel IX (web directive V1.8, section 3). A fixed, learnable
 // cycle: two slams on the pilot's position, then a lance down the line from the
 // Keeper through the pilot, then it vents. Backing straight away from a lance is
@@ -45,6 +45,30 @@ export const KEEPER=Object.freeze({
  vent:Object.freeze([54,42]), // phase 1, phase 2
  exposed:1.5                  // damage multiplier while venting
 })
+// Regular hostiles. Every attack is announced for `lead` ticks, resolves at a fixed
+// tick and leaves the attacker unable to act for `rest` ticks. A guard or an elite
+// that has just committed also takes KEEPER.exposed damage until it recovers.
+//  guard  charge: runs down a marked lane; step out of the lane.
+//  sentry burst:  three aimed bolts that columns stop, and a mortar every third attack.
+//  elite  leap:   jumps onto a marked circle; up close it sweeps a marked arc instead.
+export const HOSTILE=Object.freeze({
+ charge:Object.freeze({lead:26,from:6.5,over:2.5,reach:9,step:1.3,width:1.45,lane:1.05,rest:30}),
+ burst:Object.freeze({lead:24,bolts:3,gap:7,speed:.5,r:.55,life:32,damage:5,rest:38}),
+ mortar:Object.freeze({lead:24,r:1.52,rest:42}),
+ leap:Object.freeze({lead:28,air:8,from:9.5,r:2.3,short:1.2,rest:32}),
+ sweep:Object.freeze({lead:24,inside:3.6,reach:4.4,half:.95,rest:30})
+})
+// Pilot strikes on the one strike button. Up close it is a three-step blade chain
+// whose third step cleaves an arc and staggers; at range every fifth round in a
+// run is a rail shot through everything on the line. Dodge with strike held cuts
+// through whatever the dash crosses.
+export const PILOT=Object.freeze({
+ blade:Object.freeze({reach:1.7,step:1,finisher:2,arc:1.2,cleave:2.6,keep:26,stagger:24,recover:18}),
+ rail:Object.freeze({every:5,damage:2,reach:13,width:.9,keep:30,recover:18}),
+ dash:Object.freeze({damage:12,width:.9,stagger:20})
+})
+const bodyRadius=e=>e.type==='keeper'?3.47:e.type==='elite'?1.52:1.09
+const turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 export const REST={x:0,z:0,buttons:0}
@@ -61,7 +85,10 @@ export function expedition(loadout='scout',stage=1,upgrades={}){
   enemies:[],events:[],loot:[],cache:false,serial:0}
 }
 function event(s,kind,x,z,radius=1,duration=10,from=null){
- if(s.events.length<28)s.events.push({id:++s.serial,kind,x,z,radius,start:s.tick,end:s.tick+duration,from})
+ if(s.events.length>=28)return null
+ const e={id:++s.serial,kind,x,z,radius,start:s.tick,end:s.tick+duration,from}
+ s.events.push(e)
+ return e
 }
 function move(o,dx,dz,r=.49){
  const before=[o.x,o.z]
@@ -108,7 +135,126 @@ function spawn(s,type,x,z){
  }
  s.enemies.push(unit)
 }
+// Damage the pilot the turn was aimed at and the wingmate, as the ground impacts do.
+function strikeBoth(s,damage,source,inside){
+ const p=s.player,before=p.hp+(s.ally?.hp||0)
+ if(inside(p))hurt(s,damage,source)
+ if(s.ally&&inside(s.ally)){
+  const primary=s.player;s.player=s.ally;hurt(s,damage,source);s.player=primary
+ }
+ return p.hp+(s.ally?.hp||0)<before
+}
+// A pilot's finisher or dash strike breaks a regular hostile's wind-up. A leap that
+// has left the ground and a charge already running cannot be stopped.
+function stagger(s,e,ticks){
+ if(e.type==='keeper'||e.dash||(e.warn?.kind==='leap'&&s.tick>=e.warn.at-HOSTILE.leap.air))return
+ if(e.warn?.kind||!e.warn){e.warn=null;e.volley=null}
+ e.stun=s.tick+ticks;e.next=Math.max(e.next,s.tick+ticks)
+}
+function hostileTurn(s,e){
+ const p=s.player,t=s.tick,d=dist(p,e),[,base,reach,dmg]=stats[e.type]
+ const speed=base+(e.variant===2?.85:0),slow=e.variant===1?5:0
+ if(e.open>t||e.stun>t)return
+ if(e.dash){
+  const C=HOSTILE.charge,q=e.dash,step=Math.min(C.step,q.left),old={x:e.x,z:e.z}
+  move(e,q.ux*step,q.uz*step);q.left-=step
+  if(!q.hit&&strikeBoth(s,dmg,e.type,o=>dist(o,e)<C.width))q.hit=true
+  if(q.left<=.001||dist(old,e)<step*.4){
+   const mark=event(s,'impact',e.x,e.z,1.2,10);if(mark&&q.hit)mark.hit=true
+   e.dash=null;e.open=t+C.rest;e.next=t+C.rest+12
+  }
+  return
+ }
+ if(e.volley){
+  const B=HOSTILE.burst,v=e.volley
+  if(t>=v.at){
+   const ux=(p.x-e.x)/(d||1),uz=(p.z-e.z)/(d||1)
+   s.shots??=[]
+   if(s.shots.length<18)s.shots.push({id:++s.serial,x:e.x+ux*.8,z:e.z+uz*.8,vx:ux*B.speed,vz:uz*B.speed,end:t+B.life,source:e.type})
+   v.at=t+B.gap
+   if(!--v.left){e.volley=null;e.next=t+B.rest}
+  }
+  return
+ }
+ const w=e.warn
+ if(w){
+  if(w.kind==='leap'){
+   const L=HOSTILE.leap,k=clamp((t-(w.at-L.air))/L.air,0,1)
+   if(k>0){e.x=w.from.x+(w.to.x-w.from.x)*k;e.z=w.from.z+(w.to.z-w.from.z)*k}
+  }
+  if(t<w.at)return
+  e.warn=null
+  if(w.kind==='charge'){e.dash={ux:w.ux,uz:w.uz,left:w.length,hit:false};return}
+  if(w.kind==='burst'){e.volley={left:HOSTILE.burst.bolts,at:t};return}
+  let struck
+  if(w.kind==='sweep'){
+   struck=strikeBoth(s,dmg,e.type,o=>dist(o,e)<=w.reach&&Math.abs(turn(Math.atan2(o.x-e.x,o.z-e.z)-w.yaw))<=w.half)
+   const mark=event(s,'sweep',e.x,e.z,w.reach,10);if(mark){mark.yaw=w.yaw;mark.half=w.half;if(struck)mark.hit=true}
+   e.next=t+HOSTILE.sweep.rest
+   return
+  }
+  if(w.kind==='leap')move(e,0,0)
+  struck=strikeBoth(s,dmg,e.type,o=>w.areas.some(a=>dist(a,o)<=a.r))
+  for(const a of w.areas){const mark=event(s,'impact',a.x,a.z,a.r,12);if(mark&&struck)mark.hit=true}
+  if(w.kind==='leap'){e.open=t+HOSTILE.leap.rest;e.next=t+HOSTILE.leap.rest+10}
+  else e.next=t+HOSTILE.mortar.rest
+  return
+ }
+ const sight=walkable(e,p,0)
+ const ux=(p.x-e.x)/(d||1),uz=(p.z-e.z)/(d||1)
+ let ready=false
+ if(e.type==='guard')ready=d<=HOSTILE.charge.from&&walkable(e,p)
+ else if(e.type==='sentry')ready=d<=(reach+(e.variant===1?2:0))*.83&&sight
+ else ready=d<=HOSTILE.sweep.inside||d<=HOSTILE.leap.from&&sight
+ if(!ready){
+  const goal=walkingRoute(e,p).next
+  const f=Math.min(1,speed/HZ/Math.max(.01,dist(e,goal)))
+  let x=(goal.x-e.x)*f,z=(goal.z-e.z)*f
+  for(const o of s.enemies)if(o!==e&&dist(e,o)<1.35){x+=(e.x-o.x)*.031;z+=(e.z-o.z)*.031}
+  const old={x:e.x,z:e.z}
+  move(e,x,z)
+  if(dist(old,e)<.016)move(e,z,-x)
+  return
+ }
+ if(t<e.next)return
+ e.n=(e.n||0)+1
+ if(e.type==='guard'){
+  const C=HOSTILE.charge,length=Math.min(C.reach,d+C.over),areas=[]
+  for(let k=1;k<length+.01;k+=1.4)areas.push({x:e.x+ux*k,z:e.z+uz*k,r:C.lane})
+  e.warn={kind:'charge',at:t+C.lead+slow,areas,ux,uz,length,from:{x:e.x,z:e.z},to:{x:e.x+ux*length,z:e.z+uz*length}}
+ }else if(e.type==='sentry'){
+  if(e.n%3===0){
+   const r=HOSTILE.mortar.r,areas=[{x:p.x,z:p.z,r}]
+   if(e.variant===1)for(const side of [-1,1])areas.push({x:p.x+side*2.4*Math.cos(p.yaw),z:p.z-side*2.4*Math.sin(p.yaw),r:r*.87})
+   e.warn={kind:'mortar',at:t+HOSTILE.mortar.lead+slow,areas}
+  }else e.warn={kind:'burst',at:t+HOSTILE.burst.lead+slow,areas:[],from:{x:e.x,z:e.z},to:{x:p.x,z:p.z}}
+ }else if(d<=HOSTILE.sweep.inside){
+  const S=HOSTILE.sweep,yaw=Math.atan2(ux,uz),areas=[]
+  for(const a of [-.62,0,.62])areas.push({x:e.x+Math.sin(yaw+a)*S.reach*.62,z:e.z+Math.cos(yaw+a)*S.reach*.62,r:1.55})
+  e.warn={kind:'sweep',at:t+S.lead+slow,areas,yaw,half:S.half,reach:S.reach}
+ }else{
+  const L=HOSTILE.leap,stop=Math.max(0,d-L.short)
+  e.warn={kind:'leap',at:t+L.lead+slow,areas:[{x:p.x,z:p.z,r:L.r}],from:{x:e.x,z:e.z},to:{x:e.x+ux*stop,z:e.z+uz*stop}}
+ }
+}
+// Bolts in flight. A column stops them; so does the edge of the deck.
+function flyShots(s){
+ if(!s.shots?.length)return
+ const B=HOSTILE.burst,map=worldFor(s.stage),keep=[]
+ for(const b of s.shots){
+  b.x+=b.vx;b.z+=b.vz
+  const blocked=s.tick>=b.end||Math.abs(b.x)>18||Math.abs(b.z)>20||map.obstacles.some(([x,z,r])=>Math.hypot(b.x-x,b.z-z)<r)
+  if(blocked){if(s.tick<b.end)event(s,'spark',b.x,b.z,.7,6);continue}
+  if(strikeBoth(s,B.damage,b.source,o=>dist(o,b)<B.r+.45)){const mark=event(s,'impact',b.x,b.z,.8,8);if(mark)mark.hit=true;continue}
+  if(dist(s.player,b)<B.r+.45||s.ally&&dist(s.ally,b)<B.r+.45)continue
+  keep.push(b)
+ }
+ s.shots=keep
+}
 function enemyTurn(s,e){
+ // Regular hostiles own their attacks. A wind-up saved by an older build (no kind) still
+ // resolves below exactly as it was announced.
+ if(e.type!=='keeper'&&!(e.warn&&!e.warn.kind))return hostileTurn(s,e)
  const p=s.player,d=dist(p,e),boss=e.type==='keeper'
  const [,base,reach,dmg]=stats[e.type]
  const speed=base+(e.variant===2?.85:0),range=reach+(e.variant===1?2:0)
@@ -251,7 +397,7 @@ function defeat(s,boss){
  const {pad,shard}=recoverySite(boss,s.player)
  s.defeat={tick:s.tick,x:boss.x,z:boss.z,id:boss.id}
  s.pad=pad;s.shard=shard;s.shardTaken=false
- s.enemies=[];s.spawnAt=0;s.phase='return';s.player.move=0
+ s.enemies=[];s.shots=[];s.spawnAt=0;s.phase='return';s.player.move=0
  pickup(s,s.wave);s.wave++
  event(s,'shift',boss.x,boss.z,4,36)
 }
@@ -299,7 +445,19 @@ export function stepExpedition(s,input,allyInput=REST){
   const heading=p.move?p.yaw:dodgeHeading(s,p)
   p.inv=Math.max(p.inv,t+12);p.ready[1]=t+51
   event(s,'dodge',p.x,p.z,1.15)
+  const from={x:p.x,z:p.z}
   for(let i=0;i<8;i++)move(p,(p.move?dx:Math.sin(heading))*.43,(p.move?dz:Math.cos(heading))*.43)
+  if(input.buttons&1&&s.phase==='active'){
+   // Dash strike: everything the dash crossed is cut and staggered.
+   const D=PILOT.dash,ax=p.x-from.x,az=p.z-from.z,len=ax*ax+az*az||1
+   let cut=false
+   for(const e of s.enemies){
+    const k=clamp(((e.x-from.x)*ax+(e.z-from.z)*az)/len,0,1)
+    if(Math.hypot(from.x+k*ax-e.x,from.z+k*az-e.z)>bodyRadius(e)+D.width)continue
+    attack(s,e,D.damage+2*(s.upgrades?.rifle||0));stagger(s,e,D.stagger);cut=true
+   }
+   if(cut)event(s,'dashstrike',p.x,p.z,.5,10,[from.x,from.z])
+  }
  }
  move(p,dx*speed,dz*speed)
  // Do not let the suit disappear inside the Keeper's carapace. Resolve
@@ -329,7 +487,39 @@ export function stepExpedition(s,input,allyInput=REST){
  if(foe&&near<=9){
   p.yaw=Math.atan2(foe.x-p.x,foe.z-p.z)
   if(input.buttons&1&&t>=p.ready[0]){
-   p.ready[0]=t+9;attack(s,foe,(p.heavy?9:11)+2*(s.upgrades?.rifle||0));event(s,'arc',foe.x,foe.z,.25,5,[p.x,p.z])
+   const power=(p.heavy?9:11)+2*(s.upgrades?.rifle||0),K=PILOT.blade,R=PILOT.rail
+   if(near-bodyRadius(foe)<=K.reach){
+    const step=(t<=(p.chainAt||0)?p.chain||0:0)%3+1
+    p.heat=0
+    if(step<3){
+     p.chain=step;p.chainAt=t+K.keep;p.ready[0]=t+9
+     attack(s,foe,Math.round(power*K.step))
+     const mark=event(s,'slash',p.x,p.z,2.4,7);if(mark){mark.step=step;mark.yaw=p.yaw}
+    }else{
+     p.chain=0;p.chainAt=0;p.ready[0]=t+K.recover
+     for(const e of s.enemies){
+      if(dist(p,e)-bodyRadius(e)>K.cleave||(e!==foe&&Math.abs(turn(Math.atan2(e.x-p.x,e.z-p.z)-p.yaw))>K.arc))continue
+      attack(s,e,Math.round(power*K.finisher));stagger(s,e,K.stagger)
+     }
+     const mark=event(s,'slash',p.x,p.z,K.cleave+1.2,11);if(mark){mark.step=3;mark.yaw=p.yaw}
+    }
+   }else{
+    const heat=(t<=(p.heatAt||0)?p.heat||0:0)+1
+    p.chain=0;p.heatAt=t+R.keep
+    if(heat>=R.every){
+     p.heat=0;p.ready[0]=t+R.recover
+     const ux=(foe.x-p.x)/near,uz=(foe.z-p.z)/near,end={x:p.x+ux*R.reach,z:p.z+uz*R.reach}
+     for(const e of s.enemies){
+      const k=clamp((e.x-p.x)*ux+(e.z-p.z)*uz,0,R.reach)
+      if(e!==foe&&(Math.hypot(p.x+ux*k-e.x,p.z+uz*k-e.z)>R.width+bodyRadius(e)*.5||!walkable(p,e,0)))continue
+      attack(s,e,Math.round(power*R.damage))
+     }
+     event(s,'rail',end.x,end.z,.6,10,[p.x,p.z])
+    }else{
+     p.heat=heat;p.ready[0]=t+9
+     attack(s,foe,power);event(s,'arc',foe.x,foe.z,.25,5,[p.x,p.z])
+    }
+   }
   }
   if(input.buttons&4&&t>=p.ready[2]){
    p.ready[2]=t+102-6*(s.upgrades?.pulse||0);event(s,'pulse',p.x,p.z,5,16)
@@ -360,6 +550,8 @@ export function stepExpedition(s,input,allyInput=REST){
  const keeper=s.enemies.find(e=>e.type==='keeper'&&e.hp===0)
  if(keeper){defeat(s,keeper);return}
  s.enemies=s.enemies.filter(e=>e.hp>0)
+ flyShots(s)
+ if(s.phase==='failed')return
  for(const e of s.enemies){
   if(s.ally&&dist(s.ally,e)<dist(p,e)){s.player=s.ally;s.ally=p}
   enemyTurn(s,e)

@@ -21,7 +21,7 @@ export function rollingGrid(game,stage=2){
  const c=game.c=course(game.c.id,619+game.c.id,true)
  c.items=Array.from({length:18},(_,i)=>({
   s:c.length*(i+1)/19,x:((i*5+c.id+1)%3-1)*c.w*.52,
-  kind:['Hyperdrive','EMP','Aegis'][(i+Math.floor(i/3)+c.id)%3]
+  kind:['Hyperdrive','Seeker','Aegis','EMP','Mine'][(i*2+Math.floor(i/5)+c.id)%5]
  }))
  c.mapScale=96/Math.max(...c.points.map(p=>Math.max(Math.abs(p.z),Math.abs(p.x)*.78)))
  for(const car of game.cars){

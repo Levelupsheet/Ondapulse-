@@ -85,10 +85,11 @@ export function inputs(){
  function update(s:Frame){
   for(const b of actions){
    const i=Math.log2(Number(b.dataset.button)),cool=s.player.ready[i]-s.tick
-   const label=cool>0&&i!==0?(Math.ceil(cool/3)/10).toFixed(1):b.getAttribute('aria-label')!
+   const q=s.player,chain=i===0&&q.chain&&s.tick<=(q.chainAt||0)?q.chain:0,heat=i===0&&!chain&&q.heat&&s.tick<=(q.heatAt||0)?q.heat:0
+   const label=cool>0&&i!==0?(Math.ceil(cool/3)/10).toFixed(1):chain?'Blade '+chain+'/3':heat?'Rail '+heat+'/5':b.getAttribute('aria-label')!
    const text=b.lastElementChild!
    if(label!==text.textContent)text.textContent=label
-   const turns=Math.round(100*Math.max(cool,0)/[9,51,102,180][i])+'%'
+   const turns=Math.round(100*Math.min(1,Math.max(cool,0)/[9,51,102,180][i]))+'%'
    if(b.style.getPropertyValue('--wait')!==turns)b.style.setProperty('--wait',turns)
    b.classList.toggle('cool',cool>0)
   }

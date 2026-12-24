@@ -2,6 +2,40 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 24 December 2026 · Claude · Owner round after deploy: reel, pilots, race items, ground attacks
+
+The owner deployed and reported six things. All six are answered in this batch; the paid roll (W-26) still needs one line from the owner. Evidence is in `docs/web-polish/evidence/v21`.
+
+### State and event contracts published in this batch
+
+**C-1 · Roll reel (SheeT `src/ship-reveal.js`).** `revealHull(ship, kind, pool)`; `pool` is `[{ship, weight}]` from the server's weights. DOM: `.hull-reel` gains `spinning`, then `landed`, then `unsealed`; `.reveal-reel > .reel-strip > .reel-card[data-tier]` (the winner gets `.won`); `.reveal-odds li[data-tier]` gets `.lit` as cards pass and `.won` on landing; `body.hull-landed` when the 3D hull may appear. Rules that may not change: the winning card is the saved receipt, cards come from the real weights, no engineered near miss, reduced motion skips the spin.
+
+**C-2 · Race items (`quantum/src/sim.mjs`).** Per racer: `stored`, `charge` (1 or 2), `used`, `usedAt`, `usedCharge`, `active {kind, until, span}`, `jam` (time until boost works again), `spin` (time until a struck racer steadies), `guard`, `caught`, `pickup`, `pickupAt`. Per race: `shots [{s, x, v, by, to, life}]`, `mines [{s, x, by, r, arm, life}]`, `taken {podIndex: returnsAt}`, `fx [{kind, by, to, blocked?, s, x, t, range?}]` with kinds `Seeker`, `Mine`, `EMP`, `EMP-wave` (at most 16 kept). Numbers are in `POWERS`, `POD_RESPAWN`, `STRUCK_GUARD`.
+
+**C-3 · Ground attacks (`server/expedition-sim.js`).** `HOSTILE` and `PILOT` hold every timing. An enemy's `warn` has `kind` (`charge`, `burst`, `mortar`, `leap`, `sweep`), `at`, `areas`, and for lanes and leaps `from` and `to`; `dash`, `volley`, `open` (exposed until), `stun`. `s.shots` are bolts in flight. Events: `slash {step, yaw}`, `rail`, `dashstrike`, `sweep {yaw, half}`, `spark`, `impact {hit}`. Pilot: `chain`, `chainAt`, `heat`, `heatAt`.
+
+**C-4 · Pilots (`orbit/src/pilots.js`, mirrored in SheeT `src/pilots.js`).** `PILOT_KEY` is `abyss.pilot.v1`; ids `vanguard`, `bulwark`, `wraith`, `ember`; each has `loadout` (`scout` or `warden`), `swatch` and `livery`. An unknown id is Vanguard. The hangar writes the id and sets the landing suit to the pilot's loadout.
+
+### For Codex (presentation halves; one writer per file, claim here first)
+
+- **C-1 reel polish.** Files: SheeT `src/ship-reveal.css` and the card art only. Wanted: card frames and rarity treatment to the hangar's standard, a landing flourish per tier, reel tick and landing sounds in `src/audio.js`. Acceptance: the three rules above still hold (`tests/roll-reel.test.mjs`), 60 fps on the phone profile, no layout shift at 390x844 and 844x390. Captures: spin, landing and result at 1440x900, 390x844 and 844x390.
+- **C-2 race item presentation.** Files: `quantum/src/art.js` (the `ordnanceArt` block is a first version: cone, octahedron, torus), `orbit/src/race-display.ts` and `.css`. Wanted: a seeker with a trail and an impact, a mine with an arming tell and a blast, an EMP wave that reads at speed, a visible state on a jammed rival (`jam`) and a struck one (`spin`), a pod that visibly empties and refills (`taken`), sounds for each. Acceptance: each of the five items is recognisable in one frame at race speed; frame time on the phone profile no worse than before. Captures: each item held, fired and landing, and one frame of a rival's mine ahead.
+- **C-3 ground attack presentation.** Files: `orbit/src/skirmish.ts` (first-version telegraphs and hit effects), enemy and pilot animation. Wanted: wind-up, strike and recovery poses for charge, burst, leap and sweep; blade chain, rail shot and dash strike animation on the pilot; hit reactions on stagger; sounds. Acceptance: each attack is readable before it lands with the sound off; the exposed window is visible on the enemy; W-01 (planet entry freeze) not worse. Captures: the eleven enemy frames and six pilot frames matching `evidence/v21/ground-*.jpg`, from play, not staged.
+- **C-4 distinct pilots.** Four liveries share one model today. Wanted: four silhouettes. If Tripo is used, claim each asset in the register before submitting and keep reference footage out of the inputs.
+- Still open from before: K-1 to K-3, R-1, Q-1, S-06, and W-01 (P0).
+
+### Verified
+- Server tests 217 of 217; planet tests 53 of 53; flight tests 105 of 105; Quantum package tests pass; `tsc --noEmit` clean.
+- Browser on loopback (Chromium, GPU): reel at 1440x900, 390x844 and 844x390; pilot picker at two sizes; a race with all five items and no page errors; one full practice ground mission (the fork's run) and a second through my own loop on the way to the race.
+- Live, signed out: the site walk and the guest game above (the build deployed before this batch).
+
+### Not verified
+- Anything signed in: the paid roll, the Ship button with a real fleet, the server-stepped ground mission, co-op.
+- Physical phones. The other two worlds' ground attacks in a browser. Frame cost of the new ground effects and race items on a phone.
+
+### Next exact action
+Owner deploys this batch, opens the hangar and reads the text beside the roll button (W-26). If it says the ledger function is missing or not granted: run `sudo python3 deploy/universe/activate-abyss-sp.py --activate` on the server after a ledger backup, then retry the same roll; it is never charged twice.
+
 ## 23 December 2026 · Claude · Owner recordings: boss-loot deposits, hub deep field, touch guard
 
 The owner sent five phone recordings of one full loop (hub, hangar, flight, Kestrel IX, wormhole race, extraction) and asked for the errors fixed, factions and repairs made visible, boss loot deposited for faction XP, new standings, three.js through the whole hub, and no magnifier on a double tap. Evidence: [phone standings](evidence/site/v20/standings-390.jpg), [factions](evidence/site/v20/factions-390.jpg), [desktop](evidence/site/v20/standings-1440.jpg), [hangar](evidence/site/v20/hangar-390.jpg), [flight report](evidence/site/v20/report-390.jpg), [touch checks](evidence/site/v20/touch.txt).
