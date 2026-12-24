@@ -429,3 +429,41 @@ function formation(ice){
  geo.computeVertexNormals()
  return geo
 }
+
+// The two close passes share a crust. Deform by direction so the duplicate
+// corners of neighbouring facets stay sealed at the UV seam.
+function meteorCrust(){
+ const geo=new T.IcosahedronGeometry(1,quality===0?4:8),pos=geo.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+  const fold=sin(6*x+3*y+2*z)*cos(4*z-5*y)+.53*sin(12*x-8*y+14*z)
+  const r=6.2*(.956+.103*fold+.042*cos(21*y+30*x+5*z))
+  pos.setXYZ(i,r*(x+y*.08),r*y*1.21,r*z)
+ }
+ geo.computeVertexNormals()
+ const r=random(8712)
+ const rock=texture(512,256,d=>{
+  d.fillStyle='#454452';d.fillRect(0,0,512,256)
+  for(let i=0;i<3800;i++){
+   const a=1+12*r()**4
+   d.fillStyle=['#0a0c19aa','#b1a8a02e','#080a1359','#67708069'][i%4]
+   d.fillRect(r()*512,r()*256,a,a*.68)
+  }
+  for(let i=0;i<44;i++){
+   let x=r()*512,y=r()*256,angle=r()*TAU
+   d.beginPath();d.moveTo(x,y)
+   for(let j=0;j<14;j++){
+    angle+=(r()-.5)*1.65
+    x+=cos(angle)*7;y+=sin(angle)*7
+    d.lineTo(x,y)
+   }
+   for(const [w,c] of [[13,'#240f16aa'],[8,'#d0320c55'],[3,'#fa500c'],[1.2,'#ffca62']]){
+    d.lineWidth=w*(i%3?.44:1);d.strokeStyle=c;d.stroke()
+   }
+  }
+ })
+ rock.wrapS=T.RepeatWrapping
+ const mat=new T.MeshStandardMaterial({map:rock,roughness:.86,emissiveMap:rock,emissive:0xff630f,emissiveIntensity:1.24})
+ if(quality>=2){mat.bumpMap=rock;mat.bumpScale=.13}
+ return {geo,mat}
+}

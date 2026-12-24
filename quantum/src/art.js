@@ -431,14 +431,16 @@ function circuit(g){
  }
  for(let i=0;i<16;i++)inst(firstFrame(),(i-7.5)*w/8,.1,0,w/8,.1,2,i%2?white:dark)
  function firstFrame(){return frame(0)}
+ let crust
  for(let z of c.zones){
   let f=frame(z.s),color={pad:0xffba25,heal:0x27ff95,danger:0xff1843,ice:white,warp:0xbb56ff,jump:0x69acff,beam:0xff1228,gate:cyan}[z.kind]
   if(z.kind==='well'){
    wellLens.add(z,f.point(z.x,5))
   }else if(z.kind==='meteor'){
-   const rock=place(mesh(world,new T.DodecahedronGeometry(6.2,1),solid(0x6c3527,.32,.83)),f,z.x,4)
-   rock.rotateZ(.45);rock.scale.y=1.3
-   for(let j=0;j<5;j++)inst(f,z.x+j-2,6,j*2,1,1,16,0xff6231,.5)
+   crust??=meteorCrust()
+   const rock=place(mesh(world,crust.geo,crust.mat),f,z.x,4)
+   rock.rotateZ(.45);rock.rotateY(z.s*.3)
+   glow(rock,0,0,0,28,0xff4912).material.opacity=.44
   }else if(z.kind==='beam'&&g.wormhole){
    for(let k=0;k<3;k++){
     const m=place(mesh(world,new T.CylinderGeometry(.58,.58,42,10),lit(k===1?white:0xff207b)),f,z.x+(k-1)*6,15)
