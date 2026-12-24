@@ -617,7 +617,9 @@ function render(t){
   }
   let p=cars[watch],f=frame(p.s),reduced=cfg.calm
   cars.forEach((a,i)=>{
-   let b=craft[i],pose=frame(a.s)
+   // A falling ship is carried out over the gap as it drops, so it is seen to go into the hole.
+   const sink=a.fall?clamp((game.t-a.fall.at)/(a.fall.until-a.fall.at),0,1):0
+   let b=craft[i],pose=frame(a.s+sink*JUMP.gap*.42)
    let shadow=shadows[i];shadow.visible=!a.out
    shadow.position.copy(pose.point(a.x,.115));shadow.quaternion.copy(pose.q);shadow.rotateX(-Math.PI/2)
    const up=max(0,lift(a));shadow.visible=shadow.visible&&!a.fall
