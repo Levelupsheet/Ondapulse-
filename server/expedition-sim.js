@@ -51,7 +51,8 @@ export function validateManifest(m){
    !m.loot?.length||!m.extraction?.hold||!m.assets?.includes('hull'))throw Error('Unknown expedition content')
  return m
 }
-const stats={guard:[58,2.35,1.9,9],sentry:[46,1.33,8,8],elite:[146,2.2,2.9,15],keeper:[550,2.45,6.4,24]}
+const stats={guard:[58,2.35,1.9,9],sentry:[46,1.33,8,8],elite:[146,2.2,2.9,15],keeper:[550,2.45,6.4,24],
+ shieldbearer:[92,1.9,2.4,11],lobber:[50,1.5,9,8],stalker:[60,3.4,2,13],swarmling:[14,4.2,1.4,4],sapper:[18,3.6,1.6,16],warder:[72,1.6,8,9]}
 // The Relay Keeper of Kestrel IX (web directive V1.8, section 3). A fixed, learnable
 // cycle: two slams on the pilot's position, then a lance down the line from the
 // Keeper through the pilot, then it vents. Backing straight away from a lance is
@@ -128,7 +129,48 @@ export const KITS=frozen({
 export const PILOT_IDS=Object.freeze(Object.keys(KITS))
 // An older client sends one of two loadouts; they are the first two pilots.
 export const kitOf=v=>KITS[v]?v:v==='warden'?'bulwark':'vanguard'
-const bodyRadius=e=>e.type==='keeper'?3.47:e.type==='elite'?1.52:1.09
+// The wider roster (directive V2.0 F-3). Each type has one job, a warning and an answer.
+//  shieldbearer  a front shield soaks direct hits; flank it, stagger it, or break the shield.
+//  lobber        keeps away and lobs canisters that leave caustic ground.
+//  stalker       cloaked (auto-aim cannot pick it), circles behind, pounces on a short warning;
+//                any damage reveals it.
+//  swarmling     packs of six with a short lunge; weak alone.
+//  sapper        flies in, arms, explodes: it hurts its own side more than the pilot.
+//  warder        tethers one other hostile (less damage taken, slow healing) and fires a slow orb.
+// Also here: the guard's swipe at contact, the elite's grab, and the health orb every fourth kill.
+export const ROSTER=frozen({
+ shieldbearer:{shield:60,arc:1.05,turn:.07,broken:45,bash:{lead:22,inside:2.6,reach:3,half:.8,rest:34}},
+ lobber:{keep:5.5,lob:{lead:34,r:1.7,rest:60,range:10},pool:{life:120,damage:4,every:15}},
+ stalker:{behind:2.4,cloak:75,pounce:{lead:16,r:1.5,from:4.2,rest:28}},
+ swarmling:{pack:6,lunge:{lead:10,inside:2.2,r:.95,rest:26}},
+ sapper:{pair:2,arm:{lead:24,inside:1.7,r:2.4,friendly:30}},
+ warder:{tether:{range:9,guard:.4,heal:2,every:15},orb:{lead:20,speed:.17,life:110,r:.7,rest:80,range:11}},
+ grab:{lead:20,r:1.35,hold:24,damage:8,every:4},
+ swipe:{lead:14,inside:2,reach:2.5,half:.85,scale:.6,rest:22},
+ orb:{every:4,heal:12,life:300,r:1.2}
+})
+// One new idea a stage: the order the roster arrives in, from stage 2.
+const ARRIVALS=Object.freeze(['swarmling','shieldbearer','lobber','stalker','sapper','warder'])
+const waveCache=new Map()
+// The waves of a visit. Stage 1 is the authored world; later stages add to its two escort waves
+// from the roster unlocked so far, the newest always on the stage that introduces it.
+export function wavesFor(stage=1){
+ if(waveCache.has(stage))return waveCache.get(stage)
+ const base=worldFor(stage).groups,pool=ARRIVALS.slice(0,Math.max(0,Math.min(ARRIVALS.length,stage-1)))
+ let waves=base
+ if(pool.length){
+  const picks=[stage-1<=ARRIVALS.length?pool[pool.length-1]:pool[stage%pool.length],pool[(stage*2+1)%pool.length]]
+  waves=base.map((group,i)=>{
+   if(i>1||group.some(([kind])=>kind==='keeper')||i===1&&picks[1]===picks[0])return group
+   const kind=picks[i],[,x,z]=group[0],n=ROSTER[kind].pack||ROSTER[kind].pair||1,extra=[]
+   for(let k=0;k<n;k++)extra.push([kind,clamp(x+(i?-3:3)+1.1*Math.cos(k*2.1),-13,13),clamp(z+2+1.1*Math.sin(k*2.1),-20,20)])
+   return [...group,...extra]
+  })
+ }
+ waveCache.set(stage,waves)
+ return waves
+}
+const bodyRadius=e=>e.type==='keeper'?3.47:e.type==='elite'?1.52:e.type==='swarmling'||e.type==='sapper'?.55:1.09
 const turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
@@ -181,6 +223,8 @@ function pickup(s,i){
 }
 function attack(s,e,n){
  if(e.open>s.tick)n=Math.round(n*KEEPER.exposed)
+ if(e.guarded>s.tick)n=Math.max(1,Math.round(n*ROSTER.warder.tether.guard))
+ if(e.type==='stalker')e.cloakAt=s.tick+ROSTER.stalker.cloak
  e.hp=Math.max(0,e.hp-n);e.hit=s.tick+4
  if(e.type==='keeper'&&e.hp<=e.max*.5&&e.phase===1&&e.hp){
   e.phase=2;e.warn=null;e.next=s.tick+23;e.open=0
@@ -193,6 +237,8 @@ function spawn(s,type,x,z){
  const hp=Math.round(stats[type][0]*(type==='keeper'?(variant===0?KEEPER.hp:1)*(1+Math.min(.8,((s.stage||1)-1)*.09)):1))
 
  const unit={stage:s.stage,variant,id:++s.serial,type,x,z,hp,max:hp,phase:1,next:s.tick+24,hit:0,warn:null}
+ if(type==='shieldbearer'){unit.shield=ROSTER.shieldbearer.shield;unit.yaw=Math.PI}
+ if(type==='stalker')unit.cloak=1
  // A second-phase reinforcement can be called beside any column.
  if(!walkable(unit,unit)){
   for(let i=0;i<16;i++){
@@ -221,8 +267,16 @@ function stagger(s,e,ticks){
 }
 // A pilot's hit. A veiled strike lands double and ends the veil; a marked target takes more.
 // What it actually removes charges that pilot's ultimate.
-function deal(s,q,e,n){
+function deal(s,q,e,n,direct=true){
  if(e.hp<=0)return
+ const S=ROSTER.shieldbearer
+ if(direct&&e.shield>0&&!(e.stun>s.tick)&&Math.abs(turn(Math.atan2(q.x-e.x,q.z-e.z)-(e.yaw||0)))<=S.arc){
+  // The shield takes it. Enough of it and the shield breaks, leaving the bearer open.
+  e.shield-=Math.round(n);e.hit=s.tick+4
+  if(e.shield<=0){e.shield=0;e.warn=null;e.stun=s.tick+S.broken;e.next=Math.max(e.next,s.tick+S.broken);event(s,'shieldbreak',e.x,e.z,1.6,14)}
+  else{const mark=event(s,'block',e.x,e.z,1,5);if(mark)mark.yaw=e.yaw}
+  return
+ }
  if(q.ambush>s.tick){n*=2;q.ambush=0;q.veil=0}
  if(e.marked>s.tick)n*=KITS.vanguard.drone.bonus
  const before=e.hp
@@ -244,14 +298,14 @@ function zone(s,z){
 }
 function zones(s,pilots){
  const t=s.tick,E=KITS.ember
- for(const e of s.enemies)if(e.burn>t&&t%E.burn.every===0&&pilots[e.burnBy||0])deal(s,pilots[e.burnBy||0],e,E.burn.damage)
+ for(const e of s.enemies)if(e.burn>t&&t%E.burn.every===0&&pilots[e.burnBy||0])deal(s,pilots[e.burnBy||0],e,E.burn.damage,false)
  if(!s.zones?.length)return
  const keep=[]
  for(const z of s.zones){
   const q=pilots[z.owner]||pilots[0]
   if(z.kind==='frag'||z.kind==='meteor'){
    if(t<z.at){keep.push(z);continue}
-   for(const e of s.enemies)if(dist(e,z)<=z.r+bodyRadius(e)*.5){deal(s,q,e,z.damage);if(z.stagger)stagger(s,e,z.stagger)}
+   for(const e of s.enemies)if(dist(e,z)<=z.r+bodyRadius(e)*.5){deal(s,q,e,z.damage,false);if(z.stagger)stagger(s,e,z.stagger)}
    event(s,z.kind==='frag'?'blast':'meteor',z.x,z.z,z.r,12)
    if(z.kind==='meteor')keep.push({id:z.id,kind:'burn',owner:z.owner,x:z.x,z:z.z,r:z.r,until:t+z.life,dps:z.dps})
    continue
@@ -259,14 +313,14 @@ function zones(s,pilots){
   if(z.kind==='lance'){
    if(t<z.at){keep.push(z);continue}
    const end={x:z.x+z.ux*z.length,z:z.z+z.uz*z.length}
-   for(const e of s.enemies)if(along({x:z.x,z:z.z,x2:end.x,z2:end.z},e)<=z.width/2+bodyRadius(e)*.5)deal(s,q,e,z.damage)
+   for(const e of s.enemies)if(along({x:z.x,z:z.z,x2:end.x,z2:end.z},e)<=z.width/2+bodyRadius(e)*.5)deal(s,q,e,z.damage,false)
    event(s,'lancefire',end.x,end.z,z.width/2,16,[z.x,z.z])
    continue
   }
   if(z.kind==='nova'){
    const r=z.reach*Math.min(1,(t-z.start)/z.spread)
    for(const e of s.enemies)if(!z.hit.includes(e.id)&&dist(e,z)<=r+bodyRadius(e)*.5){
-    z.hit.push(e.id);deal(s,q,e,z.damage);e.burn=t+E.flame.burn;e.burnBy=z.owner
+    z.hit.push(e.id);deal(s,q,e,z.damage,false);e.burn=t+E.flame.burn;e.burnBy=z.owner
    }
    if(t<z.start+z.spread)keep.push(z)
    continue
@@ -278,12 +332,13 @@ function zones(s,pilots){
   for(const e of s.enemies){
    if(!inside(e))continue
    if(z.slow)e.slow=t+3
-   if((t-z.id)%10===0)deal(s,q,e,z.dps/3)
+   if((t-z.id)%10===0)deal(s,q,e,z.dps/3,false)
   }
  }
  s.zones=keep
 }
 function hostileTurn(s,e){
+ if(ROSTER[e.type])return rosterTurn(s,e)
  const p=s.player,t=s.tick,d=dist(p,e),[,base,reach,dmg]=stats[e.type]
  const speed=base+(e.variant===2?.85:0),slow=e.variant===1?5:0
  if(e.open>t||e.stun>t)return
@@ -304,7 +359,8 @@ function hostileTurn(s,e){
    s.shots??=[]
    if(s.shots.length<18)s.shots.push({id:++s.serial,x:e.x+ux*.8,z:e.z+uz*.8,vx:ux*B.speed,vz:uz*B.speed,end:t+B.life,source:e.type})
    v.at=t+B.gap
-   if(!--v.left){e.volley=null;e.next=t+B.rest}
+   // Having fired, a sentry shifts sideways before it settles again.
+   if(!--v.left){e.volley=null;e.next=t+B.rest;e.shift=t+36;e.side=e.n%2?1:-1}
   }
   return
  }
@@ -320,9 +376,18 @@ function hostileTurn(s,e){
   if(w.kind==='burst'){e.volley={left:HOSTILE.burst.bolts,at:t};return}
   let struck
   if(w.kind==='sweep'){
-   struck=strikeBoth(s,dmg,e.type,o=>dist(o,e)<=w.reach&&Math.abs(turn(Math.atan2(o.x-e.x,o.z-e.z)-w.yaw))<=w.half)
+   struck=strikeBoth(s,w.damage??dmg,e.type,o=>dist(o,e)<=w.reach&&Math.abs(turn(Math.atan2(o.x-e.x,o.z-e.z)-w.yaw))<=w.half)
    const mark=event(s,'sweep',e.x,e.z,w.reach,10);if(mark){mark.yaw=w.yaw;mark.half=w.half;if(struck)mark.hit=true}
-   e.next=t+HOSTILE.sweep.rest
+   e.next=t+(w.rest??HOSTILE.sweep.rest)
+   return
+  }
+  if(w.kind==='grab'){
+   // Caught pilots are held where they stand; the elite follows up at once.
+   const G=ROSTER.grab,caught=o=>w.areas.some(a=>dist(a,o)<=a.r)
+   for(const o of [s.player,s.ally])if(o&&o.hp>0&&caught(o)&&!(o.inv>t))o.root=t+G.hold
+   struck=strikeBoth(s,G.damage,e.type,caught)
+   for(const a of w.areas){const mark=event(s,'grab',a.x,a.z,a.r,12);if(mark&&struck)mark.hit=true}
+   e.next=t+(struck?6:HOSTILE.sweep.rest)
    return
   }
   if(w.kind==='leap')move(e,0,0)
@@ -348,9 +413,19 @@ function hostileTurn(s,e){
   if(dist(old,e)<.016)move(e,z,-x)
   return
  }
+ if(e.type==='sentry'&&e.shift>t){
+  const old={x:e.x,z:e.z},step=speed*1.6/HZ
+  move(e,uz*e.side*step,-ux*e.side*step)
+  if(dist(old,e)<.01)e.shift=0
+  return
+ }
  if(t<e.next)return
  e.n=(e.n||0)+1
- if(e.type==='guard'){
+ if(e.type==='guard'&&d<=ROSTER.swipe.inside){
+  const W=ROSTER.swipe,yaw=Math.atan2(ux,uz),areas=[]
+  for(const a of [-.5,0,.5])areas.push({x:e.x+Math.sin(yaw+a)*W.reach*.62,z:e.z+Math.cos(yaw+a)*W.reach*.62,r:1})
+  e.warn={kind:'sweep',at:t+W.lead+slow,areas,yaw,half:W.half,reach:W.reach,damage:Math.round(dmg*W.scale),rest:W.rest}
+ }else if(e.type==='guard'){
   const C=HOSTILE.charge,length=Math.min(C.reach,d+C.over),areas=[]
   for(let k=1;k<length+.01;k+=1.4)areas.push({x:e.x+ux*k,z:e.z+uz*k,r:C.lane})
   e.warn={kind:'charge',at:t+C.lead+slow,areas,ux,uz,length,from:{x:e.x,z:e.z},to:{x:e.x+ux*length,z:e.z+uz*length}}
@@ -360,6 +435,9 @@ function hostileTurn(s,e){
    if(e.variant===1)for(const side of [-1,1])areas.push({x:p.x+side*2.4*Math.cos(p.yaw),z:p.z-side*2.4*Math.sin(p.yaw),r:r*.87})
    e.warn={kind:'mortar',at:t+HOSTILE.mortar.lead+slow,areas}
   }else e.warn={kind:'burst',at:t+HOSTILE.burst.lead+slow,areas:[],from:{x:e.x,z:e.z},to:{x:p.x,z:p.z}}
+ }else if(d<=HOSTILE.sweep.inside&&e.n%ROSTER.grab.every===0){
+  const G=ROSTER.grab
+  e.warn={kind:'grab',at:t+G.lead+slow,areas:[{x:p.x,z:p.z,r:G.r}]}
  }else if(d<=HOSTILE.sweep.inside){
   const S=HOSTILE.sweep,yaw=Math.atan2(ux,uz),areas=[]
   for(const a of [-.62,0,.62])areas.push({x:e.x+Math.sin(yaw+a)*S.reach*.62,z:e.z+Math.cos(yaw+a)*S.reach*.62,r:1.55})
@@ -367,6 +445,107 @@ function hostileTurn(s,e){
  }else{
   const L=HOSTILE.leap,stop=Math.max(0,d-L.short)
   e.warn={kind:'leap',at:t+L.lead+slow,areas:[{x:p.x,z:p.z,r:L.r}],from:{x:e.x,z:e.z},to:{x:e.x+ux*stop,z:e.z+uz*stop}}
+ }
+}
+function rosterTurn(s,e){
+ const p=s.player,t=s.tick,d=dist(p,e),[,speed,,dmg]=stats[e.type],R=ROSTER[e.type]
+ if(e.type==='stalker')e.cloak=e.cloakAt>t||e.warn||e.open>t||e.stun>t?0:1
+ if(e.stun>t)return
+ const ux=(p.x-e.x)/(d||1),uz=(p.z-e.z)/(d||1)
+ const walk=(goal,pace=speed)=>{
+  const g=walkingRoute(e,goal).next,f=Math.min(1,pace*(e.slow>t?KITS.ember.wall.slow:1)/HZ/Math.max(.01,dist(e,g)))
+  let x=(g.x-e.x)*f,z=(g.z-e.z)*f
+  for(const o of s.enemies)if(o!==e&&dist(e,o)<bodyRadius(e)+bodyRadius(o)*.4){x+=(e.x-o.x)*.031;z+=(e.z-o.z)*.031}
+  const old={x:e.x,z:e.z}
+  move(e,x,z)
+  if(dist(old,e)<.016)move(e,z,-x)
+ }
+ const w=e.warn
+ if(w){
+  if(w.kind==='pounce'){
+   const k=clamp((t-(w.at-6))/6,0,1)
+   if(k>0){e.x=w.from.x+(w.to.x-w.from.x)*k;e.z=w.from.z+(w.to.z-w.from.z)*k}
+  }
+  if(t<w.at)return
+  e.warn=null
+  if(w.kind==='orb'){
+   s.shots??=[]
+   if(s.shots.length<18)s.shots.push({id:++s.serial,x:e.x+ux*.8,z:e.z+uz*.8,vx:ux*R.orb.speed,vz:uz*R.orb.speed,end:t+R.orb.life,source:e.type,damage:dmg,r:R.orb.r})
+   e.next=t+R.orb.rest
+   return
+  }
+  if(w.kind==='bash'){
+   const struck=strikeBoth(s,dmg,e.type,o=>dist(o,e)<=w.reach&&Math.abs(turn(Math.atan2(o.x-e.x,o.z-e.z)-w.yaw))<=w.half)
+   const mark=event(s,'sweep',e.x,e.z,w.reach,10);if(mark){mark.yaw=w.yaw;mark.half=w.half;if(struck)mark.hit=true}
+   e.next=t+R.bash.rest
+   return
+  }
+  if(w.kind==='pounce')move(e,0,0)
+  const struck=strikeBoth(s,dmg,e.type,o=>w.areas.some(a=>dist(a,o)<=a.r))
+  for(const a of w.areas){const mark=event(s,w.kind==='arm'?'blast':'impact',a.x,a.z,a.r,12);if(mark&&struck)mark.hit=true}
+  if(w.kind==='arm'){
+   // The blast does not care whose side it is on.
+   for(const o of s.enemies)if(o!==e&&dist(o,e)<=R.arm.r+bodyRadius(o)*.5)attack(s,o,R.arm.friendly)
+   e.hp=0;e.spent=true
+  }else if(w.kind==='lob'){
+   s.pools??=[]
+   const a=w.areas[0]
+   if(s.pools.length<8){s.pools.push({id:++s.serial,x:a.x,z:a.z,r:a.r,until:t+R.pool.life});event(s,'pool',a.x,a.z,a.r,R.pool.life)}
+   e.next=t+R.lob.rest
+  }else if(w.kind==='pounce'){e.open=t+R.pounce.rest;e.next=t+R.pounce.rest+8;e.cloakAt=t+R.cloak}
+  else e.next=t+R.lunge.rest
+  return
+ }
+ if(e.open>t)return
+ const sight=walkable(e,p,0)
+ if(e.type==='shieldbearer'){
+  const want=Math.atan2(ux,uz)
+  e.yaw=turn((e.yaw??want)+clamp(turn(want-(e.yaw??want)),-R.turn,R.turn))
+  if(d>R.bash.inside*.85){walk(p);return}
+  if(t<e.next)return
+  const areas=[]
+  for(const a of [-.5,0,.5])areas.push({x:e.x+Math.sin(e.yaw+a)*R.bash.reach*.62,z:e.z+Math.cos(e.yaw+a)*R.bash.reach*.62,r:1.2})
+  e.warn={kind:'bash',at:t+R.bash.lead,areas,yaw:e.yaw,half:R.bash.half,reach:R.bash.reach}
+ }else if(e.type==='lobber'){
+  if(d<R.keep-1)walk({stage:e.stage,x:clamp(e.x-ux*3,-13,13),z:clamp(e.z-uz*3,-20,20)})
+  else if(d>R.lob.range||!sight){walk(p);return}
+  if(t<e.next||d>R.lob.range||!sight)return
+  e.warn={kind:'lob',at:t+R.lob.lead,areas:[{x:p.x,z:p.z,r:R.lob.r}],from:{x:e.x,z:e.z},to:{x:p.x,z:p.z}}
+ }else if(e.type==='stalker'){
+  if(d>R.pounce.from||t<e.next){
+   // Work round to the pilot's back while it waits.
+   walk(d>R.pounce.from+2?p:{stage:e.stage,x:clamp(p.x-Math.sin(p.yaw)*R.behind,-13,13),z:clamp(p.z-Math.cos(p.yaw)*R.behind,-20,20)})
+   return
+  }
+  const stop=Math.max(0,d-1)
+  e.warn={kind:'pounce',at:t+R.pounce.lead,areas:[{x:p.x,z:p.z,r:R.pounce.r}],from:{x:e.x,z:e.z},to:{x:e.x+ux*stop,z:e.z+uz*stop}}
+  e.cloak=0
+ }else if(e.type==='swarmling'){
+  if(d>R.lunge.inside||t<e.next){if(d>1.3)walk(p);return}
+  e.warn={kind:'lunge',at:t+R.lunge.lead,areas:[{x:e.x+ux*1.1,z:e.z+uz*1.1,r:R.lunge.r}]}
+ }else if(e.type==='sapper'){
+  if(d>R.arm.inside){
+   // It flies: columns do not stop it.
+   const step=Math.min(d,speed/HZ)
+   e.x=clamp(e.x+ux*step,-17,17);e.z=clamp(e.z+uz*step,-19.5,19.5)
+   return
+  }
+  e.warn={kind:'arm',at:t+R.arm.lead,areas:[{x:e.x,z:e.z,r:R.arm.r}]}
+ }else{
+  const T=R.tether
+  let mate=s.enemies.find(o=>o.id===e.tether&&o.hp>0&&dist(o,e)<=T.range+2)
+  if(!mate){
+   let best=T.range
+   for(const o of s.enemies)if(o!==e&&o.type!=='warder'&&o.type!=='sapper'&&o.hp>0&&dist(o,e)<=best){mate=o;best=dist(o,e)}
+   e.tether=mate?.id||0
+  }
+  if(mate){
+   mate.guarded=t+2
+   if(t%T.every===0&&mate.hp<mate.max)mate.hp=Math.min(mate.max,mate.hp+T.heal)
+   if(dist(mate,e)>4)walk(mate)
+  }else if(d<4)walk({stage:e.stage,x:clamp(e.x-ux*3,-13,13),z:clamp(e.z-uz*3,-20,20)})
+  if(t<e.next||!sight||d>R.orb.range)return
+  e.warn={kind:'orb',at:t+R.orb.lead,areas:[],from:{x:e.x,z:e.z},to:{x:p.x,z:p.z}}
  }
 }
 // Bolts in flight. A column stops them; so does the edge of the deck.
@@ -378,8 +557,9 @@ function flyShots(s){
   const blocked=s.tick>=b.end||Math.abs(b.x)>18||Math.abs(b.z)>20||map.obstacles.some(([x,z,r])=>Math.hypot(b.x-x,b.z-z)<r)
   const walled=s.zones?.some(z=>z.kind==='bastion'&&along(z,b)<.55)
   if(blocked||walled){if(s.tick<b.end)event(s,'spark',b.x,b.z,.7,6);continue}
-  if(strikeBoth(s,B.damage,b.source,o=>dist(o,b)<B.r+.45)){const mark=event(s,'impact',b.x,b.z,.8,8);if(mark)mark.hit=true;continue}
-  if(dist(s.player,b)<B.r+.45||s.ally&&dist(s.ally,b)<B.r+.45)continue
+  const r=(b.r??B.r)+.45
+  if(strikeBoth(s,b.damage??B.damage,b.source,o=>dist(o,b)<r)){const mark=event(s,'impact',b.x,b.z,.8,8);if(mark)mark.hit=true;continue}
+  if(dist(s.player,b)<r||s.ally&&dist(s.ally,b)<r)continue
   keep.push(b)
  }
  s.shots=keep
@@ -565,7 +745,7 @@ export function stepExpedition(s,input,allyInput=REST){
   if(age<60)return
  }
  if(s.phase==='active'&&s.spawnAt&&s.spawnAt<=t){
-  for(const group of worldFor(s.stage).groups[s.wave])spawn(s,...group)
+  for(const group of wavesFor(s.stage)[s.wave])spawn(s,...group)
   s.spawnAt=0
  }
  let boarding=false
@@ -586,7 +766,7 @@ export function stepExpedition(s,input,allyInput=REST){
  const rank=1+.18*(up.rifle||0),art=1+.2*(up.pulse||0),quick=6*(up.pulse||0),owner=q===lead?0:1
  const hit=(e,n)=>deal(s,q,e,n)
  const mag=Math.max(1,Math.hypot(input.x,input.z)),dx=input.x/mag,dz=input.z/mag
- const held=!!(q.wind||q.flurry)
+ const held=!!(q.wind||q.flurry)||q.root>t
  q.move=held?0:Math.hypot(dx,dz)
  const speed=K.speed*(q.siege>t?KITS.bulwark.siege.speed:1)/HZ
  if(q.move>.02)q.yaw=Math.atan2(dx,dz)
@@ -632,6 +812,14 @@ export function stepExpedition(s,input,allyInput=REST){
  if(q.hp>0&&q.hp<q.max&&t>=q.regenAt){q.hp=Math.min(q.max,q.hp+2);q.regenAt=t+12}
  if(!s.defeat)for(const [x,z] of worldFor(s.stage).hazards)if(t%135>=111&&Math.hypot(q.x-x,q.z-z)<1.6)hurt(s,7,'hazard')
  if(!q.hp)return
+ if(s.orbs?.length){
+  s.orbs=s.orbs.filter(o=>{
+   if(o.until<=t)return false
+   if(dist(q,o)>ROSTER.orb.r||q.hp>=q.max)return true
+   q.hp=Math.min(q.max,q.hp+ROSTER.orb.heal);event(s,'heal',q.x,q.z,1.2,14)
+   return false
+  })
+ }
  if(s.phase==='return'){
   q.wind=null;q.flurry=null
   if(s.shard&&dist(q,s.shard)<1.85){
@@ -646,7 +834,7 @@ export function stepExpedition(s,input,allyInput=REST){
  let foe=null,near=Infinity
  for(const e of s.enemies){
   const d=dist(q,e)
-  if(e.hp<=0||!walkable(q,e,0)||aimed&&(d>13||Math.abs(turn(Math.atan2(e.x-q.x,e.z-q.z)-heading))>.42))continue
+  if(e.hp<=0||e.cloak||!walkable(q,e,0)||aimed&&(d>13||Math.abs(turn(Math.atan2(e.x-q.x,e.z-q.z)-heading))>.42))continue
   if(d<near){foe=e;near=d}
  }
  if(!aimed&&near>9)foe=null
@@ -856,7 +1044,21 @@ export function stepExpedition(s,input,allyInput=REST){
  zones(s,[p,s.ally])
  const keeper=s.enemies.find(e=>e.type==='keeper'&&e.hp===0)
  if(keeper){defeat(s,keeper);return}
+ for(const e of s.enemies){
+  if(e.hp>0||e.spent||e.type==='swarmling')continue
+  s.kills=(s.kills||0)+1
+  if(s.kills%ROSTER.orb.every===0){
+   s.orbs??=[]
+   if(s.orbs.length<4){s.orbs.push({id:++s.serial,x:e.x,z:e.z,until:t+ROSTER.orb.life});event(s,'orb',e.x,e.z,ROSTER.orb.r,ROSTER.orb.life)}
+  }
+ }
  s.enemies=s.enemies.filter(e=>e.hp>0)
+ if(s.pools?.length){
+  const P=ROSTER.lobber.pool
+  s.pools=s.pools.filter(o=>o.until>t)
+  for(const o of s.pools)if((t-o.id)%P.every===0)strikeBoth(s,P.damage,'pool',q=>dist(q,o)<=o.r)
+  if(s.phase==='failed')return
+ }
  flyShots(s)
  if(s.phase==='failed')return
  for(const e of s.enemies){
@@ -869,12 +1071,14 @@ export function stepExpedition(s,input,allyInput=REST){
  }
  if(!s.spawnAt&&!s.enemies.length){
   pickup(s,s.wave);s.wave++
-  if(s.wave===worldFor(s.stage).groups.length)s.phase='return'
+  if(s.wave===wavesFor(s.stage).length)s.phase='return'
   else{
    s.spawnAt=t+42
+   // Where the next wave will come in, shown before it does.
+   for(const [kind,x,z] of wavesFor(s.stage)[s.wave])if(kind!=='swarmling'||!((x*7+z*3|0)%3))event(s,'arrival',x,z,1.3,42)
    // Once, on actually clearing the final escort wave. Resuming a visit
    // cannot trigger the refill and the second boss phase grants no reset.
-   if(worldFor(s.stage).groups[s.wave].some(([kind])=>kind==='keeper')){
+   if(wavesFor(s.stage)[s.wave].some(([kind])=>kind==='keeper')){
     for(const suit of [s.player,s.ally]){
      if(!suit||suit.hp<=0)continue
      suit.hp=suit.max;suit.inv=Math.max(suit.inv,s.spawnAt+HZ);suit.hurt=0;suit.ready[1]=t
