@@ -3,9 +3,13 @@ import type {Frame} from './outpost'
 import * as T from 'three/webgpu'
 
 export type View={angle:number,pitch:number}
+/** A desktop-class window's framing (ground-desk.js); absent, the phone's. */
+export type Framing={fov:number,distance:number,height:number,side:number,drop:number,fog:number}
+// How far the desktop's boom climbs over the boundary ridges (m); the phone's is 6.
+const DESK_LIFT=3.4
 export function followPilot(){
- let elevation=0,pressure=0
- return (aim:T.Vector3,pos:T.Vector3,g:Frame,view:View,aspect:number,dt:number,boss:number,motion:boolean)=>{
+ let elevation=0,pressure=0,rear=0
+ return (aim:T.Vector3,pos:T.Vector3,g:Frame,view:View,aspect:number,dt:number,boss:number,motion:boolean,desk?:Framing|null)=>{
   const p=g.player,portrait=aspect<.9
   const z=Math.cos(view.angle),x=Math.sin(view.angle)
   // Pull above melee attackers as they surround the pilot.
@@ -15,13 +19,22 @@ export function followPilot(){
    crowd=Math.max(crowd,Math.min(1,(16-r)/12))
   }
   pressure+=((motion?crowd:.38)-pressure)*(motion?1-Math.exp(-dt*4):1)
-  const distance=pressure*1.4+(portrait?7.35:5.85)+boss*2.32
-  const side=portrait?.32:.65
+  // On a desktop the boom also draws back and up while a hostile winds up an attack from behind
+  // the pilot, so that its source is in the picture and not only its mark on the ground. (The
+  // phone keeps its framing and its edge arrows.) Still under reduced motion.
+  let behind=0
+  if(desk&&motion)for(const e of g.enemies){
+   if(!e.warn||e.hp<=0)continue
+   behind=Math.max(behind,Math.min(1.6,((e.x-p.x)*x+(e.z-p.z)*z-2.5)/4))
+  }
+  rear+=(behind-rear)*(1-Math.exp(-dt*(behind>rear?10:2.5)))
+  const distance=pressure*1.4+(desk?desk.distance+rear*5.5:portrait?7.35:5.85)+boss*2.32
+  const side=desk?desk.side:portrait?.32:.65
   const cx=p.x+x*distance+z*side,cz=p.z+z*distance-x*side
   // Lift the boom over the boundary ridges. The projected player remains
   // in the lower third, even when backed up against the perimeter.
   const overlap=Math.max(Math.abs(cx)-16.2,Math.abs(cz)-19,0)
-  let lift=Math.min(6,overlap*1.75)
+  let lift=Math.min(desk?DESK_LIFT:6,overlap*1.75)
   // Lift the boom when the player backs up to a vent, before its cap can
   // cover the pilot. Keep the reticle and input axes in the same frame.
   for(const [ox,oz,r] of map.obstacles){
@@ -32,9 +45,9 @@ export function followPilot(){
    lift=Math.max(lift,weight*(1-T.MathUtils.smoothstep(along,r,r+3.4))*2.35)
   }
   elevation=motion?Math.max(lift,elevation*Math.exp(-dt*4)):lift
-  const height=(portrait?5.5:4)+pressure*2.9+elevation+boss*2.36+view.pitch
+  const height=(desk?desk.height+rear*5:portrait?5.5:4)+pressure*(desk?2.1:2.9)+elevation+boss*2.36+view.pitch
   pos.set(cx,height,cz)
-  const pitch=Math.atan2(height-1.05,distance)-(portrait?.204:.168)
+  const pitch=Math.atan2(height-1.05,distance)-(desk?desk.drop:portrait?.204:.168)
   aim.set(cx-x*distance,height-Math.tan(pitch)*distance,cz-z*distance)
  }
 }

@@ -216,6 +216,18 @@ function emitter(f,w,k,s,inst){
   inst(f,x+k*2.6,10.8,0,2.6,.25,.5,tone)
  }
 }
+// More at the track side for a desktop on High or Ultra (directive J-3): a service gantry leaning
+// over each barrier with a lamp head and a signal plate, and a conduit with a light line along
+// the foot of the wall. Instanced boxes in the track's one batch; built with the track.
+function trackside(f,w,k,s,id,inst){
+ const tone=k>0?0xff3093:cyan,metal=0x2a3757,x=(w+10)*k
+ inst(f,x,7,0,.7,14,.9,metal,-k*.1)
+ inst(f,x-k*2.7,13.7,0,5.8,.3,.5,metal,k*.06)
+ inst(f,x-k*5.2,13.3,0,1.5,.22,.8,tone)
+ inst(f,x+k*.3,9,0,.2,2.2,1.6,s%168?themes[id]:white)
+ inst(f,(w+3.4)*k,1.3,0,.5,.5,40,0x22304e)
+ inst(f,(w+3.4)*k,1.66,0,.12,.12,40,tone)
+}
 function arch(f,w,s,id,inst){
  const c=themes[id],metal=0x3a4a6c,top=27
  for(const sign of [-1,1]){

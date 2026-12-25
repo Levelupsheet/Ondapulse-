@@ -12,7 +12,9 @@ import {map} from './destination.js'
 import {serviceDeck} from './apron'
 import * as T from 'three/webgpu'
 import {uv as lensUV,uniform,vec2,vec3,float,smoothstep,mix} from 'three/tsl'
-import {followPilot,type View} from './chase'
+import {followPilot,type View,type Framing} from './chase'
+import {groundReticle,type AimView} from './ground-reticle'
+import {sunShadow} from './ground-desk.js'
 import {relaySky} from './relay-sky'
 import {selectedHull} from './selected-hull'
 import {undercarriage} from './downwash'
@@ -54,7 +56,11 @@ const smooth=(a:number)=>{a=Math.max(0,Math.min(1,a));return a*a*(3-2*a)}
 /** What the page that hosts the outpost knows: its renderer (the effect kit is made for it), the
  *  stored graphics preset, whether a wingmate lands too, and how to give way to whatever else is
  *  on this thread (slices.ts). */
-export type Host={renderer:T.WebGPURenderer,quality?:string,wing?:boolean,pause?:Pause}
+export type Host={renderer:T.WebGPURenderer,quality?:string,wing?:boolean,pause?:Pause,
+ /** A desktop-class window when the world is built (ground-desk.js): the sun's shadow map is sized for its longer view. */
+ desk?:boolean}
+/** What only a desktop-class window passes to a frame: its camera framing, and the aim to draw the reticle for. */
+export type Desk={framing:Framing|null,aim:AimView|null}
 export type Outpost=Awaited<ReturnType<typeof buildOutpost>>
 // Built a piece at a time: a host warms this world while its own game is still on screen, and the
 // whole of it in one task was a 300 ms frame there. What is built, and in which order (the seeded
@@ -80,8 +86,9 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
  sun.position.set(-9,10,-8);rim.position.set(4,3,8);scene.add(sun,rim)
  if(shadows){
   sun.castShadow=true
-  sun.shadow.mapSize.setScalar(ultra?2048:1024)
-  Object.assign(sun.shadow.camera,{near:.5,far:65,left:-15,right:15,bottom:-14,top:14})
+  const reach=sunShadow(!!host.desk,ultra)
+  sun.shadow.mapSize.setScalar(reach.size)
+  Object.assign(sun.shadow.camera,{near:.5,far:65,left:-reach.across,right:reach.across,bottom:-reach.along,top:reach.along})
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias=.035;sun.shadow.bias=-.00025
   scene.add(sun.target)
@@ -316,6 +323,8 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
  // The effect kit (docs/abyss/EFFECT_KIT.md): every pool, its sheet and its lights are made here,
  // linked in the hidden ground pass (prepareGround) and only written to during play.
  const fx=createFx(T,host.renderer,terrain,{tier:fxTier,camera,plane:'xz',unit:1,effects:GROUND_EFFECTS,atlas:await fxSheet})
+ // The cursor reticle and the landing shapes of every kit (ground-reticle.ts), made now and only moved in play.
+ const reticle=groundReticle(terrain)
  // The kit keeps its lights in the scene and dark when idle, "so the light count never changes".
  // Inside the terrain they left the scene with it: the film hides the terrain for its orbit shots,
  // and every lit material in view (the hull, its engines) was then a different program, which the
@@ -616,8 +625,10 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
    shot=rig
   }
  }
- function draw(g:Frame,aspect:number,t:number,motion:boolean,cinema:number|null,outbound:boolean,tier:number,skip=false,view?:View){
+ function draw(g:Frame,aspect:number,t:number,motion:boolean,cinema:number|null,outbound:boolean,tier:number,skip=false,view?:View,desk?:Desk|null){
   const p=g.player,film=cinema!==null&&!!shot
+  // The desktop framing applies to the third-person view in a landscape window; everything else is the phone's.
+  const lens=desk?.framing&&aspect>=.9?desk.framing:null
   terrainTier(tier===0&&!film)
   const k=film?(outbound?1-cinema!:cinema!):1
   const entry=smooth((k-.46)/.36),descent=smooth((k-.46)/.43)
@@ -630,7 +641,7 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
   if(!(effects.hitStop>0))poseTime+=dt
   const pt=poseTime
   settled=film&&!outbound&&motion?0:Math.min(1,settled+dt*1.25)
-  const fov=((aspect<.9?46:39)+(chase?smooth(settled)*(aspect<.9?18:16):0))*(1-(motion?fx.camera.zoom:0))
+  const fov=((aspect<.9?46:39)+(chase?smooth(settled)*(lens?lens.fov-39:aspect<.9?18:16):0))*(1-(motion?fx.camera.zoom:0))
   if(camera.aspect!==aspect||camera.fov!==fov||camera.far!==(film?900:140)){
    camera.far=film?900:140
    camera.aspect=aspect;camera.fov=fov
@@ -668,7 +679,7 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
   if(view&&chase){
    const overhead=!d?1-smooth(settled):motion?smooth((age-41)/36):1
    const tacticalAim=aim.clone(),tacticalPos=pos.clone()
-   follow(aim,pos,g,view,aspect,dt,keeperBlend,motion)
+   follow(aim,pos,g,view,aspect,dt,keeperBlend,motion,lens)
    aim.lerp(tacticalAim,overhead);pos.lerp(tacticalPos,overhead)
   }
   const focus=d&&motion&&!skip&&!film?smooth(age/13)*(1-smooth((age-38)/22)):0
@@ -757,7 +768,7 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
   }
   backdrop(chase,pos)
   if(chase){
-   fog.color.setHex(map.id==='kestrel-9'?0x716480:skyArt.fog);fog.density=map.id==='rime-3'?.015:.013
+   fog.color.setHex(map.id==='kestrel-9'?0x716480:skyArt.fog);fog.density=(map.id==='rime-3'?.015:.013)*(lens?lens.fog:1)
    sun.color.setHex(map.id==='kestrel-9'?0xffcb98:skyArt.sun)
    // Warm glancing light separates metal from the cold ground.
    rim.color.setHex(map.id==='cinder-7'?0x71caff:0xffcd96)
@@ -854,6 +865,7 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
   atmosphere(t,!film,motion)
   fray.update(g,t,motion)
   floorArt.update(g,t,motion,camera)
+  reticle.update(g,desk?.aim??null,!film&&!d&&g.phase!=='failed')
  }
  // Only called for the hidden ground pass, straight after a draw. Everything the fight can show
  // is made visible once, in front of the pilot, so the compile and the draw that follow create
@@ -877,6 +889,7 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
   if(wingmate){wingmate.visible=true;wingmate.position.copy(pilot.position).x+=1.5}
   fray.prepare(pilot.position)
   floorArt.prepare(pilot.position)
+  reticle.prepare(pilot.position)
   glare.visible=true
   // The engines light at take-off, and reduced motion has no film to have shown them first.
   dock.visible=true;burn?.(.5,0)
@@ -894,6 +907,10 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
  return {scene,camera,draw,preload,prepareGround,
   /** Full-screen values from the effect kit (flash, vignette), for the page's overlay. */
   screen:fx.screen,
+  /** The effect kit's camera shake (`trauma` 0 to 1, 0 under reduced motion): the page's cue for controller rumble. */
+  shake:fx.camera as {trauma:number},
+  /** Which reticle pieces are on, for tests. */
+  get reticle(){return reticle.report},
   /** Live effect counts, for tests. */
   get effects(){return fx.stats()},get identity(){
   return {keeper:keeper?.detail,name:model?.name,visible:!!model?.visible&&ship.visible,gear:!!gear?.visible,

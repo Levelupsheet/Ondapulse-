@@ -5,9 +5,12 @@
 // the kit traps the focus in the sheet and gives it back when the sheet closes.
 import {openSheet,closeSheet,isSheetOpen,bindTabs} from './ui-kit/kit.js'
 import {SLOT_NAMES,movesFor} from './ground-kit.js'
+import {keyLabel,padGlyph,type defaultBinds} from './ground-binds.js'
+import {controlsPage} from './ground-controls'
+import {SLOT_ACTIONS} from './ground-hud'
 
 const id=<T extends HTMLElement=HTMLElement>(name:string)=>document.getElementById(name) as T
-const KEYS=['Click','Space','Q','E','R']
+type Binds=ReturnType<typeof defaultBinds>
 const FOCUS='button:not([disabled]),select:not([disabled]),input:not([disabled])'
 export type PauseView={
  /** The pilot's kit: which five moves to list. */
@@ -22,19 +25,36 @@ export type PauseView={
  cargo:(host:HTMLElement)=>number,
  cargoNote:string,
  /** Open on this tab. */
- tab?:'moves'|'settings'|'cargo',
+ tab?:'moves'|'settings'|'cargo'|'controls',
+ /** The bindings in force, the device the pilot last used ('keys', 'pad' or 'touch') and the pad's glyph family. */
+ binds:Binds,device:string,family:string,
  leaveLabel:string,leaveTitle:string,leaveText:string
 }
-export function pauseSheet(on:{resume:()=>void,leave:()=>void}){
+export function pauseSheet(on:{resume:()=>void,leave:()=>void,
+ /** A binding changed on the controls page: store it and use it. */
+ binds:(next:Binds)=>void}){
  const sheet=id('pause-sheet'),confirm=id('leave-sheet'),scrim=id('scrim')
  const tabs=id('pause-tabs'),list=id('move-list'),settings=id('settings'),home=settings.parentElement!
  const clock=id('pause-clock'),time=id('pause-time'),yes=id<HTMLButtonElement>('leave-yes')
  let quiet=false,deadline=0,ticker=0,poll=0,view:PauseView|null=null
- bindTabs(tabs)
  const fine=matchMedia('(pointer:fine)')
- function moves(kit:string){
-  if(list.dataset.kit===kit+fine.matches)return
-  list.dataset.kit=kit+fine.matches
+ // The controls page (layouts and rebinding) is for a keyboard, a mouse or a controller: a
+ // fine-pointer page has it; a touch page keeps its three tabs exactly as they were.
+ const paged=fine.matches
+ if(paged)id('tab-controls').hidden=false
+ else{id('tab-controls').remove();id('pane-controls').remove()}
+ bindTabs(tabs)
+ const controls=paged?controlsPage({change(next){if(view)view.binds=next;on.binds(next);if(view)moves(view)}}):null
+ /** What to print beside each move: the key, or the pad button, bound to it. */
+ function control(v:PauseView,i:number){
+  const action=SLOT_ACTIONS[i]
+  if(v.device==='pad'){const index=v.binds.pad[action].find(n=>n>=0);return index===undefined?'':padGlyph(v.family,index).name}
+  return fine.matches?keyLabel(v.binds.keys[action].find(Boolean)||''):''
+ }
+ function moves(v:PauseView){
+  const kit=v.kit,key=kit+fine.matches+v.device+v.family+JSON.stringify(v.binds)
+  if(list.dataset.kit===key)return
+  list.dataset.kit=key
   list.replaceChildren(...movesFor(kit).map((move,i)=>{
    const row=document.createElement('li'),frame=document.createElement('span'),text=document.createElement('span')
    const name=document.createElement('span'),slot=document.createElement('span'),use=document.createElement('span')
@@ -42,12 +62,15 @@ export function pauseSheet(on:{resume:()=>void,leave:()=>void}){
    name.className='ak-item__name';slot.className='ak-item__type';use.className='ak-item__use'
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),ref=document.createElementNS('http://www.w3.org/2000/svg','use')
    svg.setAttribute('viewBox','0 0 36 36');svg.setAttribute('aria-hidden','true');ref.setAttribute('href','#m-'+move.icon);svg.append(ref)
-   name.textContent=move.name;slot.textContent=SLOT_NAMES[i]+(fine.matches?' · '+KEYS[i]:'');use.textContent=move.use
+   const bound=control(v,i)
+   name.textContent=move.name;slot.textContent=SLOT_NAMES[i]+(bound?' · '+bound:'');use.textContent=move.use
    frame.append(svg);text.append(name,slot,use);row.append(frame,text)
    return row
   }))
   // How to play, for the hands that are on the game.
-  id('pause-how').textContent=fine.matches?'W A S D to move. The mouse aims. Hold a button to keep using a move. Esc pauses.':
+  const walk=(['up','left','down','right'] as const).map(a=>keyLabel(v.binds.keys[a].find(Boolean)||'')).filter(Boolean).join(' ')
+  id('pause-how').textContent=v.device==='pad'?'Left stick moves. The right stick aims. Hold a button to keep using a move. Start pauses.':
+   fine.matches?(walk||'No key')+' to move. The mouse aims. Hold a button to keep using a move. Esc pauses.':
    'Left thumb moves. Your pilot faces the nearest hostile. Hold a button to keep using a move. Swipe to look around.'
  }
  function tick(){
@@ -61,6 +84,7 @@ export function pauseSheet(on:{resume:()=>void,leave:()=>void}){
  function shut(el:HTMLElement){quiet=true;try{closeSheet(el)}finally{quiet=false}}
  function ended(){
   clearInterval(ticker);cancelAnimationFrame(poll);ticker=poll=0
+  controls?.cancel()
   if(!isSheetOpen(sheet)&&!isSheetOpen(confirm)){
    home.append(settings)
    document.body.classList.remove('is-pad')
@@ -79,7 +103,8 @@ export function pauseSheet(on:{resume:()=>void,leave:()=>void}){
  }
  function open(v:PauseView){
   view=v
-  moves(v.kit)
+  moves(v)
+  controls?.open(v)
   id('pause-mission').textContent=v.mission
   const rate=id('surface-rate');rate.textContent=v.debug;rate.hidden=!v.debug
   clock.hidden=v.hold==null
@@ -126,6 +151,8 @@ export function pauseSheet(on:{resume:()=>void,leave:()=>void}){
   poll=requestAnimationFrame(pad)
   let g:Gamepad|null|undefined
   try{g=Array.from(navigator.getGamepads?.()||[]).find(p=>p&&p.connected!==false)}catch{}
+  // A slot on the controls page is waiting for a button: this press is its answer, not a move of the focus.
+  if(controls?.padFrame(g)){before=[];return}
   if(!g){before=[];return}
   const b=(i:number)=>!!g!.buttons[i]?.pressed,ax=g.axes[0]||0,ay=g.axes[1]||0
   const held=[b(0),b(1),b(9),b(12)||ay<-.6,b(13)||ay>.6,b(14)||ax<-.6,b(15)||ax>.6]
@@ -151,7 +178,7 @@ export function pauseSheet(on:{resume:()=>void,leave:()=>void}){
   if(press.left||press.right){
    const step=press.right?1:-1
    if(at.matches('.ak-tab')){
-    const all=[...tabs.querySelectorAll<HTMLElement>('.ak-tab')],next=all[(all.indexOf(at)+step+all.length)%all.length]
+    const all=[...tabs.querySelectorAll<HTMLElement>('.ak-tab')].filter(t=>!t.hidden),next=all[(all.indexOf(at)+step+all.length)%all.length]
     next.click();next.focus({preventScroll:true});return
    }
    if(at instanceof HTMLSelectElement){

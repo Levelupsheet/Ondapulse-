@@ -16,7 +16,10 @@ import {actionBar,hydrateIcons,primeHud,loadFaces} from './ground-hud'
 import {pauseSheet} from './ground-pause'
 import {groundSound} from './ground-sound'
 import {setValue,toastQueue,hydrate} from './ui-kit/kit.js'
-import {pilotFromAddress} from './ground-kit.js'
+import {pilotFromAddress,quantiseAim,aimHeading} from './ground-kit.js'
+import {parseBinds,serialiseBinds,compileBinds} from './ground-binds.js'
+import {desktopClass,deskFraming,pixelCeiling} from './ground-desk.js'
+import type {Desk} from './outpost'
 import {guardTouch} from './touch-guard.js'
 import {walkingRoute,expedition,stepExpedition,lootNote,KITS,KEEPER} from '../../server/expedition-sim.js'
 
@@ -94,6 +97,30 @@ const pilotChoice=storedPilot(),pilotId=pilotFromAddress(params,pilotChoice.id)
 const kitNow=()=>(state.player as {kit?:string}).kit||pilotId
 const saved=(k:string)=>{try{return localStorage.getItem('k9.'+k)}catch{return null}}
 const save=(k:string,v:string)=>{try{localStorage.setItem('k9.'+k,v)}catch{}}
+// Which key, mouse button and pad button does what: a stored choice, edited on the pause sheet's
+// controls page (ground-binds.js). The captions on the action bar follow it and the device in use.
+let binds=parseBinds(saved('binds'))
+stick.setBinds(compileBinds(binds))
+const caption=()=>hotbar.captions(binds,stick.device,stick.family)
+stick.onDevice=caption
+caption()
+// A desktop-class window (wide, fine pointer) gets the desktop presentation: a longer, lower
+// camera, a larger shadow map and a native-resolution picture (ground-desk.js, directive J-2).
+// Asked again on every resize, so a window can change class without the visit restarting.
+const finePointer=matchMedia('(pointer:fine)')
+let desk=desktopClass(innerWidth,innerHeight,finePointer.matches)
+const deskNow=()=>{desk=desktopClass(innerWidth,innerHeight,finePointer.matches);document.body.classList.toggle('is-desk',desk)}
+deskNow()
+// What a frame is told about the desktop: the framing for this window's shape and the aim to draw
+// the reticle for. One object, rewritten each frame.
+const aimView={heading:0,point:null as {x:number,z:number}|null},ground={x:0,z:0}
+const deskView:Desk={framing:null,aim:null}
+let framedFor=0
+function framing(){
+ if(!desk){deskView.framing=null;framedFor=0;return}
+ const aspect=innerWidth/innerHeight
+ if(framedFor!==aspect){framedFor=aspect;deskView.framing=deskFraming(aspect)}
+}
 let world:Outpost|null=null,graphics:Awaited<ReturnType<typeof makeRenderer>>|null=null
 let state=expedition(pilotId,stage||1) as Frame,raf=0,prev=0,acc=0,elapsed=0,seq=0,busy=false,netTimer=0,queued:Promise<any>=Promise.resolve()
 let loadGeneration=0,mode='briefing',outbound=false,cinema=0,disposed=false,slow=0,warned=false,receipt:{items:number[],shards?:number}|null=null
@@ -136,18 +163,22 @@ function inOrbit(){
 }
 function resize(){
  if(!graphics||mode==='leaving'||(mode==='result'&&state.phase!=='failed'))return
- const ratio=relief ? Math.min(matchMedia('(pointer:coarse)').matches?.85:.67,devicePixelRatio) : quality.pixelRatio()
+ // Ultra on a desktop draws at the screen's own resolution, up to the desktop ceiling below
+ // (the shared budget stops at 2.56 megapixels, under a 2560-wide window).
+ const ratio=relief ? Math.min(matchMedia('(pointer:coarse)').matches?.85:.67,devicePixelRatio) : desk&&quality.tier===3 ? Math.min(Math.max(1,devicePixelRatio),2.5) : quality.pixelRatio()
  // Bound fill cost on large screens and keep a separate budget for combat.
  const limit=inOrbit()?1400000:780000
  const filmRatio=Math.min(devicePixelRatio,inOrbit()?1.85:1.42,Math.sqrt(limit/(innerWidth*innerHeight)))
- let target=Math.min(ratio,Math.sqrt(2560000/(innerWidth*innerHeight)))
+ let target=Math.min(ratio,Math.sqrt(pixelCeiling(desk,quality.tier)/(innerWidth*innerHeight)))
  if(mode==='film'&&quality.preset!=='0'&&!relief){
   target=quality.preset==='3'?target:quality.preset==='2'?Math.max(filmRatio,target*.86):filmRatio
   if(quality.preset==='auto'&&cinemaStep>0)target=Math.min(target,cinemaStep===1?1:.72)
  }
  if(quality.preset==='auto'&&!inOrbit())target=Math.min(target,Math.sqrt((relief?470000:1180000)/(innerWidth*innerHeight)))
  graphics.renderer.setDrawingBufferSize(innerWidth,innerHeight,target*(mode==='film'?1:renderScale))
- if(mode==='result')drawDefeat()
+ // A new buffer is empty until something draws into it. Play and the films draw the next frame
+ // themselves; a paused or finished visit would sit behind its sheet as a blank until resumed.
+ if(mode==='result'||mode==='paused'||mode==='film-pause')drawDefeat()
 }
 function configure(graphicsChanged=true){
  document.body.classList.toggle('left',box('left'));document.body.style.setProperty('--alpha',String(+val('opacity')/100))
@@ -185,7 +216,8 @@ hydrate()
  el.checked=sound.enabled
  el.onchange=()=>{save('sound',String(+el.checked));sound.enabled=el.checked}
 }
-configure();window.addEventListener('resize',resize)
+configure();window.addEventListener('resize',()=>{deskNow();resize()})
+finePointer.addEventListener?.('change',()=>{deskNow();resize()})
 function syncBack(){id('back').hidden=hosted&&mode==='result'}
 function dialog(title:string,desc:string,button:string,status:string){
  cancelReturn();sheets.close()
@@ -362,15 +394,30 @@ function pointerHeading(){
  targetPoint.set(2*at.x/innerWidth-1,1-2*at.y/innerHeight,.5).unproject(world.camera).sub(eye)
  if(targetPoint.y>-.0001)return null
  const k=-eye.y/targetPoint.y,p=state.player
- return Math.atan2(eye.x+targetPoint.x*k-p.x,eye.z+targetPoint.z*k-p.z)
+ ground.x=eye.x+targetPoint.x*k;ground.z=eye.z+targetPoint.z*k
+ return Math.atan2(ground.x-p.x,ground.z-p.z)
+}
+// The aim the rules are being sent this frame, for the reticle: the same quantised heading, and
+// the cursor's point on the ground when it is the mouse that aims. Null when nothing aims (touch,
+// keys alone): the rules then face the nearest hostile and there is nothing to draw.
+function aimNow(){
+ const toward=pointerHeading()
+ stick.aimAt(toward)
+ if(mode!=='play')return null
+ const sent=stick.read(false) as {aim?:number}
+ if(!Number.isInteger(sent.aim))return null
+ aimView.heading=aimHeading(sent.aim!)
+ aimView.point=toward!==null&&stick.pointer&&quantiseAim(toward)===sent.aim?ground:null
+ return aimView
 }
 function draw(ms=16){
  if(!world||!graphics)return
  const view=stick.camera(mode==='play'?ms:0,state.phase==='return'&&(!state.defeat||state.tick-state.defeat.tick>=41),state)
  const displayedFrame=presentFrame(ms)
- world.draw(displayedFrame,innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier,skipHit,view)
+ // Read against the camera of the frame before: the pointer has not moved a frame's worth.
+ framing();deskView.aim=aimNow()
+ world.draw(displayedFrame,innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier,skipHit,view,deskView)
  graphics.lens.draw(world.scene,world.camera,quality.tier,box('calm'),mode==='film'?(inOrbit()?'orbit':'descent'):'ground')
- stick.aimAt(pointerHeading())
  const enemy=displayedFrame.enemies.find(e=>e.type==='keeper'),lock=id('lock')
  let tracked=false
  if(enemy&&mode==='play'&&view){
@@ -422,6 +469,9 @@ function frame(now:number){
   if(stick.start){void pause();return}
  }
  try{draw(raw)}catch{fail('The graphics device stopped responding.');return}
+ // A heavy hit is felt as well as seen, on a controller that can (J-5): the cue is the effect kit's
+ // camera shake, so reduced motion, which asks for no shake, gets no rumble either.
+ if(mode==='play'&&world)stick.rumble(world.shake.trauma,!box('calm'))
  raf=requestAnimationFrame(frame)
 }
 function film(exit:boolean){
@@ -510,8 +560,9 @@ function play(){
 }
 // The pause sheet (ground-pause.ts). Resume takes the same path the old Resume button took;
 // leaving asks first, then takes the same path the old Return button took.
-const sheets=pauseSheet({resume:()=>void enter(),leave:()=>void leave()})
-async function pause(tab:'moves'|'cargo'='moves'){
+const sheets=pauseSheet({resume:()=>void enter(),leave:()=>void leave(),
+ binds(next){binds=next;save('binds',serialiseBinds(next));stick.setBinds(compileBinds(next));caption()}})
+async function pause(tab:'moves'|'cargo'|'controls'='moves'){
  if(!['play','film'].includes(mode)||priming)return
  const prior=mode
  id('ui').hidden=true;id('letter').hidden=true
@@ -520,7 +571,7 @@ async function pause(tab:'moves'|'cargo'='moves'){
  stop();mode=prior==='film'?'film-pause':'paused';sound.hush();notices.clear()
  const held=state.loot.length,enemy=state.enemies.find(o=>o.type==='keeper')
  sheets.open({
-  kit:kitNow(),tab,
+  kit:kitNow(),tab,binds,device:stick.device,family:stick.family,
   mission:prior==='film'?'On approach to '+destination.title+'.':id('goal').textContent+(enemy?' · '+Math.ceil(100*enemy.hp/enemy.max)+'%':''),
   // The authority holds a paused landing for ninety seconds; practice is held for as long as you like.
   hold:practice?null:90,
@@ -590,7 +641,7 @@ async function prepareScene(generation:number){
   graphics.renderer.shadowMap.enabled=shadows
   timing.mark('load:planet-build:start')
   const temp=await buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable,pilotFor(kitNow()).livery,
-   {renderer:graphics.renderer,quality:quality.preset,wing:params.get('wing')==='1',pause:breathe})
+   {renderer:graphics.renderer,quality:quality.preset,wing:params.get('wing')==='1',pause:breathe,desk})
   try{
    timing.mark('load:planet-build:end');timing.mark('load:planet-assets:start')
    await temp.preload(shipNumber,paint,quality.tier===0,!box('calm'))
@@ -614,7 +665,8 @@ async function prepareScene(generation:number){
       timing.mark('load:planet-'+phase+':start')
       const tier=quality.tier
       await breathe('look',true)
-      temp.draw(state,innerWidth/innerHeight,0,!calm,k,false,tier,false,k===null?stick.look??undefined:undefined)
+      framing()
+      temp.draw(state,innerWidth/innerHeight,0,!calm,k,false,tier,false,k===null?stick.look??undefined:undefined,deskView)
       if(k===null)temp.prepareGround()
       await breathe('pose',true)
       await graphics.lens.prepare(temp.scene,temp.camera,tier,phase,calm,breathe)
@@ -753,7 +805,7 @@ id('back').onclick=()=>void leave()
 start.onclick=()=>void enter()
 panel.oncancel=e=>e.preventDefault()
 // Esc pauses. With the sheet open the kit has already taken the key (it resumes) and this is skipped.
-window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!e.defaultPrevented&&!panel.open&&!sheets.isOpen){e.preventDefault();void pause()}})
+window.addEventListener('keydown',e=>{if((e.code==='Escape'||stick.pauses(e.code))&&!e.repeat&&!e.defaultPrevented&&!panel.open&&!sheets.isOpen){e.preventDefault();void pause()}})
 window.addEventListener('gamepaddisconnected',()=>void pause())
 document.addEventListener('visibilitychange',()=>{if(document.hidden)void pause()})
 function releaseWorld(){
@@ -770,7 +822,9 @@ window.addEventListener('pagehide',releaseWorld)
 window.addEventListener('pageshow',e=>{if(e.persisted&&disposed)location.reload()})
 if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,input:stick.read(false),
  // Where a point on the ground is on the page, in client pixels (for a test that aims with the mouse).
- screen:(x:number,z:number,y=1)=>{if(!world)return null;const v=new Vector3(x,y,z).project(world.camera);return v.z<1?{x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2}:null},cinema,outbound,look:stick.look,shipNumber,paint,identity:world?.identity,effects:world?.effects,draws:graphics?.renderer.info.render.drawCalls,
+ screen:(x:number,z:number,y=1)=>{if(!world)return null;const v=new Vector3(x,y,z).project(world.camera);return v.z<1?{x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2}:null},cinema,outbound,look:stick.look,shipNumber,paint,
+ // The desktop presentation: the class of this window, its framing, the reticle's pieces, the device and bindings in use.
+ desk,framing:deskView.framing,reticle:world?.reticle,device:stick.device,family:stick.family,binds,shake:world?.shake.trauma,identity:world?.identity,effects:world?.effects,draws:graphics?.renderer.info.render.drawCalls,
  resources:graphics&&{...graphics.renderer.info.memory,backend:graphics.backend,tier:quality.tier,
   pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length},
  // Cue and event counts for the sound pass (heard by nobody in a headless run). Read on demand:

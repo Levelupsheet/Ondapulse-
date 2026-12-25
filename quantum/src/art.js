@@ -2,7 +2,7 @@ const T=THREE,V=(...a)=>new T.Vector3(...a),cyan=0x43faff,white=0xe5faff,dark=0x
 const renderer=platform?.renderer??new T.WebGLRenderer({antialias:quality>=2,powerPreference:'high-performance'})
 $('view').append(renderer.domElement)
 const camera=new T.PerspectiveCamera(62,1,.18,11000),scene=new T.Scene()
-let barrier=null,ordnanceArt=()=>{},pods=[],spans,wellLens,shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
+let barrier=null,deck=()=>0,overGap=()=>false,pits=[],ordnanceArt=()=>{},pods=[],spans,wellLens,shadows=[],rotor,traffic,envMap,paths=[],sparks,world,craft=[],stars,orb,ring,sky,beams=[],show,ghost,trail,frame,pad,spin=0
 function mesh(parent,geo,material,x=0,y=0,z=0){
  let m=new T.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m
 }
@@ -291,6 +291,26 @@ function circuit(g){
   let f=a.f.clone().lerp(b.f,t).normalize(),r=a.r.clone().lerp(b.r,t).normalize(),up=r.clone().cross(f).normalize(),o=a.o.clone().lerp(b.o,t)
   return {o,r,f,up,point:(x,y,z=0)=>o.clone().addScaledVector(r,x).addScaledVector(up,y).addScaledVector(f,z),q:new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(r,up,f.clone().negate()))}
  }
+ // Jump-wells, second version (directive V2.0 G-6): a ramp that rises to each lip and nothing at all
+ // across the gap. `deck(s)` is how far the driving surface (and, over the gap, the line a jump is
+ // measured from) stands above the track's own line; ships, shadows and the camera ride it. The
+ // rules know nothing of it: where a ship is along and across the track is theirs alone.
+ const RAMP={length:52,rise:2.4,depth:72}
+ const gaps=g.wormhole?c.zones.filter(z=>z.kind==='jumpwell').map(z=>[z.s,z.s+JUMP.gap]):[]
+ pits=[]
+ // A desktop-class window on High or Ultra gets more at the track side (detail.js, trackside).
+ const dressed=g.wormhole&&quality>=2&&!!finePointer?.matches&&innerWidth>=960
+ let gantries=0
+ deck=s=>{
+  s=(s%c.length+c.length)%c.length
+  for(const [lip,far] of gaps){
+   const d=s-lip
+   if(d>-RAMP.length&&d<=0){const k=1+d/RAMP.length;return RAMP.rise*k*k}
+   if(d>0&&d<far-lip)return RAMP.rise*(1-d/(far-lip))
+  }
+  return 0
+ }
+ overGap=s=>{s=(s%c.length+c.length)%c.length;return gaps.some(([lip,far])=>s>lip&&s<far)}
  let tex=roadSurface(id)
  let road=solid(id===0?0xa8c0df:0xffffff,.42,g.wormhole?.23:.36);road.map=tex
  if(g.wormhole&&quality<2)road.shininess=72
@@ -307,11 +327,25 @@ function circuit(g){
     return
   }
   let a=[],uv=[],ix=[]
+  // A strip that lies on the deck stops at a jump-well's lip and starts again at the far rim,
+  // exactly: the pieces either side of the gap are added after the regular rows.
+  const flat=gaps.length&&Math.max(abs(y),abs(Y))<.5,ends=[]
   for(let i=from;i<=to;i++){
    let {r,o,f,s}=frames[i],up=r.clone().cross(f),j=(i-from)*2
    for(let [u,v] of [[x,y],[X,Y]])a.push(...o.clone().addScaledVector(r,u).addScaledVector(up,v).toArray())
    uv.push(0,s/68,1,s/68)
-   if(j)ix.push(j-2,j-1,j,j,j-1,j+1)
+   if(!j)continue
+   const before=frames[i-1].s,gap=flat&&gaps.find(([lip,far])=>s>lip&&before<far)
+   if(!gap)ix.push(j-2,j-1,j,j,j-1,j+1)
+   else{if(before<gap[0])ends.push([before,gap[0]]);if(s>gap[1])ends.push([gap[1],s])}
+  }
+  for(const [s0,s1] of ends){
+   const base=a.length/3
+   for(const at of [s0,s1]){
+    const fr=frame(at)
+    a.push(...fr.point(x,y).toArray(),...fr.point(X,Y).toArray());uv.push(0,at/68,1,at/68)
+   }
+   ix.push(base,base+1,base+2,base+2,base+1,base+3)
   }
   let geo=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(a,3)).setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();mesh(world,geo,m)
  }
@@ -408,7 +442,7 @@ function circuit(g){
    for(let i=0;i<shots.length;i++){
     const o=shots[i],shot=live[i]
     if(!shot){o.m.visible=o.ribbon.visible=false;o.of=null;continue}
-    const f=frame(shot.s),at=f.point(shot.x,1.7),pos=o.ribbon.geometry.attributes.position
+    const f=frame(shot.s),at=f.point(shot.x,1.7+deck(shot.s)),pos=o.ribbon.geometry.attributes.position
     if(o.of!==shot){o.of=shot;for(let k=0;k<TRAIL;k++)pos.setXYZ(k,at.x,at.y,at.z)}
     else{for(let k=TRAIL-1;k>0;k--)pos.setXYZ(k,pos.getX(k-1),pos.getY(k-1)+.012,pos.getZ(k-1));pos.setXYZ(0,at.x,at.y,at.z)}
     pos.needsUpdate=true;o.m.visible=o.ribbon.visible=true;o.m.position.copy(at);o.m.quaternion.copy(f.q);o.m.rotateZ(t*9)
@@ -418,7 +452,7 @@ function circuit(g){
    for(const o of mines)if(o.of&&!laid.includes(o.of)){o.of=null;o.m.visible=false}
    for(const mine of laid){
     let o=mines.find(q=>q.of===mine)
-    if(!o){o=mines.find(q=>!q.of);if(!o)continue;o.of=mine;o.born=t;o.m.position.copy(frame(mine.s).point(mine.x,1.5));o.m.quaternion.copy(frame(mine.s).q);o.m.children[1].scale.setScalar(mine.r)}
+    if(!o){o=mines.find(q=>!q.of);if(!o)continue;o.of=mine;o.born=t;o.m.position.copy(frame(mine.s).point(mine.x,1.5+deck(mine.s)));o.m.quaternion.copy(frame(mine.s).q);o.m.children[1].scale.setScalar(mine.r)}
     const armed=t>=mine.arm,core=o.m.children[0],open=clamp((t-o.born)/.35,0,1),left=mine.arm-t
     o.m.visible=mine.s>p.s-40&&mine.s<p.s+760
     core.material=armed||sin(t*(18+60*clamp(1-left/.6,0,1)))>0?mineMat:idleMat;core.rotation.y+=dt*(armed?4:1);core.scale.setScalar((armed?1+.2*sin(t*9):.7)*open)
@@ -467,7 +501,7 @@ function circuit(g){
    if(k%4===1){
     strip(-w,0,-w*.72,0,road,a,b);strip(w*.72,0,w,0,road,a,b)
     strip(-w*.72,0,w*.72,0,glass,a,b)
-    for(let j=a;j<b;j+=4)inst(frame(j*c.length/n),0,-.74,0,2*w,.85,1.1,0x3682b0)
+    for(let j=a;j<b;j+=4)if(!overGap(j*c.length/n))inst(frame(j*c.length/n),0,-.74,0,2*w,.85,1.1,0x3682b0)
    }else strip(-w,0,w,0,road,a,b)
   }
  }else strip(-w,0,w,0,road)
@@ -477,6 +511,78 @@ function circuit(g){
   strip((w-1.4)*s,.09,(w-.72)*s,.09,s>0?pink:neon)
  }
  function place(m,f,x,y){m.position.copy(f.point(x,y));m.quaternion.copy(f.q);return m}
+ // The pieces of every jump-well share three materials, made on the first one.
+ let wellKit=null
+ function jumpWell(z){
+  const K=wellKit??={
+   // The ramp's plate: dark, with amber arrows up the slope and a hazard edge at the top.
+   plate:new T.MeshBasicMaterial({side:T.DoubleSide,map:(()=>{
+    const m=texture(256,256,d=>{
+     d.fillStyle='#10182c';d.fillRect(0,0,256,256)
+     d.fillStyle='#1b2947';for(let x=0;x<256;x+=32)d.fillRect(x,0,2,256)
+     d.strokeStyle='#ffb11f';d.lineWidth=13;d.lineJoin='miter'
+     for(const y of [70,150,230]){d.beginPath();d.moveTo(34,y);d.lineTo(128,y-58);d.lineTo(222,y);d.stroke()}
+     d.fillStyle='#ffb11f';d.fillRect(0,0,7,256);d.fillRect(249,0,7,256)
+    })
+    m.wrapT=T.RepeatWrapping;m.anisotropy=4;return m})()}),
+   // The shaft: panels with light bands that thin out and dim on the way down.
+   shaft:new T.MeshBasicMaterial({side:T.DoubleSide,map:(()=>{
+    const m=texture(64,512,d=>{
+     const fade=d.createLinearGradient(0,0,0,512);fade.addColorStop(0,'#181238');fade.addColorStop(.5,'#0b0720');fade.addColorStop(1,'#020106')
+     d.fillStyle=fade;d.fillRect(0,0,64,512)
+     d.fillStyle='#00000066';d.fillRect(0,0,3,512)
+     ;[[.012,'#fff3d6',7],[.07,'#c59bff',6],[.15,'#9a5cff',5],[.25,'#7a3df0',5],[.37,'#5a2bc4',4],[.51,'#43209a',4],[.66,'#301772',3],[.82,'#200f50',3]].forEach(([v,colour,h])=>{d.fillStyle=colour;d.fillRect(0,v*512,64,h)})
+    })
+    m.wrapS=T.RepeatWrapping;return m})()}),
+   // The singularity's disc at the bottom, and the dark under it.
+   disc:new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false,map:texture(256,256,d=>{
+    const glow=d.createRadialGradient(128,128,26,128,128,128)
+    ;[[0,'#000000'],[.1,'#fff1c9'],[.24,'#ff9a3d'],[.5,'#a445ff'],[.8,'#3b1a8c'],[1,'#000000']].forEach(([at,colour])=>glow.addColorStop(at,colour))
+    d.fillStyle=glow;d.fillRect(0,0,256,256)
+    d.strokeStyle='#00000088';d.lineWidth=5
+    for(let arm=0;arm<9;arm++){d.beginPath();for(let k=0;k<=40;k++){const r=30+k*2.5,a=arm*.7+k*.09;d[k?'lineTo':'moveTo'](128+r*cos(a),128+r*sin(a))}d.stroke()}
+   })}),
+   floor:new T.MeshBasicMaterial({color:0x010104,side:T.DoubleSide,fog:false})
+  }
+  const flatMesh=(at,uv,ix,material)=>{
+   const geo=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(at,3)).setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+   geo.setIndex(ix);return mesh(world,geo,material)
+  }
+  // The ramp: rows across the track from where it leaves the deck to the lip.
+  {
+   const at=[],uv=[],ix=[],rows=13
+   for(let i=0;i<=rows;i++){
+    const along=z.s-RAMP.length+RAMP.length*i/rows,f=frame(along),h=max(.03,deck(along))
+    at.push(...f.point(-w,h).toArray(),...f.point(w,h).toArray());uv.push(0,i/rows*3,1,i/rows*3)
+    if(i)ix.push(i*2-2,i*2-1,i*2,i*2,i*2-1,i*2+1)
+   }
+   flatMesh(at,uv,ix,K.plate)
+  }
+  // The shaft: two long walls under the rails, the face under the lip and the face under the far rim.
+  {
+   const at=[],uv=[],ix=[],D=RAMP.depth,rows=20
+   const quad=()=>{const b=at.length/3-4;ix.push(b,b+1,b+2,b+2,b+1,b+3)}
+   for(const side of [-1,1])for(let i=0;i<rows;i++){
+    for(const k of [i,i+1]){
+     const f=frame(z.s+JUMP.gap*k/rows)
+     at.push(...f.point(side*w,-3.9).toArray(),...f.point(side*w,-D).toArray());uv.push(k*1.5,.055,k*1.5,1)
+    }
+    quad()
+   }
+   for(const [along,top] of [[z.s,RAMP.rise],[z.s+JUMP.gap,0]]){
+    const f=frame(along)
+    at.push(...f.point(-w,top).toArray(),...f.point(-w,-D).toArray(),...f.point(w,top).toArray(),...f.point(w,-D).toArray())
+    uv.push(0,0,0,1,w/4,0,w/4,1);quad()
+   }
+   flatMesh(at,uv,ix,K.shaft)
+  }
+  // The bottom: the dark, and the disc turning on it.
+  const mid=frame(z.s+JUMP.gap*.5),bed=place(new T.Group(),mid,0,-RAMP.depth+1);world.add(bed)
+  mesh(bed,new T.PlaneGeometry(2*w,JUMP.gap).rotateX(-Math.PI/2),K.floor)
+  const disc=mesh(bed,new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),K.disc,0,1.5,0)
+  disc.scale.set(min(2*w,JUMP.gap)*1.25,1,min(2*w,JUMP.gap)*1.25)
+  pits.push(disc)
+ }
  function inst(f,x,y,z,width,height,depth,color,angle=0){
   let q=f.q.clone().multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),angle))
   instances.push([new T.Matrix4().compose(f.point(x,y,z),q,V(width,height,depth)),color])
@@ -522,7 +628,10 @@ function circuit(g){
    for(let sign of [-1,1])inst(f,(w+1)*side,8+sign*1.25,0,4,.88,1.2,0xffd22b,side*sign*.74)
   }
   for(let k of [-1,1]){
-   if(g.wormhole)emitter(f,w,k,s,inst)
+   if(g.wormhole){
+    emitter(f,w,k,s,inst)
+    if(dressed&&s%84===42&&!gaps.some(([lip,far])=>s>lip-130&&s<far+50)){trackside(f,w,k,s,id,inst);gantries++}
+   }
    else{
     inst(f,(w+.7)*k,2,0,1.8,5,3,0x647892)
     inst(f,w*k,4.6,0,1.8,.65,3,k>0?0xff3093:cyan)
@@ -626,18 +735,19 @@ function circuit(g){
     beams.push(m)
    }
   }else if(z.kind==='jumpwell'){
-   // First version of a jump-well (directive V2.0 G-2): boost chevrons on the charging strip,
-   // a lit lip, the hole across the gap, and a landing bar on the far side.
-   const amber=0xffb11f,violet=0x8d3bff,chevron=lit(amber),lip=lit(white),pit=new T.MeshBasicMaterial({color:0x020207}),rim=lit(violet)
+   // A jump-well (directive V2.0 G-2, G-6): boost chevrons on the charging strip, a ramp up to a
+   // lit lip, an open shaft under the gap with the singularity at the bottom, and a landing bar.
+   const amber=0xffb11f,chevron=lit(amber),lip=lit(white)
    for(let back=JUMP.charge[1];back<=JUMP.charge[0];back+=34){
     const a=frame(z.s-back)
     for(const side of [-1,1]){const m=place(box(world,chevron,0,0,0,w*.42,.1,2.2),a,side*w*.2,.2);m.rotateY(-side*.5)}
    }
-   place(box(world,lip,0,0,0,w*2,.5,1.2),frame(z.s-1),0,.4)
-   for(let along=6;along<JUMP.gap-6;along+=6)place(box(world,pit,0,0,0,w*2-1,.08,6.2),frame(z.s+along),0,.16)
-   for(const along of [5,JUMP.gap-5])place(box(world,rim,0,0,0,w*2,.3,1),frame(z.s+along),0,.3)
-   place(box(world,lip,0,0,0,w*2,.3,1.2),frame(z.s+JUMP.gap),0,.3)
-   wellLens.add({...z,s:z.s+JUMP.gap*.5},frame(z.s+JUMP.gap*.5).point(0,3))
+   jumpWell(z)
+   place(box(world,lip,0,0,0,w*2,.5,1.2),frame(z.s-.6),0,RAMP.rise+.1)
+   place(box(world,lip,0,0,0,w*2,.3,1.2),frame(z.s+JUMP.gap+.6),0,.3)
+   // The singularity sweeps the sky on the approach, as before, and then settles down the shaft,
+   // small enough to sit between its walls.
+   wellLens.add({...z,s:z.s+JUMP.gap*.5,b:min(z.b,w)*.2},frame(z.s+JUMP.gap*.5).point(0,-RAMP.depth+18))
   }else if(['warp','gate'].includes(z.kind)){
    place(hoop(world,w+2,.6,lit(color),0,0,0),f,0,2)
    if(z.kind==='warp')for(let j=1;j<=10;j++)place(hoop(world,w+1,.25,lit(j%2?cyan:color)),frame(z.s+j*7),0,2)
@@ -723,15 +833,26 @@ function circuit(g){
  world.add(trail)
  shadows=g.cars.map(skid)
  craft=g.cars.map(p=>ship(p.ship,p.i===me))
+ // What was built, for a test to read.
+ if(renderer.domElement.dataset)renderer.domElement.dataset.kit='ramps '+gaps.length+' gantries '+gantries
  traffic=cityMotion(id,c,w)
  paths=[contrails(),contrails()];sparks=feedbackFX()
  if(playback?.length){ghost=ship(selected,false);ghost.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=.27;o.material.depthWrite=false}})}
 }
 // Height above the deck: an arc while airborne, and a drop into the hole during a fall.
 function lift(p){
- if(p.fall){const k=clamp((game.t-p.fall.at)/(p.fall.until-p.fall.at),0,1);return -1.2-26*k*k}
+ if(p.fall){const k=clamp((game.t-p.fall.at)/(p.fall.until-p.fall.at),0,1);return -1.2*k-44*k*k}
  const air=p.air||.94
  return p.jump>game.t?(air>1?19:13)*sin(Math.PI*(p.jump-game.t)/air):0
+}
+// A desktop-class window (wide, with a mouse) races through a wider lens (directive J-3): `extra`
+// degrees more, up and down. The lens across is then held inside `across` degrees, so an
+// ultrawide picture is more track to either side and never a stretched one (without this a 32:9
+// window at speed passed 140 degrees). A phone, in either orientation, is given back what it asked.
+const WIDE={extra:7,across:126},finePointer=typeof matchMedia==='function'?matchMedia('(pointer:fine)'):null
+function wideLens(wanted,aspect,fine=!!finePointer?.matches,width=innerWidth,height=innerHeight){
+ if(!fine||width<960||height<540||aspect<1.3)return wanted
+ return min(wanted+WIDE.extra,2*Math.atan(Math.tan(WIDE.across*Math.PI/360)/aspect)*180/Math.PI)
 }
 function render(t){
  if(show){
@@ -756,17 +877,27 @@ function render(t){
   let p=cars[watch],f=frame(p.s),reduced=cfg.calm
   if(barrier&&!reduced)barrier.offset.x=-t*.8
   cars.forEach((a,i)=>{
-   // A falling ship is carried out over the gap as it drops, so it is seen to go into the hole.
+   // A falling ship is carried out over the gap as it drops and winds in toward the middle of the
+   // hole: a spiral that opens and closes again (a straight drop under reduced motion).
    const sink=a.fall?clamp((game.t-a.fall.at)/(a.fall.until-a.fall.at),0,1):0
-   let b=craft[i],pose=frame(a.s+sink*JUMP.gap*.42)
+   let b=craft[i],pose=frame(a.s+(sink?sink**.8*JUMP.gap*.44:0)),ground=deck(a.s)
    let shadow=shadows[i];shadow.visible=!a.out
-   shadow.position.copy(pose.point(a.x,.115));shadow.quaternion.copy(pose.q);shadow.rotateX(-Math.PI/2)
-   const up=max(0,lift(a));shadow.visible=shadow.visible&&!a.fall
+   shadow.position.copy(pose.point(a.x,.115+ground));shadow.quaternion.copy(pose.q);shadow.rotateX(-Math.PI/2)
+   const up=max(0,lift(a));shadow.visible=shadow.visible&&!a.fall&&!overGap(a.s)
    shadow.material.opacity=.92/(1+up*.47)
    shadow.scale.setScalar(.79+up*.12)
    b.visible=!a.out&&!(cam===3&&watch===i)&&(i===watch||pose.o.distanceToSquared(f.o)<900**2)
-   b.position.copy(pose.point(a.x,1.58+lift(a)+.085*sin(t*6+i)));b.quaternion.copy(pose.q);b.rotateZ(-a.dx*.009);b.rotateY(-a.dx*.002)
-   if(a.fall){const k=clamp((game.t-a.fall.at)/(a.fall.until-a.fall.at),0,1);b.rotateX(-.9*k);if(!reduced)b.rotateZ(7*k*k);b.scale.setScalar(1-.55*k)}else if(b.scale.x!==1)b.scale.setScalar(1)
+   if(a.fall){
+    const k=sink,ease=k*k*(3-2*k),wide=reduced?0:min(game.c.w-3,8.5)*4*k*(1-k),turn=10*k**1.5
+    b.position.copy(pose.point(a.x*(1-ease)+wide*cos(turn),1.58+ground*(1-k)+lift(a),wide*sin(turn)));b.quaternion.copy(pose.q)
+    b.rotateX(-.9*k);if(!reduced){b.rotateY(-turn);b.rotateZ(.9*sin(Math.PI*k))}
+    b.scale.setScalar(1-.62*k)
+   }else{
+    b.position.copy(pose.point(a.x,1.58+ground+lift(a)+.085*sin(t*6+i)));b.quaternion.copy(pose.q);b.rotateZ(-a.dx*.009);b.rotateY(-a.dx*.002)
+    // Nose up on the ramp.
+    if(ground&&!(a.jump>game.t))b.rotateX(Math.atan2(deck(a.s+2)-deck(a.s-2),4))
+    if(b.scale.x!==1)b.scale.setScalar(1)
+   }
    thrustFX(b,a.v,a.fire,i===me?max(lastInput[2]||0,abs(lastInput[4]||0)):0,t)
   })
   // Beyond three optical depths the towers disappear into the fog.
@@ -794,10 +925,26 @@ function render(t){
   }
   dist+=intro*18;y+=intro*8
   let back=frame(p.s-dist),aim=frame(p.s+clamp(26+p.v*.058,26,51))
-  camera.position.copy(back.point(clamp(p.x+intro*7+(cam===4?6:0)-clamp(p.dx*.046,-1.6,1.6),2-game.c.w,game.c.w-2),y+lift(p)*.63+(p.immune>.4&&!reduced?.1*sin(t*78):0)))
-  camera.up.copy(f.up);camera.lookAt(aim.point(p.x*.94+clamp(p.dx*.07,-2,2),cam===3?2.3:game.wormhole&&cam===0?3.1:1.05))
-  if(game.wormhole&&!reduced&&cam===0)camera.rotateZ(clamp(p.dx*.0015,-.06,.06))
-  camera.fov+=((cam===2?75:60)+max(0,.85-camera.aspect)*59+(reduced?0:p.v*.036+(p.fire?9:0))-camera.fov)*(1-Math.exp(-10*cameraDt))
+  // The camera rides the ramp behind the ship, and looks along it.
+  const rise=p.fall?deck(p.s):deck(p.s-dist),ahead=p.fall?deck(p.s):deck(p.s)
+  camera.position.copy(back.point(clamp(p.x+intro*7+(cam===4?6:0)-clamp(p.dx*.046,-1.6,1.6),2-game.c.w,game.c.w-2),y+rise+(p.fall?0:lift(p)*.63)+(p.immune>.4&&!reduced?.1*sin(t*78):0)))
+  camera.up.copy(f.up)
+  const look=aim.point(p.x*.94+clamp(p.dx*.07,-2,2),(cam===3?2.3:game.wormhole&&cam===0?3.1:1.05)+ahead)
+  // The fall (directive G-6): the picture is pulled toward the hole. The camera goes to the lip,
+  // tips over it and turns with the ship's spiral; the lens opens. Reduced motion keeps the tip
+  // (it is what shows where the ship went) and drops the turn and the lens.
+  let pull=0
+  if(p.fall){
+   const k=clamp((game.t-p.fall.at)/(p.fall.until-p.fall.at),0,1),ease=k*k*(3-2*k)
+   pull=reduced?0:k
+   camera.position.lerp(frame(p.s-5+16*ease).point(p.fall.x*.4,rise+5+6*ease),ease)
+   look.lerp(frame(p.s+JUMP.gap*(.2+.3*ease)).point(0,-18-40*ease),min(1,ease*1.5))
+  }
+  camera.lookAt(look)
+  if(pull)camera.rotateZ(-1.25*pull*pull)
+  else if(game.wormhole&&!reduced&&cam===0)camera.rotateZ(clamp(p.dx*.0015,-.06,.06))
+  camera.fov+=(wideLens((cam===2?75:60)+max(0,.85-camera.aspect)*59+(reduced?0:p.v*.036+(p.fire?9:0)),camera.aspect)+pull*20-camera.fov)*(1-Math.exp(-10*cameraDt))
+  if(!reduced)for(const disc of pits)disc.rotation.y=t*.55
   if(spans)spans(p.s)
   if(wellLens)wellLens.update(camera,p.s,game.t,reduced)
   trail.visible=(p.fire||p.v>223)&&!reduced

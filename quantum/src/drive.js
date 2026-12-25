@@ -9,7 +9,12 @@ function resize(){
 }
 window.onresize=resize
 function say(s,d=1){notice=s;until=performance.now()+1000*d}
-function changeCam(){cam=(cam+1)%5;say(['Chase','Close','Wide','Cockpit','Side chase'][cam],.6)}
+// The five cameras, in the order C (or B on a pad) goes through them. The wide one is the far chase.
+const CAMS=['Chase','Close chase','Far chase','Cockpit','Side chase']
+// Which camera is on, beside the camera button, with its key (shown on a desktop-class window only; base.html).
+function camLabel(){const label=$('camtext'),button=$('cam');if(label)label.textContent=CAMS[cam]+' '+(cam+1)+'/'+CAMS.length;button?.setAttribute?.('aria-label','Change camera. Now: '+CAMS[cam])}
+function changeCam(){cam=(cam+1)%5;say(CAMS[cam]+' camera',.8);camLabel()}
+camLabel()
 $('cam').onclick=changeCam;$('pause').onclick=pause
 window.onkeydown=e=>{
  if(binding&&screen==='settings'){e.preventDefault();if(e.code!=='Escape'&&!['KeyC','Tab','Enter'].includes(e.code)){

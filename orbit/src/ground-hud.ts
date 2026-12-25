@@ -8,11 +8,35 @@
 import {BITS,MOVES,hudState,hudView,movesFor} from './ground-kit.js'
 import {icon} from './ui-kit/icons.js'
 import {pilotFor} from './pilots.js'
+import {keyLabel,padGlyph,DEFAULT_KEYS,type defaultBinds} from './ground-binds.js'
 
 type Pilot={kit?:string,heavy?:boolean,ready:number[]}
 const seconds=(ticks:number)=>(Math.ceil(ticks/3)/10).toFixed(1)
-/** The keys printed over the five buttons on a desktop, in slot order. */
-const BINDINGS=['Click','Space','Q','E','R']
+type Binds=ReturnType<typeof defaultBinds>
+/** The five moves' actions, in slot order. */
+export const SLOT_ACTIONS=['strike','dodge','skill1','skill2','ultimate'] as const
+const SVG='http://www.w3.org/2000/svg'
+const svg=(tag:string,attrs:Record<string,string|number>)=>{const o=document.createElementNS(SVG,tag);for(const k in attrs)o.setAttribute(k,String(attrs[k]));return o}
+/** A pad button as the connected pad draws it (ground-binds.js, padGlyph): Xbox letters, the
+ *  PlayStation marks as drawn shapes, a position diamond for any other pad, a lozenge for the rest. */
+export function padGlyphEl(family:string,index:number){
+ const g=padGlyph(family,index),el=document.createElement('span')
+ el.className='pad-glyph'+(g.tone?' pad-glyph--'+g.tone:'');el.setAttribute('role','img');el.setAttribute('aria-label',g.name)
+ if(g.shape==='cap'){el.classList.add('pad-glyph--cap');el.textContent=g.text;return el}
+ const art=svg('svg',{viewBox:'0 0 24 24','aria-hidden':'true',focusable:'false'})
+ if(g.shape==='spot'){
+  // Four face buttons by position, this one filled.
+  [[12,18.5],[18.5,12],[5.5,12],[12,5.5]].forEach(([x,y],i)=>art.append(svg('circle',{cx:x,cy:y,r:3.6,class:i===g.at?'pad-glyph__on':'pad-glyph__off'})))
+ }else{
+  art.append(svg('circle',{cx:12,cy:12,r:10.5,class:'pad-glyph__disc'}))
+  if(g.shape==='letter'){const t=svg('text',{x:12,y:16.6,'text-anchor':'middle',class:'pad-glyph__text'});t.textContent=g.text;art.append(t)}
+  else if(g.shape==='cross')art.append(svg('path',{d:'M7.5 7.5 16.5 16.5M16.5 7.5 7.5 16.5',class:'pad-glyph__mark'}))
+  else if(g.shape==='circle')art.append(svg('circle',{cx:12,cy:12,r:5,class:'pad-glyph__mark'}))
+  else if(g.shape==='square')art.append(svg('path',{d:'M7.6 7.6H16.4V16.4H7.6Z',class:'pad-glyph__mark'}))
+  else art.append(svg('path',{d:'M12 6.6 17.4 15.9H6.6Z',class:'pad-glyph__mark'}))
+ }
+ el.append(art);return el
+}
 
 /** Swap every `<span data-icon="name">` in the page's markup for the kit's drawing of it. */
 export function hydrateIcons(root:ParentNode=document){
@@ -29,7 +53,34 @@ export function actionBar(){
  const pips=mark('span','ak-pips',buttons[2]),heat=mark('span','ak-meter ak-meter--thin heat',buttons[0])
  const dots=[mark('span','ak-pip',pips),mark('span','ak-pip',pips)]
  mark('span','ak-meter__fill',heat)
- buttons.forEach((b,i)=>{mark('kbd','',b).textContent=BINDINGS[i]})
+ const keyCaps=buttons.map((b,i)=>{const k=mark('kbd','cap-keys',b);k.textContent=keyLabel(DEFAULT_KEYS[SLOT_ACTIONS[i]][0]);return k})
+ const padCaps=buttons.map(b=>mark('kbd','cap-pad',b))
+ const guide=document.getElementById('move-guide')!
+ let captioned=''
+ /** The caption over each button, for the bindings in force and the pad that is connected. Both
+  *  sets are in the page; which shows follows `body[data-device]`. Called when a binding or the
+  *  device changes, never per frame. */
+ function captions(binds:Binds,device:string,family:string){
+  const key=JSON.stringify(binds)+family
+  if(captioned!==key){
+   captioned=key
+   SLOT_ACTIONS.forEach((action,i)=>{
+    keyCaps[i].textContent=keyLabel(binds.keys[action].find(Boolean)||'')||'—'
+    const index=binds.pad[action].find(v=>v>=0)
+    padCaps[i].replaceChildren(...(index===undefined?['—']:[padGlyphEl(family,index)]))
+   })
+   const cap=(text:string)=>{const k=document.createElement('kbd');k.textContent=text;return k}
+   const first=(action:keyof Binds['keys'])=>keyLabel(binds.keys[action].find(Boolean)||'')
+   const move=[first('up'),first('left'),first('down'),first('right')].filter(Boolean).join(' ')
+   const keys=document.createElement('span'),pad=document.createElement('span')
+   keys.className='cap-keys';pad.className='cap-pad'
+   keys.append(cap(move||'—'),' Move ',cap('Mouse'),' Aim ',cap(first('pause')||'Esc'),' Pause')
+   const pause=binds.pad.pause.find(v=>v>=0)
+   pad.append(cap('Left stick'),' Move ',cap('Right stick'),' Aim ',pause===undefined?cap('Start'):padGlyphEl(family,pause),' Pause')
+   guide.replaceChildren(keys,pad)
+  }
+  if(document.body.dataset.device!==device)document.body.dataset.device=device
+ }
  pips.hidden=heat.hidden=true
  const suit=document.getElementById('suit')!
  const chip=(name:string)=>states.querySelector<HTMLElement>('[data-state="'+name+'"]')!
@@ -83,7 +134,7 @@ export function actionBar(){
   timed('ambush',v.ambush?1:0,false);timed('guard',v.guard?1:0,false)
   flag(document.body,'rooted',v.rooted>0)
  }
- return {update,
+ return {update,captions,
   /** The ultimate's charge, 0 to 1, as last computed (the top-left meter shows the same number). */
   get ult(){return view.ult},get ultReady(){return view.ultReady}}
 }
@@ -152,6 +203,8 @@ export async function primeHud(hold=2){
    const mark=undo.length
    const kit=kits[step%kits.length]
    attr(body,'data-kit',kit)
+   // The captions over the buttons: the key set and the pad set each get a paint.
+   attr(body,'data-device',step%2?'pad':'keys')
    buttons.forEach((b,i)=>{
     const state=(step+i)%5,last=i===4
     attr(b.querySelector('use')!,'href','#m-'+MOVES[kit][i].icon)

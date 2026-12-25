@@ -1,19 +1,27 @@
 import type {Frame} from './outpost'
-import {KEYS,MOUSE,keyButtons,padButtons,packInput,aimFrom,quantiseAim} from './ground-kit.js'
+import {packInput,aimFrom,quantiseAim} from './ground-kit.js'
+import {compileBinds,defaultBinds,heldBits,padBits,anyHeld,padFamily,rumblePlan} from './ground-binds.js'
 // Controls (docs/abyss/GROUND_RULES_V2.md): five buttons and an optional aim.
 //  Touch     the stick moves; five action buttons; a swipe on the ground turns the view.
-//  Keyboard  WASD or arrows move; Space or Shift dodge; Q and E the skills; R or F the ultimate;
-//            Enter or K strike; J and L turn the view; C faces it north.
+//  Keyboard  WASD or arrows move; Space dodges; Q and E the skills; R or F the ultimate;
+//            Enter strikes; J and L turn the view; C faces it north.
 //  Mouse     aims; the left button strikes, the right dodges; a middle-button drag turns the view.
 //  Gamepad   left stick moves, right stick aims; A strike (and the right trigger), B dodge, X and Y
 //            the skills, either bumper the ultimate; the d-pad turns the view.
 // `aim` is sent only while a mouse or a right stick is aiming; without it the rules face the nearest
 // hostile, which is what touch and a keyboard alone get.
+// The keys, mouse buttons and pad buttons above are the defaults: which is which is a stored
+// choice (ground-binds.js) that the pause sheet edits. The sticks are fixed.
+export type Device='touch'|'keys'|'pad'
 export function inputs(){
  const joy=document.querySelector<HTMLElement>('#stick')!,knob=joy.querySelector('i')!
  const actions=[...document.querySelectorAll<HTMLButtonElement>('[data-button]')]
- const held=new Map<number,number>(),keys=new Set<string>(),pad=document.querySelector('canvas')!
- let dx=0,dz=0,stick:number|null=null,taps=0,mouse=0
+ const held=new Map<number,number>(),keys=new Set<string>(),clicks=new Set<string>(),pad=document.querySelector('canvas')!
+ let dx=0,dz=0,stick:number|null=null,taps=0
+ let binds=compileBinds(defaultBinds())
+ // Which device the pilot last used: it picks the captions on the action bar (keys or pad glyphs).
+ let device:Device=matchMedia('(pointer:coarse)').matches?'touch':'keys',padId='',onDevice:(()=>void)|null=null
+ const use=(next:Device,id='')=>{if(device===next&&(next!=='pad'||padId===id))return;device=next;if(next==='pad')padId=id;onDevice?.()}
  // Which device last aimed: a mouse that moved, or nothing (touch, keys, a pad's own stick).
  let pointing=false,mx=0,my=0,heading:number|null=null
  let enabled=false,locked=false,drag:number|null=null,px=0,py=0
@@ -35,8 +43,9 @@ export function inputs(){
    // The right stick aims now; the d-pad turns the view on a pad.
    let pad:Gamepad|null|undefined
    try{pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
-   const press=(i:number)=>Number(!!pad?.buttons?.[i]?.pressed)
-   rotate((press(15)-press(14)+Number(keys.has('KeyL'))-Number(keys.has('KeyJ')))*dt*2.75,(press(13)-press(12))*dt*2.5)
+   const press=(i:number)=>Number(!!pad?.buttons?.[i]?.pressed),any=(list:number[])=>Number(list.some(i=>pad?.buttons?.[i]?.pressed))
+   if(any(binds.padNorth))center()
+   rotate((any(binds.padTurnRight)-any(binds.padTurnLeft)+Number(anyHeld(keys,binds.turnRight))-Number(anyHeld(keys,binds.turnLeft)))*dt*2.75,(press(13)-press(12))*dt*2.5)
    const boss=state.enemies.find(e=>e.type==='keeper')
    if(boss&&drag===null&&performance.now()>manualUntil){
     const delta=Math.atan2(state.player.x-boss.x,state.player.z-boss.z)-angles.angle
@@ -47,7 +56,7 @@ export function inputs(){
  }
  // Start on a controller. After a reset (a pause) a Start that is still down is not a new press.
  let startWas=false,startTap=false
- const reset=()=>{startTap=false;startWas=true;drag=null;held.clear();stick=null;keys.clear();dx=dz=taps=0;mouse=0;heading=null;knob.style.transform='';actions.forEach(b=>b.classList.remove('is-held'))}
+ const reset=()=>{startTap=false;startWas=true;drag=null;held.clear();stick=null;keys.clear();clicks.clear();dx=dz=taps=0;heading=null;knob.style.transform='';actions.forEach(b=>b.classList.remove('is-held'))}
  function move(e:PointerEvent){
   if(stick!==e.pointerId)return
   const r=joy.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2
@@ -63,14 +72,28 @@ export function inputs(){
   b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.set(e.pointerId,bit);taps|=bit;b.classList.add('is-held')}
   b.onpointerup=b.onlostpointercapture=b.onpointercancel=e=>{held.delete(e.pointerId);if(![...held.values()].includes(bit))b.classList.remove('is-held')}
  }
+ // Which mouse buttons are down, from the event's own mask: a second button pressed while one is
+ // held arrives as a move, not as a press, so the mask is the only whole picture. Only bound
+ // buttons count; true when one of them is down.
+ const MASK:[number,string][]=[[1,'Mouse0'],[2,'Mouse2'],[4,'Mouse1'],[8,'Mouse3'],[16,'Mouse4']]
+ function mouseButtons(e:PointerEvent){
+  let down=false
+  for(const [mask,code] of MASK){
+   const bit=binds.bits.get(code)||0
+   if(!bit)continue
+   if(e.buttons&mask){down=true;if(!clicks.has(code)){clicks.add(code);taps|=bit}}
+   else clicks.delete(code)
+  }
+  return down
+ }
  pad.onpointerdown=e=>{
-  const bit=e.pointerType==='mouse'?(MOUSE as Record<number,number>)[e.button]||0:0
-  if(bit){mouse|=bit;taps|=bit;if(e.button===2)e.preventDefault()}
+  if(e.pointerType==='mouse'&&binds.bits.has('Mouse'+e.button)&&mouseButtons(e)){if(e.button)e.preventDefault()}
   else if(enabled&&!locked&&drag===null&&(e.pointerType!=='mouse'||e.button===1)){drag=e.pointerId;px=e.clientX;py=e.clientY;e.preventDefault()}
   else return
   pad.setPointerCapture(e.pointerId)
  }
  pad.onpointermove=e=>{
+  if(e.pointerType==='mouse'&&e.button>=0&&pad.hasPointerCapture(e.pointerId))mouseButtons(e)
   if(drag!==e.pointerId||locked)return
   rotate((e.clientX-px)*.006,(e.clientY-py)*.012);px=e.clientX;py=e.clientY
  }
@@ -78,21 +101,21 @@ export function inputs(){
  pad.onpointerup=pad.onlostpointercapture=pad.onpointercancel=e=>{
   if(e.pointerType==='mouse'){
    // pointerup names the button that changed; a lost capture releases them all.
-   const bit=e.type==='pointerup'?(MOUSE as Record<number,number>)[e.button]||0:3
-   mouse&=~bit
+   if(e.type==='pointerup')mouseButtons(e)
+   else clicks.clear()
   }
   if(drag===e.pointerId)drag=null
  }
  // A mouse that moves is aiming, wherever on the page it is; a touch hands aiming back to the rules.
- window.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){pointing=true;mx=e.clientX;my=e.clientY}})
- window.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){pointing=true;mx=e.clientX;my=e.clientY}else{pointing=false;heading=null}},true)
- const keyMap=KEYS as Record<string,number>
+ window.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){pointing=true;mx=e.clientX;my=e.clientY;use('keys')}})
+ window.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){pointing=true;mx=e.clientX;my=e.clientY;use('keys')}else{pointing=false;heading=null;use('touch')}},true)
  window.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open],.ak-sheet.is-open'))return
-  if(e.code==='KeyC')center()
+  use('keys')
+  if(binds.north.includes(e.code))center()
   // Space would also press whichever button has the focus.
   if(e.code==='Space')e.preventDefault()
-  keys.add(e.code);if(!e.repeat)taps|=keyMap[e.code]||0
+  keys.add(e.code);if(!e.repeat)taps|=binds.bits.get(e.code)||0
  })
  window.addEventListener('keyup',e=>keys.delete(e.code))
  window.addEventListener('blur',reset)
@@ -102,15 +125,18 @@ export function inputs(){
   try{gamepad=Array.from(navigator.getGamepads?.()||[]).find(p=>p&&p.connected!==false)}catch{}
   const axis=(n:number)=>{const x=gamepad?.axes[n]||0;return Math.abs(x)>.17?x:0}
   // Start is not a move: the page takes it as pause. Read here, from the one look at the pad.
-  const startDown=!!gamepad?.buttons?.[9]?.pressed
+  const startDown=binds.padPause.some((i:number)=>gamepad?.buttons?.[i]?.pressed)
   if(startDown&&!startWas)startTap=true
   startWas=startDown
-  let buttons=taps|mouse|(document.querySelector<HTMLInputElement>('#auto')!.checked?1:0)
+  let buttons=taps|(document.querySelector<HTMLInputElement>('#auto')!.checked?1:0)
   if(consume)taps=0
   for(const value of held.values())buttons|=value
-  buttons|=keyButtons(keys)|padButtons(gamepad?.buttons)
-  const k=(a:string,b:string)=>+(keys.has(a)||keys.has(b)),bound=(x:number)=>Math.min(1,Math.max(-1,x))
-  const x=bound(dx+k('KeyD','ArrowRight')-k('KeyA','ArrowLeft')+axis(0)),z=bound(dz+k('KeyS','ArrowDown')-k('KeyW','ArrowUp')+axis(1))
+  const fromPad=padBits(gamepad?.buttons,binds)
+  buttons|=heldBits(keys,binds)|heldBits(clicks,binds)|fromPad
+  const k=(codes:string[])=>+anyHeld(keys,codes),bound=(x:number)=>Math.min(1,Math.max(-1,x))
+  const x=bound(dx+k(binds.right)-k(binds.left)+axis(0)),z=bound(dz+k(binds.down)-k(binds.up)+axis(1))
+  // A pad that is being used is the pilot's device from then on (until a key, the mouse or a touch).
+  if(gamepad&&(fromPad||startDown||axis(0)||axis(1)||axis(2)||axis(3)))use('pad',gamepad.id||'')
   const c=Math.cos(angles.angle),s=Math.sin(angles.angle),mag=Math.max(1,Math.hypot(x,z))
   // A right stick aims in the view's own frame, like the left one moves; it wins over the mouse.
   const ax=gamepad?.axes[2]||0,az=gamepad?.axes[3]||0
@@ -119,7 +145,26 @@ export function inputs(){
   else if(pointing&&heading!==null)aim=quantiseAim(heading)
   return packInput((x*c+z*s)/mag,(z*c-x*s)/mag,buttons,aim)
  }
- return {read,reset,camera,setFollow,get look(){return enabled?{...angles}:null},
+ // Rumble for a heavy hit (J-5), where the pad that is in use has an actuator. `trauma` is the
+ // effect kit's camera shake, which is already nothing under reduced motion.
+ let shaken=0
+ function rumble(trauma:number,allowed:boolean){
+  const before=shaken;shaken=trauma
+  if(device!=='pad')return
+  let g:Gamepad|null|undefined
+  try{g=Array.from(navigator.getGamepads?.()||[]).find(p=>p&&p.connected!==false)}catch{}
+  const actuator=(g as (Gamepad&{vibrationActuator?:{playEffect?:(kind:string,o:object)=>Promise<unknown>}})|null|undefined)?.vibrationActuator
+  const plan=rumblePlan(trauma,before,allowed&&!!actuator?.playEffect)
+  if(plan)try{void actuator!.playEffect!('dual-rumble',{startDelay:0,...plan})?.catch?.(()=>{})}catch{}
+ }
+ return {read,reset,camera,setFollow,rumble,get look(){return enabled?{...angles}:null},
+  /** The bindings to read from now on (a compiled set from ground-binds.js). */
+  setBinds(next:ReturnType<typeof compileBinds>){binds=next;keys.clear();clicks.clear();taps=0},
+  /** True for a key that pauses. */
+  pauses:(code:string)=>binds.pause.includes(code),
+  /** Which device the pilot last used, the pad's family for its glyphs, and a callback when either changes. */
+  get device(){return device},get family(){return padFamily(padId)},
+  set onDevice(fn:(()=>void)|null){onDevice=fn},
   /** True once for each press of Start on a controller. */
   get start(){const tap=startTap;startTap=false;return tap},
   /** Where the mouse is while it is the aiming device, in client pixels; null otherwise. */

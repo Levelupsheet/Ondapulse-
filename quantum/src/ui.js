@@ -67,7 +67,7 @@ function start(){
  sound();screen='race';me=watch=0;paused=false;count=3;online=false;roster=names;playback=mode==='Time Trial'?read('ghost'+key(),null):null;record=[]
  game=race(track,laps,mode,difficulty,[selected]);launch()
 }
-function launch(){if(document.body)document.body.className=cfg.calm?"calm":"";score([0,1,2,0,1,2,1,2][track]);menu.hidden=true;hud.hidden=false;cam=0;accum=0;notice='';circuit(game);resize();instruments();camera.fov=62;render(performance.now()*.001);last=performance.now();tone(230,.22)}
+function launch(){if(document.body)document.body.className=cfg.calm?"calm":"";score([0,1,2,0,1,2,1,2][track]);menu.hidden=true;hud.hidden=false;cam=0;camLabel();accum=0;notice='';circuit(game);resize();instruments();camera.fov=62;render(performance.now()*.001);last=performance.now();tone(230,.22)}
 function results(){
  let p=game.cars[me],list=order(game),rank=list.indexOf(p)+1,win=rank===1&&!p.out
  if(platform?.wormhole){
