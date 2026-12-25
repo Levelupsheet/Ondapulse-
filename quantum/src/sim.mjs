@@ -172,12 +172,11 @@ export function race(id,laps,mode,level,ships){
  })
  return {c,cars,laps,mode,level,t:0}
 }
-// Embedded race rivals: throttle at level 0, gain per level, loss per grid place, boost reluctance.
 // The race rules have a version. The server re-runs every wormhole race from the pilot's inputs,
 // so a cached page on older rules must not be allowed to disagree with it: the page sends this
 // with its inputs and the server refuses another version (server/wormhole.js). Bump it in the
 // same change as any edit that alters what tick(), race() or the course produce.
-export const RACE_RULES='wormhole-race-v2'
+export const RACE_RULES='wormhole-race-v3'
 // Wormhole race tuning (directive V2.0 G-2, G-4). Everything here applies only when g.wormhole.
 // A jump-well is a ramp across the full width with a black hole under the gap. A racer who is
 // boosting at the lip, or is above `speed` times its hull's top speed, clears it; any other
@@ -193,7 +192,7 @@ export const JUMP=Object.freeze({
  fall:[1.25,.55],   // s in the hole; the second is with an Aegis up
  launch:.9,         // s of catapult from rest after the reset
  immune:1,          // s of immunity after the reset
- miss:[.24,.07]     // a rival misjudges with this chance, less this per level
+ miss:[.5,.13]      // a rival misjudges with this chance, less this per level (v2: .24, .07)
 })
 export const BOOST=Object.freeze({refill:6,near:12,nearBy:7,clean:15,draft:5,draftBehind:[6,42],draftAside:5})
 // Clean driving raises top speed: `top` more at full flow, which takes `build` s without a hit.
@@ -205,7 +204,38 @@ const jumpMiss=(g,p)=>{
  h=Math.imul(h^h>>>15,2246822519)>>>0
  return ((h^h>>>13)>>>0)%1000/1000<max(0,JUMP.miss[0]-JUMP.miss[1]*g.level)
 }
-export const FIELD={gas:.915,perLevel:.006,ease:[0,.03,.11,.24,.36],boost:.26,lift:[.34,.5,.1],top:[.943,.000]}
+// Rival pace (rules v3, issue W-61). A rival's top speed is its hull's times a factor read from
+// this table by its seat in the field (0 the front runner .. 4 the back marker) and the stage's
+// level: one row of `pace` for each entry of `levels`, a straight line between rows. `boost` is
+// how readily a rival burns boost on a straight: seldom at the first levels, freely at the last.
+// Some races have an ace: the rival in seat `ace.seat` runs at `ace.pace` instead of its row. Which
+// races is settled by the layout alone, with chance `ace.chance` at each level, so the page and
+// the server agree and a race can be told from the next. No factor is above 1: the ace of the last
+// stages has exactly the hull the pilot has, never more. Nothing here looks at where the pilot
+// is: there is no catch-up.
+export const FIELD=Object.freeze({gas:.985,boost:[.74,.176],lift:[.34,.5,.1],levels:[1.7,2.08,2.84,3.6,5],pace:[
+ [.855,.84,.82,.79,.765],
+ [.865,.845,.82,.79,.765],
+ [.885,.86,.805,.78,.76],
+ [.885,.86,.80,.775,.755],
+ [.885,.86,.84,.79,.755]],
+ ace:{seat:1,chance:[0,0,.25,.45,.65],pace:[.9,.9,.95,.97,1]}})
+const byLevel=(f,l,row)=>{
+ const n=f.levels.length-1
+ let i=0;while(i<n-1&&l>=f.levels[i+1])i++
+ const u=clamp((l-f.levels[i])/(f.levels[i+1]-f.levels[i]),0,1)
+ return row(i)+(row(i+1)-row(i))*u
+}
+export const rivalAce=g=>{
+ const f=g.field||FIELD
+ let h=Math.imul((g.layout|0)^0x5bd1e995,2654435761)>>>0
+ h=Math.imul(h^h>>>15,2246822519)>>>0
+ return ((h^h>>>13)>>>0)%1000/1000<byLevel(f,g.level,i=>f.ace.chance[i])
+}
+export const rivalPace=(g,p)=>{
+ const f=g.field||FIELD,j=(p.i+4)%5,pace=byLevel(f,g.level,i=>f.pace[i][j])
+ return j===f.ace.seat&&rivalAce(g)?max(pace,byLevel(f,g.level,i=>f.ace.pace[i])):pace
+}
 export const step=1/60
 export function bot(g,p){
  let {c,level:l,t}=g,near=c.at(p.s+48+p.v*(.13+l*.022)),z=c.zones[p.zone%20],d=(z.s-p.s%c.length+c.length)%c.length
@@ -227,15 +257,15 @@ export function bot(g,p){
   const ahead=range=>g.cars.some(q=>q!==p&&!q.done&&!q.out&&q.s>p.s&&q.s-p.s<range)
   const use=!!p.stored&&(p.stored==='EMP'?ahead(265):p.stored==='Aegis'?danger&&d<430:
    p.stored==='Seeker'?ahead(520)&&sharp<.6:p.stored==='Mine'?g.cars.some(q=>q!==p&&!q.done&&!q.out&&q.s<p.s&&p.s-q.s<150):sharp<.55)
-  // Rivals ease off by a fixed amount each, so the field strings out instead of
-  // arriving as one pack. The numbers come from the race's own tuning table.
-  // They also lift into a sharp bend, more the further back they started, so a pilot
-  // who holds the line gains through a technical section.
-  const f=g.field||FIELD,pace=f.gas+f.perLevel*l-f.ease[(p.i+4)%5]-max(0,sharp-f.lift[0])*(f.lift[1]+f.lift[2]*((p.i+4)%5))
+  // Each rival has its own top speed (rivalPace, applied in tick), so the field strings out
+  // instead of arriving as one pack. They also lift into a sharp bend, more the further back
+  // they started, so a pilot who holds the line gains through a technical section.
+  const f=g.field||FIELD,pace=f.gas-max(0,sharp-f.lift[0])*(f.lift[1]+f.lift[2]*((p.i+4)%5))
   // A rival judges a jump-well from its boost: it saves the last of it on the approach and
-  // lights it for the lip. At lower levels it sometimes misjudges and does not.
+  // lights it for the lip. At lower levels it often misjudges and does not. On a straight it
+  // burns boost in spells, short at the first levels and long at the last (FIELD.boost).
   const jumping=z.kind==='jumpwell'&&d<JUMP.warn
-  const boost=jumping?d<210&&!jumpMiss(g,p):p.e>14&&sharp<.4&&sin(t*.88+p.i)>f.boost-l*.08
+  const boost=jumping?d<210&&!jumpMiss(g,p):p.e>14&&sharp<.4&&sin(t*.88+p.i)>f.boost[0]-l*f.boost[1]
   return [steer,clamp(pace+.025*sin(t+p.i),.5,1),0,boost,0,use]
  }
  return [steer,clamp(.63+l*.084+.041*sin(p.i*12+t*.5)-abs(near.k)*.18,.45,1),sharp>.71&&p.v>218?.52:0,p.e>21+p.i*2&&sharp<.32&&sin(t*1.2+p.i)> .52-l*.12,drift,0]
@@ -362,7 +392,7 @@ export function tick(g,inputs=[]){
   p.fire=p.turbo>0||!!boost&&p.e>1&&gas>0&&brake<.1&&!(p.jam>g.t)
   p.e=clamp(p.e+step*(p.fire&&p.turbo<=0?-cost:boost?0:g.wormhole?BOOST.refill:3),0,100)
   let k=c.at(p.s).k
-  if(g.wormhole&&!inputs[p.i]){const f=g.field||FIELD;top*=f.top[0]+g.level*f.top[1]}
+  if(g.wormhole&&!inputs[p.i])top*=rivalPace(g,p)
   if(g.wormhole)top*=1+FLOW.top*(p.flow||0)
   let cap=top*(p.fire?1.54:1)*(.46+.54*gas)-abs(slide)*24
   // Ease into the limiter, retaining momentum as the boost fades.

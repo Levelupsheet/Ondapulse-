@@ -2,8 +2,8 @@
 // a racer who is not boosting, a richer boost economy, a shorter race and a guarded finish.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {race,tick,bot,order,specs,RACE_RULES,JUMP,BOOST,FLOW,FINAL_GUARD,POWERS} from '../quantum/src/sim.mjs'
-import {rollingGrid,circuitFor,LAYOUT} from '../quantum/src/wormhole.mjs'
+import {race,tick,bot,order,specs,RACE_RULES,JUMP,BOOST,FLOW,FINAL_GUARD,POWERS,FIELD,rivalPace,rivalAce} from '../quantum/src/sim.mjs'
+import {rollingGrid,circuitFor,rivalLevel,LAYOUT} from '../quantum/src/wormhole.mjs'
 import {layoutFor} from '../server/wormhole.js'
 
 const stages=[2,3,4,5,6,7,8,9,12,16]
@@ -20,8 +20,8 @@ function drive(g,boost,limit=240){
 }
 const atLip=(z,d)=>z.kind==='jumpwell'&&d>=0&&d<210
 
-test('the race rules are version 2 and the layout is the same for the same seed, different for another',()=>{
- assert.equal(RACE_RULES,'wormhole-race-v2')
+test('the race rules are version 3 and the layout is the same for the same seed, different for another',()=>{
+ assert.equal(RACE_RULES,'wormhole-race-v3')
  const a=grid(4,12345).c.zones,b=grid(4,12345).c.zones
  assert.deepEqual(a,b)
  const seen=new Set()
@@ -142,23 +142,93 @@ test('nobody is struck inside the last 300 m before the exit',()=>{
  assert.equal(POWERS.Seeker.damage,22)
 })
 
-test('rivals finish every race, in 50 to 62 seconds for the best of them, and judge the jump less well early on',()=>{
+// Rules v3 (issue W-61): the first stages are a gentler field that often misjudges the jump, so its
+// best time is slower there; from the middle stages some races have an ace, which is quicker.
+test('rivals finish every race, the best of them in 45 to 66 seconds, and judge the jump less well early on',()=>{
  let early=0,late=0
  for(const stage of stages)for(const seed of [1,2]){
   const g=grid(stage,seed*53+stage)
   for(let n=0;n<60*200&&g.cars.slice(1).some(q=>!q.done);n++)tick(g,[[0,0,0,0,0,0]])
   const rivals=g.cars.slice(1)
   assert.ok(rivals.every(q=>q.done>0),'stage '+stage)
-  const best=Math.min(...rivals.map(q=>q.done));assert.ok(best>=48&&best<=62,'stage '+stage+' best '+best.toFixed(1))
+  const best=Math.min(...rivals.map(q=>q.done));assert.ok(best>=45&&best<=66,'stage '+stage+' best '+best.toFixed(1))
+  // Without an ace the best rival is no quicker than version 2's was.
+  if(!rivalAce(g))assert.ok(best>=54,'stage '+stage+' best without an ace '+best.toFixed(1))
   const falls=rivals.reduce((a,q)=>a+(q.falls||0),0);if(stage<=3)early+=falls;if(stage>=9)late+=falls
  }
- // A misjudged jump is uncommon, so the early count needs more first-stage races than the loop ran.
  for(let seed=3;seed<=10;seed++){
   const g=grid(2,seed*53+2)
   for(let n=0;n<60*200&&g.cars.slice(1).some(q=>!q.done);n++)tick(g,[[0,0,0,0,0,0]])
   early+=g.cars.slice(1).reduce((a,q)=>a+(q.falls||0),0)
  }
- assert.ok(early>0&&early<=20,'rivals sometimes fall at low levels: '+early);assert.equal(late,0)
+ // Twelve first-stage races, five rivals, one jump-well each: about one rival in four falls.
+ assert.ok(early>=6&&early<=30,'rivals often fall at the first levels: '+early);assert.equal(late,0)
+})
+
+test('rival pace comes from the table: never above the hull, ordered by seat, the same wherever the pilot is',()=>{
+ assert.equal(FIELD.pace.length,FIELD.levels.length);assert.equal(FIELD.ace.chance.length,FIELD.levels.length);assert.equal(FIELD.ace.pace.length,FIELD.levels.length)
+ for(const row of FIELD.pace){
+  assert.equal(row.length,5)
+  for(let j=0;j<5;j++){assert.ok(row[j]>.7&&row[j]<=1);if(j)assert.ok(row[j]<row[j-1],'the field is ordered front to back')}
+ }
+ for(const [i,pace] of FIELD.ace.pace.entries()){assert.ok(pace<=1&&pace>=FIELD.pace[i][FIELD.ace.seat]);if(i)assert.ok(pace>=FIELD.ace.pace[i-1]&&FIELD.ace.chance[i]>=FIELD.ace.chance[i-1])}
+ assert.equal(FIELD.ace.chance[0],0,'no ace in the first race')
+ for(let stage=2;stage<=20;stage++)for(let layout=1;layout<=40;layout++){
+  const g={level:rivalLevel(stage),layout:layout*7717+stage}
+  for(let i=1;i<=5;i++){
+   const pace=rivalPace(g,{i})
+   assert.ok(pace>.7&&pace<=1,'stage '+stage+' car '+i+' pace '+pace)
+   // Only the seat and the race decide it: not where the car is, how fast, or who is ahead.
+   assert.equal(rivalPace(g,{i,s:9000,v:400,x:3,h:1,e:0}),pace)
+   if((i+4)%5!==FIELD.ace.seat)assert.equal(pace,rivalPace({...g,layout:g.layout+1},{i}),'only the ace seat varies from race to race')
+  }
+ }
+ // The front runner of the last stages is quicker than the first stage's, and an ace is quicker still.
+ const first={level:rivalLevel(2),layout:1},last={level:rivalLevel(12),layout:1}
+ assert.ok(rivalPace(last,{i:1})>rivalPace(first,{i:1}))
+ const hot=[...Array(200).keys()].map(n=>({level:rivalLevel(12),layout:n*977+12})).find(rivalAce)
+ assert.equal(rivalPace(hot,{i:2}),1);assert.ok(rivalPace(hot,{i:1})<1)
+})
+
+test('an ace is settled by the layout alone: none in the first two stages, more often as stages rise',()=>{
+ const share=stage=>{let n=0;for(let i=1;i<=400;i++)n+=rivalAce({level:rivalLevel(stage),layout:(Math.imul(i,2654435761)^stage*40503)>>>0});return n/400}
+ assert.equal(share(2),0);assert.equal(share(3),0)
+ const mid=share(6),late=share(12)
+ assert.ok(mid>.15&&mid<.45,'stage 6 '+mid);assert.ok(late>.5&&late<.8,'stage 12 '+late);assert.ok(late>mid)
+ for(let layout=1;layout<=100;layout++)assert.equal(rivalAce({level:rivalLevel(30),layout}),rivalAce({level:rivalLevel(12),layout}),'the last level is the ceiling')
+ // The page and the server build the same race from the same layout, ace included.
+ const a=grid(12,4242),b=grid(12,4242);assert.equal(rivalAce(a),rivalAce(b));assert.equal(a.layout,4242)
+ // A race with an ace is won by a quicker rival than one without.
+ const best=g=>{for(let n=0;n<60*200&&g.cars.slice(1).some(q=>!q.done);n++)tick(g,[[0,0,0,0,0,0]]);return Math.min(...g.cars.slice(1).map(q=>q.done))}
+ const times={true:[],false:[]}
+ for(let seed=1;seed<=12;seed++){const g=grid(12,seed*977+12);times[rivalAce(g)].push(best(g))}
+ assert.ok(times.true.length>=3&&times.false.length>=2,'both kinds among twelve layouts')
+ const mean=a=>a.reduce((x,y)=>x+y,0)/a.length
+ assert.ok(mean(times.true)<mean(times.false)-3,'ace '+mean(times.true).toFixed(1)+' no ace '+mean(times.false).toFixed(1))
+})
+
+// The balance the table is tuned for (docs/abyss/RACE_RULES_V2.md, version 3), on two scripted
+// pilots who hold the rules' own line. These are models: the bounds are loose on purpose.
+test('boosting only at the jump-wells wins some first races and none late; burning boost on every straight wins fewer as stages rise',()=>{
+ function place(stage,layout,skill,boost){
+  const g=grid(stage,layout),p=g.cars[0],c=g.c
+  for(let n=0;n<240*60&&!p.done;n++){
+   const keep=g.level;g.level=skill;const b=bot(g,p);g.level=keep
+   const z=c.zones[p.zone%20]
+   tick(g,[[b[0],1,0,boost(z,z.s-p.s,p),0,0]])
+  }
+  assert.ok(p.done>0);return order(g).indexOf(p)+1
+ }
+ const every=(z,d,p)=>atLip(z,d)||p.e>20
+ const tally=(list,skill,boost)=>{const ranks=[0,0,0,0,0,0];for(const stage of list)for(let seed=1;seed<=8;seed++)ranks[place(stage,seed*7717+stage,skill,boost)-1]++;return ranks}
+ const early=tally([2,3],2,atLip),late=tally([11,12,13],2,atLip)
+ assert.ok(early[0]>=4,'jump-only, first two stages: '+early);assert.equal(early[4]+early[5],0)
+ assert.ok(late[0]<=2,'jump-only, last stages: '+late);assert.equal(late[5],0,'never last')
+ assert.ok(late[2]+late[3]>=12,'mid-pack late: '+late)
+ const fast=tally([2,3],5,every),hard=tally([11,12,13],5,every)
+ assert.ok(fast[0]>=14,'burner, first two stages: '+fast)
+ assert.ok(hard[0]>=5&&hard[0]<=19,'burner, last stages: '+hard);assert.ok(hard[0]/24<fast[0]/16)
+ assert.equal(hard[3]+hard[4]+hard[5],0)
 })
 
 test('the server names a layout for each race and it differs from race to race',()=>{

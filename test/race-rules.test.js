@@ -73,6 +73,25 @@ test('other rules are refused with a reason, change nothing, and cannot claim a 
  assert.equal(out.finished,false);assert.equal(out.rank,0)
 })
 
+test('a page still on version 2 is told the game was updated, on the first batch and at the finish',()=>{
+ assert.equal(RACE_RULES,'wormhole-race-v3');assert.equal(raceRulesMatch('wormhole-race-v2'),false)
+ const run=atGate();send(run,'raceStart',6100)
+ const before=JSON.stringify(run.visit.game)
+ const {replies}=lap(run,'wormhole-race-v2')
+ assert.equal(replies.length,1);assert.equal(replies[0].status,409)
+ assert.deepEqual(replies[0].data,{error:'The game was updated. Reload to race this wormhole.',reason:'race-rules',rules:'wormhole-race-v3'})
+ assert.equal(JSON.stringify(run.visit.game),before)
+ // A page from before the tag (version 1) names no rules and gets the same answer.
+ const old=atGate();send(old,'raceStart',6100)
+ const silent=lap(old,undefined)
+ assert.equal(silent.replies[0].status,409);assert.equal(silent.replies[0].data.reason,'race-rules')
+ // A finish that names version 2 is an exit: no place, no shortcut.
+ const fair=atGate();send(fair,'raceStart',6100)
+ const ran=lap(fair,RACE_RULES)
+ const out=send(fair,'raceFinish',ran.now+2,{rules:'wormhole-race-v2'}).data
+ assert.equal(out.finished,false);assert.equal(out.rank,0)
+})
+
 test('the field is accepted only where it belongs, and only as a short tag',()=>{
  const base={action:'planet',runId:'00000000-0000-4000-8000-000000000000',stage:2}
  assert.ok(parseExpedition({...base,op:'raceInput',seq:1,drive:'',rules:RACE_RULES}))
