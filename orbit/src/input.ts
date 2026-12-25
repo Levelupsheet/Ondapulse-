@@ -1,6 +1,6 @@
 import type {Frame} from './outpost'
 import {packInput,aimFrom,quantiseAim} from './ground-kit.js'
-import {compileBinds,defaultBinds,heldBits,padBits,anyHeld,padFamily,rumblePlan} from './ground-binds.js'
+import {compileBinds,defaultBinds,heldBits,padBits,anyHeld,padFamily,rumblePlan,padMark,padSettle,padClaims} from './ground-binds.js'
 // Controls (docs/abyss/GROUND_RULES_V2.md): five buttons and an optional aim.
 //  Touch     the stick moves; five action buttons; a swipe on the ground turns the view.
 //  Keyboard  WASD or arrows move; Space dodges; Q and E the skills; R or F the ultimate;
@@ -21,7 +21,26 @@ export function inputs(){
  let binds=compileBinds(defaultBinds())
  // Which device the pilot last used: it picks the captions on the action bar (keys or pad glyphs).
  let device:Device=matchMedia('(pointer:coarse)').matches?'touch':'keys',padId='',onDevice:(()=>void)|null=null
- const use=(next:Device,id='')=>{if(device===next&&(next!=='pad'||padId===id))return;device=next;if(next==='pad')padId=id;onDevice?.()}
+ // A pad takes the device by being used, which is a change in what it reports since the device was
+ // last settled (`mark`, ground-binds.js): a stick that drifts, or a button that is simply held,
+ // reports the same thing every frame and claims nothing, so it cannot trade the captions back and
+ // forth with a mouse that is moving. A moving mouse, in turn, leaves a pad that is in use alone.
+ const mark=padMark()
+ let settle=false,padAt=-1e9
+ const use=(next:Device,id='')=>{if(device===next&&(next!=='pad'||padId===id))return;if(device==='pad'&&next!=='pad')settle=true;device=next;if(next==='pad')padId=id;onDevice?.()}
+ // One look at the controller for each task. A frame reads the input several times (each rules
+ // tick, the drawn frame, the reticle, the camera, the rumble) and all of them are given the same
+ // pad. A read made during the look itself gets the one before: a harness whose stand-in for
+ // navigator.getGamepads reads this page would otherwise go round until the stack ran out.
+ let seen:Gamepad|null=null,fresh=false
+ const stale=()=>{fresh=false}
+ function gamepadNow(){
+  if(fresh)return seen
+  fresh=true;queueMicrotask(stale)
+  // Some embedders disable Gamepad access. Keep touch and keys active.
+  try{seen=Array.from(navigator.getGamepads?.()||[]).find(p=>p&&p.connected!==false)||null}catch{seen=null}
+  return seen
+ }
  // Which device last aimed: a mouse that moved, or nothing (touch, keys, a pad's own stick).
  let pointing=false,mx=0,my=0,heading:number|null=null
  let enabled=false,locked=false,drag:number|null=null,px=0,py=0
@@ -41,8 +60,7 @@ export function inputs(){
   else if(ms){
    const dt=Math.min(ms,75)*.001
    // The right stick aims now; the d-pad turns the view on a pad.
-   let pad:Gamepad|null|undefined
-   try{pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
+   const pad=gamepadNow()
    const press=(i:number)=>Number(!!pad?.buttons?.[i]?.pressed),any=(list:number[])=>Number(list.some(i=>pad?.buttons?.[i]?.pressed))
    if(any(binds.padNorth))center()
    rotate((any(binds.padTurnRight)-any(binds.padTurnLeft)+Number(anyHeld(keys,binds.turnRight))-Number(anyHeld(keys,binds.turnLeft)))*dt*2.75,(press(13)-press(12))*dt*2.5)
@@ -107,7 +125,7 @@ export function inputs(){
   if(drag===e.pointerId)drag=null
  }
  // A mouse that moves is aiming, wherever on the page it is; a touch hands aiming back to the rules.
- window.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){pointing=true;mx=e.clientX;my=e.clientY;use('keys')}})
+ window.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){pointing=true;mx=e.clientX;my=e.clientY;if(device!=='pad'||performance.now()-padAt>400)use('keys')}})
  window.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){pointing=true;mx=e.clientX;my=e.clientY;use('keys')}else{pointing=false;heading=null;use('touch')}},true)
  window.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open],.ak-sheet.is-open'))return
@@ -120,10 +138,8 @@ export function inputs(){
  window.addEventListener('keyup',e=>keys.delete(e.code))
  window.addEventListener('blur',reset)
  function read(consume=true){
-  let gamepad:Gamepad|null|undefined
-  // Some embedders disable Gamepad access. Keep touch and keys active.
-  try{gamepad=Array.from(navigator.getGamepads?.()||[]).find(p=>p&&p.connected!==false)}catch{}
-  const axis=(n:number)=>{const x=gamepad?.axes[n]||0;return Math.abs(x)>.17?x:0}
+  const gamepad=gamepadNow()
+  const axis=(n:number)=>{const x=gamepad?.axes?.[n]||0;return Math.abs(x)>.17?x:0}
   // Start is not a move: the page takes it as pause. Read here, from the one look at the pad.
   const startDown=binds.padPause.some((i:number)=>gamepad?.buttons?.[i]?.pressed)
   if(startDown&&!startWas)startTap=true
@@ -136,10 +152,14 @@ export function inputs(){
   const k=(codes:string[])=>+anyHeld(keys,codes),bound=(x:number)=>Math.min(1,Math.max(-1,x))
   const x=bound(dx+k(binds.right)-k(binds.left)+axis(0)),z=bound(dz+k(binds.down)-k(binds.up)+axis(1))
   // A pad that is being used is the pilot's device from then on (until a key, the mouse or a touch).
-  if(gamepad&&(fromPad||startDown||axis(0)||axis(1)||axis(2)||axis(3)))use('pad',gamepad.id||'')
+  if(gamepad){
+   const padNow=fromPad|(startDown?256:0)
+   if(settle){settle=false;padSettle(mark,padNow,gamepad.axes)}
+   else if(padClaims(mark,padNow,gamepad.axes)){padAt=performance.now();use('pad',gamepad.id||'')}
+  }
   const c=Math.cos(angles.angle),s=Math.sin(angles.angle),mag=Math.max(1,Math.hypot(x,z))
   // A right stick aims in the view's own frame, like the left one moves; it wins over the mouse.
-  const ax=gamepad?.axes[2]||0,az=gamepad?.axes[3]||0
+  const ax=gamepad?.axes?.[2]||0,az=gamepad?.axes?.[3]||0
   let aim=aimFrom(ax*c+az*s,az*c-ax*s)
   if(aim!==null)pointing=false
   else if(pointing&&heading!==null)aim=quantiseAim(heading)
@@ -151,8 +171,7 @@ export function inputs(){
  function rumble(trauma:number,allowed:boolean){
   const before=shaken;shaken=trauma
   if(device!=='pad')return
-  let g:Gamepad|null|undefined
-  try{g=Array.from(navigator.getGamepads?.()||[]).find(p=>p&&p.connected!==false)}catch{}
+  const g=gamepadNow()
   const actuator=(g as (Gamepad&{vibrationActuator?:{playEffect?:(kind:string,o:object)=>Promise<unknown>}})|null|undefined)?.vibrationActuator
   const plan=rumblePlan(trauma,before,allowed&&!!actuator?.playEffect)
   if(plan)try{void actuator!.playEffect!('dual-rumble',{startDelay:0,...plan})?.catch?.(()=>{})}catch{}

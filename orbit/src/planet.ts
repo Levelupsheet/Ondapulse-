@@ -820,15 +820,20 @@ window.addEventListener('pagehide',releaseWorld)
 // A back-forward cache restore may revive the document after GPU teardown.
 // Restore from the authority checkpoint rather than showing an inert canvas.
 window.addEventListener('pageshow',e=>{if(e.persisted&&disposed)location.reload()})
-if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,input:stick.read(false),
+// The test object. Everything that reads the input, the page or the scene is read when it is asked
+// for, never when the object is: a harness reads `__k9.state` several times a frame, and one whose
+// stand-in for navigator.getGamepads reads it does so from inside this page's own look at the pad.
+// (When `input` was read with the object, that look read the pad again, and so on down until the
+// stack ran out: about 2,000 rounds and 6 ms for every look at the pad.)
+if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,get input(){return stick.read(false)},
  // Where a point on the ground is on the page, in client pixels (for a test that aims with the mouse).
- screen:(x:number,z:number,y=1)=>{if(!world)return null;const v=new Vector3(x,y,z).project(world.camera);return v.z<1?{x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2}:null},cinema,outbound,look:stick.look,shipNumber,paint,
+ screen:(x:number,z:number,y=1)=>{if(!world)return null;const v=new Vector3(x,y,z).project(world.camera);return v.z<1?{x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2}:null},cinema,outbound,get look(){return stick.look},shipNumber,paint,
  // The desktop presentation: the class of this window, its framing, the reticle's pieces, the device and bindings in use.
- desk,framing:deskView.framing,reticle:world?.reticle,device:stick.device,family:stick.family,binds,shake:world?.shake.trauma,identity:world?.identity,effects:world?.effects,draws:graphics?.renderer.info.render.drawCalls,
- resources:graphics&&{...graphics.renderer.info.memory,backend:graphics.backend,tier:quality.tier,
-  pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length},
- // Cue and event counts for the sound pass (heard by nobody in a headless run). Read on demand:
- // the harness's bot reads this object several times a frame.
+ desk,framing:deskView.framing,get reticle(){return world?.reticle},get device(){return stick.device},get family(){return stick.family},binds,get shake(){return world?.shake.trauma},
+ get identity(){return world?.identity},get effects(){return world?.effects},get draws(){return graphics?.renderer.info.render.drawCalls},
+ get resources(){return graphics&&{...graphics.renderer.info.memory,backend:graphics.backend,tier:quality.tier,
+  pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length}},
+ // Cue and event counts for the sound pass (heard by nobody in a headless run).
  get audio(){return sound.report}})})
 // The four pilots, with the health the rules give each (never a copied number).
 for(const option of id<HTMLSelectElement>('kit').options){

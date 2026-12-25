@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ACTIONS,PAD_ACTIONS,DEFAULT_KEYS,DEFAULT_PAD,FIXED,defaultBinds,parseBinds,serialiseBinds,rebind,unbound,compileBinds,heldBits,padBits,anyHeld,
- keyLabel,padFamily,padGlyph,rumblePlan} from '../src/ground-binds.js'
+ keyLabel,padFamily,padGlyph,rumblePlan,padMark,padSettle,padClaims} from '../src/ground-binds.js'
 
 test('bindings: the defaults are the layout the directive names, every action bound, no control used twice',()=>{
  const b=defaultBinds()
@@ -131,4 +131,29 @@ test('rumble: only a heavy new hit, never when motion is reduced, scaled and bou
  assert(light&&heavy&&over)
  assert(heavy.strongMagnitude>light.strongMagnitude&&heavy.duration>light.duration)
  for(const r of [light,heavy,over]){assert(r.strongMagnitude<=1&&r.weakMagnitude<=1&&r.strongMagnitude>0);assert(r.duration>=80&&r.duration<=250)}
+})
+
+test('device: a pad claims by being used; a drifting stick and a held button claim once at most',()=>{
+ const m=padMark()
+ assert.equal(padClaims(m,0,[0,0,0,0]),false,'a pad at rest')
+ assert.equal(padClaims(m,0,[.2,-.21,0,0]),false,'drift past the dead zone is not use')
+ assert.equal(padClaims(m,0,[.9,0,0,0]),true,'a push')
+ assert.equal(padClaims(m,0,[.9,0,0,0]),false,'held where it was');assert.equal(padClaims(m,0,[.8,.1,0,0]),false,'a wobble')
+ assert.equal(padClaims(m,0,[.5,0,0,0]),true,'moved on');assert.equal(padClaims(m,0,[0,0,0,0]),false,'coming home is not use')
+ assert.equal(padClaims(m,0,[.5,0,0,0]),true,'the same push again, after coming home')
+ assert.equal(padClaims(m,1,[.5,0,0,0]),true,'a press');assert.equal(padClaims(m,1,[.5,0,0,0]),false,'held')
+ assert.equal(padClaims(m,3,[.5,0,0,0]),true,'a second button');assert.equal(padClaims(m,2,[.5,0,0,0]),false,'a release')
+ assert.equal(padClaims(m,3,[.5,0,0,0]),true,'pressed again')
+ // The mouse took the device while a stick sat at .3 and a trigger was held: neither takes it back.
+ padSettle(m,16,[.3,0,0,.3])
+ for(let i=0;i<120;i++)assert.equal(padClaims(m,16,[.3+.04*Math.sin(i),0,0,.3]),false)
+ assert.equal(padClaims(m,16,[.3,0,-.7,.3]),true,'the right stick aims')
+})
+test('device: a pad with two axes, no axes, or values that are not numbers never throws and never claims by them',()=>{
+ const m=padMark()
+ assert.equal(padClaims(m,0,[.9,.9]),true);assert.equal(padClaims(m,0,[.9,.9]),false)
+ assert.equal(padClaims(padMark(),0,undefined),false);assert.equal(padClaims(padMark(),0,null),false)
+ assert.equal(padClaims(padMark(),0,[NaN,'x',undefined,null]),false)
+ assert.equal(padClaims(padMark(),4,[]),true)
+ padSettle(m,0,undefined);assert.deepEqual(m,{bits:0,axes:[0,0,0,0]})
 })

@@ -120,6 +120,31 @@ export function padBits(buttons,compiled){
  }
  return bits
 }
+/** What a controller reported when the device in use was last settled: its button bits and its
+ *  four stick axes. One per page, rewritten in place (the frame loop makes no objects). */
+export const padMark=()=>({bits:0,axes:[0,0,0,0]})
+/** Take what the pad reports now as the settled state.
+ *  @param {{bits:number,axes:number[]}} mark @param {number} bits @param {ArrayLike<number>|undefined|null} axes */
+export function padSettle(mark,bits,axes){
+ mark.bits=bits
+ for(let i=0;i<4;i++)mark.axes[i]=Number(axes?.[i])||0
+}
+/** True when the pad has been used since `mark`: a button that was not down is down, or a stick
+ *  is off its rest (`dead`) and at least `step` from where it was. A drifting stick and a held
+ *  button report the same thing every frame, so they claim once at most; a stick that comes home
+ *  or a button let go is forgotten, so the next push or press counts. A claim settles the mark.
+ *  @param {{bits:number,axes:number[]}} mark @param {number} bits @param {ArrayLike<number>|undefined|null} axes */
+export function padClaims(mark,bits,axes,dead=.17,step=.25){
+ let claim=(bits&~mark.bits)!==0
+ mark.bits&=bits
+ for(let i=0;i<4;i++){
+  const v=Number(axes?.[i])||0
+  if(Math.abs(v)<=dead)mark.axes[i]=0
+  else if(Math.abs(v-mark.axes[i])>=step)claim=true
+ }
+ if(claim)padSettle(mark,bits,axes)
+ return claim
+}
 /** True when any of `codes` is held. @param {{has(code:string):boolean}} held @param {string[]} codes */
 export const anyHeld=(held,codes)=>{for(const c of codes)if(held.has(c))return true;return false}
 
