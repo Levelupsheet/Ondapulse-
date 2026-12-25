@@ -211,7 +211,7 @@ function loop(now){
   if(!online&&(p.out||p.done||mode==='Survival'&&game.cars.slice(1).every(a=>a.out)))results()
   else if(now>nextHUD||p.hits!==hit||previous>Math.ceil(count)){nextHUD=now+48;instruments()}
  }
- if(audio){let p=active&&game.cars[me];engine.frequency.setTargetAtTime(p?43+p.v*.39+(p.fire?54:0):35,audio.currentTime,.07);thrust.gain.setTargetAtTime((p?p.fire?.36:.18:.025)*cfg.fx,audio.currentTime,.1)}
+ if(audio){let p=active&&game.cars[me];engine.frequency.setTargetAtTime(p?43+p.v*.39+(p.fire?54:0):35,audio.currentTime,.07);thrust.gain.setTargetAtTime(p?p.fire?.36:.18:.025,audio.currentTime,.1)}
  mix(active&&game.cars[me])
  if(!arming&&count<=0){elapsed+=raw;frames++}
  if(elapsed>=1){
@@ -244,7 +244,7 @@ if(platform?.wormhole){
  function releaseGrid(event){
   if(event.source!==parent||event.origin!==location.origin||event.data?.type!=='quantum-go')return
   removeEventListener('message',releaseGrid)
-  last=performance.now();arming=false
+  last=performance.now();arming=false;racePicture()
  }
  addEventListener('message',releaseGrid)
 }else{home();refresh()}

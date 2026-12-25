@@ -8,7 +8,7 @@ if(existsSync('media/phase2.mp3')){
 }else if(existsSync(dist)&&file(dist).includes(start))data=JSON.parse(file(dist).split(start)[1].split(end)[0])
 else throw Error('Generate assets with python generate.py')
 if(Object.keys(data).length!==11||Object.values(data).some(d=>d.length<10000))throw Error('Incomplete media')
-let body=['sim.mjs','state.js','detail.js','gateway.js','art.js','ui.js','online.js','touch-guard.js','drive.js'].map(p=>file('src/'+p).replace(/^export /gm,'')).join('\n')
+let body=['sim.mjs','music.js','state.js','detail.js','gateway.js','art.js','ui.js','online.js','touch-guard.js','drive.js'].map(p=>file('src/'+p).replace(/^export /gm,'')).join('\n')
 new Function(body)
 const vendor=existsSync('three.min.js')?'<script>/*'+file('LICENSE-three')+'*/\n'+file('three.min.js')+'</script>':file(dist).match(/<script>\/\*[\s\S]+?<\/script>(?=<script>\r?\n\(\(\)=>)/)?.[0]
 if(!vendor)throw Error('Missing Three.js distribution')
