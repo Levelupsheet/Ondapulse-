@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import type {Frame} from './outpost'
+import {isRoster,ROSTER_HEIGHT} from './roster'
 
 // Status rings over regular hostiles: gold while one is open (takes extra damage), cyan while it
 // is staggered. Pooled at construction; update() only moves and recolours.
@@ -21,7 +22,7 @@ export function skirmish(scene:T.Group){
    const h=halos[next++]
    if(!h||e.type==='keeper')continue
    const stunned=(e.stun??0)>g.tick
-   h.visible=true;h.position.set(e.x,e.type==='elite'?3.1:2.35,e.z)
+   h.visible=true;h.position.set(e.x,e.type==='elite'?3.1:isRoster(e.type)?ROSTER_HEIGHT[e.type]-.28:2.35,e.z)
    h.rotation.y=motion?t*4:0;h.scale.setScalar(e.type==='elite'?1.5:1.1)
    h.material.color.setHex(stunned?cyan:gold)
   }

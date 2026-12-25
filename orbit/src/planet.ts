@@ -8,10 +8,12 @@ import {survey} from './survey'
 import {Budget,makeRenderer} from './renderer'
 import {pageMeter} from './frame-meter.js'
 import {buildOutpost,type Frame} from './outpost'
-import {storedPilot} from './pilots.js'
+import {storedPilot,pilotFor,PILOTS} from './pilots.js'
 import {inputs} from './input'
+import {actionBar} from './ground-hud'
+import {pilotFromAddress} from './ground-kit.js'
 import {guardTouch} from './touch-guard.js'
-import {walkingRoute,expedition,stepExpedition,lootNote} from '../../server/expedition-sim.js'
+import {walkingRoute,expedition,stepExpedition,lootNote,KITS} from '../../server/expedition-sim.js'
 
 const id=<T extends HTMLElement=HTMLElement>(name:string)=>document.getElementById(name) as T
 const val=(key:string)=>id<HTMLInputElement>(key).value
@@ -30,8 +32,9 @@ if(joined)window.addEventListener('message',e=>{
  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-shown'||!filmHeld)return
  filmHeld=0;prev=0;timing.mark('play:descent:start')
 })
-const practice=!runId,quality=new Budget(),stick=inputs()
-// The stick, the four actions and the ground itself are pointer driven. On iOS a double
+const practice=!runId,quality=new Budget(),stick=inputs(),hotbar=actionBar()
+const HINT='WASD move  •  Mouse aims  •  Left button strike  •  Right button or Space dodge  •  Q and E skills  •  R or F ultimate'
+// The stick, the five actions and the ground itself are pointer driven. On iOS a double
 // tap or a hold on them must never reach Safari, or it zooms and opens the text magnifier.
 guardTouch({held:'canvas,#stick,#actions,#shade,#letter'})
 const orientation=rotationGuide(hosted&&params.get('rotate')==='1')
@@ -45,11 +48,15 @@ id('sector').textContent=destination.title
 id('task').querySelector('small')!.textContent=destination.site.toUpperCase()+'  /  '+sector
 id('title').textContent=destination.title
 const tell=(type:string,data:object={})=>{if(hosted)parent.postMessage({type,...data},location.origin)}
-const pilotChoice=storedPilot()
+// The pilot of this visit: the address (`pilot`, or an older `loadout`), else the hangar's stored
+// choice. Online the landing was sent by the host with the same value and the authority's state
+// carries the kit; this page never sends it.
+const pilotChoice=storedPilot(),pilotId=pilotFromAddress(params,pilotChoice.id)
+const kitNow=()=>(state.player as {kit?:string}).kit||pilotId
 const saved=(k:string)=>{try{return localStorage.getItem('k9.'+k)}catch{return null}}
 const save=(k:string,v:string)=>{try{localStorage.setItem('k9.'+k,v)}catch{}}
 let world:ReturnType<typeof buildOutpost>|null=null,graphics:Awaited<ReturnType<typeof makeRenderer>>|null=null
-let state=expedition() as Frame,raf=0,prev=0,acc=0,elapsed=0,seq=0,busy=false,netTimer=0,queued:Promise<any>=Promise.resolve()
+let state=expedition(pilotId,stage||1) as Frame,raf=0,prev=0,acc=0,elapsed=0,seq=0,busy=false,netTimer=0,queued:Promise<any>=Promise.resolve()
 let loadGeneration=0,mode='briefing',outbound=false,cinema=0,disposed=false,slow=0,receipt:{items:number[],shards?:number}|null=null
 const duration=6.4
 // A further automatic step only after sustained misses on the lowest
@@ -106,12 +113,13 @@ function resize(){
 function configure(graphicsChanged=true){
  document.body.classList.toggle('left',box('left'));document.body.style.setProperty('--alpha',String(+val('opacity')/100))
  document.body.style.setProperty('--key',val('size')+'px')
+ document.body.classList.toggle('calm',box('calm'))
  stick.setFollow(val('view')==='follow'&&params.get('ground')!=='classic')
  if(!graphicsChanged)return
  if(id('hint').dataset.warn){
   slow=0;delete id('hint').dataset.warn
   id('hint').classList.remove('warning')
-  id('hint').textContent='WASD move  •  Space strike (blade up close, 5th shot rails)  •  Shift dodge (+Space dash strike)  •  Q pulse  •  E surge'
+  id('hint').textContent=HINT
  }
  relief=false;pressure=headroom=0
  if(quality.preset!==val('tier')){renderScale=1;overBudget=underBudget=0}
@@ -256,7 +264,7 @@ function hud(){
   enemy?map.boss+' · Phase '+enemy.phase:state.wave===2&&state.spawnAt?'Suit recharged · '+map.boss:state.wave===0?'Clear the landing zone':state.wave===1?'Clear the '+map.biome:'Reach the north relay'
  put('goal',goal)
  const bar=id<HTMLMeterElement>('boss');if(bar.hidden!==!enemy)bar.hidden=!enemy;if(enemy&&bar.value!==enemy.hp/enemy.max)bar.value=enemy.hp/enemy.max
- stick.update(state)
+ hotbar.update(state.player,state.tick)
 }
 // Authoritative samples arrive at about 12 Hz. Blend corrections on the
 // presentation layer only. Late data, dodges and transitions snap to server
@@ -270,7 +278,7 @@ function presentFrame(ms:number){
  }
  const f=1-Math.exp(-ms/46),dt=Math.min(50,ms)*.001
  const {x,z}=stick.read(false),n=Math.max(1,Math.hypot(x,z))
- const p=state.player,velocity=(p.heavy?5.35:6.4)*dt/n
+ const p=state.player,velocity=((KITS as Record<string,{speed:number}>)[kitNow()]?.speed||6.4)*dt/n
  function follow<T extends Point2>(slot:number,target:T,dx=0,dz=0){
   let prev=displayed.get(slot)
   if(!prev||Math.hypot(target.x-prev.x,target.z-prev.z)>1.4){
@@ -285,12 +293,24 @@ function presentFrame(ms:number){
 }
 type Point2={x:number,z:number}
 const targetPoint=new Vector3()
+// Where the mouse points on the ground, as a heading from the pilot (0 along +z). The page owns the
+// camera, so it does this for the input layer; null when no mouse is aiming or it points at the sky.
+function pointerHeading(){
+ const at=stick.pointer
+ if(!at||!world||mode!=='play')return null
+ const eye=world.camera.position
+ targetPoint.set(2*at.x/innerWidth-1,1-2*at.y/innerHeight,.5).unproject(world.camera).sub(eye)
+ if(targetPoint.y>-.0001)return null
+ const k=-eye.y/targetPoint.y,p=state.player
+ return Math.atan2(eye.x+targetPoint.x*k-p.x,eye.z+targetPoint.z*k-p.z)
+}
 function draw(ms=16){
  if(!world||!graphics)return
  const view=stick.camera(mode==='play'?ms:0,state.phase==='return'&&(!state.defeat||state.tick-state.defeat.tick>=41),state)
  const displayedFrame=presentFrame(ms)
  world.draw(displayedFrame,innerWidth/innerHeight,elapsed,!box('calm'),mode==='film'?cinema:null,outbound,quality.tier,skipHit,view)
  graphics.lens.draw(world.scene,world.camera,quality.tier,box('calm'),mode==='film'?(inOrbit()?'orbit':'descent'):'ground')
+ stick.aimAt(pointerHeading())
  const enemy=displayedFrame.enemies.find(e=>e.type==='keeper'),lock=id('lock')
  let tracked=false
  if(enemy&&mode==='play'&&view){
@@ -337,7 +357,7 @@ function frame(now:number){
    id('hint').classList.add('warning')
    setTimeout(()=>{
     id('hint').classList.remove('warning')
-    id('hint').textContent='WASD move  •  Space strike (blade up close, 5th shot rails)  •  Shift dodge (+Space dash strike)  •  Q pulse  •  E surge'
+    id('hint').textContent=HINT
    },3000)
   }
   hud()
@@ -451,7 +471,7 @@ function breather(budget=5){
 }
 async function prepareScene(generation:number){
  const breathe=breather()
- if(world&&worldShip!==shipNumber+'-'+paint){world.dispose();world=null}
+ if(world&&worldShip!==shipNumber+'-'+paint+'-'+kitNow()){world.dispose();world=null}
  if(!graphics){
   timing.mark('load:planet-renderer:start')
   const acquired=await makeRenderer(canvas,message=>{
@@ -474,7 +494,7 @@ async function prepareScene(generation:number){
   const shadows=quality.tier>=2
   graphics.renderer.shadowMap.enabled=shadows
   timing.mark('load:planet-build:start')
-  const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable,pilotChoice.livery,
+  const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable,pilotFor(kitNow()).livery,
    {renderer:graphics.renderer,quality:quality.preset,wing:params.get('wing')==='1'})
   try{
    timing.mark('load:planet-build:end');timing.mark('load:planet-assets:start')
@@ -527,7 +547,7 @@ async function prepareScene(generation:number){
   }
   catch(e){temp.dispose();throw e}
   if(disposed||mode!=='loading'||generation!==loadGeneration){temp.dispose();return false}
-  world=temp;worldShip=shipNumber+'-'+paint
+  world=temp;worldShip=shipNumber+'-'+paint+'-'+kitNow()
  }
  return true
 }
@@ -573,6 +593,8 @@ async function enter(){
    shipNumber=checkpoint.ship.shipNum;paint=checkpoint.ship.color
   }
   if(!Number.isInteger(shipNumber)||shipNumber<1||shipNumber>3||!['red','green','blue','orange','purple'].includes(paint))throw Error('Unknown ship')
+  // The suit's livery is the chosen pilot's: settle the kit before the world is built.
+  if(practice&&kitNow()!==val('kit'))state=expedition(val('kit'),stage||1) as Frame
   if(!await prepareScene(generation))return
   if(practice)state=expedition(val('kit'),stage||1) as Frame
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
@@ -622,12 +644,19 @@ window.addEventListener('pagehide',releaseWorld)
 // A back-forward cache restore may revive the document after GPU teardown.
 // Restore from the authority checkpoint rather than showing an inert canvas.
 window.addEventListener('pageshow',e=>{if(e.persisted&&disposed)location.reload()})
-if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,cinema,outbound,look:stick.look,shipNumber,paint,identity:world?.identity,effects:world?.effects,draws:graphics?.renderer.info.render.drawCalls,
+if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>({state,mode,input:stick.read(false),
+ // Where a point on the ground is on the page, in client pixels (for a test that aims with the mouse).
+ screen:(x:number,z:number,y=1)=>{if(!world)return null;const v=new Vector3(x,y,z).project(world.camera);return v.z<1?{x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2}:null},cinema,outbound,look:stick.look,shipNumber,paint,identity:world?.identity,effects:world?.effects,draws:graphics?.renderer.info.render.drawCalls,
  resources:graphics&&{...graphics.renderer.info.memory,backend:graphics.backend,tier:quality.tier,
   pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length}})})
-// The hangar's pilot choice sets the suit; an explicit loadout in the address still wins.
-id<HTMLSelectElement>('kit').value=params.get('loadout')==='warden'?'warden':params.get('loadout')==='scout'?'scout':pilotChoice.loadout
-id('pilot-name').textContent='Pilot · '+pilotChoice.name
+// The four pilots, with the health the rules give each (never a copied number).
+for(const option of id<HTMLSelectElement>('kit').options){
+ const pilot=PILOTS.find(p=>p.id===option.value)
+ if(pilot)option.textContent=pilot.name+' · '+(KITS as Record<string,{hp:number}>)[pilot.id].hp+' HP'
+}
+id<HTMLSelectElement>('kit').value=pilotId
+id('pilot-name').textContent='Pilot · '+pilotFor(pilotId).name
+hotbar.update(state.player,0)
 if(hosted&&params.get('warm')==='1'){
  // Out of sight in the host. Build now, enter when told. No dialog yet: opening one takes the
  // keyboard focus away from the flight that is still being played.

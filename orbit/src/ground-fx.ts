@@ -12,61 +12,27 @@
 //
 // Nothing here allocates on the GPU: every call writes into the kit's pools.
 import {map} from './destination.js'
-import {KEEPER} from '../../server/expedition-sim.js'
-import {EFFECTS} from './fx/defs.js'
+import {KEEPER,ROSTER} from '../../server/expedition-sim.js'
+import {GROUND_EFFECTS,K} from './ground-effects.js'
+import {PILOT_COLOURS} from './ground-kit.js'
 import type {Fx} from './fx/kit'
 import type {Frame} from './outpost'
 
-/** Kit ticks in one simulation tick (60 / HZ). */
-const K=2
-const AMBER=0xffa53c,RED=0xff2a44,CYAN=0x58f0ff,GOLD=0xffd25a,VIOLET=0xbb6aff
-/** The planet plays the shared effects, with its telegraphs on the simulation's clock: red for the
- *  last nine simulation ticks, as before the kit. Two effects are the planet's own. */
-export const GROUND_EFFECTS:Record<string,any>=(()=>{
- const shared=EFFECTS as Record<string,any>,table:Record<string,any>={...shared}
- for(const shape of ['circle','lane','cone']){
-  const name='ground.telegraph.'+shape,def=shared[name]
-  table[name]={...def,layers:def.layers.map((l:any)=>l.kind==='decal'?{...l,hot:9*K}:l.id==='hot'?{...l,at:-9*K}:l)}
- }
- // A sentry's aim follows the pilot until it fires. The lane is laid again when the aim moves;
- // this copy has no cues, so a re-aim is silent.
- const lane=table['ground.telegraph.lane']
- table['ground.telegraph.aim']={...lane,layers:lane.layers.filter((l:any)=>l.kind!=='cue')}
- // A bolt whose flight the simulation owns: it can be stopped by a column or by a suit at any
- // tick, so it has no ribbon (a ribbon keeps flying for a moment after it is stopped).
- table['ground.bolt.flight']={runtime:['planet'],meaning:'head',peak:6,motion:{type:'travel'},
-  defaults:{color:0xffb060,color2:0xff7a2a,ticks:32,length:12,radius:.8},
-  layers:[
-   {id:'head',kind:'sprite',role:'meaning',anchor:'follow',at:0,life:0,fill:'span',rate:1,tex:'dot',age:[2,3],size:[.8,.45],color:'param',white:1,max:3,overdraw:.004},
-   {id:'tail',kind:'sprite',role:'primary',anchor:'follow',at:0,life:0,fill:'span',rate:1,tex:'streak',dir:'back',spread:.02,speed:[.03,.05],age:[4,6],size:[1.1,.4],stretch:3,
-    color:'param',colorEnd:'param2',white:.5,max:6,overdraw:.006}
-  ]}
- // Ground that stays marked for as long as the simulation says (a pool, a wall, a painted line,
- // a health orb): the telegraph's outline, held, with a fill that drains as the time runs out.
- for(const shape of ['circle','lane','cone']){
-  const def=table['ground.telegraph.'+shape]
-  table['ground.zone.'+shape]={...def,layers:def.layers.filter((l:any)=>l.kind!=='cue').map((l:any)=>({...l,mode:'drain',hot:0}))}
- }
- // An event the planet has no picture for yet still shows where and how wide it is.
- table['ground.mark']={runtime:['planet'],meaning:'ring',peak:6,
-  defaults:{color:0x58f0ff,color2:0xffffff,radius:2,ticks:16},
-  layers:[
-   {id:'ring',kind:'shockwave',role:'meaning',at:0,life:0,fill:'span',byRadius:true,radius:[.12,1],thickness:.06,color:'param',max:1,overdraw:.02},
-   {id:'core',kind:'sprite',role:'secondary',at:0,life:0,burst:1,tex:'dot',height:.3,age:[6,8],size:[1.4,.3],color:'param',white:.7,max:1,overdraw:.01}
-  ]}
- return table
-})()
+/** The planet's effect table (ground-effects.js): the shared effects with its telegraphs on the
+ *  simulation's clock, and the looks only the ground fight needs. */
+export {GROUND_EFFECTS}
+const AMBER=0xffa53c,RED=0xff2a44,CYAN=0x58f0ff,GOLD=0xffd25a,VIOLET=0xbb6aff,MEND=0x6fffa0
 
 type Vec={x:number,y:number,z:number}
 type Warn=NonNullable<Frame['enemies'][number]['warn']>
-type Lead={at:number,kind:string,handles:number[],seen:number,start:number,ax:number,az:number,
+type Lead={at:number,kind:string,handles:number[],seen:number,start:number,ax:number,az:number,width:number,
  from:{x:number,z:number}|null,to:{x:number,z:number}|null,length:number}
 const impactTint=map.id==='rime-3'?0x60baff:map.id==='cinder-7'?0xff5023:0xff8747
 const impactEdge=map.id==='rime-3'?0x2a6cff:0xff7a2a
-// Colour by what an event is: the hostiles' own, fire, void, mending; a pilot's is cyan.
-const HOSTILE=new Set(['impact','sweep','spark','pool','vent','blast','panel','panelfire','spin','grab','arrival']),FIRE=new Set(['trail','flame','meteor','meteormark','firewall','nova','overheat','cinder'])
-const VOID=new Set(['surge','shift','veil','blink','flurry','knife','cut','rail']),MEND=new Set(['heal','orb'])
-const tint=(kind:string)=>HOSTILE.has(kind)?impactTint:FIRE.has(kind)?0xff7a2a:VOID.has(kind)?VIOLET:MEND.has(kind)?0x6fffa0:kind==='salvage'?0xffb553:CYAN
+// Colour by who made an event: the hostiles' own tint, mending green, the Keeper's violet, and for
+// everything a pilot does that pilot's colour family (ground-kit.js).
+const HOSTILE=new Set(['impact','sweep','spark','pool','vent','blast','panel','panelfire','spin','grab','arrival'])
+const FAMILY=PILOT_COLOURS as Record<string,readonly number[]>
 // Attacks that end with the attacker landing on the mark, and ones that throw something at it.
 const LANDS=new Set(['leap','pounce']),LOBS=new Set(['mortar','lob'])
 const SMALL=new Set(['sentry','swarmling','sapper'])
@@ -100,15 +66,16 @@ export function groundFx(fx:Fx){
  }
  function announce(e:Frame['enemies'][number],w:Warn,g:Frame):Lead{
   const tick=g.tick,start=tick*K,ticks=Math.max(1,(w.at-tick)*K),p=g.player
-  const lead:Lead={at:w.at,kind:w.kind||'',handles:[],seen:frame,start,ax:0,az:0,from:w.from||null,to:w.to||null,length:0}
+  const lead:Lead={at:w.at,kind:w.kind||'',handles:[],seen:frame,start,ax:0,az:0,width:.55,from:w.from||null,to:w.to||null,length:0}
   // The shape comes from what the warning carries, so a hostile this file has never heard of
   // still shows its attack: a lane for a run, a tracking lane for an aimed shot, an arc, or circles.
   if(w.kind==='charge'&&w.from&&w.to){
    lead.length=Math.hypot(w.to.x-w.from.x,w.to.z-w.from.z)
    lead.handles.push(fx.spawn('ground.telegraph.lane',{position:at(a,w.from.x,0,w.from.z),to:at(b,w.to.x,0,w.to.z),radius:w.areas[0]?.r??1.05,ticks,tick:start}))
   }else if(!w.areas.length&&w.kind){
-   lead.kind='aim';lead.ax=p.x;lead.az=p.z
-   lead.handles.push(fx.spawn('ground.telegraph.lane',{position:at(a,e.x,0,e.z),to:at(b,p.x,0,p.z),radius:.55,ticks,tick:start}))
+   // A warder's orb is wider than a sentry's bolt: the lane is as wide as what will fly down it.
+   lead.kind='aim';lead.ax=p.x;lead.az=p.z;lead.width=w.kind==='orb'?ROSTER.warder.orb.r:.55
+   lead.handles.push(fx.spawn('ground.telegraph.lane',{position:at(a,e.x,0,e.z),to:at(b,p.x,0,p.z),radius:lead.width,ticks,tick:start}))
   }else if(w.reach&&w.yaw!==undefined&&e.type!=='keeper'){
    // The arc's centre is where the simulation measured it from, not the smoothed body.
    const reach=w.reach,yaw=w.yaw,mid=w.areas.length===3?w.areas[1]:null
@@ -125,17 +92,60 @@ export function groundFx(fx:Fx){
  function cancel(lead:Lead){for(const h of lead.handles)fx.stop(h)}
  const nearest=(g:Frame,x:number,z:number)=>g.ally&&Math.hypot(g.ally.x-x,g.ally.z-z)<Math.hypot(g.player.x-x,g.player.z-z)?g.ally:g.player
  function event(e:Frame['events'][number],g:Frame){
-  const tick=e.start*K,life=e.end-e.start,c=tint(e.kind)
+  const tick=e.start*K,life=e.end-e.start
+  // The pilot an event belongs to is the one standing where it started.
+  const who=e.from?nearest(g,e.from[0],e.from[1]):nearest(g,e.x,e.z),mine=FAMILY[who.kit||'']||FAMILY.vanguard
+  const c=HOSTILE.has(e.kind)?impactTint:e.kind==='heal'||e.kind==='orb'?MEND:e.kind==='shift'||e.kind==='surge'?VIOLET:e.kind==='salvage'?0xffb553:mine[0]
   switch(e.kind){
    case 'dodge':{
     if(e.radius>2){fx.spawn('shield.up',{position:at(a,e.x,.1,e.z),radius:e.radius,tick,color:CYAN});return}
     // The simulation moves the suit in the tick it writes the event: the streak ends where the suit is.
-    const who=nearest(g,e.x,e.z)
     if(Math.hypot(who.x-e.x,who.z-e.z)<7)fx.spawn('pilot.dodge',{position:at(a,e.x,0,e.z),to:at(b,who.x,0,who.z),ticks:8,tick})
     return
    }
    case 'dashstrike':case 'cut':case 'blink':
     if(e.from)fx.spawn('pilot.dodge',{position:at(a,e.from[0],.15,e.from[1]),to:at(b,e.x,.15,e.z),ticks:6,tick,color:e.kind==='dashstrike'?GOLD:c,color2:0xffffff,scale:1.25})
+    return
+   case 'trail':
+    // The flame dash itself; the burning wake it leaves is state.zones (groundwork.ts).
+    if(e.from)fx.spawn('pilot.dodge',{position:at(a,e.from[0],.15,e.from[1]),to:at(b,e.x,.15,e.z),ticks:8,tick,color:mine[0],color2:mine[1],scale:1.3})
+    return
+   case 'bash':
+    fx.spawn('ground.melee.slash',{position:at(a,e.x,.7,e.z),direction:e.yaw||0,radius:e.radius*1.1,half:.8,tick,color:mine[0],color2:0xffffff})
+    fx.spawn('hit.spark',{position:at(a,e.x+Math.sin(e.yaw||0)*1.5,1.2,e.z+Math.cos(e.yaw||0)*1.5),direction:e.yaw||0,scale:1.4,tick,variant:'metal'})
+    return
+   case 'slam':
+    // The seismic slam lands: the arc the rules tested, and the floor answering.
+    fx.spawn('ground.melee.slash',{position:at(a,e.x,.3,e.z),direction:e.yaw||0,radius:e.radius*1.1,half:e.half||.7,tick,color:mine[0],color2:0xffffff})
+    fx.spawn('ground.leap.land',{position:at(a,e.x+Math.sin(e.yaw||0)*e.radius*.5,0,e.z+Math.cos(e.yaw||0)*e.radius*.5),radius:e.radius*.6,tick,color:mine[0],color2:mine[1]})
+    return
+   case 'flame':
+    fx.spawn('ground.flame.cone',{position:at(a,e.x+Math.sin(e.yaw||0)*.6,0,e.z+Math.cos(e.yaw||0)*.6),direction:e.yaw||0,radius:e.radius,tick,color:0xffa53c,color2:0xff3a10})
+    return
+   case 'slug':
+    if(e.from){
+     fx.spawn('ground.bolt',{position:at(a,e.from[0],1.4,e.from[1]),to:at(b,e.x,1.2,e.z),ticks:4,radius:Math.max(1,e.radius),scale:1.8,tick,color:mine[0],color2:0xffffff})
+     fx.spawn('ground.mark',{position:at(a,e.x,0,e.z),radius:Math.max(1,e.radius)*1.3,ticks:12,tick:tick+4,color:mine[0]})
+    }
+    return
+   case 'arrival':
+    // A door, a pod or a burrow: the spot is marked for the whole warning the rules give.
+    fx.spawn('ground.arrival',{position:at(a,e.x,0,e.z),radius:e.radius,ticks:Math.max(2,life*K),tick,color:RED,color2:AMBER})
+    return
+   case 'grab':
+    fx.spawn('ground.mark',{position:at(a,e.x,0,e.z),radius:e.radius,ticks:14,tick,color:RED})
+    if(e.hit)fx.spawn('hit.spark',{position:at(a,e.x,1.2,e.z),scale:1.5,tick,color:0xff6a5a,color2:RED})
+    return
+   // These leave something in the state (a pool, an orb, a wall, a painted line): groundwork.ts
+   // draws that for as long as it lasts, so the event is only the moment it appears.
+   case 'pool':fx.spawn('ground.mark',{position:at(a,e.x,0,e.z),radius:e.radius,ticks:16,tick,color:AMBER});return
+   case 'orb':fx.spawn('pickup.collect',{position:at(a,e.x,.8,e.z),radius:.8,tick,color:MEND});return
+   case 'bastion':case 'firewall':fx.spawn('ground.mark',{position:at(a,e.x,0,e.z),radius:e.radius,ticks:14,tick,color:mine[0]});return
+   case 'lancepaint':
+    fx.spawn('shield.up',{position:at(a,who.x,.9,who.z),radius:1.2,tick,color:mine[0]})
+    return
+   case 'lancefire':
+    if(e.from)fx.spawn('ground.lance.fire',{position:at(a,e.from[0],1.1,e.from[1]),to:at(b,e.x,1.1,e.z),radius:Math.max(1,e.radius),ticks:Math.max(8,life*K-8),tick,color:mine[0],color2:0xffffff})
     return
    case 'slash':{
     const finisher=e.step===3
@@ -154,6 +164,12 @@ export function groundFx(fx:Fx){
      return
     }
     const kind=landed(e.x,e.z,e.start)
+    // A pilot's grenade or meteor landing where its zone said, in that pilot's colours.
+    if(kind==='frag'||kind==='meteor'||e.kind==='meteor'){
+     fx.spawn('ground.mortar#impact',{position:at(a,e.x,0,e.z),radius:e.radius,tick,color:mine[0],color2:mine[1]})
+     if(e.kind==='meteor')fx.spawn('death.large',{position:at(a,e.x,.8,e.z),radius:e.radius,tick,color:mine[1],color2:mine[0]})
+     return
+    }
     if(kind===null&&e.radius<1){fx.spawn('hit.spark',{position:at(a,e.x,1.2,e.z),tick,variant:e.hit?'metal':'rock'});return}
     if(kind!==null&&LANDS.has(kind))fx.spawn('ground.leap.land',{position:at(a,e.x,0,e.z),radius:e.radius,tick,color:AMBER,color2:RED})
     else fx.spawn('ground.mortar#impact',{position:at(a,e.x,0,e.z),radius:e.radius,tick,color:c,color2:e.kind==='impact'?impactEdge:0xff7a2a})
@@ -165,8 +181,8 @@ export function groundFx(fx:Fx){
     fx.spawn('hit.spark',{position:at(a,e.x,1.3,e.z),scale:2,tick,variant:'shield'})
     fx.spawn('ground.mark',{position:at(a,e.x,0,e.z),radius:e.radius,ticks:14,tick,color:0x9fe0ff})
     return
-   case 'rail':case 'lancefire':
-    if(e.from)fx.spawn('ground.bolt',{position:at(a,e.from[0],1.4,e.from[1]),to:at(b,e.x,1.4,e.z),ticks:5,radius:1.3,scale:e.kind==='rail'?1.7:3,tick,color:e.kind==='rail'?0xc58cff:GOLD,color2:0xffffff})
+   case 'rail':
+    if(e.from)fx.spawn('ground.bolt',{position:at(a,e.from[0],1.4,e.from[1]),to:at(b,e.x,1.4,e.z),ticks:5,radius:1.3,scale:1.7,tick,color:0xc58cff,color2:0xffffff})
     return
    case 'pulse':case 'surge':case 'nova':
     fx.spawn('pilot.pulse',{position:at(a,e.x,0,e.z),radius:e.radius,ticks:Math.max(16,Math.min(60,life*K)),tick,color:c});return
@@ -192,10 +208,13 @@ export function groundFx(fx:Fx){
     if(e.id)turns.set(e.id,{x:e.x,z:e.z,reach:e.radius,yaw:e.yaw||0,rate:(turn.dir||1)*(turn.rate||0),start:e.start,end:e.end,handle:0})
     return
    }
-   case 'frag':case 'meteormark':
-    // Thrown or called down on a spot: the spot is marked until it lands (its own event follows).
-    fx.spawn('ground.zone.circle',{position:at(a,e.x,0,e.z),radius:e.radius,ticks:life*K,tick,color:c,color2:c})
+   case 'frag':
+    // The grenade in the air. Where it lands is state.zones (groundwork.ts); its burst is `blast`.
     if(e.from)fx.spawn('ground.mortar#shell',{position:at(a,e.from[0],1.5,e.from[1]),to:at(b,e.x,.1,e.z),radius:e.radius,ticks:life*K,tick,color:c,color2:0xffffff})
+    return
+   case 'meteormark':
+    // Called down: the mark and the falling body are state.zones; this is the call.
+    fx.spawn('shield.up',{position:at(a,who.x,.9,who.z),radius:1.1,tick,color:mine[0]})
     return
   }
   // Every other kind is drawn from its data alone, so a new ability or hostile is never invisible.
@@ -209,7 +228,7 @@ export function groundFx(fx:Fx){
     const sx=Math.cos(e.yaw)*e.radius,sz=-Math.sin(e.yaw)*e.radius
     fx.spawn('ground.zone.lane',{position:at(a,e.x+sx,0,e.z+sz),to:at(b,e.x-sx,0,e.z-sz),radius:.45,ticks:life*K,tick,color:c,color2:c})
    }else fx.spawn('ground.melee.slash',{position:at(a,e.x,.5,e.z),direction:e.yaw,radius:e.radius*1.14,half:e.half||1.05,tick,color:c,color2:0xffffff})
-  }else if(life>24)fx.spawn('ground.zone.circle',{position:at(a,e.x,0,e.z),radius:e.radius,ticks:life*K,tick,color:e.kind==='pool'?AMBER:c,color2:e.kind==='pool'?RED:c})
+  }else if(life>24)fx.spawn('ground.zone.circle',{position:at(a,e.x,0,e.z),radius:e.radius,ticks:life*K,tick,color:c,color2:c})
   else fx.spawn('ground.mark',{position:at(a,e.x,0,e.z),radius:e.radius,ticks:Math.max(10,Math.min(40,life*K)),tick,color:c})
  }
  /** Read one frame. Call before the camera is posed (it sets `fx.camera`) and before the render. */
@@ -232,7 +251,7 @@ export function groundFx(fx:Fx){
    }else if(lead.kind==='aim'&&Math.hypot(p.x-lead.ax,p.z-lead.az)>.3){
     // Follow the pilot: lay the lane again on its original clock.
     cancel(lead);lead.handles.length=0;lead.ax=p.x;lead.az=p.z
-    lead.handles.push(fx.spawn('ground.telegraph.aim',{position:at(a,e.x,0,e.z),to:at(b,p.x,0,p.z),radius:.55,ticks:Math.max(1,lead.at*K-lead.start),tick:lead.start}))
+    lead.handles.push(fx.spawn('ground.telegraph.aim',{position:at(a,e.x,0,e.z),to:at(b,p.x,0,p.z),radius:lead.width,ticks:Math.max(1,lead.at*K-lead.start),tick:lead.start}))
    }
    lead.seen=frame
   }
@@ -244,6 +263,8 @@ export function groundFx(fx:Fx){
    if(lead.kind==='charge'&&lead.from&&lead.to&&tick-lead.at<12)
     fx.spawn('ground.charge.streak',{position:at(a,lead.from.x,0,lead.from.z),to:at(b,lead.to.x,0,lead.to.z),ticks:Math.max(4,Math.round(lead.length/1.3)*K),tick:lead.at*K})
   }
+  // A grenade or a meteor on its way: remember the spot, so its burst is known for the pilot's own.
+  if(g.zones)for(const z of g.zones)if((z.kind==='frag'||z.kind==='meteor')&&z.at!==undefined&&landed(z.x,z.z,z.at)!==z.kind)mark(z.x,z.z,z.kind,z.at)
   // ---------- bolts in flight ----------
   if(g.shots)for(const s of g.shots){
    let flight=flights.get(s.id)

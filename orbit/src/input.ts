@@ -1,9 +1,21 @@
 import type {Frame} from './outpost'
+import {KEYS,MOUSE,keyButtons,padButtons,packInput,aimFrom,quantiseAim} from './ground-kit.js'
+// Controls (docs/abyss/GROUND_RULES_V2.md): five buttons and an optional aim.
+//  Touch     the stick moves; five action buttons; a swipe on the ground turns the view.
+//  Keyboard  WASD or arrows move; Space or Shift dodge; Q and E the skills; R or F the ultimate;
+//            Enter or K strike; J and L turn the view; C faces it north.
+//  Mouse     aims; the left button strikes, the right dodges; a middle-button drag turns the view.
+//  Gamepad   left stick moves, right stick aims; A strike (and the right trigger), B dodge, X and Y
+//            the skills, either bumper the ultimate; the d-pad turns the view.
+// `aim` is sent only while a mouse or a right stick is aiming; without it the rules face the nearest
+// hostile, which is what touch and a keyboard alone get.
 export function inputs(){
  const joy=document.querySelector<HTMLElement>('#stick')!,knob=joy.querySelector('i')!
  const actions=[...document.querySelectorAll<HTMLButtonElement>('[data-button]')]
  const held=new Map<number,number>(),keys=new Set<string>(),pad=document.querySelector('canvas')!
- let dx=0,dz=0,stick:number|null=null,taps=0,mouse=false
+ let dx=0,dz=0,stick:number|null=null,taps=0,mouse=0
+ // Which device last aimed: a mouse that moved, or nothing (touch, keys, a pad's own stick).
+ let pointing=false,mx=0,my=0,heading:number|null=null
  let enabled=false,locked=false,drag:number|null=null,px=0,py=0
  let manualUntil=0
  const angles={angle:0,pitch:0}
@@ -19,11 +31,12 @@ export function inputs(){
   if(!enabled)return
   if(returning)center()
   else if(ms){
-   let axes:readonly number[]=[]
-   try{axes=Array.from(navigator.getGamepads?.()||[]).find(Boolean)?.axes||[]}catch{}
-   const axis=(i:number)=>Math.abs(axes[i])>.19?axes[i]:0
    const dt=Math.min(ms,75)*.001
-   rotate((axis(2)+Number(keys.has('KeyL'))-Number(keys.has('KeyJ')))*dt*2.75,axis(3)*dt*2.5)
+   // The right stick aims now; the d-pad turns the view on a pad.
+   let pad:Gamepad|null|undefined
+   try{pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
+   const press=(i:number)=>Number(!!pad?.buttons?.[i]?.pressed)
+   rotate((press(15)-press(14)+Number(keys.has('KeyL'))-Number(keys.has('KeyJ')))*dt*2.75,(press(13)-press(12))*dt*2.5)
    const boss=state.enemies.find(e=>e.type==='keeper')
    if(boss&&drag===null&&performance.now()>manualUntil){
     const delta=Math.atan2(state.player.x-boss.x,state.player.z-boss.z)-angles.angle
@@ -32,7 +45,7 @@ export function inputs(){
   }
   return angles
  }
- const reset=()=>{drag=null;held.clear();stick=null;keys.clear();dx=dz=taps=0;mouse=false;knob.style.transform='';actions.forEach(b=>b.classList.remove('held'))}
+ const reset=()=>{drag=null;held.clear();stick=null;keys.clear();dx=dz=taps=0;mouse=0;heading=null;knob.style.transform='';actions.forEach(b=>b.classList.remove('held'))}
  function move(e:PointerEvent){
   if(stick!==e.pointerId)return
   const r=joy.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2
@@ -49,8 +62,9 @@ export function inputs(){
   b.onpointerup=b.onlostpointercapture=b.onpointercancel=e=>{held.delete(e.pointerId);if(![...held.values()].includes(bit))b.classList.remove('held')}
  }
  pad.onpointerdown=e=>{
-  if(e.pointerType==='mouse'&&e.button===0)mouse=true
-  else if(enabled&&!locked&&drag===null){drag=e.pointerId;px=e.clientX;py=e.clientY}
+  const bit=e.pointerType==='mouse'?(MOUSE as Record<number,number>)[e.button]||0:0
+  if(bit){mouse|=bit;taps|=bit;if(e.button===2)e.preventDefault()}
+  else if(enabled&&!locked&&drag===null&&(e.pointerType!=='mouse'||e.button===1)){drag=e.pointerId;px=e.clientX;py=e.clientY;e.preventDefault()}
   else return
   pad.setPointerCapture(e.pointerId)
  }
@@ -60,11 +74,24 @@ export function inputs(){
  }
  pad.oncontextmenu=e=>e.preventDefault()
  pad.onpointerup=pad.onlostpointercapture=pad.onpointercancel=e=>{
-  if(e.pointerType==='mouse')mouse=false
+  if(e.pointerType==='mouse'){
+   // pointerup names the button that changed; a lost capture releases them all.
+   const bit=e.type==='pointerup'?(MOUSE as Record<number,number>)[e.button]||0:3
+   mouse&=~bit
+  }
   if(drag===e.pointerId)drag=null
  }
- const keyMap:Record<string,number>={Space:1,ShiftLeft:2,ShiftRight:2,KeyQ:4,KeyE:8}
- window.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]'))return;if(e.code==='KeyR')center();keys.add(e.code);if(!e.repeat)taps|=keyMap[e.code]||0})
+ // A mouse that moves is aiming, wherever on the page it is; a touch hands aiming back to the rules.
+ window.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){pointing=true;mx=e.clientX;my=e.clientY}})
+ window.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){pointing=true;mx=e.clientX;my=e.clientY}else{pointing=false;heading=null}},true)
+ const keyMap=KEYS as Record<string,number>
+ window.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]'))return
+  if(e.code==='KeyC')center()
+  // Space would also press whichever button has the focus.
+  if(e.code==='Space')e.preventDefault()
+  keys.add(e.code);if(!e.repeat)taps|=keyMap[e.code]||0
+ })
  window.addEventListener('keyup',e=>keys.delete(e.code))
  window.addEventListener('blur',reset)
  function read(consume=true){
@@ -72,27 +99,23 @@ export function inputs(){
   // Some embedders disable Gamepad access. Keep touch and keys active.
   try{gamepad=Array.from(navigator.getGamepads?.()||[]).find(p=>p&&p.connected!==false)}catch{}
   const axis=(n:number)=>{const x=gamepad?.axes[n]||0;return Math.abs(x)>.17?x:0}
-  let buttons=taps|(mouse||document.querySelector<HTMLInputElement>('#auto')!.checked?1:0)
+  let buttons=taps|mouse|(document.querySelector<HTMLInputElement>('#auto')!.checked?1:0)
   if(consume)taps=0
   for(const value of held.values())buttons|=value
-  for(const key of keys)buttons|=keyMap[key]||0
-  ;[0,1,2,3].forEach(i=>{if(gamepad?.buttons[i]?.pressed)buttons|=1<<i})
+  buttons|=keyButtons(keys)|padButtons(gamepad?.buttons)
   const k=(a:string,b:string)=>+(keys.has(a)||keys.has(b)),bound=(x:number)=>Math.min(1,Math.max(-1,x))
   const x=bound(dx+k('KeyD','ArrowRight')-k('KeyA','ArrowLeft')+axis(0)),z=bound(dz+k('KeyS','ArrowDown')-k('KeyW','ArrowUp')+axis(1))
   const c=Math.cos(angles.angle),s=Math.sin(angles.angle),mag=Math.max(1,Math.hypot(x,z))
-  return {x:(x*c+z*s)/mag,z:(z*c-x*s)/mag,buttons}
+  // A right stick aims in the view's own frame, like the left one moves; it wins over the mouse.
+  const ax=gamepad?.axes[2]||0,az=gamepad?.axes[3]||0
+  let aim=aimFrom(ax*c+az*s,az*c-ax*s)
+  if(aim!==null)pointing=false
+  else if(pointing&&heading!==null)aim=quantiseAim(heading)
+  return packInput((x*c+z*s)/mag,(z*c-x*s)/mag,buttons,aim)
  }
- function update(s:Frame){
-  for(const b of actions){
-   const i=Math.log2(Number(b.dataset.button)),cool=s.player.ready[i]-s.tick
-   const q=s.player,chain=i===0&&q.chain&&s.tick<=(q.chainAt||0)?q.chain:0,heat=i===0&&!chain&&q.heat&&s.tick<=(q.heatAt||0)?q.heat:0
-   const label=cool>0&&i!==0?(Math.ceil(cool/3)/10).toFixed(1):chain?'Blade '+chain+'/3':heat?'Rail '+heat+'/5':b.getAttribute('aria-label')!
-   const text=b.lastElementChild!
-   if(label!==text.textContent)text.textContent=label
-   const turns=Math.round(100*Math.min(1,Math.max(cool,0)/[9,51,102,180][i]))+'%'
-   if(b.style.getPropertyValue('--wait')!==turns)b.style.setProperty('--wait',turns)
-   b.classList.toggle('cool',cool>0)
-  }
- }
- return {read,update,reset,camera,setFollow,get look(){return enabled?{...angles}:null}}
+ return {read,reset,camera,setFollow,get look(){return enabled?{...angles}:null},
+  /** Where the mouse is while it is the aiming device, in client pixels; null otherwise. */
+  get pointer(){return pointing?{x:mx,y:my}:null},
+  /** The page turns the pointer into a heading on the ground (it owns the camera) and gives it here. */
+  aimAt(yaw:number|null){heading=yaw}}
 }

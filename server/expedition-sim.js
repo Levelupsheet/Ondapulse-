@@ -798,7 +798,7 @@ export function stepExpedition(s,input,allyInput=REST){
   const age=t-s.defeat.tick
   if(age===35)event(s,'impact',s.defeat.x,s.defeat.z,5.7,22)
   if(age===46)event(s,'salvage',s.shard.x,s.shard.z,2.3,28)
-  if(age===92)event(s,'dodge',s.pad.x,s.pad.z,3,18)
+  if(age===92){const pad=s.pad||worldFor(s.stage).extraction;event(s,'dodge',pad.x,pad.z,3,18)}
   if(age<60)return
  }
  if(s.phase==='active'&&s.spawnAt&&s.spawnAt<=t){

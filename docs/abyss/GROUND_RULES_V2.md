@@ -20,10 +20,10 @@ and, for an older page, `loadout`.
 
 | Bit | Value | Slot | Vanguard | Bulwark | Wraith | Ember |
 |---|---|---|---|---|---|---|
-| 0 | 1 | strike | Carbine | Slug cannon, shield bash up close | Blade chain of three, knives at range | Cinder bolt |
+| 0 | 1 | strike | Carbine | Slug cannon, shield bash up close | Blade chain of three, knives at range | Cinder bolt; held up close, the flamethrower (overheats) |
 | 1 | 2 | dodge | Roll (untouchable 8 ticks) | Shoulder charge (guarded, hits what it passes) | Shadow step | Flame dash, leaves a burning trail |
-| 2 | 4 | skill 1 | Frag grenade | Bastion wall | Blink strike, two charges | Flamethrower, held, overheats |
-| 3 | 8 | skill 2 | Recon drone | Seismic slam | Veil | Meteor |
+| 2 | 4 | skill 1 | Frag grenade | Bastion wall | Blink strike, two charges | Meteor |
+| 3 | 8 | skill 2 | Recon drone | Seismic slam | Veil | Fire wall |
 | 4 | 16 | ultimate | Orbital lance | Siege mode | Thousand cuts | Supernova |
 
 `aim` is optional: an integer 0 to 255, 256ths of a turn, 0 pointing along +z and 64 along +x.
@@ -42,13 +42,13 @@ frozen table `KITS`; do not copy them into the page, import them.
 | `guard` | Tick until which a Bulwark charge halves damage |
 | `siege` | Tick until which Siege mode is up (damage taken ×0.6, slower, fires on its own) |
 | `veil` | Tick until which the Wraith is unseen; `ambush` is the tick until which the next hit doubles |
-| `charges`, `chargeAt` | Blink charges held and the tick the next one returns |
-| `heat`, `heatAt` | Flamethrower heat, 0 to its limit, and the tick it starts to cool; `overheat` is the tick it works again; `flame` is the tick until which it is firing |
+| `charges`, `chargeAt` | Blink charges held and the tick the next one returns (`charges` is absent until the first tick: read it as full) |
+| `flame`, `flameAt` | Flamethrower heat, 0 to `KITS.ember.flame.limit`, and the tick it last fired; `overheat` is the tick it works again |
 | `chain`, `chainAt` | Step of the blade chain (0 to 2) and the tick it lapses |
 | `inv` | Tick until which a dodge leaves the pilot untouchable |
 | `wind` | Bulwark: `{at, ...}` while the slam is wound up |
 | `flurry` | Wraith: the ultimate in progress (dashes left and the next tick) |
-| `drone` | `{until, next}` while the recon drone is out |
+| `drone` | Tick until which the recon drone is out |
 | `root` | Tick until which an elite's grab holds the pilot |
 | `down` | Tick of going down in a wing (existing) |
 
@@ -83,9 +83,9 @@ before, and one new type is introduced per stage from 2 to 7. Build bodies from 
 | `warn` | The attack being wound up: `{kind, at, areas[]}` and for some `{reach, yaw, half}`. `kind` is one of `charge`, `sweep`, `burst`, `mortar`, `leap`, `grab`, `bash`, `lob`, `pounce`, `lunge`, `arm`, `orb`, and for the Keeper `slam`, `lance`, `spin`. `at` is the tick it lands |
 | `shield`, `yaw` | Shieldbearer: frontal shield health and facing. Hits from the front are absorbed while it is above 0 |
 | `cloak` | Stalker: tick until which it is unseen (auto-aim skips it). Draw a shimmer, not nothing |
-| `guarded` | Tick until which a warder's tether cuts damage to 40% |
+| `guarded` | Tick until which a warder's tether cuts damage to 40%; the warder carries `tether`, the id of the hostile it guards |
 | `burn`, `slow` | Tick until which it burns, or moves slowly |
-| `mark` | Tick until which the drone's mark is on it (takes 15% more) |
+| `marked` | Tick until which the drone's mark is on it (takes 15% more) |
 | `stagger` | Tick until which it cannot act (existing) |
 | `spent` | A sapper that has gone off |
 | `open` | Keeper: tick until which it vents and takes 50% more (existing) |

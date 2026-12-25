@@ -23,6 +23,8 @@ import {tierFor} from './fx/defs.js'
 import {groundFx,GROUND_EFFECTS} from './ground-fx'
 import {createSuit,createKeeper,Forge,type Livery} from './forge'
 import {skirmish} from './skirmish'
+import {groundwork} from './groundwork'
+import {createHostile,isRoster,ROSTER_ACCENT,ROSTER_HEIGHT} from './roster'
 import {environment as skyArt} from './environment'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {hull,disposeTree,ion} from './renderer'
@@ -30,9 +32,17 @@ import {walkingRoute,wavesFor} from '../../server/expedition-sim.js'
 
 type Point={x:number,z:number}
 type Body=Point&{id:number,type:string,hp:number,max:number,hit:number,phase:number,open?:number,stun?:number,dash?:unknown,
+ // The wider roster (GROUND_RULES_V2): a shieldbearer's shield and facing, a stalker's cloak, a warder's tether, and what a pilot did to it.
+ shield?:number,yaw?:number,cloak?:number,guarded?:number,tether?:number,burn?:number,slow?:number,marked?:number,mark?:number,spent?:boolean,
  warn:{at:number,areas:(Point&{r:number})[],kind?:string,from?:Point,to?:Point,yaw?:number,reach?:number,half?:number}|null}
-export type Frame={fatalHit?:{source:string,damage:number},ally?:Point&{yaw:number,move:number,hp:number},defeat?:Point&{tick:number,id:number},pad?:Point,shard?:Point|null,shardTaken?:boolean,phase:string,tick:number,wave:number,spawnAt:number,progress:number,cache:boolean,loot:number[],
- player:Point&{hp:number,max:number,regenAt?:number,heavy:boolean,yaw:number,move:number,ready:number[],inv:number,hurt:number,chain?:number,chainAt?:number,heat?:number,heatAt?:number},enemies:Body[],
+type Zone=Point&{id:number,kind:string,owner?:number,r?:number,at?:number,until?:number,ux?:number,uz?:number,length?:number,width?:number,
+ reach?:number,start?:number,spread?:number,x2?:number,z2?:number,w?:number}
+/** What a kit adds to a pilot (GROUND_RULES_V2, "Pilot state"). */
+type Kit={kit?:string,ult?:number,guard?:number,siege?:number,veil?:number,ambush?:number,charges?:number,chargeAt?:number,flame?:number,flameAt?:number,overheat?:number,
+ root?:number,drone?:number|{until:number},wind?:{at:number}|null,flurry?:unknown}
+export type Frame={zones?:Zone[],pools?:(Point&{id:number,r:number,until:number})[],orbs?:(Point&{id:number,until:number})[],
+ fatalHit?:{source:string,damage:number},ally?:Point&Kit&{yaw:number,move:number,hp:number},defeat?:Point&{tick:number,id:number},pad?:Point,shard?:Point|null,shardTaken?:boolean,phase:string,tick:number,wave:number,spawnAt:number,progress:number,cache:boolean,loot:number[],
+ player:Point&Kit&{hp:number,max:number,regenAt?:number,heavy:boolean,yaw:number,move:number,ready:number[],inv:number,hurt:number,chain?:number,chainAt?:number,heat?:number,heatAt?:number},enemies:Body[],
  shots?:(Point&{id:number,vx:number,vz:number,end?:number,r?:number})[],
  events:(Point&{id?:number,kind:string,radius:number,start:number,end:number,from:number[]|null,step?:number,yaw?:number,half?:number,hit?:boolean})[]}
 
@@ -276,6 +286,7 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
  prism.build(cache,new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.56}))
  const beacon=glow(terrain,map.cache[0],.75,map.cache[1],3,0x964bff)
  const fray=skirmish(terrain)
+ const floorArt=groundwork(terrain,glowTex)
  const atmosphere=weather(terrain,map.id,compact)
  // The effect kit (docs/abyss/EFFECT_KIT.md): every pool, its sheet and its lights are made here,
  // linked in the hidden ground pass (prepareGround) and only written to during play.
@@ -354,9 +365,11 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
   const walk=kind==='guard'||elite||boss&&map.id==='rime-3'?createSuit(body,boss?'marshal':elite?'elite':'guard',compact,armour):null
   const rig=boss?keeper:null
   if(rig)body.add(rig.root)
-  const creature=walk||rig?null:createKeeper(body,boss,compact&&!boss,armour,map.id==='cinder-7')
-  body.scale.setScalar(boss?1.01:elite?1.34:walk?.94:.5)
-  if(map.id!=='kestrel-9'){
+  // The wider roster has bodies of its own, in metres.
+  const hostile=isRoster(kind)?createHostile(body,kind,compact,armour,glowTex):null
+  const creature=walk||rig||hostile?null:createKeeper(body,boss,compact&&!boss,armour,map.id==='cinder-7')
+  body.scale.setScalar(hostile?1:boss?1.01:elite?1.34:walk?.94:.5)
+  if(map.id!=='kestrel-9'&&!hostile){
    const ice=map.id==='rime-3',tint=ice?0x53eeff:0xff972f
    const crest=new Forge(compact)
    for(const side of [-1,1]){
@@ -385,16 +398,18 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
    if(boss)body.scale.set(ice?1.7:1.13,ice?1.8:.85,1)
   }
   cast(body)
-  grounding(group,boss?2.75:elite?1.33:1)
-  const lens=glow(body,0,walk?1.94:1.8,walk?.28:1.45,walk?.86:2.34,0xff5925)
+  grounding(group,boss?2.75:elite?1.33:kind==='swarmling'||kind==='sapper'?.5:1)
+  // The roster's eye is its accent colour, small and at its own head.
+  const eye:Record<string,[number,number,number]>={shieldbearer:[1.8,.3,.7],lobber:[2.3,.4,1],stalker:[.86,1.15,.6],swarmling:[.4,.4,.5],sapper:[1.45,.3,.01],warder:[2.7,0,1.5]}
+  const lens=hostile?glow(body,0,eye[kind][0],eye[kind][1],eye[kind][2],ROSTER_ACCENT[kind]):glow(body,0,walk?1.94:1.8,walk?.28:1.45,walk?.86:2.34,0xff5925)
   const bar=new T.Group()
-  group.add(bar);bar.position.set(0,elite?3.42:2.57,0)
+  group.add(bar);bar.position.set(0,hostile?ROSTER_HEIGHT[kind]:elite?3.42:2.57,0)
   part(bar,flat,barBacking,0,0,0,1.06,.106,1)
   // Its own material: the bar changes colour in the second phase without a material swap.
   const fill=part(bar,flat,new T.MeshBasicMaterial({color:pink,toneMapped:false}),0,0,.012,1,.049,1) as T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>
   bar.visible=!boss
   const attack=rig?{field:keeperField(group),track:strikeTracker()}:null
-  return {group,body,bar,fill,walk,creature,lens,rig,attack,boss}
+  return {group,body,bar,fill,walk,creature,lens,rig,attack,boss,hostile}
  }
  // Every hostile this world can field at once is built before the landing and kept hidden: a wave
  // that spawns, and the two guards the Keeper calls in its second phase, only become visible.
@@ -760,8 +775,13 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
   for(const e of g.enemies){
    counts[e.type]=(counts[e.type]||0)+1;const key=e.type+counts[e.type];if(!units.has(key))units.set(key,enemy(e.type))
    const u=units.get(key)!;u.group.visible=true;u.group.position.set(e.x,0,e.z)
-   u.body.rotation.y=Math.atan2(p.x-e.x,p.z-e.z)
-   u.body.position.y=u.rig?0:e.hit>g.tick?.04:u.walk?0:.16*Math.sin(pt*3+e.id)
+   // A shieldbearer turns at its own pace: its shield faces where the rules say, not at the pilot.
+   u.body.rotation.y=e.type==='shieldbearer'&&e.yaw!==undefined?e.yaw:Math.atan2(p.x-e.x,p.z-e.z)
+   u.body.position.y=u.rig?0:e.hit>g.tick?.04:u.walk||u.hostile?0:.16*Math.sin(pt*3+e.id)
+   // A stalker leaves the deck for the six ticks of its pounce.
+   if(e.warn?.kind==='pounce'&&e.warn.at-g.tick<=6)u.body.position.y+=1.1*Math.sin(Math.PI*Math.min(1,Math.max(0,1-(e.warn.at-g.tick)/6)))
+   u.hostile?.pose(pt,e,g.tick,motion,dt)
+   u.bar.visible=!u.boss&&!(u.hostile?.cloaked)
    // A leaping elite leaves the deck for the last eight ticks of its wind-up.
    if(e.warn?.kind==='leap'&&e.warn.at-g.tick<=8)u.body.position.y+=2.4*Math.sin(Math.PI*Math.min(1,Math.max(0,1-(e.warn.at-g.tick)/8)))
    else if(e.warn?.kind==='leap'||e.warn?.kind==='charge')u.body.position.y-=.12
@@ -794,6 +814,7 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
   }
   atmosphere(t,!film,motion)
   fray.update(g,t,motion)
+  floorArt.update(g,t,motion,camera)
  }
  // Only called for the hidden ground pass, straight after a draw. Everything the fight can show
  // is made visible once, in front of the pilot, so the compile and the draw that follow create
@@ -816,6 +837,7 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
   recovery.position.copy(pilot.position);crystal.position.set(pilot.position.x,1.14,pilot.position.z-2)
   if(wingmate){wingmate.visible=true;wingmate.position.copy(pilot.position).x+=1.5}
   fray.prepare(pilot.position)
+  floorArt.prepare(pilot.position)
   glare.visible=true
   // The engines light at take-off, and reduced motion has no film to have shown them first.
   dock.visible=true;burn?.(.5,0)
@@ -843,6 +865,6 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
   for(const m of new Set(variants.map(v=>v.baked)))m.dispose()
   variants.length=0
   for(const skin of hullSkins)skin[2].dispose()
-  fx.dispose();scene.environment?.dispose();disposeTree(scene);sun.shadow.dispose();fray.dispose();paints.forEach(m=>m.dispose())
+  fx.dispose();scene.environment?.dispose();disposeTree(scene);sun.shadow.dispose();fray.dispose();floorArt.dispose();paints.forEach(m=>m.dispose())
  }}
 }

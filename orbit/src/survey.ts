@@ -1,7 +1,7 @@
 import {map as site} from './destination.js'
 import {lootNote} from '../../server/expedition-sim.js'
 import type {Frame} from './outpost'
-import {storedPilot} from './pilots.js'
+import {storedPilot,pilotFor} from './pilots.js'
 const chosen=storedPilot()
 
 
@@ -50,11 +50,11 @@ export function survey(){
    move(marker,target)
    marker.setAttribute('r',target.type==='keeper'?'1.65':'.88')
   })
-  const signature=[g.player.heavy,g.enemies.length,g.phase,...g.loot].join('/')
+  const signature=[(g.player as {kit?:string}).kit,g.enemies.length,g.phase,...g.loot].join('/')
   if(signature===last)return
   last=signature
   data.textContent=g.phase==='return'?'Board at beacon':g.enemies.length+' hostile'+(g.enemies.length===1?'':'s')
-  suit.textContent=(chosen.loadout===(g.player.heavy?'warden':'scout')?chosen.name+' · ':'')+(g.player.heavy?'Warden':'Scout')
+  suit.textContent=pilotFor((g.player as {kit?:string}).kit||chosen.id).name
   cargo.forEach((slot,i)=>{
    const item=site.loot[g.loot[i]]
    slot.dataset.grade=item?String(item[1]):''
