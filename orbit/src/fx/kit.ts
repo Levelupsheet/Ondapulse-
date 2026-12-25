@@ -15,7 +15,7 @@
 // no geometry, material, texture or program is created: play only writes into existing buffers.
 import * as TSL from 'three/tsl'
 import {createCore,paintAtlas,ATLAS,STRIDE,type SpawnParams} from './core.js'
-import {tierFor} from './defs.js'
+import {tierFor,TIERS} from './defs.js'
 
 type Three=typeof import('three/webgpu')
 type Camera=import('three/webgpu').Camera
@@ -29,6 +29,9 @@ export type FxOptions={
  reducedMotion?:boolean
  /** The camera the scene is drawn with: trails face it, and prewarm compiles against it. */
  camera?:Camera
+ /** The sheet's pixels, painted ahead of time off the thread (paintAtlasAside). Used when they are
+  *  the size this tier's sheet has; otherwise the sheet is painted here, as before. */
+ atlas?:Uint8Array|null
  /** 'xz' (ground is XZ, Y up: planet, race) or 'xy' (field is XY, Z toward the camera). */
  plane?:'xz'|'xy'
  /** World units in one effect unit (1 on the planet). */
@@ -48,6 +51,21 @@ const {attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraNe
  viewportSharedTexture,atan,abs,dot,clamp,sqrt,step}=TSL as any
 const sq=(v:any)=>v.mul(v)
 
+/** The sprite sheet for a tier, painted in a worker so the thread that is drawing a game does not
+ *  stop for it. Resolves with null where that cannot be done; createFx then paints it itself. */
+export function paintAtlasAside(tier:string):Promise<Uint8Array|null>{
+ const cell=(TIERS as Record<string,{device:string}>)[tier]?.device==='phone'?64:128
+ return new Promise(done=>{
+  let worker:Worker|null=null
+  const end=(pixels:Uint8Array|null)=>{worker?.terminate();done(pixels)}
+  try{
+   worker=new Worker(new URL('./atlas.worker.ts',import.meta.url),{type:'module'})
+   worker.onmessage=({data})=>end(data instanceof Uint8Array?data:null)
+   worker.onerror=()=>end(null)
+   worker.postMessage(cell)
+  }catch{end(null)}
+ })
+}
 export function createFx(THREE:Three,renderer:Renderer,scene:Scene,options:FxOptions={}){
  const tier=options.tier||tierFor(options.quality||'auto',options.touch??matchMedia('(hover: none) and (pointer: coarse)').matches)
  const core=createCore({tier,reducedMotion:options.reducedMotion,plane:options.plane||'xz',unit:options.unit||1,linear:true,effects:options.effects})
@@ -56,7 +74,8 @@ export function createFx(THREE:Three,renderer:Renderer,scene:Scene,options:FxOpt
  const uTime=uniform(0),uUp=uniform(new THREE.Vector3(...core.up)),uForward=uniform(new THREE.Vector3(...core.forward)),uRight=uniform(new THREE.Vector3(1,0,0))
  let viewCamera=options.camera||null
 
- const sheet=new THREE.DataTexture(paintAtlas(core.cell),core.cell*ATLAS.cols,core.cell*ATLAS.cols,THREE.RGBAFormat,THREE.UnsignedByteType)
+ const side=core.cell*ATLAS.cols
+ const sheet=new THREE.DataTexture(options.atlas?.length===side*side*4?options.atlas:paintAtlas(core.cell),side,side,THREE.RGBAFormat,THREE.UnsignedByteType)
  sheet.magFilter=sheet.minFilter=THREE.LinearFilter;sheet.generateMipmaps=false;sheet.colorSpace=THREE.NoColorSpace;sheet.needsUpdate=true
  // Sample one cell of the sheet, half a texel inside its border.
  const cellUv=(frame:any,at:any)=>{

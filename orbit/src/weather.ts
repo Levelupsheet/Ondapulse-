@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {CPU_CANVAS} from './slices'
 
 // One moving point field and one instanced bank of drifting ground haze.
 // Seeded in scene space, so steering the camera never moves the weather.
@@ -15,7 +16,7 @@ export function weather(parent:T.Group,world:string,compact:boolean){
   sizeAttenuation:true,size:snow?.052:.035,transparent:true,opacity:snow?.84:.64,depthWrite:false,blending:T.AdditiveBlending}))
  dust.frustumCulled=false;parent.add(dust)
  const sheet=document.createElement('canvas');sheet.width=256;sheet.height=96
- const ctx=sheet.getContext('2d')!
+ const ctx=sheet.getContext('2d',CPU_CANVAS)!
  for(let i=0;i<80;i++){
   const x=38+random()*180,y=41+random()*14,r=9+random()*29
   const g=ctx.createRadialGradient(x,y,0,x,y,r)

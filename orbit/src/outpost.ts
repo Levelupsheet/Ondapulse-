@@ -18,7 +18,7 @@ import {selectedHull} from './selected-hull'
 import {undercarriage} from './downwash'
 import {descent as createDescent,drives} from './descent'
 import {padMarkings,polish} from './airframe'
-import {createFx} from './fx/kit'
+import {createFx,paintAtlasAside} from './fx/kit'
 import {tierFor} from './fx/defs.js'
 import {groundFx,GROUND_EFFECTS} from './ground-fx'
 import {createSuit,createKeeper,Forge,type Livery} from './forge'
@@ -28,6 +28,7 @@ import {createHostile,isRoster,ROSTER_ACCENT,ROSTER_HEIGHT} from './roster'
 import {environment as skyArt} from './environment'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {hull,disposeTree,ion} from './renderer'
+import {slicer,CPU_CANVAS,type Pause} from './slices'
 import {walkingRoute,wavesFor} from '../../server/expedition-sim.js'
 
 type Point={x:number,z:number}
@@ -51,14 +52,26 @@ const colors:Record<string,number>={blue:0x258aff,orange:0xfe692d,purple:0xa559f
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const smooth=(a:number)=>{a=Math.max(0,Math.min(1,a));return a*a*(3-2*a)}
 /** What the page that hosts the outpost knows: its renderer (the effect kit is made for it), the
- *  stored graphics preset and whether a wingmate lands too. */
-export type Host={renderer:T.WebGPURenderer,quality?:string,wing?:boolean}
-export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:boolean,livery:Livery|null|undefined,host:Host){
+ *  stored graphics preset, whether a wingmate lands too, and how to give way to whatever else is
+ *  on this thread (slices.ts). */
+export type Host={renderer:T.WebGPURenderer,quality?:string,wing?:boolean,pause?:Pause}
+export type Outpost=Awaited<ReturnType<typeof buildOutpost>>
+// Built a piece at a time: a host warms this world while its own game is still on screen, and the
+// whole of it in one task was a 300 ms frame there. What is built, and in which order (the seeded
+// placement depends on it), is the same as when it was built in one go.
+export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:boolean,livery:Livery|null|undefined,host:Host){
+ const pause=host.pause??slicer()
+ // The effect kit's sheet is painted off this thread while the terrain is built on it.
+ const touch=matchMedia('(hover: none) and (pointer: coarse)').matches
+ const fxTier=tierFor(compact?'saver':ultra?'ultra':shadows?'high':host.quality==='auto'?'auto':'balanced',touch),fxSaver=tierFor('saver',touch)
+ const fxSheet=paintAtlasAside(fxTier)
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,140)
  if(hdr&&!compact){scene.environment=radiance(skyArt.sun);scene.environmentIntensity=.46}
  const terrain=new T.Group(),sky=new T.Group(),pilot=new T.Group(),ship=new T.Group()
  scene.add(terrain,sky,pilot,ship,camera)
- const follow=followPilot(),backdrop=relaySky(scene)
+ await pause('scene',true)
+ const follow=followPilot(),backdrop=await relaySky(scene,pause)
+ await pause('relay sky')
  const mist=new T.Color(skyArt.mist)
  const fog=new T.FogExp2(skyArt.fog,skyArt.density)
  scene.background=new T.Color(skyArt.sky);scene.fog=fog
@@ -92,7 +105,7 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
   const o=part(parent,new T.RingGeometry(1-w/r,1,64),neon(c),x,y,z,r,r,1);o.rotation.x=-pi/2;return o
  }
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=128
- const pen=glowCanvas.getContext('2d')!,fade=pen.createRadialGradient(64,64,1,64,64,64)
+ const pen=glowCanvas.getContext('2d',CPU_CANVAS)!,fade=pen.createRadialGradient(64,64,1,64,64,64)
  fade.addColorStop(0,'white');fade.addColorStop(.45,'#ffffff48');fade.addColorStop(1,'#ffffff00');pen.fillStyle=fade;pen.fillRect(0,0,128,128)
  const glowTex=new T.CanvasTexture(glowCanvas)
  function glow(parent:T.Object3D,x:number,y:number,z:number,r:number,c:number){
@@ -129,6 +142,7 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
  const shelf=part(terrain,new T.PlaneGeometry(176,164),new T.MeshStandardMaterial({color:0x4f555d,roughness:1}),0,-3,-19)
  shelf.rotation.x=-pi/2
  terrain.add(surface)
+ await pause('deck')
  const basalt=compact?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,roughness:.79,metalness:.16})
  const sectors=new Map<number,T.Group>()
  const pool=new Map<string,{geo:T.BufferGeometry,m:T.Material,matrices:T.Matrix4[]}>()
@@ -165,6 +179,7 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
    rockfall.oval(j%2?0x48403a:0x222529,[x,.008,z+rnd()*10-5],[r,r*.61,r*.93],rnd()*pi,rnd())
   }
   rockfall.build(chunk,basalt)
+  await pause('rockfall')
  }
  // Broken basalt shelf around the refinery. Keep the central lane open.
  const ridge=new Forge(compact)
@@ -187,9 +202,12 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
   }
  }
  const stone=compact?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,roughness:.92})
+ await pause('ridge')
  const crags=ridge.build(terrain,stone)
  crags.castShadow=shadows
+ await pause('crags')
  const skyline=caldera(terrain,map.id,compact)
+ await pause('caldera')
  const cliffs=crags.geometry.getAttribute('position')
  const uv=[]
  for(let i=0;i<cliffs.count;i++){
@@ -197,6 +215,7 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
   uv.push((x+z*.61+y*.1)*.121,(y+.46*z-.18*x)*.079)
  }
  crags.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ await pause('crag coordinates')
  // Vents and broken steam lines share the authoritative collision footprints.
  const refinery=new Forge(compact)
  const turbine=casting(iris,map.id==='rime-3'?0x2478af:0xb64822,map.id==='rime-3'?0x54deff:0xff833d)
@@ -228,12 +247,14 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
    }
   }
   glow(terrain,x,height+.27,z,r*1.5,map.id==='rime-3'?0x50eaff:0xff6121).material.opacity=.26
+  await pause('refinery')
  }
  turbine.dispose()
  const machined=compact?basalt:new T.MeshStandardMaterial({vertexColors:true,metalness:.52,roughness:.48,...finishMaps(2)})
  if(machined instanceof T.MeshStandardMaterial)machined.normalScale.setScalar(.3)
  const towers=refinery.build(terrain,machined);towers.castShadow=shadows;towers.receiveShadow=shadows
  batch(terrain)
+ await pause('towers')
  const pad=map.extraction
  part(terrain,new T.CylinderGeometry(3.5,3.5,.09,96),dark,0,.004,17)
  terrain.add(padMarkings())
@@ -285,15 +306,25 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
  }
  prism.build(cache,new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.56}))
  const beacon=glow(terrain,map.cache[0],.75,map.cache[1],3,0x964bff)
+ await pause('pad and vents')
  const fray=skirmish(terrain)
+ await pause('skirmish marks')
  const floorArt=groundwork(terrain,glowTex)
+ await pause('ground marks')
  const atmosphere=weather(terrain,map.id,compact)
+ await pause('weather',true)
  // The effect kit (docs/abyss/EFFECT_KIT.md): every pool, its sheet and its lights are made here,
  // linked in the hidden ground pass (prepareGround) and only written to during play.
- const touch=matchMedia('(hover: none) and (pointer: coarse)').matches
- const fxTier=tierFor(compact?'saver':ultra?'ultra':shadows?'high':host.quality==='auto'?'auto':'balanced',touch),fxSaver=tierFor('saver',touch)
- const fx=createFx(T,host.renderer,terrain,{tier:fxTier,camera,plane:'xz',unit:1,effects:GROUND_EFFECTS})
+ const fx=createFx(T,host.renderer,terrain,{tier:fxTier,camera,plane:'xz',unit:1,effects:GROUND_EFFECTS,atlas:await fxSheet})
+ // The kit keeps its lights in the scene and dark when idle, "so the light count never changes".
+ // Inside the terrain they left the scene with it: the film hides the terrain for its orbit shots,
+ // and every lit material in view (the hull, its engines) was then a different program, which the
+ // renderer dropped and linked again at each crossing. That was the long frame in the middle of
+ // the ascent. They hang from the scene itself; the terrain has no transform, so they stay put.
+ for(const light of fx.group.children.filter(o=>(o as T.PointLight).isPointLight))scene.add(light)
+ await pause('effect kit')
  const effects=groundFx(fx)
+ await pause('ground effects')
  // Distortion reads the picture behind it and soft particles read its depth: both are built by
  // the hidden draw that follows the compile, not by the compile (see optics.ts, prepare).
  for(const name of fx.stats().soft?['fx distort','fx sprite']:['fx distort']){
@@ -320,6 +351,7 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
   if(shadows)root.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true})
  }
  cast(pilot)
+ await pause('pilot suit')
  const aura=ring(pilot,0,.12,0,.83,.041,cyan)
  const lamp=glow(pilot,0,1.53,-.64,.91,cyan)
  lamp.material.opacity=.47
@@ -426,7 +458,7 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
    unit.group.visible=false
    units.set(type+i,unit)
    // Each one is a few milliseconds of mesh building: let the page on screen draw between them.
-   if(wait)await new Promise(done=>setTimeout(done,0))
+   if(wait)await pause('hostile '+type,true)
   }
  }
  let keeperMissing=false
@@ -521,6 +553,7 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
    loader.loadAsync(skyArt.deck),
    low?null:loader.loadAsync(strataURL).catch(()=>null)
   ])
+  await pause('textures')
   texture.colorSpace=T.SRGBColorSpace
   texture.anisotropy=low?1:4
   const grain=rockMap??texture.clone()
@@ -543,22 +576,28 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
    floor.roughness=map.id==='rime-3'?.54:.81;floor.metalness=.24}
   texture.dispose()
   floor.needsUpdate=true
+  await pause('deck art',true)
   prepareTerrain()
+  await pause('terrain variants')
   await muster(true)
   if(host.wing)wingman()
+  await pause('wingmate')
   if(!Object.hasOwn(colors,tint))throw Error('Missing hull finish')
   const paint=colors[tint]
   // Never substitute a generic ship when one of the 15 flight meshes is missing.
   // A failed load uses the recoverable error path and keeps the pilot's checkpoint.
-  const selected=await selectedHull(n,tint,low)
+  const selected=await selectedHull(n,tint,low,pause)
   model=selected?.group??await hull(n,paint,low).catch(()=>hull(n,paint,!low))
+  await pause('hull',true)
   model.name='Hull '+n+' / '+tint
   ship.add(model);cast(model)
   if(!selected)polish(model,n)
   skinHull(model)
+  await pause('hull finishes')
   const axis=selected?.mounts.span??[1.14,1.95,2.48][n-1]
   gear=undercarriage(dock,axis)
   burn=drives(dock,n,glowTex,low,selected?.mounts)
+  await pause('gear and drives')
   const spread=axis*.87*.72
   for(const side of [-1,1])shade(contacts,side*spread,1.44,1.2,1.44)
   shade(contacts,0,-1.06,1.12,1.36)
@@ -572,7 +611,7 @@ export function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean,hdr:b
    const hero=low&&!selected?await hull(n,paint).catch(()=>null):model
    if(!hero)return
    if(hero!==model){closeModel=hero;detail.add(hero);polish(hero,n)}
-   const rig=await createDescent(sky,detail,camera,axis,glowTex).catch(()=>null)
+   const rig=await createDescent(sky,detail,camera,axis,glowTex,pause).catch(()=>null)
    if(!rig)return
    shot=rig
   }

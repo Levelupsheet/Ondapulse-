@@ -1,12 +1,13 @@
 import {map} from './destination.js'
 import * as T from 'three/webgpu'
 import {Forge} from './forge'
+import {CPU_CANVAS,type Pause} from './slices'
 
 // Distant atmosphere and the broken orbital lift share the horizon. Paint
 // the sky once per scene instead of running a cloud shader during combat.
 function evening(){
  const sheet=document.createElement('canvas');sheet.width=2048;sheet.height=1024
- const ctx=sheet.getContext('2d')!
+ const ctx=sheet.getContext('2d',CPU_CANVAS)!
  let seed=31989
  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const g=ctx.createLinearGradient(0,265,0,550)
@@ -65,9 +66,11 @@ function evening(){
  const texture=new T.CanvasTexture(sheet);texture.colorSpace=T.SRGBColorSpace
  return texture
 }
-export function relaySky(scene:T.Scene){
+export async function relaySky(scene:T.Scene,pause?:Pause){
+ const sheet=evening()
+ await pause?.('evening sky',true)
  const dome=new T.Mesh(new T.SphereGeometry(110,56,32),new T.MeshBasicMaterial({
-  map:evening(),side:T.BackSide,fog:false,toneMapped:false,depthWrite:false
+  map:sheet,side:T.BackSide,fog:false,toneMapped:false,depthWrite:false
  }))
  dome.renderOrder=-50
  const lift=new Forge(true)
@@ -84,6 +87,7 @@ export function relaySky(scene:T.Scene){
   lift.link(ice,arc(i,8.7,-32.8),arc(i+.87,8.7,-32.8),.062,1,1,true)
   if(i%2===0)lift.link(alloy,arc(i,9,-32.4),arc(i,10.9,-32.4),.23,.55)
  }
+ await pause?.('orbital lift')
  for(const side of [-1,1])for(let j=0;j<12;j++){
   const x=side*(8+j*3.6),z=-26-(j*7%13),h=4+(j*17%11)+side
   lift.link(navy,[x,-3,z],[x,h,z],1.3,.52)
@@ -92,6 +96,7 @@ export function relaySky(scene:T.Scene){
   for(let i=0;i<3;i++)lift.hoop(i===2?ice:alloy,[x,h-.6*i,z],.81,.063,Math.PI/2,i===2)
   if(j)lift.link(navy,[x,2,z],[x-side*3.6,2,-26-((j-1)*7%13)],.42,1)
  }
+ await pause?.('lift towers')
  const gantry=lift.build(scene,new T.MeshBasicMaterial({vertexColors:true}))
  scene.add(dome)
  return (active:boolean,at:T.Vector3)=>{

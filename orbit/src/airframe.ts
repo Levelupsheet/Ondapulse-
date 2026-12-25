@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {CPU_CANVAS} from './slices'
 import {positionView,normalView,vec3,mix,float} from 'three/tsl'
 
 // The livery UVs in finish.ts are in hull coordinates. Draw flight markings
@@ -81,7 +82,7 @@ export function polish(model:T.Group,frame:number){
 
 export function padMarkings(){
  const c=document.createElement('canvas');c.width=c.height=768
- const p=c.getContext('2d')!
+ const p=c.getContext('2d',CPU_CANVAS)!
  p.translate(384,384)
  p.fillStyle='#191c21';p.fillRect(-384,-384,768,768)
  function arc(radius:number,width:number,color:string,end=Math.PI*2){

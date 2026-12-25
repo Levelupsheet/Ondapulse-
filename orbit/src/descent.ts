@@ -4,6 +4,7 @@ import {environment as skyArt} from './environment'
 import {downwash} from './downwash'
 import type {Mounts} from './selected-hull'
 import {Forge} from './forge'
+import {CPU_CANVAS,type Pause} from './slices'
 
 const tau=2*Math.PI
 const ease=(x:number)=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
@@ -12,7 +13,7 @@ const additive={transparent:true,depthWrite:false,blending:T.AdditiveBlending,fo
 
 function nightSky(){
  const c=document.createElement('canvas');c.width=2048;c.height=1024
- const ctx=c.getContext('2d')!
+ const ctx=c.getContext('2d',CPU_CANVAS)!
  ctx.fillStyle='#020513';ctx.fillRect(0,0,c.width,c.height)
  let seed=79
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -33,14 +34,13 @@ function nightSky(){
 
 // The sky plane and surface share one tangent. Compute the optical depth on
 // both sides of the limb, including when the camera banks across the sunrise.
-function orbit(sky:T.Group,albedo:T.Texture,vapor:T.Texture){
+function orbit(sky:T.Group,albedo:T.Texture,vapor:T.Texture,stars:T.Texture){
  const radius=233,center=vector(0,-210,-182)
  const tangent=Math.sqrt(center.lengthSq()-radius*radius)
  const sun=vec3(skyArt.sunrise[0],skyArt.sunrise[1],skyArt.sunrise[2]).normalize()
  const polar=skyArt.id==='rime-3',volcanic=skyArt.id==='cinder-7'
  const ice=volcanic?vec3(.95,.19,.066):vec3(.075,.45,1)
  const gold=polar?vec3(.22,.98,.94):vec3(1,.39,.095)
- const stars=nightSky()
  stars.wrapS=stars.wrapT=T.RepeatWrapping
  const dome=new T.MeshBasicNodeMaterial({fog:false, toneMapped:false})
  const ray=positionLocal.normalize()
@@ -184,13 +184,19 @@ function cloudDeck(camera:T.PerspectiveCamera,noise:T.Texture){
  }
 }
 
-export async function descent(sky:T.Group,detail:T.Group,camera:T.PerspectiveCamera,span:number,halo:T.Texture){
+export async function descent(sky:T.Group,detail:T.Group,camera:T.PerspectiveCamera,span:number,halo:T.Texture,pause?:Pause){
  const ship=detail.parent!
  const loader=new T.TextureLoader()
  const [terrain,smoke]=await Promise.all([loader.loadAsync(skyArt.terrain),loader.loadAsync(skyArt.vapor)])
  terrain.colorSpace=T.SRGBColorSpace;terrain.anisotropy=4
+ // Each of these paints a canvas or builds a large mesh: a task apiece.
+ await pause?.('film art',true)
  const landing=downwash(sky,detail,camera,span,smoke,halo)
- const space=orbit(sky,terrain,smoke),cloud=cloudDeck(camera,smoke)
+ await pause?.('downwash',true)
+ const stars=nightSky()
+ await pause?.('night sky',true)
+ const space=orbit(sky,terrain,smoke,stars),cloud=cloudDeck(camera,smoke)
+ await pause?.('orbit view')
  return (k:number,t:number,aspect:number,outbound=false)=>{
   sky.visible=k<.475
   landing(k)

@@ -4,8 +4,8 @@ import * as T from 'three/webgpu'
 import {buildOutpost} from '../src/outpost'
 import {expedition,OUTPOST} from '../../server/expedition-sim.js'
 
-export function inspect(compact){
- const outpost=buildOutpost(false,compact)
+export async function inspect(compact){
+ const outpost=await buildOutpost(false,compact)
  const {camera,scene}=outpost
  const terrain=scene.children[0]
  const ray=new T.Raycaster()

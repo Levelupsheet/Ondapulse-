@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {Fn,mrt,output,velocity,vec2,vec4,uv,screenSize,float,texture,uniform,mix} from 'three/tsl'
+import type {Pause} from './slices'
 
 // Linear radiance in a half-float equirectangular image. The renderer prefilters
 // this into the roughness levels of its GGX environment map once per scene.
@@ -131,7 +132,7 @@ function compose(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.PerspectiveCam
  }
  // Compile against the render target actually used by this pass. A direct
  // canvas compile cannot warm shaders with a different output format.
- async function compile(breathe?:()=>Promise<void>){
+ async function compile(breathe?:Pause){
   renderer.setRenderTarget(hdr)
   renderer.setMRT(targets)
   try{await compileInSlices(renderer,scene,camera,breathe)}
@@ -145,24 +146,57 @@ function compose(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.PerspectiveCam
 // drawable at a time inside the real scene, so fog, environment and lights are the ones the draw
 // will use, and let the caller yield between them. The closing whole-scene compile then finds
 // everything cached and picks up what only exists with all of it visible (shadow passes).
-export async function compileInSlices(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.Camera,breathe?:()=>Promise<void>){
+// Each batch is also drawn once, into whatever target is bound: a draw is what uploads vertex
+// buffers and textures, and the first full frame doing all of that at once was a long task too.
+export async function compileInSlices(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.Camera,breathe?:Pause){
  if(breathe){
   const parts:T.Object3D[]=[]
   scene.traverseVisible(o=>{const k=o as any;if(k.isMesh||k.isPoints||k.isLine||k.isSprite)parts.push(o)})
   for(const p of parts)p.visible=false
+  // Textures first, one a task: decoding a 2048 px image and sending it to the GPU inside the
+  // compile below made tasks of 60 to 140 ms (profiled: over half of each was updateTexture).
+  // An image element is decoded again, on this thread, when WebGL reads it (traced: 30 to 60 ms
+  // for the 2048 px sheets, also after decode()). createImageBitmap decodes off the thread, in the
+  // orientation and alpha form the texture asks for, and the upload reads that; the texture keeps
+  // its element. WebGPU copies an element without that second decode, so it is left alone there.
+  const bitmaps=!!(renderer.backend as {isWebGLBackend?:boolean}).isWebGLBackend&&typeof createImageBitmap==='function'
+  const seen=new Set<T.Texture>()
+  for(const p of parts)for(const m of [(p as T.Mesh).material].flat())if(m)for(const v of Object.values(m)){
+   const map=v as T.Texture|null
+   if(!map?.isTexture||seen.has(map)||(map as any).isRenderTargetTexture||(map as any).isCubeTexture)continue
+   seen.add(map)
+   const image=map.image as (HTMLImageElement&{decode?:()=>Promise<void>})|null
+   if(!image||(image as any).complete===false)continue
+   let bitmap:ImageBitmap|null=null
+   if(bitmaps&&typeof HTMLImageElement!=='undefined'&&image instanceof HTMLImageElement&&!map.mipmaps.length)
+    bitmap=await createImageBitmap(image,{imageOrientation:map.flipY?'flipY':'from-image',premultiplyAlpha:map.premultiplyAlpha?'premultiply':'none',colorSpaceConversion:'none'}).catch(()=>null)
+   await breathe('texture yield',true)
+   try{
+    // Same Source, so the version the renderer remembers is the element's: nothing is sent twice.
+    if(bitmap)map.source.data=bitmap
+    renderer.initTexture(map)
+   }catch{}
+   finally{if(bitmap){map.source.data=image;bitmap.close()}}
+   await breathe('texture',true)
+  }
   // Batches grow while a batch stays cheap and shrink when one runs long: each call walks the
   // scene, so one drawable at a time is slow, and all at once is the long task being avoided.
-  let size=4
+  let size=2
   try{
    for(let i=0;i<parts.length;){
     const batch=parts.slice(i,i+size);i+=batch.length
     for(const p of batch)p.visible=true
-    const from=performance.now()
+    await breathe('compile yield')
+    let from=performance.now()
     await renderer.compileAsync(scene,camera)
-    const took=performance.now()-from
+    let took=performance.now()-from
+    await breathe('compile',true)
+    from=performance.now()
+    renderer.render(scene,camera)
+    took=Math.max(took,performance.now()-from)
     for(const p of batch)p.visible=false
-    size=took<4?Math.min(64,size*2):took>12?Math.max(1,size>>1):size
-    await breathe()
+    size=took<4?Math.min(64,size*2):took>10?Math.max(1,size>>1):size
+    await breathe('upload',true)
    }
   }finally{for(const p of parts)p.visible=true}
  }
@@ -185,7 +219,7 @@ export function optics(renderer:T.WebGPURenderer){
    lastScene=scene;key=next
   }
  }
- async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,phase:string,still=false,breathe?:()=>Promise<void>){
+ async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,tier:number,phase:string,still=false,breathe?:Pause){
   // Three r180 updates its frustum in render(), but compileAsync can
   // still see the previous shot's frustum. Compile the visible groups
   // without spatial culling, then restore every object's original flag.

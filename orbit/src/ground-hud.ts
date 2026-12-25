@@ -102,9 +102,16 @@ const frame=()=>new Promise<void>(done=>{
  const late=setTimeout(done,80)
  requestAnimationFrame(()=>{clearTimeout(late);done()})
 })
+let faces:Promise<unknown>|null=null
+/** The HUD's three faces, asked for once: a face that arrives after play begins repaints every
+ *  label. A page warming out of sight calls this early, so the priming has nothing to wait for. */
+export function loadFaces(){
+ return faces??=Promise.race([Promise.all([document.fonts.load('700 12px "Abyss UI"'),document.fonts.load('400 12px "Abyss UI"'),document.fonts.load('700 12px "Abyss Display"')]),new Promise(r=>setTimeout(r,1500))]).catch(()=>{})
+}
 let primed=false
 /** Paint every HUD state once, out of sight. `hold` is frames per picture. Runs once a page.
- *  The page must be on screen for it to count: a frame its host has hidden is not painted. */
+ *  The page must be on screen for it to count: a frame its host has hidden is not painted
+ *  (planet.ts, `comeOnScreen`, says how a hosted page gets there before it is revealed). */
 export async function primeHud(hold=2){
  if(primed)return
  primed=true
@@ -126,7 +133,7 @@ export async function primeHud(hold=2){
  toast.className='ak-toast ak-toast--warning';toast.innerHTML=icon('warning',{size:20})+'<span>Adapting graphics to frame rate 0123456789</span>'
  try{
   // Faces first: a face that arrives after play begins repaints every label.
-  await Promise.race([Promise.all([document.fonts.load('700 12px "Abyss UI"'),document.fonts.load('400 12px "Abyss UI"'),document.fonts.load('700 12px "Abyss Display"')]),new Promise(r=>setTimeout(r,1500))]).catch(()=>{})
+  await loadFaces()
   // `.is-priming` shows #ui whatever its `hidden` says (planet.css): the attribute stays the page's.
   flag(body,'is-priming')
   q('#toasts').append(toast);undo.push(()=>toast.remove())

@@ -1,5 +1,6 @@
 import {map as OUTPOST} from './destination.js'
 import * as T from 'three/webgpu'
+import {CPU_CANVAS} from './slices'
 
 
 // Bake the refinery's work lights, rail markings and scorch into the existing
@@ -8,7 +9,7 @@ export function serviceDeck(base:T.Texture){
  const sheet=document.createElement('canvas')
  const src=base.image as HTMLImageElement
  sheet.width=src.width;sheet.height=src.height
- const ctx=sheet.getContext('2d')!
+ const ctx=sheet.getContext('2d',CPU_CANVAS)!
  ctx.drawImage(src,0,0)
  ctx.setTransform(sheet.width/40,0,0,sheet.height/50,sheet.width/2,sheet.height/2)
  function pool(x:number,z:number,r:number,core:string,rim:string){

@@ -6,11 +6,13 @@ import {rotationGuide} from './orientation'
 
 import {survey} from './survey'
 import {Budget,makeRenderer} from './renderer'
+import {compileInSlices} from './optics'
 import {pageMeter} from './frame-meter.js'
-import {buildOutpost,type Frame} from './outpost'
+import {buildOutpost,type Frame,type Outpost} from './outpost'
+import {slicer} from './slices'
 import {storedPilot,pilotFor,PILOTS} from './pilots.js'
 import {inputs} from './input'
-import {actionBar,hydrateIcons,primeHud} from './ground-hud'
+import {actionBar,hydrateIcons,primeHud,loadFaces} from './ground-hud'
 import {pauseSheet} from './ground-pause'
 import {groundSound} from './ground-sound'
 import {setValue,toastQueue,hydrate} from './ui-kit/kit.js'
@@ -42,15 +44,30 @@ function prime(hold:number){
  priming=primeHud(hold).finally(()=>{priming=null;timing.mark('load:planet-hud:end')})
  return priming
 }
+// Those paints only count for a page the browser is compositing, and a frame its host hides
+// (visibility) is not: measured, a HUD primed in a hidden frame still cost 267 ms at the reveal
+// and 116 and 66 ms in the first seconds of control. Two ways to be composited before the pilot
+// looks:
+//  · A warmed page is told to enter (k9-enter) only once the host's glow covers the whole screen
+//    (SheeT src/landing.js). From then until it says it has loaded it may show its own frame
+//    under that glow: `comeOnScreen`. The reveal that follows then has nothing left to paint.
+//  · Any other joined page waits for the host to say it is on screen (k9-shown) and primes there,
+//    under the glow as it lifts, holding its first picture (the film's first frame, or the first
+//    frame of a fight it rejoins) for that long.
+let covered=false,wasShown=false,onShown:(()=>void)|null=null
+function comeOnScreen(){
+ if(!joined||!covered)return false
+ try{
+  const frame=window.frameElement as HTMLElement|null
+  if(!frame)return false
+  frame.style.visibility='visible'
+  return true
+ }catch{return false}
+}
+const onScreen=()=>wasShown?Promise.resolve():new Promise<void>(done=>{onShown=done})
 if(joined)window.addEventListener('message',e=>{
  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-shown')return
- // A frame its host is hiding is not painted at all, so a joined landing paints the HUD's states
- // here: on screen at last, under the host's glow as it lifts. The descent stays on its first frame
- // for that long (under half a second), so the browser's work lands on a still picture and not on
- // the film. A landing that is already in play (a rejoin, reduced motion) goes without.
- const begin=()=>{if(!filmHeld)return;filmHeld=0;prev=0;timing.mark('play:descent:start')}
- if(mode==='film'&&!outbound)void prime(2).then(begin,begin)
- else begin()
+ wasShown=true;onShown?.();onShown=null
 })
 const practice=!runId,quality=new Budget(),stick=inputs(),hotbar=actionBar()
 const notices=toastQueue(id('toasts'))
@@ -77,7 +94,7 @@ const pilotChoice=storedPilot(),pilotId=pilotFromAddress(params,pilotChoice.id)
 const kitNow=()=>(state.player as {kit?:string}).kit||pilotId
 const saved=(k:string)=>{try{return localStorage.getItem('k9.'+k)}catch{return null}}
 const save=(k:string,v:string)=>{try{localStorage.setItem('k9.'+k,v)}catch{}}
-let world:ReturnType<typeof buildOutpost>|null=null,graphics:Awaited<ReturnType<typeof makeRenderer>>|null=null
+let world:Outpost|null=null,graphics:Awaited<ReturnType<typeof makeRenderer>>|null=null
 let state=expedition(pilotId,stage||1) as Frame,raf=0,prev=0,acc=0,elapsed=0,seq=0,busy=false,netTimer=0,queued:Promise<any>=Promise.resolve()
 let loadGeneration=0,mode='briefing',outbound=false,cinema=0,disposed=false,slow=0,warned=false,receipt:{items:number[],shards?:number}|null=null
 const duration=6.4
@@ -519,20 +536,34 @@ async function pause(tab:'moves'|'cargo'='moves'){
  })
  if(!practice)try{await request('pause')}catch{fail('Could not confirm pause.')}
 }
+// Test builds only: every shader stage and pipeline the renderer makes once loading is over, with
+// the object and material that asked for it (window.__pipes). Anything listed is a first use the
+// loading passes missed.
+function watchPipelines(renderer:unknown){
+ const r=renderer as {backend:Record<string,(...a:any[])=>unknown>,_pipelines:Record<string,(...a:any[])=>unknown>}
+ const log:unknown[][]=(window as any).__pipes=[]
+ const where=()=>mode+(mode==='film'?(outbound?' out ':' in ')+cinema.toFixed(3):'')
+ const path=(o:any)=>{const names=[];for(let n=o;n&&names.length<5;n=n.parent)names.push(n.name||n.type);return names.join(' < ')}
+ const wrap=(host:Record<string,(...a:any[])=>unknown>,key:string,say:(...a:any[])=>string)=>{
+  const inner=host[key]
+  host[key]=function(this:unknown,...a:any[]){
+   const from=performance.now(),out=inner.apply(this,a)
+   if(mode!=='loading'&&log.length<400)log.push([from,where(),key,say(...a),+(performance.now()-from).toFixed(1)])
+   return out
+  }
+ }
+ const material=(m:any)=>m?(m.name||m.type)+(m.transparent?' transparent':'')+(m.fog===false?'':' fog')+(m.lights?' lit':''):''
+ wrap(r.backend,'createProgram',(stage:any)=>stage.stage+' '+(stage.name||'')+' '+stage.code.length)
+ wrap(r.backend,'createRenderPipeline',(o:any)=>path(o.object)+' | '+material(o.material)+' | target '+(o.context?.renderTarget?o.context.renderTarget.texture?.name||'rt':'canvas'))
+ wrap(r._pipelines,'_releasePipeline',()=>'')
+ wrap(r._pipelines,'_releaseProgram',(stage:any)=>stage.stage+' '+(stage.name||''))
+}
 // Renderer, world, meshes, textures and pipelines for this planet. Nothing here needs the server,
 // so a host can ask for it before the landing is confirmed (warm) and the cut finds it ready.
 let worldShip=''
-// A few milliseconds of work, then let the page that is on screen draw a frame.
-function breather(budget=5){
- let from=performance.now()
- return async()=>{
-  if(performance.now()-from<budget)return
-  await new Promise(done=>setTimeout(done,0))
-  from=performance.now()
- }
-}
 async function prepareScene(generation:number){
- const breathe=breather()
+ // A few milliseconds of work, then let the page that is on screen draw a frame (slices.ts).
+ const breathe=slicer()
  if(world&&worldShip!==shipNumber+'-'+paint+'-'+kitNow()){world.dispose();world=null}
  if(!graphics){
   timing.mark('load:planet-renderer:start')
@@ -548,7 +579,9 @@ async function prepareScene(generation:number){
   },quality.preset==='1')
   if(disposed||mode!=='loading'||generation!==loadGeneration){acquired.dispose();return false}
   graphics=acquired;resize()
+  if(import.meta.env.MODE==='test')watchPipelines(acquired.renderer)
   timing.mark('load:planet-renderer:end')
+  await breathe('renderer',true)
  }
  if(disposed||mode!=='loading'||generation!==loadGeneration)return false
  if(world&&!world.hasFilm&&!box('calm')){world.dispose();world=null}
@@ -556,8 +589,8 @@ async function prepareScene(generation:number){
   const shadows=quality.tier>=2
   graphics.renderer.shadowMap.enabled=shadows
   timing.mark('load:planet-build:start')
-  const temp=buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable,pilotFor(kitNow()).livery,
-   {renderer:graphics.renderer,quality:quality.preset,wing:params.get('wing')==='1'})
+  const temp=await buildOutpost(shadows,quality.tier===0,quality.tier===3,graphics.lens.capable,pilotFor(kitNow()).livery,
+   {renderer:graphics.renderer,quality:quality.preset,wing:params.get('wing')==='1',pause:breathe})
   try{
    timing.mark('load:planet-build:end');timing.mark('load:planet-assets:start')
    await temp.preload(shipNumber,paint,quality.tier===0,!box('calm'))
@@ -580,8 +613,10 @@ async function prepareScene(generation:number){
       const phase=k===null?'ground':k<.475?'orbit':'descent'
       timing.mark('load:planet-'+phase+':start')
       const tier=quality.tier
+      await breathe('look',true)
       temp.draw(state,innerWidth/innerHeight,0,!calm,k,false,tier,false,k===null?stick.look??undefined:undefined)
       if(k===null)temp.prepareGround()
+      await breathe('pose',true)
       await graphics.lens.prepare(temp.scene,temp.camera,tier,phase,calm,breathe)
       if(k===null&&!disposed&&mode==='loading'&&generation===loadGeneration){
        // The hull has a second, see-through finish for when the pilot stands under it, which is
@@ -591,6 +626,7 @@ async function prepareScene(generation:number){
        await graphics.lens.prepare(temp.scene,temp.camera,tier,phase,calm,breathe)
       }
       if(disposed||mode!=='loading'||generation!==loadGeneration)break
+      await breathe('compiled',true)
       graphics.lens.draw(temp.scene,temp.camera,tier,calm,phase)
       await renderer.waitForGPU()
       timing.mark('load:planet-'+phase+':end')
@@ -598,6 +634,7 @@ async function prepareScene(generation:number){
      if(!disposed&&generation===loadGeneration&&mode==='loading'&&quality.preset==='auto'&&quality.tier>0){
       // Compile the alternate static materials before accepting input.
       temp.draw(state,innerWidth/innerHeight,0,false,null,false,0)
+      await compileInSlices(renderer,temp.scene,temp.camera,breathe)
       renderer.render(temp.scene,temp.camera)
      }
      await renderer.waitForGPU()
@@ -620,7 +657,11 @@ async function warm(){
  const generation=++loadGeneration
  mode='loading'
  timing.mark('load:planet-warm:start')
- try{if(await prepareScene(generation))tell('k9-warm')}
+ try{
+  // The HUD's faces are fetched and decoded now; its paints wait for the cover (see `prime`).
+  void loadFaces()
+  if(await prepareScene(generation))tell('k9-warm')
+ }
  catch(e){console.warn('Planet warm-up failed; it will load on entry',e)}
  finally{timing.mark('load:planet-warm:end');if(generation===loadGeneration&&mode==='loading')mode='briefing'}
 }
@@ -660,14 +701,29 @@ async function enter(){
   if(!await prepareScene(generation))return
   if(practice)state=expedition(val('kit'),stage||1) as Frame
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
-  // Behind the loading card: the HUD's first paints (see `prime`). A joined host is still hiding
-  // this frame; there the same pass runs when the host says it is on screen.
-  if(!joined)await prime(2)
+  // Before the page says it has loaded: the HUD's first paints (see `prime` and `comeOnScreen`),
+  // behind the loading card or under the host's glow. Every way in comes through here: a
+  // landing, a rejoin into a fight in progress, reduced motion.
+  const painted=!joined||comeOnScreen()
+  if(painted)await prime(2)
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
   // The host keeps the flight on screen until this arrives, so no loading card is seen.
   panel.classList.remove('loading');panel.close();timing.mark('load:planet:end')
   filmHeld=joined&&state.phase==='landing'&&!box('calm')&&!!world?.hasFilm?1:0
-  if(!filmHeld)tell('k9-loaded')
+  // The film holds its first frame until the host shows it; a page that could not prime under
+  // the host's cover does it then.
+  const begin=()=>{if(!filmHeld)return;filmHeld=0;prev=0;timing.mark('play:descent:start')}
+  if(filmHeld)void onScreen().then(()=>painted||mode!=='film'||outbound?undefined:prime(2)).then(begin,begin)
+  else{
+   // No film to hold (a rejoin, reduced motion): one frame of where the pilot stands, so the
+   // cover lifts off a picture, then the same wait before anything moves.
+   if(joined&&!painted)try{draw(0)}catch{}
+   tell('k9-loaded')
+   if(joined&&!painted){
+    await onScreen();await prime(2)
+    if(disposed||mode!=='loading'||generation!==loadGeneration)return
+   }
+  }
   if(state.phase==='landing')film(false)
   else if(['failed','extracted'].includes(state.phase))result()
   else{
@@ -736,6 +792,7 @@ if(hosted&&params.get('warm')==='1'){
  const go=(e:MessageEvent)=>{
   if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-enter')return
   window.removeEventListener('message',go)
+  covered=true
   timing.mark('load:planet:start')
   panel.showModal()
   tell('k9-ready');void warmed!.then(()=>enter())
