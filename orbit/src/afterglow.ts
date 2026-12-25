@@ -3,19 +3,28 @@ import {positionLocal,time,normalView,positionView,cameraViewMatrix,vec3,vec2,te
 import veilURL from '../assets/veil.webp'
 import terrainURL from '../assets/planet-kestrel.webp'
 import cloudURL from '../assets/planet-vapor.webp'
+import {CPU_CANVAS} from './slices'
+
+// The game's race decodes the veil off the main thread before the track is built and leaves it
+// here (racing.ts). The skyline then paints once, with the veil, and gives the bitmap up.
+let veilArt:ImageBitmap|null=null
+export function skyVeil(bitmap:ImageBitmap){veilArt?.close();veilArt=bitmap}
 
 // One cylindrical environment shared by the background and the wet track.
 // The luminous horizon wraps continuously around banked sections.
 export function skyline(id:number,detail:number){
  const c=document.createElement('canvas')
  c.width=detail?2560:1280;c.height=c.width/2
- const d=c.getContext('2d')!
+ // Painted once (twice when the veil comes late) and then read as a texture: painted in memory
+ // (slices.ts, CPU_CANVAS). On the GPU its first upload held the browser's GPU process, which
+ // also draws the tunnel that covers the race's load.
+ const d=c.getContext('2d',CPU_CANVAS)!
  d.scale(c.width/3072,c.height/1536)
  const skyMap=new T.CanvasTexture(c);skyMap.colorSpace=T.SRGBColorSpace
  skyMap.wrapS=T.RepeatWrapping
  // Keep the star field live even if the panorama is unavailable. The same
  // image lights the mirror deck and wraps the skydome without a seam.
- function expose(veil?:HTMLImageElement){
+ function expose(veil?:HTMLImageElement|ImageBitmap){
   let seed=id+926
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   d.fillStyle='#020721';d.fillRect(0,0,3072,1536)
@@ -36,6 +45,12 @@ export function skyline(id:number,detail:number){
    }
   }
   skyMap.needsUpdate=true
+ }
+ if(veilArt){
+  // The picture is the one the two paints below end with: the same calls in the same order.
+  const art=veilArt;veilArt=null
+  expose(art);art.close()
+  return skyMap
  }
  expose()
  const veil=new Image()

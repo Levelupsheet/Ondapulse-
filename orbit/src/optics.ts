@@ -156,20 +156,30 @@ export async function compileInSlices(renderer:T.WebGPURenderer,scene:T.Scene,ca
   // Textures first, one a task: decoding a 2048 px image and sending it to the GPU inside the
   // compile below made tasks of 60 to 140 ms (profiled: over half of each was updateTexture).
   // An image element is decoded again, on this thread, when WebGL reads it (traced: 30 to 60 ms
-  // for the 2048 px sheets, also after decode()). createImageBitmap decodes off the thread, in the
-  // orientation and alpha form the texture asks for, and the upload reads that; the texture keeps
-  // its element. WebGPU copies an element without that second decode, so it is left alone there.
-  const bitmaps=!!(renderer.backend as {isWebGLBackend?:boolean}).isWebGLBackend&&typeof createImageBitmap==='function'
-  const seen=new Set<T.Texture>()
+  // for the 2048 px sheets, also after decode()), and createImageBitmap(element) decodes it on
+  // this thread too (traced: 68 ms of a 76 ms task, W-66). The file is in the cache: decoded from
+  // there as a bitmap it is decoded off the thread, in the orientation and alpha form the texture
+  // asks for, and the upload reads that; the texture keeps its element. Every image is asked for
+  // at once and sent as it comes. WebGPU copies an element without that second decode, so it is
+  // left alone there.
+  const bitmaps=!!(renderer.backend as {isWebGLBackend?:boolean}).isWebGLBackend&&typeof createImageBitmap==='function'&&typeof fetch==='function'
+  const seen=new Set<T.Texture>(),maps:T.Texture[]=[]
   for(const p of parts)for(const m of [(p as T.Mesh).material].flat())if(m)for(const v of Object.values(m)){
    const map=v as T.Texture|null
    if(!map?.isTexture||seen.has(map)||(map as any).isRenderTargetTexture||(map as any).isCubeTexture)continue
    seen.add(map)
-   const image=map.image as (HTMLImageElement&{decode?:()=>Promise<void>})|null
-   if(!image||(image as any).complete===false)continue
-   let bitmap:ImageBitmap|null=null
-   if(bitmaps&&typeof HTMLImageElement!=='undefined'&&image instanceof HTMLImageElement&&!map.mipmaps.length)
-    bitmap=await createImageBitmap(image,{imageOrientation:map.flipY?'flipY':'from-image',premultiplyAlpha:map.premultiplyAlpha?'premultiply':'none',colorSpaceConversion:'none'}).catch(()=>null)
+   const image=map.image as HTMLImageElement|null
+   if(image&&(image as any).complete!==false)maps.push(map)
+  }
+  const decoded=maps.map(map=>{
+   const image=map.image as HTMLImageElement
+   // Only an image the renderer has not sent yet: one already on the GPU is not decoded again.
+   if(!bitmaps||typeof HTMLImageElement==='undefined'||!(image instanceof HTMLImageElement)||map.mipmaps.length||sentBefore(renderer,map))return null
+   const src=image.currentSrc||image.src,options:ImageBitmapOptions={imageOrientation:map.flipY?'flipY':'from-image',premultiplyAlpha:map.premultiplyAlpha?'premultiply':'none',colorSpaceConversion:'none'}
+   return (/^(https?|blob|data):/.test(src)?fetch(src).then(file=>file.blob()).then(blob=>createImageBitmap(blob,options)):createImageBitmap(image,options)).catch(()=>null)
+  })
+  for(let i=0;i<maps.length;i++){
+   const map=maps[i],image=map.image,bitmap=await decoded[i]
    await breathe('texture yield',true)
    try{
     // Same Source, so the version the renderer remembers is the element's: nothing is sent twice.
@@ -179,28 +189,188 @@ export async function compileInSlices(renderer:T.WebGPURenderer,scene:T.Scene,ca
    finally{if(bitmap){map.source.data=image;bitmap.close()}}
    await breathe('texture',true)
   }
-  // Batches grow while a batch stays cheap and shrink when one runs long: each call walks the
-  // scene, so one drawable at a time is slow, and all at once is the long task being avoided.
-  let size=2
-  try{
-   for(let i=0;i<parts.length;){
-    const batch=parts.slice(i,i+size);i+=batch.length
-    for(const p of batch)p.visible=true
-    await breathe('compile yield')
-    let from=performance.now()
-    await renderer.compileAsync(scene,camera)
-    let took=performance.now()-from
-    await breathe('compile',true)
-    from=performance.now()
+  // The scene's environment, prefiltered in a task of its own. The renderer makes the filtered
+  // map (a cube and its roughness levels, a dozen small draws with two programs of their own)
+  // inside the build of the first surface that reflects it, which is why that one step stayed the
+  // longest (53 to 74 ms, W-66). Made here through the renderer's own node it lands in the
+  // renderer's own cache, keyed by this texture, and the surfaces find it there: the same map,
+  // made once, as before. If the renderer's internals differ this does nothing and the first
+  // surface makes it, as before.
+  const env=scene.environment as (T.Texture&{isPMREMTexture?:boolean})|null
+  if(env&&!env.isPMREMTexture&&!filtered.has(env)){
+   filtered.add(env)
+   await breathe('environment yield',true)
+   await prefilter(renderer,env,breathe)
+  }
+  // One drawable of each kind goes first, on its own: a new kind is a new program, and writing
+  // one program's shader text is the long part of a step (two new kinds in one batch were the
+  // 66 to 82 ms tasks of W-66). The rest follow in batches that grow while a batch stays cheap
+  // and shrink when one runs long: each call walks the scene, so one drawable at a time is slow,
+  // and all at once is the long task being avoided.
+  // The steps overlap, as the race's do (quantum art.js, warmParts): compileAsync does its work
+  // on this thread at once and then only waits for the programs, a frame or two each time with
+  // this thread idle. The next batches are asked for while earlier ones are still being built,
+  // up to AHEAD of them, and each is drawn when its own programs are ready, in the order asked.
+  const known=kindsOf(renderer),first:T.Object3D[]=[],rest:T.Object3D[]=[]
+  for(const p of parts){const k=kindOf(p);if(known.has(k))rest.push(p);else{known.add(k);first.push(p)}}
+  // The plainest kinds first: what every program shares (camera, fog, the output) is then written
+  // apart from what the first lit one adds (the lights), that apart from the shadows, and those
+  // apart from the first full surface (environment, maps). In the scene's own order the first lit
+  // kind was a mapped, shadowed standard surface and wrote all of it in one task of 74 ms (W-66).
+  first.sort((a,b)=>weight(a)-weight(b))
+  // A skinned mesh's bone indices are whole numbers in 8 or 16 bits. The renderer hands only
+  // 32-bit arrays to WebGL as integers; these it hands over as numbers to be converted, while the
+  // shader reads them as integers. Direct3D builds a vertex shader for one layout of its inputs:
+  // the one built with the program expects integers, so the first draw built a second one for
+  // the converted layout, at once and on the GPU process's main thread (traced: D3DCompile, 100
+  // and 109 ms, with the flight on screen behind it, W-66). Marked as integers they are sent as
+  // the shader declares them, the values are the same, and the first shader is the one used.
+  for(const p of parts){
+   const index=(p as T.SkinnedMesh).isSkinnedMesh?(p as T.SkinnedMesh).geometry?.attributes.skinIndex as T.BufferAttribute|undefined:undefined
+   if(index&&index.gpuType!==T.IntType&&(index.array instanceof Uint16Array||index.array instanceof Uint8Array)&&!index.normalized&&!sentAttribute(renderer,index))index.gpuType=T.IntType
+  }
+  type Step={batch:T.Object3D[],ready:boolean,built:Promise<void>|null,build:number,first:boolean}
+  const AHEAD=6,queue:Step[]=[],log=import.meta.env.MODE==='test'?((globalThis as {__warm?:unknown[][]}).__warm??=[]):null
+  let size=1
+  const draw=async(all:boolean)=>{
+   while(queue.length&&(all||queue[0].ready||queue.length>AHEAD)){
+    const step=queue.shift()!
+    if(!step.ready){await step.built;await breathe('compile wait',true)}
+    for(const p of step.batch)p.visible=true
+    const from=performance.now()
     renderer.render(scene,camera)
-    took=Math.max(took,performance.now()-from)
-    for(const p of batch)p.visible=false
-    size=took<4?Math.min(64,size*2):took>10?Math.max(1,size>>1):size
+    const took=performance.now()-from
+    for(const p of step.batch)p.visible=false
+    if(log&&(took>=16||step.build>=16||step.first))log.push([Math.round(from),step.batch.length,Math.round(step.build),Math.round(took),(step.batch[0] as T.Mesh).name||step.batch[0].parent?.name||'',[(step.batch[0] as T.Mesh).material].flat()[0]?.name||[(step.batch[0] as T.Mesh).material].flat()[0]?.type])
+    if(took>10)size=Math.max(1,Math.min(size,step.batch.length>>1))
     await breathe('upload',true)
    }
+  }
+  try{
+   for(const [list,start,most] of [[first,1,1],[rest,2,64]] as [T.Object3D[],number,number][]){
+    size=start
+    for(let i=0;i<list.length;){
+     const batch=list.slice(i,i+size);i+=batch.length
+     for(const p of batch)p.visible=true
+     await breathe('compile yield')
+     const from=performance.now(),step:Step={batch,ready:false,built:null,build:0,first:list===first}
+     step.built=renderer.compileAsync(scene,camera).then(()=>{step.ready=true},()=>{step.ready=true})
+     step.build=performance.now()-from
+     for(const p of batch)p.visible=false
+     queue.push(step)
+     size=step.build<4?Math.min(most,size*2):step.build>10?Math.max(1,size>>1):size
+     await breathe('compile',true)
+     await draw(false)
+    }
+   }
+   await draw(true)
   }finally{for(const p of parts)p.visible=true}
  }
  await renderer.compileAsync(scene,camera)
+}
+// Two drawables are of one kind when the renderer would build them one program: the same class of
+// object and of material, the same switches on the material (a number counts as zero or not, as
+// it does in the renderer's own key), textures in the same slots, the same vertex attributes.
+// (The race keeps its own copy in quantum art.js, which cannot import this file.)
+function kindOf(object:T.Object3D){
+ const o=object as any,m=[o.material].flat()[0]||{},geo=o.geometry
+ let key=o.type+'|'+!!o.isInstancedMesh+'|'+!!o.instanceColor+'|'+!!o.isSkinnedMesh+'|'+!!o.morphTargetInfluences+'|'+(m.isNodeMaterial?m.uuid:m.type)+'|'+m.side+'|'+m.blending
+ for(const name in m){
+  const v=m[name]
+  if(name==='uuid'||name==='name'||name==='version'||name==='userData'||typeof v==='function')continue
+  key+='|'+(v==null?'':typeof v==='number'?+(v!==0):typeof v==='object'?(v.isTexture?'t'+v.mapping:'o'):v)
+ }
+ return key+'|'+(geo?Object.keys(geo.attributes).join():'')+'|'+!!geo?.index+'|'+o.receiveShadow+'|'+o.castShadow
+}
+// Environment textures whose filtered map has been asked for ahead of the surfaces (see above).
+const filtered=new WeakSet<object>()
+// The renderer's own prefilter, in its own steps with a pause between: the cube from the image
+// (one program), then the roughness levels (a second program and two draws a level). In one
+// call, as the renderer runs it, it was a task of 106 ms (seam harness, qa/v32). The steps are the generator's own
+// (three r180, PMREMGenerator._fromTexture), called in its order, and the result is handed to the
+// renderer's node for this texture, which keeps it in the cache the surfaces read. Anything
+// missing or thrown and nothing is kept: the first surface then makes the map itself.
+type Prefilter={_setSizeFromTexture(t:T.Texture):void,_allocateTarget():T.RenderTarget,_init(t:T.RenderTarget):void,_textureToCubeUV(t:T.Texture,o:T.RenderTarget):void,_applyPMREM(o:T.RenderTarget):void}
+async function prefilter(renderer:T.WebGPURenderer,env:T.Texture,breathe:Pause){
+ const log=import.meta.env.MODE==='test'?((globalThis as {__warm?:unknown[][]}).__warm??=[]):null
+ const timed=(name:string,work:()=>void)=>{const from=performance.now();work();log?.push([Math.round(from),0,Math.round(performance.now()-from),0,'environment',name])}
+ const target=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel(),clear=renderer.autoClear
+ let made:T.RenderTarget|null=null,kept=false
+ try{
+  const generator=new T.PMREMGenerator(renderer as unknown as T.Renderer) as unknown as Prefilter
+  const node=new T.PMREMNode(env) as unknown as {_generator:unknown,updateBefore(frame:{renderer:T.WebGPURenderer}):void}
+  if(node._generator!==null||[generator._setSizeFromTexture,generator._allocateTarget,generator._init,generator._textureToCubeUV,generator._applyPMREM].some(step=>typeof step!=='function'))return
+  timed('cube',()=>{
+   generator._setSizeFromTexture(env)
+   made=generator._allocateTarget()
+   generator._init(made)
+   generator._textureToCubeUV(env,made)
+  })
+  renderer.setRenderTarget(target,face,level)
+  await breathe('environment cube',true)
+  // The levels' program is asked for and waited for off this thread first: drawn without that,
+  // the first level waited here until the program was built (most of an 87 ms task).
+  // The generator fills the program's inputs (the map it reads) in the step that draws, so that
+  // step is run once with the draw taken out, and the program is asked for with what it left.
+  const blur=generator as unknown as {_lodMeshes?:T.Mesh[],_pingPongRenderTarget?:T.RenderTarget|null,_halfBlur?(from:T.RenderTarget,to:T.RenderTarget,lodIn:number,lodOut:number,sigma:number,direction:string,axis:T.Vector3):void}
+  if(blur._lodMeshes?.[1]&&blur._pingPongRenderTarget&&typeof blur._halfBlur==='function'){
+   let built:Promise<unknown>|null=null
+   const draw=renderer.render
+   timed('levels program',()=>{
+    try{
+     renderer.render=(()=>{}) as typeof renderer.render
+     blur._halfBlur!(made!,blur._pingPongRenderTarget!,0,1,.05,'latitudinal',new T.Vector3(0,1,0))
+    }finally{renderer.render=draw}
+    built=renderer.compileAsync(blur._lodMeshes![1],new T.OrthographicCamera(-1,1,1,-1,0,1))
+   })
+   renderer.setRenderTarget(target,face,level)
+   await built
+   await breathe('environment program',true)
+  }
+  timed('levels',()=>generator._applyPMREM(made!))
+  renderer.setRenderTarget(target,face,level)
+  // As the generator leaves its target (_cleanup).
+  made!.scissorTest=false;made!.viewport.set(0,0,made!.width,made!.height);made!.scissor.set(0,0,made!.width,made!.height)
+  // The node asks its generator for the map and keeps what it is given: it is given this one.
+  node._generator={fromEquirectangular:()=>made,fromCubemap:()=>made}
+  node.updateBefore({renderer});kept=true
+  await breathe('environment levels',true)
+ }catch(error){console.warn('Environment prefilter',error)}
+ finally{
+  renderer.autoClear=clear;renderer.setRenderTarget(target,face,level)
+  if(made&&!kept)(made as T.RenderTarget).dispose()
+ }
+}
+// How much a kind's program has in it that a plainer kind's has not: see the sort above.
+function weight(object:T.Object3D){
+ const o=object as any,m=[o.material].flat()[0]||{}
+ const lit=m.isMeshStandardMaterial||m.isMeshPhysicalMaterial||m.isMeshStandardNodeMaterial||m.isMeshPhysicalNodeMaterial?2:m.lights?1:0
+ if(!lit)return 0
+ let maps=0
+ for(const name in m)if(m[name]?.isTexture)maps++
+ return lit*100+(o.receiveShadow?50:0)+(m.isMeshPhysicalMaterial?20:0)+Math.min(9,maps)
+}
+// The kinds a renderer has been asked to build so far: a scene is compiled once for each of its
+// shots (orbit, descent, ground), and what an earlier shot built the later ones only draw.
+const builtKinds=new WeakMap<object,Set<string>>()
+function kindsOf(renderer:object){
+ let kinds=builtKinds.get(renderer)
+ if(!kinds)builtKinds.set(renderer,kinds=new Set())
+ return kinds
+}
+// Whether the renderer already holds this version of a texture (its own bookkeeping, read only).
+function sentBefore(renderer:T.WebGPURenderer,map:T.Texture){
+ try{
+  const data=(renderer as unknown as {_textures?:{get(t:T.Texture):{initialized?:boolean,version?:number}}})._textures?.get(map)
+  return !!data&&data.initialized===true&&data.version===map.version
+ }catch{return false}
+}
+// Whether the renderer has made this attribute's buffer: how it is handed over is fixed then.
+function sentAttribute(renderer:T.WebGPURenderer,attribute:T.BufferAttribute){
+ try{
+  const backend=renderer.backend as unknown as {has?(a:object):boolean,get?(a:object):{bufferGPU?:unknown}}
+  return !!backend.has?.(attribute)&&!!backend.get?.(attribute)?.bufferGPU
+ }catch{return true}
 }
 export function optics(renderer:T.WebGPURenderer){
  const gl=(renderer.backend as {gl?:WebGL2RenderingContext}).gl

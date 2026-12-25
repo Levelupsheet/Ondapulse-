@@ -352,7 +352,7 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
  const glare=new T.Mesh(flat,glareFinish)
  glare.visible=false;glare.position.z=-.2;glare.renderOrder=1990;glare.frustumCulled=false;glare.name='fx screen'
  camera.add(glare)
- let fxLow=false,poseTime=0
+ let fxLow=false,poseTime=0,shakeGain=1
  const armour=shadows?finishMaps(.84):undefined
  let wingmate:T.Group|undefined,wingStride:ReturnType<typeof createSuit>|undefined
  const stride=createSuit(pilot,'pilot',false,armour,livery||undefined)
@@ -558,9 +558,12 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
    })
   }
   const loader=new T.TextureLoader()
-  const [texture,rockMap]=await Promise.all([
+  // The deck's picture a second time, as a bitmap, for the canvas the deck art is painted in
+  // (apron.ts): decoded from the cached file, off this thread.
+  const [texture,rockMap,deckArt]=await Promise.all([
    loader.loadAsync(skyArt.deck),
-   low?null:loader.loadAsync(strataURL).catch(()=>null)
+   low?null:loader.loadAsync(strataURL).catch(()=>null),
+   typeof createImageBitmap==='function'?fetch(skyArt.deck).then(file=>file.blob()).then(blob=>createImageBitmap(blob)).catch(()=>null):null
   ])
   await pause('textures')
   texture.colorSpace=T.SRGBColorSpace
@@ -580,7 +583,8 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
   if(stone instanceof T.MeshStandardMaterial){stone.bumpMap=low?null:grain;stone.bumpScale=.15}
   stone.needsUpdate=true
   texture.wrapS=texture.wrapT=T.MirroredRepeatWrapping
-  floor.map=serviceDeck(texture)
+  floor.map=serviceDeck(texture,deckArt)
+  deckArt?.close()
   if(floor instanceof T.MeshStandardMaterial){Object.assign(floor,finishMaps(6));floor.normalScale.setScalar(.28)
    floor.roughness=map.id==='rime-3'?.54:.81;floor.metalness=.24}
   texture.dispose()
@@ -777,8 +781,9 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
   camera.position.copy(pos);camera.lookAt(aim)
   // The kit's shake, in the camera's own frame: a hand's width at most, and none in calm mode
   // (the reduced variants ask for none).
+  // `shakeGain` is the pilot's Screen shake setting (setShake, below): 1 is all of it.
   const jolt=fx.camera
-  if(motion&&jolt.trauma>0&&!film){camera.translateX(jolt.x*.14);camera.translateY(jolt.y*.1);camera.rotateZ(jolt.roll*.012)}
+  if(motion&&jolt.trauma>0&&!film&&shakeGain>0){camera.translateX(jolt.x*.14*shakeGain);camera.translateY(jolt.y*.1*shakeGain);camera.rotateZ(jolt.roll*.012*shakeGain)}
   uVeil.value=film?0:fx.screen.vignette;uFlash.value=film?0:fx.screen.flash
   glare.visible=uVeil.value>.004||uFlash.value>.004
   if(glare.visible){const h=.42*Math.tan(camera.fov*Math.PI/360);glare.scale.set(h*aspect,h,1)}
@@ -909,6 +914,8 @@ export async function buildOutpost(shadows:boolean,compact:boolean,ultra:boolean
   screen:fx.screen,
   /** The effect kit's camera shake (`trauma` 0 to 1, 0 under reduced motion): the page's cue for controller rumble. */
   shake:fx.camera as {trauma:number},
+  /** How much of that shake the camera takes, 0 to 1: the pilot's Screen shake setting (Off 0, Reduced .4, Full 1). */
+  setShake(scale:number){shakeGain=Number.isFinite(scale)?Math.min(1,Math.max(0,scale)):1},
   /** Which reticle pieces are on, for tests. */
   get reticle(){return reticle.report},
   /** Live effect counts, for tests. */

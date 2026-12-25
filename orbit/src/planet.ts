@@ -52,26 +52,31 @@ function prime(hold:number){
 // and 116 and 66 ms in the first seconds of control. Two ways to be composited before the pilot
 // looks:
 //  · A warmed page is told to enter (k9-enter) only once the host's glow covers the whole screen
-//    (SheeT src/landing.js). From then until it says it has loaded it may show its own frame
-//    under that glow: `comeOnScreen`. The reveal that follows then has nothing left to paint.
-//  · Any other joined page waits for the host to say it is on screen (k9-shown) and primes there,
-//    under the glow as it lifts, holding its first picture (the film's first frame, or the first
-//    frame of a fight it rejoins) for that long.
-let covered=false,wasShown=false,onShown:(()=>void)|null=null
-function comeOnScreen(){
- if(!joined||!covered)return false
- try{
-  const frame=window.frameElement as HTMLElement|null
-  if(!frame)return false
-  frame.style.visibility='visible'
-  return true
- }catch{return false}
-}
+//    (SheeT src/landing.js), and the host shows this page's frame under that glow as it says so:
+//    `shown` in the message (`underCover` here). The page primes then, before it says it has
+//    loaded, and the reveal that follows has nothing left to paint.
+//  · Any other joined page (no warm-up, or a host that does not say `shown`) waits for the host
+//    to say it is on screen (k9-shown) and primes there, under the glow as it lifts, holding its
+//    first picture (the film's first frame, or the first frame of a fight it rejoins) for that long.
+let underCover=false,wasShown=false,onShown:(()=>void)|null=null
 const onScreen=()=>wasShown?Promise.resolve():new Promise<void>(done=>{onShown=done})
 if(joined)window.addEventListener('message',e=>{
  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-shown')return
  wasShown=true;onShown?.();onShown=null
 })
+// Screen shake is the flight's setting (Off / Reduced / Full in abyss.settings.v1; SheeT
+// src/settings.js, and seam.js shakeScale for the multipliers): the ground camera's shake takes
+// the same share of it. Read when the page starts and again whenever the store changes, as the
+// sound's levels are (ground-sound.ts), so a change made in the flight's settings holds here at once.
+const SHAKE:Record<string,number>={off:0,reduced:.4,full:1}
+function shakeSetting(){
+ try{
+  const level=JSON.parse(localStorage.getItem('abyss.settings.v1')||'{}')?.shake
+  return typeof level==='string'&&Object.hasOwn(SHAKE,level)?SHAKE[level]:1
+ }catch{return 1}
+}
+let shakeGain=shakeSetting()
+window.addEventListener('storage',e=>{if(e.key===null||e.key==='abyss.settings.v1'){shakeGain=shakeSetting();world?.setShake(shakeGain)}})
 const practice=!runId,quality=new Budget(),stick=inputs(),hotbar=actionBar()
 const notices=toastQueue(id('toasts'))
 // Where a point on the ground is across the screen, 0 to 1, for the sound's place between the ears.
@@ -629,6 +634,9 @@ async function prepareScene(generation:number){
    fail(message)
   },quality.preset==='1')
   if(disposed||mode!=='loading'||generation!==loadGeneration){acquired.dispose();return false}
+  // Asked now, with nothing waiting in the GPU process: the first texture that filters at an angle
+  // asks the driver for this and waits on this thread behind everything sent before it (racing.ts).
+  try{acquired.renderer.getMaxAnisotropy()}catch{}
   graphics=acquired;resize()
   if(import.meta.env.MODE==='test')watchPipelines(acquired.renderer)
   timing.mark('load:planet-renderer:end')
@@ -699,6 +707,7 @@ async function prepareScene(generation:number){
   catch(e){temp.dispose();throw e}
   if(disposed||mode!=='loading'||generation!==loadGeneration){temp.dispose();return false}
   world=temp;worldShip=shipNumber+'-'+paint+'-'+kitNow()
+  temp.setShake(shakeGain)
  }
  return true
 }
@@ -753,10 +762,10 @@ async function enter(){
   if(!await prepareScene(generation))return
   if(practice)state=expedition(val('kit'),stage||1) as Frame
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
-  // Before the page says it has loaded: the HUD's first paints (see `prime` and `comeOnScreen`),
+  // Before the page says it has loaded: the HUD's first paints (see `prime` and `underCover`),
   // behind the loading card or under the host's glow. Every way in comes through here: a
   // landing, a rejoin into a fight in progress, reduced motion.
-  const painted=!joined||comeOnScreen()
+  const painted=!joined||underCover
   if(painted)await prime(2)
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
   // The host keeps the flight on screen until this arrives, so no loading card is seen.
@@ -829,7 +838,7 @@ if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>(
  // Where a point on the ground is on the page, in client pixels (for a test that aims with the mouse).
  screen:(x:number,z:number,y=1)=>{if(!world)return null;const v=new Vector3(x,y,z).project(world.camera);return v.z<1?{x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2}:null},cinema,outbound,get look(){return stick.look},shipNumber,paint,
  // The desktop presentation: the class of this window, its framing, the reticle's pieces, the device and bindings in use.
- desk,framing:deskView.framing,get reticle(){return world?.reticle},get device(){return stick.device},get family(){return stick.family},binds,get shake(){return world?.shake.trauma},
+ desk,framing:deskView.framing,get reticle(){return world?.reticle},get device(){return stick.device},get family(){return stick.family},binds,get shake(){return world?.shake.trauma},shakeGain,
  get identity(){return world?.identity},get effects(){return world?.effects},get draws(){return graphics?.renderer.info.render.drawCalls},
  get resources(){return graphics&&{...graphics.renderer.info.memory,backend:graphics.backend,tier:quality.tier,
   pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length}},
@@ -851,7 +860,7 @@ if(hosted&&params.get('warm')==='1'){
  const go=(e:MessageEvent)=>{
   if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-enter')return
   window.removeEventListener('message',go)
-  covered=true
+  underCover=e.data.shown===true
   timing.mark('load:planet:start')
   panel.showModal()
   tell('k9-ready');void warmed!.then(()=>enter())

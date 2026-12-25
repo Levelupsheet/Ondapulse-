@@ -25,7 +25,12 @@ test('the sliced load never compiles or draws the whole track in one call',()=>{
  assert.match(warm,/renderer\.compileAsync\(scene,camera\)/)
  // every drawable is hidden first, and each batch is hidden again after its one draw
  assert.match(warm,/for\(const p of parts\)p\.visible=false/)
- assert.match(warm,/renderer\.render\(scene,camera\);[^\n]*\n\s*show\(batch,false\)/)
+ assert.match(warm,/renderer\.render\(scene,camera\);[^\n]*\n\s*show\(step\.batch,false\)/)
+ // a batch is hidden again as soon as its programs are asked for: the next request sees only its own
+ assert.match(warm,/step\.built=renderer\.compileAsync\(scene,camera\)[^\n]*\n[^\n]*\n\s*show\(batch,false\);queue\.push\(step\)/)
+ // requests run ahead of the draws (W-67), and the draws keep the order of the requests
+ assert.match(warm,/const step=queue\.shift\(\)\n\s*if\(!step\.ready\)\{await step\.built/)
+ assert.match(warm,/await draw\(true\)\n\s*return drawn/)
  // what the warm-up changed is put back whatever happens
  assert.match(warm,/finally\{[\s\S]*held\[i\]\.visible=held\[i\+1\]/)
 })

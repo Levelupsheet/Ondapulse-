@@ -1,4 +1,5 @@
 import {finishMaps} from './optics'
+import {CPU_CANVAS} from './slices'
 // UVs are reconstructed in hull space so all six exports can share a small
 // finish atlas without downloading images. Painted metal and glass stay separate.
 import * as T from 'three/webgpu'
@@ -7,7 +8,9 @@ export function finish(model:T.Group,frame:number,tint:number,low:boolean){
  const plate=document.createElement('canvas')
  const size=low?512:1024
  plate.width=plate.height=size
- const c=plate.getContext('2d')!
+ // Painted once and read as a texture: painted in memory (slices.ts, CPU_CANVAS), on the planet
+ // as in the race. On the GPU the browser painted it later, all at once, in its GPU process.
+ const c=plate.getContext('2d',CPU_CANVAS)!
  c.scale(size/1024,size/1024)
  c.fillStyle='#'+tint.toString(16).padStart(6,'0');c.fillRect(0,0,1024,1024)
  function line(points:number[][],w:number,col:string){

@@ -41,6 +41,16 @@ export function drawInsignia(ctx:CanvasRenderingContext2D,kind:Item){
 export function dialAngle(v:number){
  return Math.min(249.5,Math.max(.5,Math.round(Math.min(1,Math.max(0,v/440||0))*250)))
 }
+// The bay's fill while an effect runs: 40% of the sign's colour over the bay's dark, the colour
+// race-display.css asks for with color-mix(in srgb,var(--item) 40%,#0a1626). Given to the gradient
+// as a plain colour: a gradient with a color-mix() stop is painted by a shader of its own (Skia:
+// LinearGradient4 with a colour-space step), and building that one held the browser's GPU process
+// for 128 ms under the tunnel when the bay's states were primed (traced, qa/v32). With a plain
+// colour the bay's other gradients' shader paints it.
+export function bayFill(color:string){
+ const dark=[0x0a,0x16,0x26]
+ return '#'+dark.map((d,i)=>Math.round(.4*parseInt(color.slice(1+2*i,3+2*i),16)+.6*d).toString(16).padStart(2,'0')).join('')
+}
 function label(id:string,tag:string){
  const node=document.createElement(tag)
  document.getElementById(id)!.append(node)
@@ -64,6 +74,29 @@ export function raceDisplay(){
  const meter=document.getElementById('raceLine') as HTMLProgressElement
  meter.setAttribute('aria-label','Race progress')
  let priming=false,pressed=false
+ // The first second of a race paints three things the load never showed: GO in the notice's own
+ // lettering (the count before it is set larger), the pill that names what is ahead, and the glow
+ // of the speed readout under boost. Each is text behind a blur of a size not yet used, and the
+ // browser builds what it blurs with on that frame (25 ms frames at the release of the grid).
+ // While the bay is primed a copy of each stands where its original does, with the same id so
+ // the same rules paint it, after the originals in the page so every lookup still finds those.
+ let ahead:HTMLElement[]=[]
+ function lookAhead(on:boolean){
+  for(const node of ahead)node.remove?.()
+  ahead=[]
+  const hud=on?document.getElementById('hud'):null
+  if(!hud)return
+  const copy=(id:string,text:string,name='')=>{
+   const node=document.createElement('div')
+   node.id=id;node.className=name;node.textContent=text;node.setAttribute('aria-hidden','true')
+   ahead.push(node);return node
+  }
+  const boost=copy('speed','','pushed'),reading=document.createElement('strong'),unit=document.createElement('small')
+  reading.textContent='888';unit.textContent=' KM/H';boost.append(reading,unit)
+  // Mid-dial: at either end the dial's gradient is another shader (dialAngle, above).
+  boost.style.setProperty('--velocity','125deg')
+  hud.append(copy('notice','GO'),copy('nextTurn','EXIT · 600 m'),boost)
+ }
  return {
   drawInsignia,
   // `charge` 2 is an overcharged item. `active` is the effect now running: its kind, seconds left and full length.
@@ -86,6 +119,7 @@ export function raceDisplay(){
   // running; anything else puts the bay back, and the next update shows the race's own state.
   prime(step:number){
    priming=step>=0&&step<4
+   if(priming!==ahead.length>0)lookAhead(priming)
    if(pressed||step===1)button.classList.toggle('held',pressed=step===1)
    if(step===0||step===1)bay('Hyperdrive',1,null)
    else if(step===2)bay('Hyperdrive',2,null)
@@ -106,6 +140,8 @@ export function raceDisplay(){
    button.dataset.held=item
    button.dataset.charge=over?'2':item?'1':''
    button.dataset.active=running
+   // Over the stylesheet's rule for a running effect (same stops, same picture; see bayFill).
+   button.style.background=running?'linear-gradient(90deg,'+bayFill(signs[running].color)+' calc(var(--left,0)*100%),#0a1626e6 0)':''
    icon.hidden=!shown
    if(shown){
     // Painted in memory, as slices.ts CPU_CANVAS does: a sign is drawn once when the bay changes.

@@ -337,32 +337,53 @@ async function raise(g){
  building=false
  for(let i=0;i<3;i++)await nextFrame()
  await bay
+ await breathe('sound',true)
+ soundAhead()
  await gpuIdle()
  if(stale())return false
  note('idle')
  resize();warm=2
  return true
 }
+// The page's AudioContext, made behind the cover. state.js makes it in sound(), which the release
+// of the grid calls (racePicture): opening the sound device there was 42 to 58 ms of the first
+// frame after GO. Made here it costs the same, where nothing is on screen to miss a frame, and it
+// is held suspended until the release, so nothing of this page (the engine's hum, the score) is
+// heard under the tunnel: sound() resumes a suspended context when the release calls it. Only
+// inside the flight, and only where the pilot's gesture already counts for this frame, exactly
+// as racePicture decides it; otherwise the first touch or key here starts the sound, as before.
+function soundAhead(){
+ if(!platform?.wormhole||audio||raceShown||!window.AudioContext)return
+ let active=false
+ try{active=!!navigator.userActivation?.hasBeenActive||!!parent.navigator.userActivation?.hasBeenActive}catch{}
+ if(!active)return
+ try{sound();if(audio&&!raceShown)audio.suspend().catch(()=>{})}catch(error){console.warn('Race sound',error)}
+}
 // Textures, one a task. An image element is decoded on this thread when the GPU copy reads it
 // (measured: 74 ms for each 2048 px planet sheet, and as long through createImageBitmap(element)).
 // The file is in the cache: decoded from there as a bitmap it is decoded off the thread, in the
 // orientation and alpha form the backend reads, and the upload reads the bitmap. The texture keeps
 // its element, and its version, so nothing is sent twice.
+// Every image is asked for at once and sent as it comes, in the old order: decoded one after
+// another the three large sheets were 250 ms of waiting with this thread idle (W-67).
 async function sendTextures(maps,breathe,stale){
  const gl=!!renderer.backend?.isWebGLBackend,element=typeof HTMLImageElement!=='undefined'&&typeof createImageBitmap==='function'&&typeof fetch==='function'
- for(const map of maps){
+ const list=[...maps].filter(map=>map.image&&map.image.complete!==false&&!map.isRenderTargetTexture&&!map.isCubeTexture)
+ const decoded=list.map(map=>{
   const image=map.image
-  if(!image||image.complete===false||map.isRenderTargetTexture||map.isCubeTexture)continue
-  let bitmap=null
-  if(element&&image instanceof HTMLImageElement&&!map.mipmaps?.length&&/^https?:/.test(image.currentSrc||image.src)){
-   bitmap=await fetch(image.currentSrc||image.src).then(file=>file.blob()).then(blob=>createImageBitmap(blob,{imageOrientation:gl&&map.flipY?'flipY':'from-image',premultiplyAlpha:map.premultiplyAlpha?'premultiply':'none',colorSpaceConversion:'none'})).catch(()=>null)
-   if(stale()){bitmap?.close();return}
-  }
+  return element&&image instanceof HTMLImageElement&&!map.mipmaps?.length&&/^https?:/.test(image.currentSrc||image.src)?
+   fetch(image.currentSrc||image.src).then(file=>file.blob()).then(blob=>createImageBitmap(blob,{imageOrientation:gl&&map.flipY?'flipY':'from-image',premultiplyAlpha:map.premultiplyAlpha?'premultiply':'none',colorSpaceConversion:'none'})).catch(()=>null):null
+ })
+ // A load given up part way (a restored context builds again) leaves no bitmap open.
+ const drop=from=>{for(let i=from;i<decoded.length;i++)decoded[i]?.then(bitmap=>bitmap?.close())}
+ for(let i=0;i<list.length;i++){
+  const map=list[i],image=map.image,bitmap=await decoded[i]
+  if(stale()){bitmap?.close();drop(i+1);return}
   await breathe('texture decode',true)
   try{if(bitmap)map.source.data=bitmap;renderer.initTexture(map)}catch{}
   finally{if(bitmap){map.source.data=image;bitmap.close()}}
   await breathe('texture',true)
-  if(stale())return
+  if(stale()){drop(i+1);return}
  }
 }
 // Every drawable under `world`, hidden or far, is compiled and drawn once before the race reports
@@ -412,27 +433,47 @@ async function warmParts(g,breathe,stale,note){
   // Every batch is compiled ahead, the later ones too: the renderer still builds a pipeline for
   // most objects of a kind already seen (167 pipelines for 46 kinds on one track), and drawn
   // without compileAsync those were built at once and held the GPU process for 1.8 seconds.
+  // The steps overlap (W-67). compileAsync does its work on this thread at once (the shader text,
+  // the request to build) and then only waits, and where the renderer polls for the result once a
+  // frame that wait was 16 to 40 ms a step, 2.1 of the load's 3.7 seconds, with this thread idle.
+  // So the next batches are asked for while earlier ones are still being built, up to `AHEAD` of
+  // them, and each is drawn when its own programs are ready. Draws keep the order of the requests:
+  // a batch may reuse a program an earlier batch asked for, and that one is then finished first.
+  const AHEAD=6,queue=[]
+  let size=1,cap=1
+  const draw=async all=>{
+   while(queue.length&&(all||queue[0].ready||queue.length>AHEAD)){
+    const step=queue.shift()
+    if(!step.ready){await step.built;await breathe('compile wait',true)}
+    if(stale())return false
+    show(step.batch,true)
+    const from=performance.now();renderer.render(scene,camera);const took=performance.now()-from
+    show(step.batch,false);drawn+=step.batch.length
+    if(took>20||step.build>20)note('long step',[step.batch.length,Math.round(step.build),Math.round(took),step.batch[0].material?.type])
+    // A batch that was slow to draw holds the next ones to its own rate.
+    if(took>8)size=Math.max(1,Math.min(size,Math.floor(step.batch.length*6/took)))
+    await breathe('draw',true)
+    if(stale())return false
+   }
+   return true
+  }
   for(const [list,start,most] of [[first,1,1],[second,2,32],[rest,8,128]]){
-   let size=start
+   size=start;cap=most
    for(let i=0;i<list.length;){
     const batch=list.slice(i,i+size);i+=batch.length
     show(batch,true)
     // What is timed is the part of each call that holds this thread; the programs themselves are built off it.
-    let from=performance.now()
-    const built=renderer.compileAsync(scene,camera)
-    let took=performance.now()-from,build=took
-    await built
-    await breathe('compile',true)
-    if(stale())return drawn
-    from=performance.now();renderer.render(scene,camera);took=Math.max(took,performance.now()-from)
-    show(batch,false);drawn+=batch.length
-    if(took>20)note('long step',[batch.length,Math.round(build),Math.round(performance.now()-from),batch[0].material?.type])
+    const from=performance.now(),step={batch,ready:false,built:null,build:0}
+    step.built=renderer.compileAsync(scene,camera).then(()=>{step.ready=true},()=>{step.ready=true})
+    step.build=performance.now()-from
+    show(batch,false);queue.push(step)
     // Aim for six milliseconds a step, and never grow by more than half: one object may hold a whole district.
-    size=Math.max(1,Math.min(most,Math.ceil(size*1.5),Math.floor(size*6/Math.max(.5,took))))
-    await breathe('draw',true)
-    if(stale())return drawn
+    size=Math.max(1,Math.min(cap,Math.ceil(size*1.5),Math.floor(size*6/Math.max(.5,step.build))))
+    await breathe('compile',true)
+    if(stale()||!await draw(false))return drawn
    }
   }
+  await draw(true)
   return drawn
  }finally{
   if(bound){renderer.setMRT(null);renderer.setRenderTarget(null)}
@@ -1049,6 +1090,26 @@ function wideLens(wanted,aspect,fine=!!finePointer?.matches,width=innerWidth,hei
  if(!fine||width<960||height<540||aspect<1.3)return wanted
  return min(wanted+WIDE.extra,2*Math.atan(Math.tan(WIDE.across*Math.PI/360)/aspect)*180/Math.PI)
 }
+// Screen shake is the flight's setting (Off / Reduced / Full in abyss.settings.v1; SheeT
+// src/settings.js, and seam.js shakeScale for the multipliers). In the game's race it scales the
+// camera's kicks: the rattle while the ship reels from a hit and the lens punch of a boost. Read
+// again whenever the store changes, as the sound's levels are (state.js). The standalone game has
+// no such setting and keeps all of both.
+const SHAKE={off:0,reduced:.4,full:1}
+let shakeGain=null
+function shakeScale(){
+ if(shakeGain===null){
+  shakeGain=1
+  if(platform?.wormhole)try{
+   const level=JSON.parse(localStorage.getItem('abyss.settings.v1')||'{}')?.shake
+   if(typeof level==='string'&&Object.hasOwn(SHAKE,level))shakeGain=SHAKE[level]
+  }catch{}
+  // For whoever shows or checks it: the share in force (racing.ts keeps the field).
+  if(platform?.wormhole)platform.wormhole.shake=shakeGain
+ }
+ return shakeGain
+}
+if(platform?.wormhole&&typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('storage',e=>{if(e.key===null||e.key==='abyss.settings.v1'){shakeGain=null;shakeScale()}})
 function render(t){
  // The game's race is still being assembled and warmed behind the tunnel (raise, above).
  if(building)return
@@ -1124,7 +1185,7 @@ function render(t){
   let back=frame(p.s-dist),aim=frame(p.s+clamp(26+p.v*.058,26,51))
   // The camera rides the ramp behind the ship, and looks along it.
   const rise=p.fall?deck(p.s):deck(p.s-dist),ahead=p.fall?deck(p.s):deck(p.s)
-  camera.position.copy(back.point(clamp(p.x+intro*7+(cam===4?6:0)-clamp(p.dx*.046,-1.6,1.6),2-game.c.w,game.c.w-2),y+rise+(p.fall?0:lift(p)*.63)+(p.immune>.4&&!reduced?.1*sin(t*78):0)))
+  camera.position.copy(back.point(clamp(p.x+intro*7+(cam===4?6:0)-clamp(p.dx*.046,-1.6,1.6),2-game.c.w,game.c.w-2),y+rise+(p.fall?0:lift(p)*.63)+(p.immune>.4&&!reduced?.1*shakeScale()*sin(t*78):0)))
   camera.up.copy(f.up)
   const look=aim.point(p.x*.94+clamp(p.dx*.07,-2,2),(cam===3?2.3:game.wormhole&&cam===0?3.1:1.05)+ahead)
   // The fall (directive G-6): the picture is pulled toward the hole. The camera goes to the lip,
@@ -1140,7 +1201,7 @@ function render(t){
   camera.lookAt(look)
   if(pull)camera.rotateZ(-1.25*pull*pull)
   else if(game.wormhole&&!reduced&&cam===0)camera.rotateZ(clamp(p.dx*.0015,-.06,.06))
-  camera.fov+=(wideLens((cam===2?75:60)+max(0,.85-camera.aspect)*59+(reduced?0:p.v*.036+(p.fire?9:0)),camera.aspect)+pull*20-camera.fov)*(1-Math.exp(-10*cameraDt))
+  camera.fov+=(wideLens((cam===2?75:60)+max(0,.85-camera.aspect)*59+(reduced?0:p.v*.036+(p.fire?9*shakeScale():0)),camera.aspect)+pull*20-camera.fov)*(1-Math.exp(-10*cameraDt))
   if(!reduced)for(const disc of pits)disc.rotation.y=t*.55
   if(spans)spans(p.s)
   if(wellLens)wellLens.update(camera,p.s,game.t,reduced)

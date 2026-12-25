@@ -5,9 +5,12 @@ import {CPU_CANVAS} from './slices'
 
 // Bake the refinery's work lights, rail markings and scorch into the existing
 // deck UVs. No additional texture sampling or per-frame passes on phones.
-export function serviceDeck(base:T.Texture){
+// `art` is the deck's picture as a bitmap, when the caller has one: a canvas decodes an image
+// element on the main thread as it is painted (traced: 33 ms of a 52 ms frame while the flight was
+// still in play, W-66), and a bitmap was decoded off it. The same picture either way.
+export function serviceDeck(base:T.Texture,art?:ImageBitmap|null){
  const sheet=document.createElement('canvas')
- const src=base.image as HTMLImageElement
+ const src=art??base.image as HTMLImageElement
  sheet.width=src.width;sheet.height=src.height
  const ctx=sheet.getContext('2d',CPU_CANVAS)!
  ctx.drawImage(src,0,0)
