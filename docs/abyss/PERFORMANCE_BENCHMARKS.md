@@ -83,3 +83,22 @@ Same machine and method as the baseline above (headless Chromium, desktop GPU, 3
 | `cut:planet-flight` | worst gap 184 ms, a program, textures and geometries | worst gap 100 to 117 ms; one 128 × 128 texture | The return stage is drawn under the landing glow. Still over budget |
 
 Open debts, unchanged: `cut:film-ground` (about 35 geometries created at the hand-over, worst gap 67 to 83 ms), `play:flight`, `play:ground`, `play:race` (objects created on first use; the effect kit's pools are the fix).
+
+## 24 December 2026, after flight rules v13, ground rules v2 and race rules v2
+
+`tests/frame-gate.py --gpu --timed`, 390 × 844, headless Chromium on a desktop GPU (ANGLE D3D11), one seeded loop through the real host: flight, guardian, landing, ground fight, return, race, return. No page errors, no missing spans. These are desktop-GPU numbers; they say where frames are lost, not what a phone does.
+
+| Span | Worst gap | p99 | Causes | State |
+|---|---|---|---|---|
+| play:descent | 17 ms | 17 ms | none | passes (was 783 ms) |
+| cut:film-ground | 33 ms | | none | passes (was 50 to 83 ms, 38 geometries) |
+| play:ground | 33 ms | 17 ms | none | passes (was geometries on attacks) |
+| cut:flight-race, play:race, cut:race-flight | 17 ms | 17 ms | none | pass (play:race was 83 ms with geometries) |
+| cut:flight-planet | 83 ms | | none | debt (was 783 ms) |
+| cut:planet-reveal | 183 ms | | none | debt: the HUD is primed here when hosted |
+| play:approach | over budget | | long tasks | debt, unchanged: scene construction is not sliced |
+| play:ascent | 83 ms | 17 ms | none | debt: one frame where the exit film crosses to orbit |
+| cut:planet-flight | 100 ms | | a program, textures, geometries | debt · E-7 |
+| play:flight | over budget | | created in play | debt · W-63 |
+
+Behind the tunnel the race now draws every object once before it reports ready: one long task of about 3.4 s under the cover, inside the 4 s the tunnel may take.
