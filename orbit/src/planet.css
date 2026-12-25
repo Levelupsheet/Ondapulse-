@@ -1,227 +1,231 @@
-:root{color-scheme:dark;--ice:#79f6fd;--key:61px;--glass:rgba(6,15,32,.91);--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right));--b:max(14px,env(safe-area-inset-bottom));font:15px system-ui,sans-serif;color:#f4faff;background:#040814}
-*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}html{-webkit-text-size-adjust:100%}body{margin:0;overflow:hidden}
+/* Planet page: ground HUD, pause sheet and the briefing card, on the UI kit (docs/abyss/UI_KIT.md).
+   Faces, colours, sizes and timings are kit tokens; the kit's components are used as they are and
+   only this page's layout is written here (kit rule 11). Two page values change at run time:
+   --key (touch size) and --alpha (touch opacity), both from the settings.
+   Anything that changes while the pilot has control is drawn with flat fills, borders, transforms
+   and opacity. No blur, filter, mask, clip-path or backdrop filter is used inside #ui: each of
+   those is a new program for the browser's own rasteriser the first time it paints, and that
+   first paint was the long frame in the fight (see ground-hud.ts, primeHud). */
+:root{color-scheme:dark;--key:61px;background:var(--ak-night)}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;overflow:hidden;background:var(--ak-night)}
 input,textarea{-webkit-user-select:text;user-select:text}
-[hidden]{display:none!important}canvas,#shade,#ui,#letter{position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
-#shade{pointer-events:none;background:radial-gradient(ellipse at 52% 44%,transparent 51%,#0507188a 99%)}
-.hurt #shade{box-shadow:inset 0 0 68px #ff174888}
+[hidden]{display:none!important}
+canvas,#shade,#ui,#letter{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#shade{pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 46%,color-mix(in srgb,var(--ak-night) 62%,transparent) 108%)}
+/* A hit taken: one layer, painted once, shown and hidden by opacity alone. */
+#shade::after{content:"";position:absolute;inset:0;opacity:0;will-change:opacity;background:radial-gradient(ellipse at 50% 50%,transparent 52%,color-mix(in srgb,var(--ak-hostile-deep) 58%,transparent) 100%);transition:opacity var(--ak-dur-feedback) linear}
+.hurt #shade::after{opacity:1}
 
-#ui{pointer-events:none}
-button,select,summary{font:inherit;font-weight:650;color:#fff;border:1px solid #8cc7f464;border-radius:9px;background:#13263f;min-height:46px;min-width:46px;padding:10px 15px;touch-action:manipulation;cursor:pointer}
-button:focus-visible,summary:focus-visible{outline:2px solid var(--ice)}button:active,button.held{background:#205775;border-color:var(--ice)}
-header{position:fixed;top:max(12px,env(safe-area-inset-top));left:var(--l);right:var(--r);display:flex;align-items:start;gap:7px}
-header>*{pointer-events:auto;background:var(--glass);border:1px solid #90a4d340;border-radius:9px;padding:9px 13px;min-height:49px}
-header>div:first-child{min-width:160px;border-left:3px solid var(--ice)}
-small{display:block;color:var(--ice);font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:800}
-strong{display:block;font-weight:680;line-height:1.35;margin-top:2px}
-#task{margin:auto;max-width:55%;text-align:center;align-self:start;margin-top:0}
-#task small{color:#eeb870}meter{width:100%;height:8px;display:block;margin-top:4px}
-meter::-webkit-meter-bar{background:#22334a;border:0}meter::-webkit-meter-optimum-value{background:var(--ice)}#boss::-webkit-meter-optimum-value{background:#ff5578}
-#hint{position:absolute;bottom:var(--b);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;color:#dbf8ff;background:#060d1dd9;border-radius:8px;padding:10px 18px}
-dialog{position:fixed;max-height:88dvh;overflow:auto;width:min(430px,92vw);border-radius:18px;background:linear-gradient(142deg,#162943f7,#060d20fa 70%);border:1px solid #a6d3ff45;padding:26px;color:#ecf4ff;box-shadow:0 22px 120px #0009}dialog::backdrop{background:#03112a55}
-h1{margin:.2em 0;letter-spacing:-.045em;font-size:clamp(32px,6vh,46px)}p{color:#c0cfe2;line-height:1.5}
-label,.buttons,#cargo>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
-#cargo>div{border-top:1px solid #ffffff24;font-size:13px;flex-wrap:wrap}#cargo small{flex:1 0 100%;color:#b9c7da;font:500 12px/1.35 system-ui}#cargo b{color:#a8e6ff}#cargo .epic{color:#e4acff}
-input{accent-color:var(--ice);min-height:34px}input[type=checkbox]{width:22px}
-summary{margin:8px 0;background:#192d45}#main{background:var(--ice);color:#031727;flex:1}
-#status{margin-top:13px;line-height:1.5;color:#b7c8e3}
-#letter{display:flex;justify-content:space-between;align-items:end;border-block:6vh solid #030617;padding:var(--b) var(--r) var(--b) var(--l);background:linear-gradient(0deg,#040718aa,transparent 36%)}
-#caption{font-size:clamp(24px,4vw,42px);text-shadow:0 2px 15px #0006;letter-spacing:-.04em}
-#controls{display:none;opacity:var(--alpha,.87)}#controls>*{position:absolute;pointer-events:auto;bottom:var(--b);touch-action:none}
-#stick{width:calc(var(--key)*2);height:calc(var(--key)*2);border-radius:50%;border:2px solid #aee8ff84;left:var(--l);background:#0e253d85;display:grid;place-items:center}
-#stick i{display:block;width:42%;height:42%;border-radius:50%;background:#a8ecffbb;box-shadow:0 0 18px #53e6ff66;pointer-events:none}
-#actions{right:var(--r);display:grid;grid-template-columns:repeat(2,var(--key));gap:7px}
-.left #actions{left:var(--l);right:auto}.left #stick{right:var(--r);left:auto}
-@media(pointer:coarse),(max-width:760px){#controls{display:block}#hint{display:none}header>*{padding:6px 8px;font-size:12px}header>div:first-child{min-width:94px}#ui small{font-size:8px}#task{max-width:44%}dialog{padding:17px}}
-@media(max-width:460px){#bag::before{content:'Cargo ';font-size:.8em;letter-spacing:.08em;text-transform:uppercase;color:#d6af74}header{flex-wrap:wrap;gap:5px}#task{position:absolute;top:56px;left:0;max-width:100%;text-align:left;min-height:0}#bag{margin-left:auto}#task small{display:none}label{font-size:13px}}
-/* Keep the low-frame-rate notice clear of the boss, aim point and thumb zones. */
-#hint.warning{display:block;pointer-events:none;bottom:var(--b);margin:0;max-width:min(290px,calc(100% - var(--key)*4 - 2*max(var(--l),var(--r)) - 36px));width:max-content;padding:6px 10px;text-align:center;color:#ffe1a6;font-size:11px;white-space:normal}
-@media(max-width:590px){#hint.warning{bottom:calc(var(--b) + 2*var(--key) + 14px);max-width:90%}}
-/* Tempered metal, layered glass and high-contrast ability silhouettes. */
-#shade{background:radial-gradient(ellipse at 48% 49%,transparent 42%,#020a10a8 110%),linear-gradient(115deg,#ffc77e0d,transparent 56%,#00384430)}
-header>*{background:linear-gradient(#121719ef,#070b10d6);border:1px solid #af946480;box-shadow:inset 0 2px #fcdba61c,0 4px 10px #0005;border-radius:5px}
-header>div:first-child{border-left:1px solid #d5b98188;padding-left:54px;position:relative;min-width:135px}
-header>div:first-child::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:37px;aspect-ratio:1;border-radius:50%;border:2px ridge #d2ac76;background:radial-gradient(ellipse at 36% 20%,#fff5de 0%,#ffaeb273 7%,transparent 18%),radial-gradient(circle at 50% 65%,#ff4740,#8b0c1e 50%,#170919 76%);box-shadow:0 0 0 2px #221713,0 0 0 3px #957b50,inset 0 -4px 6px #07071499}
-header small{color:#eed09b}
-#life::-webkit-meter-optimum-value,#boss::-webkit-meter-optimum-value{background:linear-gradient(90deg,#ac1a28,#ff5141,#ffcd90)}
-#task{border-block-color:#f2d29e96;padding-inline:20px;background:linear-gradient(90deg,#111319b8,#0f0e11ee,#111319b8);text-shadow:0 1px 3px #000}
-#task:has(#boss:not([hidden])){width:min(32vw,330px)}
-#bag,#pause{color:#ffe8c3}
-#stick{border:1px solid #f9de96ab;box-shadow:inset 0 0 0 4px #1a1715aa,inset 0 0 0 5px #c5a16a7d,0 2px 7px #0007;background:radial-gradient(circle,transparent 47%,#f2ce8a47 48%,#0a101a91 49%,#17120dcc),repeating-conic-gradient(#eed2976b 0deg 2deg,transparent 2deg 45deg)}
-#stick i{background:radial-gradient(ellipse at 34% 19%,#f7f3dc,#649391 18%,#11373e 47%,#071e27 65%,#cbb48d 68%,#080c11 74%);border:1px solid #cdb186;box-shadow:0 2px 12px #0008}
-#actions button{--a:#70efff;--b:#006375;height:var(--key);border:1px solid #f3dbb1;border-radius:50%;padding:2px;display:grid;justify-items:center;align-content:center;gap:1px;position:relative;isolation:isolate;touch-action:none;color:white;font:700 10px system-ui;text-shadow:0 1px 3px #000;box-shadow:0 0 0 2px #231c18,0 2px 5px 2px #0a0a0aaa,inset 0 0 0 2px #211712;background:conic-gradient(#362c25 var(--wait,0%),var(--a) 0)}
-#actions button::before{content:"";position:absolute;z-index:-1;inset:4px;border-radius:50%;background:radial-gradient(ellipse at 35% 19%,#fff3,transparent 32%),radial-gradient(circle at 50% 30%,var(--b),#050a13 76%);box-shadow:inset 0 0 4px #000}
-#actions i{display:block;width:44%;aspect-ratio:1;pointer-events:none}
-#actions i svg{display:block;width:100%;height:100%;fill:#fff;filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 3px var(--a))}
-#actions span{pointer-events:none;white-space:nowrap;line-height:1.1;font-variant-numeric:tabular-nums}
-#actions [data-button="2"]{--a:#ffc576;--b:#93411f}
-#actions [data-button="4"]{--a:#cb92ff;--b:#4c1aa4}
-#actions [data-button="8"]{--a:#8cf1bc;--b:#086050}
-/* The ultimate fills as it charges and lights when it is ready. */
-#actions [data-button="16"]{--a:#ffe27a;--b:#7a4a00}
-/* telemetry.css paints the buttons; these states are layered over it. */
-#ui #actions [data-button="16"]{background:conic-gradient(var(--a) var(--charge,0%),#16253d 0)}
-#ui #actions [data-button="16"]::before{inset:4px}
-#actions [data-button="16"]:not(.ready) i{opacity:.55}
-#ui #actions button.ready{border-color:#fff8cd;box-shadow:0 0 0 2px #fff8cd,0 0 16px 3px var(--a),inset 0 0 0 2px #211712;animation:ult-ready 1.1s infinite alternate ease-in-out}
-#ui #actions button.ready::before{background:linear-gradient(155deg,#f0b322,#7a4a00 70%)}
-@keyframes ult-ready{to{box-shadow:0 0 0 2px #fff,0 0 26px 7px var(--a),inset 0 0 0 2px #211712}}
-@media(prefers-reduced-motion:reduce){#ui #actions button.ready{animation:none}}
-.calm #ui #actions button.ready{animation:none}
-/* A move that is running now (Siege, Veil, the drone, a guarded charge). */
-#ui #actions button.on{border-color:#fff8cd;box-shadow:0 0 0 2px #fff8cd,0 0 14px 2px var(--a),inset 0 0 0 2px #211712}
-#actions .cool i{opacity:.5}
-#actions .held{box-shadow:0 0 0 1px #fff8cd,0 0 12px var(--a)}
-/* Blink charges, and the flamethrower's heat. */
-#actions .pips{position:absolute;top:-5px;right:-5px;display:flex;gap:2px;pointer-events:none}
-#actions .pips u{width:10px;height:10px;border-radius:50%;border:1px solid #f3dbb1;background:#231c18}
-#actions .pips u.full{background:var(--a);box-shadow:0 0 6px var(--a)}
-#actions .heat{position:absolute;left:14%;right:14%;bottom:-8px;height:7px;border-radius:4px;border:1px solid #f3dbb1;background:#231c18;overflow:hidden;pointer-events:none}
-#actions .heat u{display:block;height:100%;width:var(--heat,0%);background:linear-gradient(90deg,#ffd25a,#ff7a2a)}
-#actions .heat.over u{width:100%;background:#ff2a44}
+/* ───────── HUD: information on the top edge ───────── */
+#ui{pointer-events:none;color:var(--ak-ink)}
+/* Every HUD state is painted once before play, out of sight (ground-hud.ts). */
+.is-priming :is(#ui,#pause-sheet,#leave-sheet,#scrim){opacity:.01!important;transition:none!important}
+.is-priming :is(#ui,#ui *,#pause-sheet,#leave-sheet,#scrim){pointer-events:none!important}
+.is-priming.hurt #shade::after{opacity:.01}
+.is-priming #ui[hidden]{display:block!important}
+#letter.is-ghost{opacity:.01;pointer-events:none}
+/* Between two looks at a picture everything is taken away for a frame, so the second look is painted
+   onto new tiles: the rasteriser's program for a fresh tile is not its program for a repaired one. */
+.is-priming.is-blank :is(#ui,#pause-sheet,#leave-sheet,#scrim,#letter.is-ghost){display:none!important}
+#ui .ak-hud__cell,#task{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--ak-glass)}
+#ui .ak-hud .ak-btn{background:var(--ak-glass);border-color:var(--ak-hairline)}
+#vitals{width:min(100%,15rem);gap:var(--ak-space-2);border-left:3px solid var(--ak-player)}
+#vitals .ak-icon{color:var(--ak-dim)}
+#suit{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#life{width:100%}
+#life.is-recovering{--ak-meter:var(--ak-heal)}
+#charge{grid-template-columns:auto minmax(0,1fr) auto;gap:var(--ak-space-2)}
+#ult{--ak-meter:var(--ak-rarity-legendary)}
+#ult-value{min-width:3.4ch;text-align:right;font-size:var(--ak-text-xs);color:var(--ak-subtle)}
+#bag{gap:var(--ak-space-2);padding-inline:var(--ak-space-3);font-family:var(--ak-font-display)}
+#bag .ak-icon{color:var(--ak-amber)}
+#bag-shard{display:inline-flex;color:var(--ak-rarity-legendary)}
+#bag-shard .ak-icon{color:inherit}
+#task{padding:var(--ak-space-2) var(--ak-space-4);border:1px solid var(--ak-hairline);border-radius:var(--ak-radius-sm);gap:var(--ak-space-1)}
+#task.engaged{display:none}
+#site{color:var(--ak-amber)}
+#goal{font-size:var(--ak-text-sm)}
+#crown{position:relative;justify-items:center}
+#crown .ak-boss__top,#crown .ak-boss__bar{width:100%}
+#crown .ak-boss__notch{left:calc(var(--at,.5)*100%)}
+/* One flat colour: the kit's two-tone fill was the only gradient that changed during play, and its
+   first paint when the Keeper arrives was a 60 to 190 ms program build in the browser (traced). */
+#crown .ak-boss__fill{background:var(--ak-hostile)}
+#threat{justify-self:center;background:var(--ak-glass-strong);text-transform:uppercase;letter-spacing:.06em}
+#damage{position:absolute;right:0;top:100%;margin-top:var(--ak-space-2);padding:var(--ak-space-1) var(--ak-space-3);border-left:2px solid var(--ak-amber);background:var(--ak-glass-strong);color:var(--ak-amber);font-family:var(--ak-font-display);font-size:var(--ak-text-sm);font-weight:var(--ak-weight-bold);line-height:1.2}
+/* Brackets on the boss. Moved by transform only (planet.ts). */
+#lock{position:absolute;left:0;top:0;--d:clamp(90px,17vmin,160px);width:var(--d);height:var(--d);margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);color:var(--ak-player);opacity:.75;will-change:transform}
+#lock svg{display:block;width:100%;stroke:currentColor;fill:none;stroke-width:1.7}
+#lock.is-danger{color:var(--ak-hostile)}
+/* A hostile outside the view, on that side. */
+#port,#starboard{position:absolute;top:52%;left:var(--ak-edge-left);width:0;height:0;border-block:18px solid transparent;border-right:14px solid var(--ak-hostile)}
+#starboard{left:auto;right:var(--ak-edge-right);border-right:0;border-left:14px solid var(--ak-hostile)}
+#ui .ak-toasts{top:calc(var(--ak-edge-top) + 132px)}
+
+/* ───────── Controls: the stick and five actions on the bottom edge ───────── */
+#controls{display:none;opacity:var(--alpha,.87)}
+#controls>*{position:absolute;pointer-events:auto;bottom:var(--ak-edge-bottom);touch-action:none}
+#moves{position:absolute;width:0;height:0;pointer-events:none}
+#stick{left:var(--ak-edge-left);width:calc(var(--key)*2);height:calc(var(--key)*2);display:grid;place-items:center;border-radius:50%;border:2px solid var(--ak-hairline-strong);background:var(--ak-glass-light)}
+#stick i{display:block;width:42%;height:42%;border-radius:50%;border:2px solid var(--ak-player);background:var(--ak-well-strong);pointer-events:none;will-change:transform}
+.rooted #stick{border-color:var(--ak-danger)}
+.rooted #stick i{border-color:var(--ak-danger)}
+#actions{right:var(--ak-edge-right);display:grid;grid-template-columns:repeat(2,var(--key));gap:var(--ak-space-3)}
+.left #actions{left:var(--ak-edge-left);right:auto}
+.left #stick{right:var(--ak-edge-right);left:auto}
+#actions .ak-radial{width:var(--key);height:var(--key);align-content:center;gap:1px;touch-action:none;--ak-ring:var(--ak-player)}
+#actions .ak-radial::before{background:var(--ak-glass-strong)}
+#actions .ak-radial::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--ak-ring);opacity:0;pointer-events:none}
+#actions .ak-icon{width:40%;height:auto;aspect-ratio:1;fill:currentColor;stroke:none;pointer-events:none}
+#actions .ak-radial>.ak-num{position:relative;font-size:var(--ak-text-xs);font-weight:var(--ak-weight-bold);line-height:1.1;white-space:nowrap;pointer-events:none}
+#actions kbd{display:none}
+#actions [data-button="2"]{--ak-ring:var(--ak-amber)}
+#actions [data-button="4"]{--ak-ring:var(--ak-violet)}
+#actions [data-button="8"]{--ak-ring:var(--ak-heal)}
+#actions [data-button="16"]{--ak-ring:var(--ak-rarity-legendary)}
 /* The strike takes the pilot's own colour. */
-[data-kit=bulwark] #actions [data-button="1"]{--a:#ffb347;--b:#7a3d0c}
-[data-kit=wraith] #actions [data-button="1"]{--a:#c79bff;--b:#3d1f8f}
-[data-kit=ember] #actions [data-button="1"]{--a:#ff8a5a;--b:#8a1f12}
+[data-kit=bulwark] #actions [data-button="1"]{--ak-ring:var(--ak-ammo)}
+[data-kit=wraith] #actions [data-button="1"]{--ak-ring:var(--ak-rarity-epic)}
+[data-kit=ember] #actions [data-button="1"]{--ak-ring:var(--ak-telegraph)}
+/* The ultimate fills as it charges and lights when it is ready; a move that is running stays lit. */
+#actions [data-button="16"]:not(.is-ready):not(.is-on) .ak-icon{opacity:.55}
+#actions .is-on::after{opacity:1}
+#actions .is-ready::after{opacity:1;animation:ak-pulse 700ms var(--ak-ease-in-out) infinite alternate}
+#actions .is-ready::before,#actions .is-on::before{background:color-mix(in srgb,var(--ak-ring) 26%,var(--ak-solid))}
+#actions .is-held{transform:scale(var(--ak-press-scale))}
+#actions .is-held::before{background:color-mix(in srgb,var(--ak-ring) 42%,var(--ak-solid))}
+/* Blink charges, and the flamethrower's heat. */
+#actions .ak-pips{position:absolute;top:-2px;right:-2px;padding:2px 3px;border-radius:var(--ak-radius-xs);background:var(--ak-solid);--ak-accent:var(--ak-ring);pointer-events:none}
+#actions .heat{position:absolute;left:12%;right:12%;bottom:-7px;width:auto;min-width:0;--ak-meter:var(--ak-telegraph);pointer-events:none}
+#actions .heat.is-over{--ak-meter:var(--ak-danger)}
 /* What the suit is doing: Siege, Veil, held by a grab. Above the stick, clear of both thumbs. */
-#states{position:absolute;left:var(--l);bottom:calc(var(--b) + var(--key)*2 + 10px);display:flex;flex-direction:column;align-items:flex-start;gap:4px;pointer-events:none}
-#states span{font:800 11px/1 system-ui;letter-spacing:.1em;text-transform:uppercase;padding:6px 9px;border-radius:4px;border:1px solid currentColor;background:#080c12e6;color:#ffe27a;text-shadow:0 1px 2px #000}
-#states b{font-variant-numeric:tabular-nums;color:#fff;margin-left:4px}
-#states [data-state=veil],#states [data-state=ambush]{color:#c79bff}
-#states [data-state=rooted],#states [data-state=overheat]{color:#ff6a6a;background:#2a0a10ee}
-#states [data-state=guard]{color:#9fe0ff}
-.left #states{left:auto;right:var(--r);align-items:flex-end}
-.rooted #stick{border-color:#ff5a6a;box-shadow:inset 0 0 0 4px #5a101aaa,0 0 12px #ff2a44}
+#states{position:absolute;left:var(--ak-edge-left);bottom:calc(var(--ak-edge-bottom) + var(--key)*2 + var(--ak-space-3));display:flex;flex-direction:column;align-items:flex-start;gap:var(--ak-space-2);pointer-events:none}
+#states .ak-chip{background:var(--ak-glass-strong);text-transform:uppercase;letter-spacing:.06em}
+#states b{color:var(--ak-ink)}
+.left #states{left:auto;right:var(--ak-edge-right);align-items:flex-end}
 /* Five buttons on an arc under a right thumb: the strike is the anchor, the dodge beside it, the
    two skills over it and the ultimate furthest out. Sizes follow the touch-size setting. */
 @media(pointer:coarse),(max-width:760px){
+ #controls{display:block}
  #actions{display:block;width:calc(var(--key)*2.36);height:calc(var(--key)*3.48)}
- #actions button{position:absolute;width:calc(var(--key)*.96);height:calc(var(--key)*.96);min-width:44px;min-height:44px}
- #actions [data-button="1"]{right:0;bottom:0;width:calc(var(--key)*1.3);height:calc(var(--key)*1.3);font-size:11px}
+ #actions .ak-radial{position:absolute;width:calc(var(--key)*.96);height:calc(var(--key)*.96);min-width:var(--ak-touch);min-height:var(--ak-touch)}
+ #actions [data-button="1"]{right:0;bottom:0;width:calc(var(--key)*1.3);height:calc(var(--key)*1.3)}
  #actions [data-button="2"]{right:calc(var(--key)*1.4);bottom:calc(var(--key)*.1)}
  #actions [data-button="4"]{right:calc(var(--key)*1.38);bottom:calc(var(--key)*1.2)}
  #actions [data-button="8"]{right:calc(var(--key)*.22);bottom:calc(var(--key)*1.42)}
  #actions [data-button="16"]{right:calc(var(--key)*.86);bottom:calc(var(--key)*2.52)}
  /* Left handed: the same arc, mirrored. */
  .left #actions{transform:scaleX(-1)}
- .left #actions button{transform:scaleX(-1)}
- .left #ui #actions button.held{transform:scaleX(-1) scale(.95)}
+ .left #actions .ak-radial{transform:scaleX(-1)}
+ .left #actions .is-held{transform:scaleX(-1) scale(var(--ak-press-scale))}
 }
-@media(max-width:640px){#task{padding-inline:6px}header>div:first-child{min-width:112px;padding-left:41px}header>div:first-child::before{width:28px}#task:has(#boss:not([hidden])){width:auto}}
-@media(max-height:370px){#controls{--key:min(58px,var(--control-size,58px))}header{top:max(6px,env(safe-area-inset-top))}}
-
-#pause{display:grid;place-items:center}
-#pause::before{content:"";width:6px;height:14px;border-inline:4px solid currentColor}
+@media(max-width:719px){
+ #vitals{padding:var(--ak-space-2) var(--ak-space-3)}
+ #task{justify-self:start;justify-items:start;text-align:left}
+ #site{display:none}
+}
+@media(max-height:370px){#controls{--key:min(58px,var(--control-size,58px))}}
+/* A keyboard and mouse: the five actions in a row with their keys, no stick. */
 @media(pointer:fine) and (min-width:761px){
- #controls{display:block;--key:56px}
+ #controls{display:block;--key:60px;opacity:1}
  #stick{display:none}
- #actions{right:50%;transform:translateX(50%);grid-template-columns:repeat(5,var(--key));gap:14px;padding:9px 17px;border-radius:45px;background:linear-gradient(transparent,#080e14c4);bottom:max(7px,env(safe-area-inset-bottom))}
- #actions button::after{position:absolute;content:var(--binding);font:700 10px system-ui;top:-9px;line-height:16px;padding:0 5px;border:1px solid #b29360;background:#13171d;border-radius:4px;color:#ffdfad}
- #actions [data-button="1"]{order:1;--binding:'Click'}
- #actions [data-button="2"]{order:2;--binding:'Space'}
- #actions [data-button="4"]{order:3;--binding:'Q'}
- #actions [data-button="8"]{order:4;--binding:'E'}
- #actions [data-button="16"]{order:5;--binding:'R'}
- #states{left:50%;transform:translateX(-50%);bottom:calc(var(--key) + 72px);flex-direction:row}
- #hint:not(.warning){display:none}
- #hint.warning{left:var(--l);transform:none;max-width:calc(50vw - 175px)}
+ #actions{right:50%;transform:translateX(50%);grid-template-columns:calc(var(--key)*1.2) repeat(4,var(--key));gap:var(--ak-space-4);align-items:end;padding:var(--ak-space-4) var(--ak-space-5) var(--ak-space-3);border:1px solid var(--ak-hairline);border-radius:var(--ak-radius-lg);background:var(--ak-glass)}
+ #actions kbd{display:block;position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:0 var(--ak-space-2);border:1px solid var(--ak-hairline-strong);border-radius:var(--ak-radius-xs);background:var(--ak-solid);color:var(--ak-ice);font-family:var(--ak-font-ui);font-size:var(--ak-text-label);font-weight:var(--ak-weight-bold);line-height:16px;white-space:nowrap;pointer-events:none}
+ #actions [data-button="1"]{order:1;width:calc(var(--key)*1.2);height:calc(var(--key)*1.2)}
+ #actions [data-button="2"]{order:2}
+ #actions [data-button="4"]{order:3}
+ #actions [data-button="8"]{order:4}
+ #actions [data-button="16"]{order:5}
+ #states{left:50%;transform:translateX(-50%);bottom:calc(var(--ak-edge-bottom) + var(--key)*1.2 + var(--ak-space-8));flex-direction:row}
 }
-
-/* Full instrument layout for a keyboard and mouse. Keep the touch arc intact. */
-#survey,#suit,#slots,#move-guide{display:none}
+/* Full instrument layout for a wide screen with a mouse: the map, the cargo slots and the key list. */
+#survey,#slots,#move-guide{display:none}
 @media(min-width:960px) and (min-height:555px) and (pointer:fine){
- #ui{--bronze:#b4905b;--warm:#ffe0a6;--panel:linear-gradient(150deg,#191a1ff2,#060b0edb)}
- header{left:24px;top:21px;right:24px}
- header>div:first-child{min-width:206px;padding:11px 14px 13px 78px;background:var(--panel);border:1px solid var(--bronze)}
- header>div:first-child::before{
-  width:51px;left:10px;background:radial-gradient(ellipse at 34% 17%,#fff3e0,#ffaaaa44 9%,transparent 23%),
-  linear-gradient(to top,transparent var(--hp),#090410ed var(--hp)),radial-gradient(circle at 50% 65%,#ff473d,#91091d 49%,#200914 75%)
- }
- #vital{font:bold 17px/1.2 system-ui;font-variant-numeric:tabular-nums;margin:6px 0 2px}
- #life{height:10px}
- #suit{display:block;color:#a8d7da;font:600 10px system-ui;letter-spacing:.15em;text-transform:uppercase}
- #task{position:fixed;left:50%;transform:translateX(-50%);width:min(39vw,480px);padding:10px 24px 12px;background:linear-gradient(90deg,transparent,#111519db 12%,#0c1016eb 50%,#111519db 88%,transparent);border-inline:0;border-radius:0}
- #task small{letter-spacing:.31em;color:var(--warm)}
- #task strong{font:500 21px Georgia,serif;letter-spacing:.02em;color:#fff4de;margin:4px auto 1px}
- #task meter{height:13px}
- #bag{margin-left:auto;min-width:98px}
- #bag::before{content:'Cargo';display:block;text-transform:uppercase;font-size:9px;color:#d6af74;letter-spacing:.16em;margin-bottom:2px}
- #bag,#pause{height:57px;border-color:#bba173bb;background:var(--panel)}
- #survey{display:grid;position:absolute;right:24px;top:86px;width:158px;justify-items:center;gap:6px;padding:10px;border:1px solid #b09260aa;border-radius:4px;background:var(--panel);box-shadow:inset 0 2px #fdda9217,0 5px 12px #0005}
- #survey small,#survey output{font:700 10px/1.3 system-ui;color:#efce96;text-transform:uppercase;letter-spacing:.14em}
- #survey output{color:#fff3da;letter-spacing:.1em}
- #survey svg{height:clamp(138px,25vh,213px);width:100%;stroke-width:.28;background:radial-gradient(#9f7c423b,transparent 76%)}
- #survey path{stroke:#e5c38c57;fill:none;stroke-width:.26}
- #controls{--key:63px;opacity:1}
- #actions{border:1px solid #b3905a;border-radius:6px;background:linear-gradient(120deg,#191918f2,#080d12f5);bottom:21px;padding:15px 24px 10px;box-shadow:0 0 0 3px #0b1215de,inset 0 0 0 3px #ad94762e,0 12px 32px #000a}
- #actions button{border-radius:10px}
- #actions button::before{border-radius:7px}
- #actions button::after{top:-13px;left:50%;transform:translateX(-50%);box-shadow:0 1px 4px #000}
- #actions button span{font-size:11px}
- #actions i{margin-top:4px}
- #slots,#move-guide{display:flex;align-items:center;gap:9px;position:absolute;bottom:28px;right:24px;color:#f6ddb5;font:650 11px system-ui;letter-spacing:.1em;text-transform:uppercase;text-shadow:0 2px 5px #000}
- #move-guide{left:24px;right:auto}
- #move-guide kbd{border-radius:3px;padding:6px 9px;font:650 11px system-ui;color:#fff2d7;background:var(--panel);border:1px solid #c2a37188}
- #hint.warning{bottom:76px;max-width:calc(50vw - 220px);white-space:normal}
- #slots i{border:1px solid var(--bronze);background:#101111db;width:30px;height:30px;position:relative;box-shadow:inset 0 0 4px #0009}
- #slots [data-grade=Rare]{color:#5ed7ff}
- #slots [data-grade=Epic]{color:#d483ff}
- #slots [data-grade=Uncommon]{color:#7fffb9}
- #slots i:not([data-grade=""])::before{content:"";position:absolute;inset:6px;border:1px solid currentColor;background:conic-gradient(from 45deg,currentColor,#ffffff55,currentColor,#0009,currentColor);transform:rotate(45deg);box-shadow:0 0 7px currentColor}
+ .ak-hud{left:max(var(--ak-space-6),var(--ak-safe-left));right:max(var(--ak-space-6),var(--ak-safe-right));top:max(var(--ak-space-5),var(--ak-safe-top))}
+ #goal{font-size:var(--ak-text-md)}
+ #survey{display:grid;position:absolute;right:max(var(--ak-space-6),var(--ak-safe-right));top:calc(max(var(--ak-space-5),var(--ak-safe-top)) + 60px);width:158px;justify-items:center;gap:var(--ak-space-2);padding:var(--ak-space-3);border:1px solid var(--ak-hairline);border-radius:var(--ak-radius-sm);background:var(--ak-glass)}
+ #survey svg{height:clamp(138px,25vh,213px);width:100%}
+ #survey path{stroke:var(--ak-hairline-strong);fill:none;stroke-width:.26}
+ #contacts{color:var(--ak-ink)}
+ #slots,#move-guide{display:flex;align-items:center;gap:var(--ak-space-3);position:absolute;bottom:max(var(--ak-space-6),var(--ak-safe-bottom));right:max(var(--ak-space-6),var(--ak-safe-right));color:var(--ak-subtle)}
+ #move-guide{left:max(var(--ak-space-6),var(--ak-safe-left));right:auto}
+ #move-guide kbd{padding:var(--ak-space-2) var(--ak-space-3);border:1px solid var(--ak-hairline-strong);border-radius:var(--ak-radius-xs);background:var(--ak-glass);color:var(--ak-ink);font:inherit}
+ #slots i{position:relative;width:30px;height:30px;border:1px solid var(--ak-hairline-strong);border-radius:var(--ak-radius-xs);background:var(--ak-glass);color:var(--ak-rarity-common)}
+ #slots [data-grade=Uncommon]{color:var(--ak-rarity-uncommon)}
+ #slots [data-grade=Rare]{color:var(--ak-rarity-rare)}
+ #slots [data-grade=Epic]{color:var(--ak-rarity-epic)}
+ #slots [data-grade=Legendary]{color:var(--ak-rarity-legendary)}
+ #slots i:not([data-grade=""])::before{content:"";position:absolute;inset:8px;background:currentColor;transform:rotate(45deg)}
 }
+/* The map's marks (survey.ts gives each a class). */
+.sv-rock{fill:var(--ak-well-strong);stroke:var(--ak-rim);stroke-width:.28}
+.sv-vent{fill:color-mix(in srgb,var(--ak-telegraph) 28%,transparent);stroke:var(--ak-telegraph);stroke-width:.28}
+.sv-shard{fill:var(--ak-rarity-legendary)}
+.sv-pad{fill:color-mix(in srgb,var(--ak-success) 14%,transparent);stroke:var(--ak-success);stroke-width:.28}
+.sv-cache{fill:var(--ak-rarity-epic)}
+.sv-pilot{fill:var(--ak-ice);stroke:var(--ak-player);stroke-width:.28}
+.sv-hostile{fill:var(--ak-hostile);stroke:var(--ak-amber);stroke-width:.28}
 
-#panel .frame-result{margin:4px 0 10px;color:#9adcec;font:600 12px/1.35 system-ui;font-variant-numeric:tabular-nums}
+/* ───────── Films: letterbox bars and the turn-your-phone prompt ───────── */
+#letter{border-block:clamp(10px,4vh,42px) solid var(--ak-night);background:linear-gradient(0deg,color-mix(in srgb,var(--ak-night) 90%,transparent),transparent 22%)}
+#turn,#turn-lock{position:absolute;top:var(--ak-edge-top);left:50%;transform:translateX(-50%);white-space:nowrap}
+#turn{pointer-events:none;padding:var(--ak-space-3) var(--ak-space-5);border:1px solid var(--ak-hairline);border-radius:var(--ak-radius-pill);background:var(--ak-glass-strong);color:var(--ak-ink);font-size:var(--ak-text-sm);font-weight:var(--ak-weight-medium);line-height:var(--ak-leading-ui)}
+#turn-lock{pointer-events:auto;background:var(--ak-glass-strong)}
 
-#panel.loading .buttons,#panel.loading #tag{display:none}
-#panel.loading{background:linear-gradient(90deg,#041021fa,#041021aa),url('../assets/planet-refinery.webp') center/cover}
-/* No text card while a landing loads: the host holds the flight view, and a slow load shows only the sky. */
-#panel.loading h1,#panel.loading p,#panel.loading #status{display:none}
-/* The films carry no act titles or captions. */
-#letter>div{display:none}
-#panel.loading::after{content:"";display:block;height:2px;margin-top:20px;background:linear-gradient(90deg,#184260,#9effff,#184260);background-size:200%;animation:descent 1.6s infinite linear}
-@keyframes descent{to{background-position:200%}}
-@media(prefers-reduced-motion:reduce){#panel.loading::after{animation:none}}
-
-#letter{
- border-block:clamp(10px,4vh,42px) solid #020409;
- background:linear-gradient(0deg,#020710ed,transparent 22%);
- gap:12px;padding-bottom:max(var(--b),3vh)
+/* ───────── Pause: one kit sheet (directive F-9) ─────────
+   The sheet does not scroll; the open tab does, so the frame stays whole. */
+#pause-sheet{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:var(--ak-space-4);overflow:hidden}
+#pause-main{display:grid;gap:var(--ak-space-3);min-width:0}
+#pause-head{display:flex;align-items:center;justify-content:space-between;gap:var(--ak-space-4)}
+#pause-mission,#surface-rate{max-width:none}
+#surface-rate{font-variant-numeric:tabular-nums;color:var(--ak-dim)}
+#pause-detail{display:grid;grid-template-rows:auto minmax(0,1fr);gap:var(--ak-space-3);min-width:0;min-height:0}
+#pause-detail .ak-tabpanel{min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:var(--ak-space-1)}
+#pause-tabs .ak-tab{flex:1;justify-content:center;padding:0 var(--ak-space-3)}
+#move-list .ak-item,#pause-cargo .ak-item,#cargo .ak-item{min-height:0;padding:var(--ak-space-2) var(--ak-space-3);gap:var(--ak-space-3);grid-template-columns:auto minmax(0,1fr)}
+#move-list .ak-frame{width:36px;height:36px}
+#move-list .ak-frame svg{position:relative;width:22px;height:22px;fill:currentColor}
+#move-list .ak-item__text{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:var(--ak-space-1) var(--ak-space-3)}
+#move-list .ak-item__name{font-size:var(--ak-text-sm)}
+#move-list .ak-item__use{grid-column:1/-1;font-size:var(--ak-text-xs);line-height:1.35}
+#pane-settings .ak-field{min-height:var(--ak-touch)}
+#pause-how{max-width:none;margin:var(--ak-space-3) 0 0;color:var(--ak-dim)}
+#pause-leave{min-width:0}
+#leave-sheet{gap:var(--ak-space-4)}
+/* A controller has no :focus-visible of its own: the sheet says when one is driving it. */
+.is-pad :focus{outline:3px solid var(--ak-ice);outline-offset:4px;box-shadow:0 0 0 4px var(--ak-night)}
+@media(min-width:720px){
+ #pause-sheet{max-width:52rem;grid-template-columns:minmax(0,17rem) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;column-gap:var(--ak-space-6)}
+ #pause-main{grid-column:1;grid-row:1;align-content:start}
+ #pause-leave{grid-column:1;grid-row:2}
+ #pause-detail{grid-column:2;grid-row:1/3}
 }
-#act{font:600 clamp(9px,1vw,12px) ui-monospace,monospace;color:#b8efff;letter-spacing:.15em}
-#caption{display:block;font:500 clamp(25px,4vw,44px) Georgia,serif;margin-top:5px;color:#fff3d6;letter-spacing:.012em}
-#skip{min-height:44px;border:1px solid #a7d5f45e;background:#051421aa;border-radius:22px;padding:8px 16px;color:#eaf6ff;font:600 13px system-ui}
-@media(min-width:900px){#letter{padding-inline:5vw}}
-@media(max-height:440px){#letter{padding-bottom:var(--b)}#caption{font-size:22px}}
-#skip-impact{position:fixed;z-index:4;pointer-events:auto;bottom:23%;right:max(16px,env(safe-area-inset-right));padding:10px 15px;background:#071628d6;border:1px solid #78dfff80;color:#c6ebff;border-radius:5px;font:600 12px system-ui}
-#skip-impact[hidden]{display:none}
-
-/* Keep cool-down, health and radar paints off the full-screen colour grade. */
-@media(min-width:960px) and (min-height:555px) and (pointer:fine){
- #ui:not([hidden]) :is(#actions,#survey,header>div,#bag){will-change:transform}
-}
-
-/* Compact debrief. Retain the last atmospheric frame under the glass. */
-dialog.secured{width:min(394px,93vw);padding:clamp(16px,4.7vw,26px);border:1px solid #91d5ff61;border-radius:15px;
- background:linear-gradient(134deg,#143350f5,#081326fa 60%,#0c1934f9);box-shadow:inset 0 1px #9edaff47,0 22px 72px #02081470}
-.secured::backdrop{background:linear-gradient(#040b1b2b,#07162730 55%,#01061388)}
-.secured #tag{font-size:10px;color:#89eaff}
-.secured h1{font-size:clamp(22px,6.9vw,29px);line-height:1.14;margin:.42em 0 .28em}
-.secured #desc{font-size:14px;margin:0 0 14px;color:#cadcf0}
-.secured #cargo>div{padding:8px 0;font-variant-numeric:tabular-nums;color:#becde4}
-.secured #cargo b{display:flex;align-items:center;gap:8px}
-.secured #cargo b:before{content:'';width:6px;height:6px;background:currentColor;transform:rotate(45deg);box-shadow:0 0 8px currentColor}
-.secured [data-rarity=Uncommon] b{color:#82eccc!important}
-.secured #status{font-size:9px;letter-spacing:.105em;text-align:center;margin:12px 0 0}
 @media(max-height:440px){
- dialog.secured{padding:12px 18px;max-height:95dvh}
- .secured #cargo>div{padding:4px 0}
- .secured #desc,.secured #status{margin-block:6px}
- .secured h1{font-size:22px;margin:5px 0}
+ #pause-sheet{padding:var(--ak-space-4);gap:var(--ak-space-3)}
+ #pause-sheet .ak-title{font-size:var(--ak-text-xl)}
+ #move-list{gap:var(--ak-space-1)}
+ #move-list .ak-item{padding:var(--ak-space-1) var(--ak-space-3)}
+ #move-list .ak-frame{width:30px;height:30px}
 }
 
-#turn,#turn-lock{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
- background:#031023c9;border:1px solid #bbe6fc47;border-radius:30px;color:#d5f3ff;
- padding:9px 17px;font:600 13px/1.35 system-ui;white-space:nowrap;letter-spacing:.01em}
-#turn{pointer-events:none}
-#turn-lock{pointer-events:auto;min-height:44px}
-/* The last ascent frame is frozen by the time a pilot can turn upright. */
-body:has(dialog.secured[open]) > canvas{object-fit:cover}
+/* ───────── Briefing, result and error: one card in a dialog ───────── */
+#panel{position:fixed;inset:0;margin:auto;width:min(27rem,calc(100vw - 2*var(--ak-space-3)));max-height:calc(100dvh - var(--ak-edge-top) - var(--ak-edge-bottom));padding:0;border:0;background:none;color:var(--ak-ink);overflow:auto}
+#panel::backdrop{background:color-mix(in srgb,var(--ak-night) 45%,transparent)}
+#card{gap:var(--ak-space-3)}
+#cargo:empty{display:none}
+#options>summary{list-style:none;justify-content:flex-start}
+#options>summary::-webkit-details-marker{display:none}
+#options>summary::after{content:"";width:8px;height:8px;margin-left:auto;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+#options[open]>summary::after{transform:rotate(-135deg)}
+#status{margin:0;text-align:center}
+#panel.loading #card>*{display:none}
+#panel.loading #card{min-height:7rem}
+#panel.loading #card::before{background:linear-gradient(90deg,var(--ak-glass-strong),var(--ak-glass-light)),url('../assets/planet-refinery.webp') center/cover}
+/* No text card while a landing loads: the host holds the flight view, and a slow load shows only a line. */
+#panel.loading::after{content:"";position:absolute;left:var(--ak-space-5);right:var(--ak-space-5);bottom:var(--ak-space-5);height:2px;background:var(--ak-accent);animation:ak-pulse 800ms var(--ak-ease-in-out) infinite alternate}
+/* Keep the last signal and the retry controls in separate sightlines. */
+#panel.lost{margin:max(5dvh,var(--ak-safe-top)) auto auto}
+@media(min-aspect-ratio:6/5){#panel.lost{width:min(27rem,48vw);margin:auto 4vw auto auto}}
+@media(max-height:440px){#card{padding:var(--ak-space-4);gap:var(--ak-space-2)}#card .ak-title{font-size:var(--ak-text-xl)}}

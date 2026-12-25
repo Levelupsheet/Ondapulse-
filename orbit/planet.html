@@ -1,68 +1,80 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>__WORLD__ • SheeTy Abyss</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="/Sprites/sheet-icon.svg">
-<link rel="stylesheet" href="/src/planet.css"><link rel="stylesheet" href="/src/telemetry.css"></head><body>
+<link rel="preload" href="/src/ui-kit/fonts/AbyssUI-Inter-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/src/ui-kit/fonts/AbyssDisplay-Oxanium-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/src/ui-kit/fonts/fonts.css"><link rel="stylesheet" href="/src/ui-kit/tokens.css"><link rel="stylesheet" href="/src/ui-kit/kit.css">
+<link rel="stylesheet" href="/src/planet.css"></head><body class="ak-root">
 <canvas aria-label="Planetary expedition"></canvas>
 <div id="shade"></div>
 <section id="ui" hidden>
  <div id="lock" hidden aria-hidden="true">
   <svg viewBox="0 0 100 100"><path d="M15 2H8Q2 2 2 8V15 M85 2H92Q98 2 98 8V15 M2 85V92Q2 98 8 98H15 M98 85V92Q98 98 92 98H85"/></svg>
  </div>
- <div id="crown" hidden>
-  <svg viewBox="0 0 480 50" aria-hidden="true">
-   <defs>
-    <linearGradient id="plasma"><stop stop-color="#ff426b"/><stop offset=".56" stop-color="#cf55fe"/><stop offset="1" stop-color="#71faff"/></linearGradient>
-    <path id="wing" d="M222 24H95L15 5 54 22 22 18 83 33H222Z"/>
-    <clipPath id="health"><rect id="integrity" x="0" y="0" width="480" height="50"/></clipPath>
-   </defs>
-   <g fill="#121932" stroke="#94b2d7" stroke-width=".8"><use href="#wing"/><use href="#wing" transform="translate(480 0) scale(-1 1)"/></g>
-   <g fill="url(#plasma)" clip-path="url(#health)"><use href="#wing"/><use href="#wing" transform="translate(480 0) scale(-1 1)"/></g>
-   <path fill="#0a1329" stroke="#88eeff" d="M240 3L263 19 255 36 240 47 225 36 217 19Z"/>
-   <path fill="#b5ffff" d="M240 10L254 22 245 34 240 39 235 34 226 22Z"/>
-   <path fill="#452388" d="M240 14L249 23 240 28 231 23Z"/>
-  </svg>
-  <div class="foe-readout"><strong id="foe"></strong><span id="percent"></span></div>
-  <div id="damage" hidden aria-hidden="true"></div>
-  <div id="threat" hidden><svg viewBox="0 0 18 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9 0L18 16H0ZM8 5V10H10V5ZM8 12V14H10V12Z"/></svg><span id="threat-label"></span></div>
- </div>
  <i id="port" hidden aria-hidden="true"></i><i id="starboard" hidden aria-hidden="true"></i>
-
- <header><div><small id="sector">__WORLD__</small><span id="suit"></span><strong id="vital"></strong><meter id="life" min="0" max="1" value="1"></meter></div>
- <div id="task"><small>__SITE__</small><strong id="goal"></strong><meter hidden id="boss" min="0" max="1" value="1"></meter></div>
- <button id="bag" aria-label="Cargo">0 / 4</button><button id="pause" aria-label="Pause and settings"></button></header>
+ <header class="ak-hud">
+  <div class="ak-hud__ship"><div class="ak-hud__cell" id="vitals">
+   <div class="ak-hud__row"><span data-icon="hull" data-size="16" data-title="Health"></span><span class="ak-label ak-label--accent" id="suit"></span><strong class="ak-readout__value" id="vital"></strong></div>
+   <span class="ak-meter ak-meter--hull" id="life"><span class="ak-meter__ghost"></span><span class="ak-meter__fill"></span></span>
+   <div class="ak-readout" id="charge"><span data-icon="surge" data-size="16" data-title="Ultimate"></span><span class="ak-meter ak-meter--thin" id="ult"><span class="ak-meter__fill"></span></span><span class="ak-readout__value" id="ult-value"></span></div>
+  </div></div>
+  <div class="ak-hud__status"><button type="button" class="ak-btn ak-btn--sm" id="bag" aria-label="Cargo"><span data-icon="cargo"></span><span class="ak-num" id="bag-count">0 / 4</span><span id="bag-shard" hidden><span data-icon="shards" data-size="16" data-title="Sheet Shard"></span></span></button><button type="button" class="ak-btn ak-btn--icon" id="pause" aria-label="Pause"><span data-icon="pause"></span></button></div>
+  <div class="ak-hud__goal">
+   <div class="ak-goal" id="task"><span class="ak-label" id="site">__SITE__</span><strong class="ak-goal__name" id="goal"></strong></div>
+   <div class="ak-boss" id="crown" hidden>
+    <div class="ak-boss__top"><span class="ak-boss__name" id="foe"></span><span class="ak-boss__phase ak-num" id="percent"></span></div>
+    <div class="ak-boss__bar" id="integrity"><div class="ak-boss__ghost"></div><div class="ak-boss__fill"></div><i class="ak-boss__notch" hidden></i><i class="ak-boss__notch" hidden></i></div>
+    <div class="ak-chip ak-chip--warning" id="threat" hidden><span data-icon="warning" data-size="16"></span><span class="ak-num" id="threat-label"></span></div>
+    <div class="ak-num" id="damage" hidden aria-hidden="true"></div>
+   </div>
+  </div>
+ </header>
  <aside id="survey">
-  <small>North relay</small>
+  <span class="ak-label">North relay</span>
   <svg viewBox="-22 -25 44 50" role="img" aria-label="North-up outpost map. Amber vents, red hostiles, cyan pilot and green landing pad.">
    <path d="M-19 -21H19V21H-19Z M0 -22V22 M-19 0H19 M-19 -10H19 M-19 10H19 M-2 -22L0 -24L2 -22 M-3 -16L0 -19L3 -16L0 -13Z"/>
   </svg>
-  <output id="contacts"></output>
+  <output class="ak-label" id="contacts"></output>
  </aside>
- <div id="move-guide"><kbd>W A S D</kbd> Move <kbd>Mouse</kbd> Aim <kbd>Esc</kbd> Pause</div>
- <div id="states" role="status"><span data-state="siege" hidden>Siege <b></b></span><span data-state="veil" hidden>Veiled <b></b></span><span data-state="ambush" hidden>Ambush ready</span><span data-state="rooted" hidden>Rooted <b></b></span><span data-state="overheat" hidden>Overheated <b></b></span><span data-state="guard" hidden>Guarded</span></div>
- <div id="slots" aria-hidden="true">Cargo <i></i><i></i><i></i><i></i></div>
+ <div id="move-guide" class="ak-label"><kbd>W A S D</kbd> Move <kbd>Mouse</kbd> Aim <kbd>Esc</kbd> Pause</div>
+ <div id="states" role="status"><span class="ak-chip ak-chip--accent" data-state="siege" hidden>Siege <b class="ak-num"></b></span><span class="ak-chip ak-chip--accent" data-state="veil" hidden>Veiled <b class="ak-num"></b></span><span class="ak-chip ak-chip--accent" data-state="ambush" hidden>Ambush ready</span><span class="ak-chip ak-chip--danger" data-state="rooted" hidden>Rooted <b class="ak-num"></b></span><span class="ak-chip ak-chip--danger" data-state="overheat" hidden>Overheated <b class="ak-num"></b></span><span class="ak-chip ak-chip--success" data-state="guard" hidden>Guarded</span></div>
+ <div id="slots" class="ak-label" aria-hidden="true">Cargo <i></i><i></i><i></i><i></i></div>
  <div id="controls">
   <div id="stick" aria-label="Move"><i></i></div>
-  <svg id="moves" aria-hidden="true" width="0" height="0"><defs><symbol id="m-carbine" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M18 6a12 12 0 1 0 0 24 12 12 0 0 0 0-24Zm0 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16ZM16.5 1h3v9h-3ZM16.5 26h3v9h-3ZM1 16.5h9v3H1ZM26 16.5h9v3h-9ZM18 15.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></symbol><symbol id="m-roll" viewBox="0 0 36 36"><path fill-rule="evenodd" d="m11 3 22 15-22 15 8-15Zm1 15-8 11h6l6-11-6-11H4Z"/></symbol><symbol id="m-frag" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M18 12a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM14 6h8v5h-8ZM22 3h9v3h-9Z"/></symbol><symbol id="m-drone" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M18 11 25 18 18 25 11 18ZM1 8h13v4H1ZM22 8h13v4H22ZM6 12h4l5 4-3 3ZM30 12h-4l-5 4 3 3Z"/></symbol><symbol id="m-lance" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M15 1h6v20h-6ZM9 19h18l-9 11ZM3 31h30v3H3Z"/></symbol><symbol id="m-slug" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M12 29V13c0-6 3-10 6-11 3 1 6 5 6 11v16ZM10 31h16v4H10Z"/></symbol><symbol id="m-charge" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M2 13h17V5l15 13-15 13v-8H2Z"/></symbol><symbol id="m-bastion" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M2 8h14v7H2ZM20 8h14v7H20ZM2 18h8v7H2ZM13 18h10v7H13ZM26 18h8v7h-8ZM2 28h32v5H2Z"/></symbol><symbol id="m-slam" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M10 2h16v10h-5v9h-6v-9h-5ZM2 30l8-5 4 4 4-6 4 6 4-4 8 5v4H2Z"/></symbol><symbol id="m-siege" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M16 2h4v14h-4ZM11 14h14v7H11ZM7 21h22v9H7ZM3 30h30v4H3Z"/></symbol><symbol id="m-blade" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M33 2 29 15 15 27 9 21 21 7ZM4 18l14 14 4-3L7 14ZM3 33l7-4-4-4Z"/></symbol><symbol id="m-step" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M21 6l12 12-12 12h-6l12-12L15 6ZM10 9l9 9-9 9H6l9-9-9-9ZM1 12l6 6-6 6Z"/></symbol><symbol id="m-blink" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M22 1 6 20h9l-3 15 18-21H20Z"/></symbol><symbol id="m-veil" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M18 3a15 15 0 1 0 15 18A12 12 0 0 1 18 3Z"/></symbol><symbol id="m-cuts" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M3 31 12 4h4L7 31ZM14 33 23 5h4l-9 28ZM25 31 31 11h4l-6 20Z"/></symbol><symbol id="m-cinder" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M18 2c2 7 10 10 10 19a10 10 0 0 1-20 0c0-5 3-7 4-11 2 3 3 4 4 4 1-4 1-8 2-12Z"/></symbol><symbol id="m-dash" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M14 5l20 13-20 13 6-13ZM1 9l10 4-4 5 4 5-10 4 5-9Z"/></symbol><symbol id="m-meteor" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M12 16a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM16 15 34 2 22 21ZM23 24l11-8-9 12Z"/></symbol><symbol id="m-firewall" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M2 30h32v4H2ZM7 28c-4-6 1-9 1-15 4 4 6 8 4 15ZM18 28c-5-8 1-12 0-21 6 6 8 13 5 21ZM29 28c-4-6 0-9 0-14 4 3 5 8 4 14Z"/></symbol><symbol id="m-nova" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M18 1l3 10 8-6-5 9 11 4-11 4 5 9-8-6-3 10-3-10-8 6 5-9L1 18l11-4-5-9 8 6Z"/></symbol></defs></svg>
-  <div id="actions"><button data-button="16" aria-label="Ultimate"><i><svg aria-hidden="true" viewBox="0 0 36 36"><use href="#m-lance"/></svg></i><span>Lance</span></button><button data-button="8" aria-label="Skill two"><i><svg aria-hidden="true" viewBox="0 0 36 36"><use href="#m-drone"/></svg></i><span>Drone</span></button><button data-button="4" aria-label="Skill one"><i><svg aria-hidden="true" viewBox="0 0 36 36"><use href="#m-frag"/></svg></i><span>Frag</span></button><button data-button="2" aria-label="Dodge"><i><svg aria-hidden="true" viewBox="0 0 36 36"><use href="#m-roll"/></svg></i><span>Roll</span></button><button data-button="1" aria-label="Strike"><i><svg aria-hidden="true" viewBox="0 0 36 36"><use href="#m-carbine"/></svg></i><span>Carbine</span></button></div>
+  <div id="actions"><button type="button" class="ak-radial" data-button="16" aria-label="Ultimate"><svg class="ak-radial__ring" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle class="ak-radial__track" cx="22" cy="22" r="19.5"/><circle class="ak-radial__fill" cx="22" cy="22" r="19.5" pathLength="100"/></svg><svg class="ak-icon" aria-hidden="true" viewBox="0 0 36 36"><use href="#m-lance"/></svg><span class="ak-num">Lance</span></button><button type="button" class="ak-radial" data-button="8" aria-label="Skill two"><svg class="ak-radial__ring" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle class="ak-radial__track" cx="22" cy="22" r="19.5"/><circle class="ak-radial__fill" cx="22" cy="22" r="19.5" pathLength="100"/></svg><svg class="ak-icon" aria-hidden="true" viewBox="0 0 36 36"><use href="#m-drone"/></svg><span class="ak-num">Drone</span></button><button type="button" class="ak-radial" data-button="4" aria-label="Skill one"><svg class="ak-radial__ring" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle class="ak-radial__track" cx="22" cy="22" r="19.5"/><circle class="ak-radial__fill" cx="22" cy="22" r="19.5" pathLength="100"/></svg><svg class="ak-icon" aria-hidden="true" viewBox="0 0 36 36"><use href="#m-frag"/></svg><span class="ak-num">Frag</span></button><button type="button" class="ak-radial" data-button="2" aria-label="Dodge"><svg class="ak-radial__ring" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle class="ak-radial__track" cx="22" cy="22" r="19.5"/><circle class="ak-radial__fill" cx="22" cy="22" r="19.5" pathLength="100"/></svg><svg class="ak-icon" aria-hidden="true" viewBox="0 0 36 36"><use href="#m-roll"/></svg><span class="ak-num">Roll</span></button><button type="button" class="ak-radial" data-button="1" aria-label="Strike"><svg class="ak-radial__ring" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle class="ak-radial__track" cx="22" cy="22" r="19.5"/><circle class="ak-radial__fill" cx="22" cy="22" r="19.5" pathLength="100"/></svg><svg class="ak-icon" aria-hidden="true" viewBox="0 0 36 36"><use href="#m-carbine"/></svg><span class="ak-num">Carbine</span></button></div>
  </div>
- <p id="hint">WASD move　•　Mouse aims　•　Left button strike　•　Right button or Space dodge　•　Q and E skills　•　R or F ultimate</p>
+ <div class="ak-toasts" id="toasts"></div>
 </section>
-<div id="letter" hidden><span id="turn" hidden></span><button id="turn-lock" hidden>Use landscape</button><div><small id="act"></small><strong id="caption">__WORLD__</strong></div></div>
-<dialog id="panel"><small id="tag">SECTOR 04　 /　 PLANETARY DESCENT</small><h1 id="title">__WORLD__</h1>
-<p id="desc">Disable the Relay Keeper, collect its core and get back to the landing pad. Avoid the amber vents.</p>
-<div id="gear"><small id="pilot-name"></small><label>Pilot<select id="kit"><option value="vanguard">Vanguard</option><option value="bulwark">Bulwark</option><option value="wraith">Wraith</option><option value="ember">Ember</option></select></label></div>
-<p class="frame-result" id="surface-rate" hidden></p>
-<div id="cargo"></div>
-<details id="options"><summary>Controls &amp; graphics</summary>
-<label>Camera<select id="view"><option value="follow">Third person</option><option value="tactical">Overhead</option></select></label>
-<p>Look around with a swipe, a middle mouse drag or the d-pad. J and L turn the view. C faces north. Red arrows mark nearby enemies outside your view.</p>
-<label>Graphics<select id="tier"><option value="auto">Automatic</option><option value="0">Low</option><option value="1">Balanced</option><option value="2">High</option><option value="3">Ultra</option></select></label>
-<p>The mouse or a right stick aims; without one your pilot faces the nearest hostile. Left button or A strikes, right button, Space or B dodges, Q and E (X and Y) are the two skills, R or F (a bumper) fires the ultimate once its meter is full.</p>
-<label>Automatic strike<input type="checkbox" id="auto"></label>
-<label>Reduced motion<input type="checkbox" id="calm"></label>
-<label>Left handed<input type="checkbox" id="left"></label>
-<label>Touch size<input type="range" id="size" min="52" max="78" value="61"></label>
-<label>Touch opacity<input type="range" id="opacity" min="40" max="100" value="87"></label></details>
-<div class="buttons"><button id="main">Begin descent</button><button id="back">Return to space</button></div>
-<small id="status" role="status">Practice · No account rewards</small></dialog>
+<svg id="moves" aria-hidden="true" width="0" height="0"><defs><symbol id="m-carbine" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M18 6a12 12 0 1 0 0 24 12 12 0 0 0 0-24Zm0 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16ZM16.5 1h3v9h-3ZM16.5 26h3v9h-3ZM1 16.5h9v3H1ZM26 16.5h9v3h-9ZM18 15.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></symbol><symbol id="m-roll" viewBox="0 0 36 36"><path fill-rule="evenodd" d="m11 3 22 15-22 15 8-15Zm1 15-8 11h6l6-11-6-11H4Z"/></symbol><symbol id="m-frag" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M18 12a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM14 6h8v5h-8ZM22 3h9v3h-9Z"/></symbol><symbol id="m-drone" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M18 11 25 18 18 25 11 18ZM1 8h13v4H1ZM22 8h13v4H22ZM6 12h4l5 4-3 3ZM30 12h-4l-5 4 3 3Z"/></symbol><symbol id="m-lance" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M15 1h6v20h-6ZM9 19h18l-9 11ZM3 31h30v3H3Z"/></symbol><symbol id="m-slug" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M12 29V13c0-6 3-10 6-11 3 1 6 5 6 11v16ZM10 31h16v4H10Z"/></symbol><symbol id="m-charge" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M2 13h17V5l15 13-15 13v-8H2Z"/></symbol><symbol id="m-bastion" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M2 8h14v7H2ZM20 8h14v7H20ZM2 18h8v7H2ZM13 18h10v7H13ZM26 18h8v7h-8ZM2 28h32v5H2Z"/></symbol><symbol id="m-slam" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M10 2h16v10h-5v9h-6v-9h-5ZM2 30l8-5 4 4 4-6 4 6 4-4 8 5v4H2Z"/></symbol><symbol id="m-siege" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M16 2h4v14h-4ZM11 14h14v7H11ZM7 21h22v9H7ZM3 30h30v4H3Z"/></symbol><symbol id="m-blade" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M33 2 29 15 15 27 9 21 21 7ZM4 18l14 14 4-3L7 14ZM3 33l7-4-4-4Z"/></symbol><symbol id="m-step" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M21 6l12 12-12 12h-6l12-12L15 6ZM10 9l9 9-9 9H6l9-9-9-9ZM1 12l6 6-6 6Z"/></symbol><symbol id="m-blink" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M22 1 6 20h9l-3 15 18-21H20Z"/></symbol><symbol id="m-veil" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M18 3a15 15 0 1 0 15 18A12 12 0 0 1 18 3Z"/></symbol><symbol id="m-cuts" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M3 31 12 4h4L7 31ZM14 33 23 5h4l-9 28ZM25 31 31 11h4l-6 20Z"/></symbol><symbol id="m-cinder" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M18 2c2 7 10 10 10 19a10 10 0 0 1-20 0c0-5 3-7 4-11 2 3 3 4 4 4 1-4 1-8 2-12Z"/></symbol><symbol id="m-dash" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M14 5l20 13-20 13 6-13ZM1 9l10 4-4 5 4 5-10 4 5-9Z"/></symbol><symbol id="m-meteor" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M12 16a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM16 15 34 2 22 21ZM23 24l11-8-9 12Z"/></symbol><symbol id="m-firewall" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M2 30h32v4H2ZM7 28c-4-6 1-9 1-15 4 4 6 8 4 15ZM18 28c-5-8 1-12 0-21 6 6 8 13 5 21ZM29 28c-4-6 0-9 0-14 4 3 5 8 4 14Z"/></symbol><symbol id="m-nova" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M18 1l3 10 8-6-5 9 11 4-11 4 5 9-8-6-3 10-3-10-8 6 5-9L1 18l11-4-5-9 8 6Z"/></symbol></defs></svg>
+<div id="letter" hidden><span id="turn" hidden></span><button type="button" class="ak-btn ak-btn--sm" id="turn-lock" hidden>Use landscape</button></div>
+<div class="ak-scrim" id="scrim"></div>
+<section class="ak-sheet ak-panel ak-panel--strong" id="pause-sheet" aria-labelledby="pause-title" inert>
+ <div id="pause-main">
+  <span class="ak-panel__kicker" id="pause-kicker">__WORLD__</span>
+  <div id="pause-head"><h2 class="ak-title" id="pause-title">Paused</h2><span class="ak-clock" id="pause-clock" hidden><span data-icon="clock" data-size="20"></span><span id="pause-time"></span></span></div>
+  <p class="ak-body ak-body--sm" id="pause-mission"></p>
+  <p class="ak-body ak-body--sm" id="surface-rate" hidden></p>
+  <div class="ak-actions"><button type="button" class="ak-btn ak-btn--primary" id="resume" data-ak-autofocus>Resume</button></div>
+ </div>
+ <div id="pause-detail">
+  <div class="ak-tabs" id="pause-tabs" role="tablist" aria-label="Pause"><button type="button" class="ak-tab" role="tab" id="tab-moves" aria-controls="pane-moves" aria-selected="true"><span data-icon="strike" data-size="20"></span>Moves</button><button type="button" class="ak-tab" role="tab" id="tab-settings" aria-controls="pane-settings"><span data-icon="settings" data-size="20"></span>Settings</button><button type="button" class="ak-tab" role="tab" id="tab-cargo" aria-controls="pane-cargo"><span data-icon="cargo" data-size="20"></span><span id="tab-cargo-label">Cargo</span></button></div>
+  <div class="ak-tabpanel" id="pane-moves" role="tabpanel" aria-labelledby="tab-moves"><ul class="ak-list" id="move-list"></ul><p class="ak-body ak-body--sm" id="pause-how"></p></div>
+  <div class="ak-tabpanel" id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" hidden></div>
+  <div class="ak-tabpanel" id="pane-cargo" role="tabpanel" aria-labelledby="tab-cargo" hidden><p class="ak-body ak-body--sm" id="pause-cargo-note"></p><ul class="ak-list" id="pause-cargo"></ul></div>
+ </div>
+ <div id="pause-leave"><button type="button" class="ak-btn ak-btn--danger ak-btn--block" id="leave"><span data-icon="back" data-size="20"></span><span id="leave-label">Return to ship</span></button></div>
+</section>
+<section class="ak-sheet ak-panel ak-panel--strong ak-scope-loss" id="leave-sheet" role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-text" inert>
+ <h2 class="ak-title ak-title--sm" id="leave-title"></h2>
+ <p class="ak-body" id="leave-text"></p>
+ <div class="ak-actions"><button type="button" class="ak-btn ak-btn--secondary" id="leave-no" data-ak-autofocus>Stay</button><button type="button" class="ak-btn ak-btn--danger" id="leave-yes">Leave</button></div>
+</section>
+<dialog id="panel"><div class="ak-panel ak-panel--strong" id="card"><span class="ak-panel__kicker" id="tag">SECTOR 04　 /　 PLANETARY DESCENT</span><h1 class="ak-title" id="title">__WORLD__</h1>
+<p class="ak-body" id="desc">Disable the Relay Keeper, collect its core and get back to the landing pad. Avoid the amber vents.</p>
+<div id="gear"><div class="ak-field"><label class="ak-field__label" for="kit" id="pilot-name"></label><select class="ak-select" id="kit"><option value="vanguard">Vanguard</option><option value="bulwark">Bulwark</option><option value="wraith">Wraith</option><option value="ember">Ember</option></select></div></div>
+<ul class="ak-list" id="cargo"></ul>
+<details id="options"><summary class="ak-btn ak-btn--quiet ak-btn--block">Controls &amp; graphics</summary>
+<div id="settings"><div class="ak-field"><label class="ak-field__label" for="sound">Sound</label><span class="ak-toggle"><input class="ak-toggle__input" type="checkbox" role="switch" id="sound"><span class="ak-toggle__track"></span></span><p class="ak-field__note">Volume follows the setting on your ship.</p></div><div class="ak-field"><label class="ak-field__label" for="view">Camera</label><select class="ak-select" id="view"><option value="follow">Third person</option><option value="tactical">Overhead</option></select><p class="ak-field__note">Look around with a swipe, a middle mouse drag or the d-pad. J and L turn the view. C faces north. Red arrows mark nearby enemies outside your view.</p></div><div class="ak-field"><label class="ak-field__label" for="tier">Graphics</label><select class="ak-select" id="tier"><option value="auto">Automatic</option><option value="0">Low</option><option value="1">Balanced</option><option value="2">High</option><option value="3">Ultra</option></select></div><div class="ak-field"><label class="ak-field__label" for="auto">Automatic strike</label><span class="ak-toggle"><input class="ak-toggle__input" type="checkbox" role="switch" id="auto"><span class="ak-toggle__track"></span></span><p class="ak-field__note">The mouse or a right stick aims; without one your pilot faces the nearest hostile.</p></div><div class="ak-field"><label class="ak-field__label" for="calm">Reduced motion</label><span class="ak-toggle"><input class="ak-toggle__input" type="checkbox" role="switch" id="calm"><span class="ak-toggle__track"></span></span></div><div class="ak-field"><label class="ak-field__label" for="left">Left handed</label><span class="ak-toggle"><input class="ak-toggle__input" type="checkbox" role="switch" id="left"><span class="ak-toggle__track"></span></span></div><div class="ak-field"><label class="ak-field__label" for="size">Touch size</label><input class="ak-slider" type="range" id="size" min="52" max="78" value="61"></div><div class="ak-field"><label class="ak-field__label" for="opacity">Touch opacity</label><input class="ak-slider" type="range" id="opacity" min="40" max="100" value="87"></div></div></details>
+<div class="ak-actions buttons"><button type="button" class="ak-btn ak-btn--primary" id="main">Begin descent</button><button type="button" class="ak-btn ak-btn--secondary ak-actions__wide" id="back">Return to space</button></div>
+<p class="ak-label" id="status" role="status">Practice · No account rewards</p></div></dialog>
 <script type="module" src="/src/planet.ts"></script></body></html>

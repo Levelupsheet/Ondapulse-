@@ -36,8 +36,8 @@ with sync_playwright() as pw:
             p.frames[1].wait_for_function("['play','paused','error'].includes(window.__k9?.mode)")
             if i==2:
                 # A slow initial frame can also suspend play via the server lease.
-                a.locator('#pause').evaluate('(button)=>{if(!document.querySelector("dialog[open]"))button.click()}')
-                a.get_by_text('Expedition paused').wait_for()
+                a.locator('#pause').evaluate('(button)=>{if(!document.querySelector("dialog[open],.ak-sheet.is-open"))button.click()}')
+                a.locator('#pause-sheet.is-open').wait_for()
                 p.wait_for_timeout(2100)
                 p.frames[1].goto(p.frames[1].url)
                 p.frames[1].wait_for_function("['play','paused','error'].includes(window.__k9?.mode)")
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
                 p.wait_for_timeout(360)
                 mode,phase,wave=p.frames[1].evaluate('()=>[__k9.mode,__k9.state.phase,__k9.state.wave]')
                 if mode=='paused':
-                    a.locator('#main').evaluate('button=>button.click()')
+                    a.locator('#resume').evaluate('button=>button.click()')
                 if mode in ('error','result') or phase=='extracted':
                     break
             print(i,mode,phase,wave,errors,flush=True)

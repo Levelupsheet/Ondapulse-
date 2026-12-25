@@ -67,17 +67,37 @@ export function packInput(x,z,buttons,aim=null){
 // The name on each button, per kit. `short` fits the button; `name` is the full move, read out and
 // shown in the key list. Slots are what the rules do on each bit: for Ember the flamethrower is
 // the strike held up close, bit 4 is the meteor and bit 8 the fire wall (expedition-sim.js).
-const move=(short,name,icon)=>Object.freeze({short,name,icon})
+const move=(short,name,icon,use)=>Object.freeze({short,name,icon,use})
+// `use` is the one plain line the pause sheet prints under the name: what the button does, from the
+// rules' `KITS`, with no number in it (a number here would drift from the table).
 export const MOVES=Object.freeze({
- vanguard:Object.freeze([move('Carbine','Carbine, every fifth round a rail shot','carbine'),move('Roll','Roll','roll'),move('Frag','Frag grenade','frag'),
-  move('Drone','Recon drone','drone'),move('Lance','Orbital lance','lance')]),
- bulwark:Object.freeze([move('Slug','Slug cannon, shield bash up close','slug'),move('Charge','Shoulder charge','charge'),move('Bastion','Bastion wall','bastion'),
-  move('Slam','Seismic slam','slam'),move('Siege','Siege mode','siege')]),
- wraith:Object.freeze([move('Blade','Blade chain, knives at range','blade'),move('Step','Shadow step','step'),move('Blink','Blink strike','blink'),
-  move('Veil','Veil','veil'),move('Cuts','Thousand cuts','cuts')]),
- ember:Object.freeze([move('Cinder','Cinder bolt, flamethrower up close','cinder'),move('Dash','Flame dash','dash'),move('Meteor','Meteor','meteor'),
-  move('Wall','Fire wall','firewall'),move('Nova','Supernova','nova')])
+ vanguard:Object.freeze([
+  move('Carbine','Carbine, every fifth round a rail shot','carbine','Steady shots at range. Keep firing and a rail shot punches straight down the line.'),
+  move('Roll','Roll','roll','A quick roll. Nothing can hit you while it lasts.'),
+  move('Frag','Frag grenade','frag','Throw a grenade that bursts in a circle and staggers what it hits.'),
+  move('Drone','Recon drone','drone','A drone that shoots for you and marks hostiles so they take more damage.'),
+  move('Lance','Orbital lance','lance','Paint a line ahead. A beam from orbit strikes along it a moment later.')]),
+ bulwark:Object.freeze([
+  move('Slug','Slug cannon, shield bash up close','slug','Heavy slugs that splash onto hostiles beside the target. Up close it is a shield bash that staggers.'),
+  move('Charge','Shoulder charge','charge','Charge forward behind the shield. You take less damage and knock back what you hit.'),
+  move('Bastion','Bastion wall','bastion','Raise a wall in front of you that stops bolts.'),
+  move('Slam','Seismic slam','slam','Wind up, then slam a wide arc ahead that staggers everything in it.'),
+  move('Siege','Siege mode','siege','Plant your feet. You take less damage, move slowly, and the cannon fires on its own.')]),
+ wraith:Object.freeze([
+  move('Blade','Blade chain, knives at range','blade','A chain of cuts that lunges at the target; the last one cleaves and staggers. At range, throwing knives.'),
+  move('Step','Shadow step','step','A fast step through danger. Nothing can hit you while it lasts.'),
+  move('Blink','Blink strike','blink','Appear beside a hostile and strike. It holds charges that come back over time.'),
+  move('Veil','Veil','veil','Vanish from sight. Your next hit out of the veil strikes much harder.'),
+  move('Cuts','Thousand cuts','cuts','Dash from hostile to hostile, cutting each one.')]),
+ ember:Object.freeze([
+  move('Cinder','Cinder bolt, flamethrower up close','cinder','Bolts of fire at range. Held up close it is a flamethrower that sets hostiles alight until it overheats.'),
+  move('Dash','Flame dash','dash','Dash through danger and leave a burning trail behind you.'),
+  move('Meteor','Meteor','meteor','Call a meteor onto a spot. It lands after a moment and leaves the ground burning.'),
+  move('Wall','Fire wall','firewall','Lay a line of fire ahead that burns and slows what crosses it.'),
+  move('Nova','Supernova','nova','A ring of fire spreads out from you and hits everything it reaches.')])
 })
+/** What each slot is called on the pause sheet, in button order. */
+export const SLOT_NAMES=Object.freeze(['Strike','Dodge','Skill one','Skill two','Ultimate'])
 /** @param {string} kit */
 export const movesFor=kit=>MOVES[/** @type {keyof typeof MOVES} */(PILOT_IDS.includes(kit)?kit:kitOf(kit))]
 

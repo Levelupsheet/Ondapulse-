@@ -1,4 +1,4 @@
-import {wingExtent,exposure,damageReadout} from './readouts.js'
+import {exposure,damageReadout} from './readouts.js'
 import {Vector3} from 'three/webgpu'
 import {flankSignals} from './chase'
 import {map,destination} from './destination.js'
@@ -10,16 +10,21 @@ import {pageMeter} from './frame-meter.js'
 import {buildOutpost,type Frame} from './outpost'
 import {storedPilot,pilotFor,PILOTS} from './pilots.js'
 import {inputs} from './input'
-import {actionBar} from './ground-hud'
+import {actionBar,hydrateIcons,primeHud} from './ground-hud'
+import {pauseSheet} from './ground-pause'
+import {groundSound} from './ground-sound'
+import {setValue,toastQueue,hydrate} from './ui-kit/kit.js'
 import {pilotFromAddress} from './ground-kit.js'
 import {guardTouch} from './touch-guard.js'
-import {walkingRoute,expedition,stepExpedition,lootNote,KITS} from '../../server/expedition-sim.js'
+import {walkingRoute,expedition,stepExpedition,lootNote,KITS,KEEPER} from '../../server/expedition-sim.js'
 
 const id=<T extends HTMLElement=HTMLElement>(name:string)=>document.getElementById(name) as T
 const val=(key:string)=>id<HTMLInputElement>(key).value
 const box=(key:string)=>id<HTMLInputElement>(key).checked
 const panel=id<HTMLDialogElement>('panel'),start=id<HTMLButtonElement>('main'),canvas=document.querySelector('canvas')!
 const prefs=['view','auto','left','size','opacity','tier','calm']
+// The kit's drawings for the page's own markup, before anything measures or paints it.
+hydrateIcons()
 const params=new URLSearchParams(location.search),runId=params.get('run'),stage=Number(params.get('stage')),hosted=window.parent!==window
 // Frame times and transition marks for the gate (directive 5.1). Published on a debug or test page only.
 const timing=pageMeter(import.meta.env.MODE==='test'||undefined)
@@ -28,12 +33,30 @@ let settle=0
 // 0 not held · 1 waiting to draw the first film frame · 2 drawn, waiting for the host to show it
 let filmHeld=0
 const joined=hosted&&params.get('join')==='1'
+// Every state the HUD and the pause sheet can take is painted once, out of sight, before the pilot
+// has control, so its first paint is not a long frame in the fight (ground-hud.ts). While it runs
+// the HUD's elements are not the page's to write: the cut to play waits for it and pause ignores it.
+let priming:Promise<void>|null=null
+function prime(hold:number){
+ timing.mark('load:planet-hud:start')
+ priming=primeHud(hold).finally(()=>{priming=null;timing.mark('load:planet-hud:end')})
+ return priming
+}
 if(joined)window.addEventListener('message',e=>{
- if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-shown'||!filmHeld)return
- filmHeld=0;prev=0;timing.mark('play:descent:start')
+ if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='k9-shown')return
+ // A frame its host is hiding is not painted at all, so a joined landing paints the HUD's states
+ // here: on screen at last, under the host's glow as it lifts. The descent stays on its first frame
+ // for that long (under half a second), so the browser's work lands on a still picture and not on
+ // the film. A landing that is already in play (a rejoin, reduced motion) goes without.
+ const begin=()=>{if(!filmHeld)return;filmHeld=0;prev=0;timing.mark('play:descent:start')}
+ if(mode==='film'&&!outbound)void prime(2).then(begin,begin)
+ else begin()
 })
 const practice=!runId,quality=new Budget(),stick=inputs(),hotbar=actionBar()
-const HINT='WASD move  •  Mouse aims  •  Left button strike  •  Right button or Space dodge  •  Q and E skills  •  R or F ultimate'
+const notices=toastQueue(id('toasts'))
+// Where a point on the ground is across the screen, 0 to 1, for the sound's place between the ears.
+const heard=new Vector3()
+const sound=groundSound((x,z)=>world?Math.min(1,Math.max(0,(heard.set(x,1,z).project(world.camera).x+1)/2)):.5,import.meta.env.MODE==='test')
 // The stick, the five actions and the ground itself are pointer driven. On iOS a double
 // tap or a hold on them must never reach Safari, or it zooms and opens the text magnifier.
 guardTouch({held:'canvas,#stick,#actions,#shade,#letter'})
@@ -44,8 +67,7 @@ let cancelReturn=()=>{}
 const tag=(label:string)=>{id('tag').textContent='Sector '+sector+'　 /　 '+label}
 tag('Planetary descent')
 document.title=destination.title+' • SheeTy Abyss'
-id('sector').textContent=destination.title
-id('task').querySelector('small')!.textContent=destination.site.toUpperCase()+'  /  '+sector
+id('site').textContent=destination.site+' · '+sector
 id('title').textContent=destination.title
 const tell=(type:string,data:object={})=>{if(hosted)parent.postMessage({type,...data},location.origin)}
 // The pilot of this visit: the address (`pilot`, or an older `loadout`), else the hangar's stored
@@ -57,7 +79,7 @@ const saved=(k:string)=>{try{return localStorage.getItem('k9.'+k)}catch{return n
 const save=(k:string,v:string)=>{try{localStorage.setItem('k9.'+k,v)}catch{}}
 let world:ReturnType<typeof buildOutpost>|null=null,graphics:Awaited<ReturnType<typeof makeRenderer>>|null=null
 let state=expedition(pilotId,stage||1) as Frame,raf=0,prev=0,acc=0,elapsed=0,seq=0,busy=false,netTimer=0,queued:Promise<any>=Promise.resolve()
-let loadGeneration=0,mode='briefing',outbound=false,cinema=0,disposed=false,slow=0,receipt:{items:number[],shards?:number}|null=null
+let loadGeneration=0,mode='briefing',outbound=false,cinema=0,disposed=false,slow=0,warned=false,receipt:{items:number[],shards?:number}|null=null
 const duration=6.4
 // A further automatic step only after sustained misses on the lowest
 // tier. Leave text, controls, input sampling and fixed simulation step alone.
@@ -112,15 +134,12 @@ function resize(){
 }
 function configure(graphicsChanged=true){
  document.body.classList.toggle('left',box('left'));document.body.style.setProperty('--alpha',String(+val('opacity')/100))
+ document.body.classList.toggle('ak-left-handed',box('left'))
  document.body.style.setProperty('--key',val('size')+'px')
- document.body.classList.toggle('calm',box('calm'))
+ document.body.classList.toggle('calm',box('calm'));document.body.classList.toggle('ak-reduce-motion',box('calm'))
  stick.setFollow(val('view')==='follow'&&params.get('ground')!=='classic')
  if(!graphicsChanged)return
- if(id('hint').dataset.warn){
-  slow=0;delete id('hint').dataset.warn
-  id('hint').classList.remove('warning')
-  id('hint').textContent=HINT
- }
+ slow=0;warned=false
  relief=false;pressure=headroom=0
  if(quality.preset!==val('tier')){renderScale=1;overBudget=underBudget=0}
  quality.preset=val('tier')
@@ -140,32 +159,40 @@ for(const name of prefs){
  else if(v!==null)el.value=v
  el.onchange=()=>{save(name,el.type==='checkbox'?String(+el.checked):el.value);configure(name==='tier')}
 }
+// The sliders' fill follows their thumb (kit).
+hydrate()
+// Sound follows the ship's setting until it is switched here.
+{
+ const el=id<HTMLInputElement>('sound'),v=saved('sound')
+ if(v!==null)sound.enabled=v==='1'
+ el.checked=sound.enabled
+ el.onchange=()=>{save('sound',String(+el.checked));sound.enabled=el.checked}
+}
 configure();window.addEventListener('resize',resize)
 function syncBack(){id('back').hidden=hosted&&mode==='result'}
 function dialog(title:string,desc:string,button:string,status:string){
- cancelReturn()
+ cancelReturn();sheets.close()
  panel.classList.remove('loading','secured','lost')
  tag('Planetary descent')
  start.hidden=false
  panel.querySelector<HTMLElement>('.buttons')!.hidden=false
  id('title').textContent=title;id('desc').textContent=desc;start.textContent=button;id('status').textContent=status
- const rate=id('surface-rate')
- // Renderer and frame-time figures are for developers: only with ?debug=1, never on a player's pause screen.
- rate.textContent=mode==='paused'&&graphics&&params.get('debug')==='1'?timing.read(graphics.backend,canvas.width+'×'+canvas.height+' · '+quality.preset):''
- rate.hidden=!rate.textContent
  id('gear').hidden=mode!=='briefing';id('options').hidden=mode==='result'||mode==='error'
  syncBack()
  if(!panel.open)panel.showModal()
 }
-function cargo(){
- const host=id('cargo');host.replaceChildren()
+function cargo(host=id('cargo')){
+ host.replaceChildren()
  for(const i of state.loot){
   const [name,rarity]=map.loot[i],[kind,use]=lootNote(String(name))
-  const row=document.createElement('div'),title=document.createElement('b'),label=document.createElement('span'),note=document.createElement('small')
+  const row=document.createElement('li'),text=document.createElement('span'),title=document.createElement('span'),label=document.createElement('span'),note=document.createElement('span')
   // A name, a plain type line and one sentence on what it is for.
-  title.textContent=String(name);label.textContent=rarity+' · '+kind;note.textContent=use;row.dataset.rarity=String(rarity);if(rarity==='Epic')title.className='epic'
-  row.append(title,label,note);host.append(row)
+  row.className='ak-item ak-rarity--'+String(rarity).toLowerCase();text.className='ak-item__text'
+  title.className='ak-item__name';label.className='ak-item__type';note.className='ak-item__use'
+  title.textContent=String(name);label.textContent=rarity+' · '+kind;note.textContent=use
+  text.append(title,label,note);row.append(text);host.append(row)
  }
+ return state.loot.length
 }
 function stop(){cancelAnimationFrame(raf);clearTimeout(netTimer);stick.reset();prev=0;acc=0}
 function fail(message:string){
@@ -210,10 +237,13 @@ function put(name:string,value:string){
  const slot=id(name)
  if(slot.textContent!==value)slot.textContent=value
 }
-const lifePanel=id('life').parentElement!
+const life=id('life'),ult=id('ult'),bagShard=id('bag-shard'),task=id('task')
 const plot=survey(),flanks=flankSignals()
 const crown=id('crown'),integrity=id('integrity'),threat=id('threat')
-let visibleHealth=-1
+const notches=[...integrity.querySelectorAll<HTMLElement>('.ak-boss__notch')]
+// What the page last wrote, so a frame with nothing new writes nothing.
+const shown={boss:-1,ghost:-1,ghostAt:0,turns:-1,life:-1,ult:-1,low:false}
+const flag=(el:Element,name:string,on:boolean)=>{if(el.classList.contains(name)!==on)el.classList.toggle(name,on)}
 let skipHit=false,played='',inbound=false,taken=false
 const loss=damageReadout(),damage=id('damage')
 function hud(){
@@ -223,30 +253,36 @@ function hud(){
  const amount=loss(enemy,state.tick)
  if(damage.hidden!==!amount)damage.hidden=!amount
  if(amount)put('damage','−'+amount)
- id('task').classList.toggle('engaged',!!enemy)
+ flag(task,'engaged',!!enemy)
  if(enemy){
   const fraction=enemy.hp/enemy.max
   put('foe',map.boss);put('percent','Phase '+enemy.phase+' · '+Math.ceil(100*fraction)+'%')
-  if(visibleHealth!==fraction){
-   visibleHealth=fraction
-   const extent=wingExtent(fraction)
-   integrity.setAttribute('x',String(240-extent))
-   integrity.setAttribute('width',String(2*extent))
+  // Where the Keeper turns, from the rules' own table: the same test the simulation makes.
+  const variant=(enemy as {variant?:number}).variant===0?0:1
+  if(shown.turns!==variant){
+   shown.turns=variant
+   const turns:readonly number[]=variant===0?KEEPER.phases:[.5]
+   notches.forEach((notch,i)=>{notch.hidden=i>=turns.length;if(i<turns.length)notch.style.setProperty('--at',String(turns[i]))})
   }
+  // The bar drops at once; the paler bar behind it follows half a second later, so a hit can be read.
+  if(shown.boss!==fraction){
+   if(fraction>shown.ghost||shown.boss<0)shown.ghost=fraction
+   shown.boss=fraction;shown.ghostAt=state.tick+15
+   setValue(integrity,fraction,shown.ghost)
+  }else if(shown.ghost!==fraction&&state.tick>=shown.ghostAt){shown.ghost=fraction;setValue(integrity,fraction,fraction)}
   const warning=enemy.warn,remaining=warning?warning.at-state.tick:0
   if(threat.hidden!==(remaining<=0))threat.hidden=remaining<=0
   if(warning&&remaining>0){
    const inside=exposure(warning,p)
-   threat.classList.toggle('exposed',inside)
+   flag(threat,'ak-chip--danger',inside)
    put('threat-label',(inside?'Evade':'Incoming')+' · '+(Math.ceil(remaining/3)/10).toFixed(1)+' s')
   }
- }
+ }else shown.boss=-1
  const healing=p.hp<p.max&&(p.regenAt??Infinity)-state.tick<=12
- lifePanel.classList.toggle('recovering',healing)
- put('vital',p.hp+' / '+p.max+' HP');const life=id<HTMLMeterElement>('life');if(life.value!==p.hp/p.max||!life.parentElement!.style.getPropertyValue('--hp')){
-  life.value=p.hp/p.max
-  life.parentElement!.style.setProperty('--hp',100*life.value+'%')
- }
+ flag(life,'is-recovering',healing)
+ put('vital',p.hp+' / '+p.max)
+ const health=p.hp/p.max
+ if(shown.life!==health){shown.life=health;setValue(life,health,health);flag(life,'is-low',health<=.3)}
  const kill=state.defeat,age=kill?state.tick-kill.tick:Infinity
  if(kill&&played!==kill.id+'/'+kill.tick){
   played=kill.id+'/'+kill.tick;inbound=taken=skipHit=false
@@ -254,7 +290,8 @@ function hud(){
  }
  if(kill&&age>=51&&!inbound){inbound=true;if(age<96)tell('k9-inbound')}
  if(state.shardTaken&&!taken){taken=true;tell('k9-shard')}
- put('bag',state.loot.length+' / '+map.capacity+(state.shardTaken?' · +1 crystal':''))
+ put('bag-count',state.loot.length+' / '+map.capacity)
+ if(bagShard.hidden!==!state.shardTaken)bagShard.hidden=!state.shardTaken
  document.body.classList.toggle('hurt',p.hurt>state.tick&&!box('calm'))
  const dest=state.shard||state.pad||map.extraction
  const meters=state.phase==='return'?walkingRoute(p,dest).length:0
@@ -263,8 +300,11 @@ function hud(){
    state.shard?'Sheet Shard · '+range:age<96?'Ship inbound':'Board ship · '+range:
   enemy?map.boss+' · Phase '+enemy.phase:state.wave===2&&state.spawnAt?'Suit recharged · '+map.boss:state.wave===0?'Clear the landing zone':state.wave===1?'Clear the '+map.biome:'Reach the north relay'
  put('goal',goal)
- const bar=id<HTMLMeterElement>('boss');if(bar.hidden!==!enemy)bar.hidden=!enemy;if(enemy&&bar.value!==enemy.hp/enemy.max)bar.value=enemy.hp/enemy.max
  hotbar.update(state.player,state.tick)
+ // The ultimate's charge, also where the eyes rest: beside the health.
+ const charge=Math.round(100*hotbar.ult)
+ if(shown.ult!==charge){shown.ult=charge;setValue(ult,charge/100);put('ult-value',hotbar.ultReady?'Ready':charge+'%')}
+ sound.update(state)
 }
 // Authoritative samples arrive at about 12 Hz. Blend corrections on the
 // presentation layer only. Late data, dodges and transitions snap to server
@@ -292,6 +332,9 @@ function presentFrame(ms:number){
  return {...state,player:follow(-1,p,x*velocity,z*velocity),enemies:state.enemies.map(e=>follow(e.id,e))}
 }
 type Point2={x:number,z:number}
+// The page's size, kept from the last resize: reading it in a frame makes the browser lay the page out there and then.
+let viewW=innerWidth,viewH=innerHeight
+window.addEventListener('resize',()=>{viewW=innerWidth;viewH=innerHeight})
 const targetPoint=new Vector3()
 // Where the mouse points on the ground, as a heading from the pilot (0 along +z). The page owns the
 // camera, so it does this for the input layer; null when no mouse is aiming or it points at the sky.
@@ -317,8 +360,9 @@ function draw(ms=16){
   targetPoint.set(enemy.x,1.65,enemy.z).project(world.camera)
   if(Math.abs(targetPoint.x)<.8&&Math.abs(targetPoint.y)<.64&&Math.abs(targetPoint.z)<1){
    tracked=true
-   lock.style.left=(targetPoint.x+1)*50+'%';lock.style.top=(1-targetPoint.y)*50+'%'
-   lock.classList.toggle('danger',!!enemy.warn)
+   // Moved by transform alone: the compositor shifts the layer, nothing is laid out or painted.
+   lock.style.transform='translate3d('+((targetPoint.x+1)*viewW/2).toFixed(1)+'px,'+((1-targetPoint.y)*viewH/2).toFixed(1)+'px,0)'
+   flag(lock,'is-danger',!!enemy.warn)
   }
  }
  if(lock.hidden!==!tracked)lock.hidden=!tracked
@@ -352,15 +396,13 @@ function frame(now:number){
    if(['extracted','failed'].includes(state.phase)){finish();return}
   }
   slow=raw>42?slow+Math.min(raw,250):Math.max(0,slow-2*raw)
-  if(slow>5200&&!id('hint').dataset.warn){
-   id('hint').dataset.warn='1';id('hint').textContent=quality.preset==='auto'?'Adapting graphics to frame rate':'Low frame rate · Try Auto in settings'
-   id('hint').classList.add('warning')
-   setTimeout(()=>{
-    id('hint').classList.remove('warning')
-    id('hint').textContent=HINT
-   },3000)
+  if(slow>5200&&!warned){
+   warned=true
+   notices.push({kind:'frame-rate',tone:'warning',icon:'warning',text:quality.preset==='auto'?'Adapting graphics to frame rate':'Low frame rate · Try Automatic in settings'})
   }
   hud()
+  // Start on a controller pauses (the sheet reads the controller from there on).
+  if(stick.start){void pause();return}
  }
  try{draw(raw)}catch{fail('The graphics device stopped responding.');return}
  raf=requestAnimationFrame(frame)
@@ -371,7 +413,6 @@ function film(exit:boolean){
  misses=cinemaStep=0
  resize()
  id('ui').hidden=true;id('letter').hidden=false
- id('caption').textContent=(exit?'Leaving ':'')+destination.title
  if(exit)timing.mark('play:ground:end')
  if(exit||!filmHeld)timing.mark('play:'+(exit?'ascent':'descent')+':start')
  tell(exit?'k9-ascent':'k9-entry')
@@ -429,6 +470,7 @@ function result(){
 async function handoff(){
  if(mode==='loading')return
  mode='loading';stop();id('letter').hidden=true
+ if(priming){await priming;if(disposed||mode!=='loading')return}
  timing.mark('play:'+(outbound?'ascent':'descent')+':end')
  if(outbound){timing.mark('cut:planet-flight:start');result();return}
  timing.mark('cut:film-ground:start')
@@ -445,16 +487,36 @@ async function handoff(){
  play()
 }
 function play(){
- settle=performance.now()+1500;stop();displayed.clear();lastPacket=0;panel.close();mode='play';hud();id('ui').hidden=false;id('letter').hidden=true
+ settle=performance.now()+1500;stop();displayed.clear();lastPacket=0;panel.close();sheets.close();mode='play';hud();id('ui').hidden=false;id('letter').hidden=true
  if(!practice)void poll()
  raf=requestAnimationFrame(frame)
 }
-async function pause(){
- if(!['play','film'].includes(mode))return
+// The pause sheet (ground-pause.ts). Resume takes the same path the old Resume button took;
+// leaving asks first, then takes the same path the old Return button took.
+const sheets=pauseSheet({resume:()=>void enter(),leave:()=>void leave()})
+async function pause(tab:'moves'|'cargo'='moves'){
+ if(!['play','film'].includes(mode)||priming)return
  const prior=mode
  id('ui').hidden=true;id('letter').hidden=true
- stop();mode=prior==='film'?'film-pause':'paused';cargo()
- dialog('Expedition paused','Unsecured cargo · '+state.loot.length+' / '+map.capacity,'Resume',practice?'Guest · No account rewards':'Paused · resume within 90 seconds to keep this landing')
+ // The span the frame meter judges as play ends here; a resume starts a new one.
+ if(prior==='play'){if(settle){settle=0;timing.mark('cut:film-ground:end')}else timing.mark('play:ground:end')}
+ stop();mode=prior==='film'?'film-pause':'paused';sound.hush();notices.clear()
+ const held=state.loot.length,enemy=state.enemies.find(o=>o.type==='keeper')
+ sheets.open({
+  kit:kitNow(),tab,
+  mission:prior==='film'?'On approach to '+destination.title+'.':id('goal').textContent+(enemy?' · '+Math.ceil(100*enemy.hp/enemy.max)+'%':''),
+  // The authority holds a paused landing for ninety seconds; practice is held for as long as you like.
+  hold:practice?null:90,
+  // Renderer and frame-time figures are for developers: only with ?debug=1, never on a player's pause screen.
+  debug:prior==='play'&&graphics&&params.get('debug')==='1'?timing.read(graphics.backend,canvas.width+'×'+canvas.height+' · '+quality.preset):'',
+  cargo,
+  cargoNote:(held?held+' of '+map.capacity+' carried':'Nothing carried yet')+(state.shardTaken?' · Sheet Shard taken':'')+'. Cargo is yours once you board the ship'+(practice?'; a practice landing keeps none of it.':'.'),
+  leaveLabel:hosted?'Return to ship':'Leave',
+  leaveTitle:'Leave '+destination.title+'?',
+  // What is lost, in the directive's words (F-9); then what happens to the landing.
+  leaveText:(held?'Cargo not yet secured: '+held+' of '+map.capacity+' will be left behind. ':'You carry no cargo yet. ')+
+   (practice?'This practice landing ends here.':'Your ship returns to its checkpoint; what you have banked is safe.')
+ })
  if(!practice)try{await request('pause')}catch{fail('Could not confirm pause.')}
 }
 // Renderer, world, meshes, textures and pipelines for this planet. Nothing here needs the server,
@@ -576,7 +638,7 @@ async function enter(){
   }
   if(mode==='paused'||mode==='film-pause'){
    if(!practice&&mode==='paused')await request('activate')
-   if(mode==='film-pause'){panel.close();id('letter').hidden=false;mode='film';if(box('calm'))cinema=1;resize();raf=requestAnimationFrame(frame)}
+   if(mode==='film-pause'){panel.close();sheets.close();id('letter').hidden=false;mode='film';if(box('calm'))cinema=1;resize();raf=requestAnimationFrame(frame)}
    else play()
    return
   }
@@ -597,6 +659,10 @@ async function enter(){
   if(practice&&kitNow()!==val('kit'))state=expedition(val('kit'),stage||1) as Frame
   if(!await prepareScene(generation))return
   if(practice)state=expedition(val('kit'),stage||1) as Frame
+  if(disposed||mode!=='loading'||generation!==loadGeneration)return
+  // Behind the loading card: the HUD's first paints (see `prime`). A joined host is still hiding
+  // this frame; there the same pass runs when the host says it is on screen.
+  if(!joined)await prime(2)
   if(disposed||mode!=='loading'||generation!==loadGeneration)return
   // The host keeps the flight on screen until this arrives, so no loading card is seen.
   panel.classList.remove('loading');panel.close();timing.mark('load:planet:end')
@@ -625,11 +691,13 @@ async function leave(){
   setTimeout(releaseWorld,1400)
  }catch{fail('Could not restore the flight. Retry before leaving.')}
 }
-id('pause').onclick=id('bag').onclick=()=>void pause()
+id('pause').onclick=()=>void pause()
+id('bag').onclick=()=>void pause('cargo')
 id('back').onclick=()=>void leave()
 start.onclick=()=>void enter()
-panel.oncancel=e=>{e.preventDefault();if(mode==='paused'||mode==='film-pause')void enter()}
-window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!panel.open){e.preventDefault();void pause()}})
+panel.oncancel=e=>e.preventDefault()
+// Esc pauses. With the sheet open the kit has already taken the key (it resumes) and this is skipped.
+window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!e.defaultPrevented&&!panel.open&&!sheets.isOpen){e.preventDefault();void pause()}})
 window.addEventListener('gamepaddisconnected',()=>void pause())
 document.addEventListener('visibilitychange',()=>{if(document.hidden)void pause()})
 function releaseWorld(){
@@ -648,7 +716,10 @@ if(import.meta.env.MODE==='test') Object.defineProperty(window,'__k9',{get:()=>(
  // Where a point on the ground is on the page, in client pixels (for a test that aims with the mouse).
  screen:(x:number,z:number,y=1)=>{if(!world)return null;const v=new Vector3(x,y,z).project(world.camera);return v.z<1?{x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2}:null},cinema,outbound,look:stick.look,shipNumber,paint,identity:world?.identity,effects:world?.effects,draws:graphics?.renderer.info.render.drawCalls,
  resources:graphics&&{...graphics.renderer.info.memory,backend:graphics.backend,tier:quality.tier,
-  pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length}})})
+  pixels:canvas.width*canvas.height,relief,canvases:document.querySelectorAll('canvas').length},
+ // Cue and event counts for the sound pass (heard by nobody in a headless run). Read on demand:
+ // the harness's bot reads this object several times a frame.
+ get audio(){return sound.report}})})
 // The four pilots, with the health the rules give each (never a copied number).
 for(const option of id<HTMLSelectElement>('kit').options){
  const pilot=PILOTS.find(p=>p.id===option.value)

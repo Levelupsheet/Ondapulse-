@@ -45,7 +45,9 @@ export function inputs(){
   }
   return angles
  }
- const reset=()=>{drag=null;held.clear();stick=null;keys.clear();dx=dz=taps=0;mouse=0;heading=null;knob.style.transform='';actions.forEach(b=>b.classList.remove('held'))}
+ // Start on a controller. After a reset (a pause) a Start that is still down is not a new press.
+ let startWas=false,startTap=false
+ const reset=()=>{startTap=false;startWas=true;drag=null;held.clear();stick=null;keys.clear();dx=dz=taps=0;mouse=0;heading=null;knob.style.transform='';actions.forEach(b=>b.classList.remove('is-held'))}
  function move(e:PointerEvent){
   if(stick!==e.pointerId)return
   const r=joy.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2
@@ -58,8 +60,8 @@ export function inputs(){
  for(const b of actions){
   const bit=Number(b.dataset.button)
   b.onclick=e=>{if(e.detail===0)taps|=bit}
-  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.set(e.pointerId,bit);taps|=bit;b.classList.add('held')}
-  b.onpointerup=b.onlostpointercapture=b.onpointercancel=e=>{held.delete(e.pointerId);if(![...held.values()].includes(bit))b.classList.remove('held')}
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.set(e.pointerId,bit);taps|=bit;b.classList.add('is-held')}
+  b.onpointerup=b.onlostpointercapture=b.onpointercancel=e=>{held.delete(e.pointerId);if(![...held.values()].includes(bit))b.classList.remove('is-held')}
  }
  pad.onpointerdown=e=>{
   const bit=e.pointerType==='mouse'?(MOUSE as Record<number,number>)[e.button]||0:0
@@ -86,7 +88,7 @@ export function inputs(){
  window.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){pointing=true;mx=e.clientX;my=e.clientY}else{pointing=false;heading=null}},true)
  const keyMap=KEYS as Record<string,number>
  window.addEventListener('keydown',e=>{
-  if(document.querySelector('dialog[open]'))return
+  if(document.querySelector('dialog[open],.ak-sheet.is-open'))return
   if(e.code==='KeyC')center()
   // Space would also press whichever button has the focus.
   if(e.code==='Space')e.preventDefault()
@@ -99,6 +101,10 @@ export function inputs(){
   // Some embedders disable Gamepad access. Keep touch and keys active.
   try{gamepad=Array.from(navigator.getGamepads?.()||[]).find(p=>p&&p.connected!==false)}catch{}
   const axis=(n:number)=>{const x=gamepad?.axes[n]||0;return Math.abs(x)>.17?x:0}
+  // Start is not a move: the page takes it as pause. Read here, from the one look at the pad.
+  const startDown=!!gamepad?.buttons?.[9]?.pressed
+  if(startDown&&!startWas)startTap=true
+  startWas=startDown
   let buttons=taps|mouse|(document.querySelector<HTMLInputElement>('#auto')!.checked?1:0)
   if(consume)taps=0
   for(const value of held.values())buttons|=value
@@ -114,6 +120,8 @@ export function inputs(){
   return packInput((x*c+z*s)/mag,(z*c-x*s)/mag,buttons,aim)
  }
  return {read,reset,camera,setFollow,get look(){return enabled?{...angles}:null},
+  /** True once for each press of Start on a controller. */
+  get start(){const tap=startTap;startTap=false;return tap},
   /** Where the mouse is while it is the aiming device, in client pixels; null otherwise. */
   get pointer(){return pointing?{x:mx,y:my}:null},
   /** The page turns the pointer into a heading on the ground (it owns the camera) and gives it here. */

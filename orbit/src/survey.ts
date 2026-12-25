@@ -1,8 +1,6 @@
 import {map as site} from './destination.js'
 import {lootNote} from '../../server/expedition-sim.js'
 import type {Frame} from './outpost'
-import {storedPilot,pilotFor} from './pilots.js'
-const chosen=storedPilot()
 
 
 // North-up plot in simulation units. Reuse markers rather than re-parsing SVG
@@ -10,24 +8,25 @@ const chosen=storedPilot()
 const wide=matchMedia('(min-width:960px) and (min-height:555px) and (pointer:fine)')
 export function survey(){
  const svg=document.querySelector<SVGSVGElement>('#survey svg')!
- const data=document.getElementById('contacts')!,suit=document.getElementById('suit')!
+ const data=document.getElementById('contacts')!
  const cargo=document.querySelectorAll<HTMLElement>('#slots i')
- const circle=(x:number,z:number,r:number,fill:string,stroke='none')=>{
+ // Each mark's colours come from its class (planet.css, kit tokens).
+ const circle=(x:number,z:number,r:number,name:string)=>{
   const o=document.createElementNS('http://www.w3.org/2000/svg','circle')
-  for(const [key,value] of Object.entries({cx:x,cy:z,r,fill,stroke}))o.setAttribute(key,String(value))
+  for(const [key,value] of Object.entries({cx:x,cy:z,r,class:name}))o.setAttribute(key,String(value))
   svg.append(o)
   return o
  }
  let built=false,next=0,last='',dock:SVGCircleElement,gem:SVGCircleElement,cache:SVGCircleElement,pilot:SVGCircleElement
  const contacts:SVGCircleElement[]=[]
  function init(){
-  for(const [x,z,r] of site.obstacles)circle(x,z,r,'#a593714d','#987b53')
-  for(const [x,z] of site.hazards)circle(x,z,1.6,'#ff913645','#ffa465')
+  for(const [x,z,r] of site.obstacles)circle(x,z,r,'sv-rock')
+  for(const [x,z] of site.hazards)circle(x,z,1.6,'sv-vent')
   const pad=site.extraction
-  gem=circle(0,0,1.1,"#ffcc66")
-  dock=circle(pad.x,pad.z,pad.radius,'#40f5cb20','#75fadd')
-  cache=circle(site.cache[0],site.cache[1],1,'#dcb0ff')
-  pilot=circle(0,0,1.15,'#c9ffff','#10fcff')
+  gem=circle(0,0,1.1,'sv-shard')
+  dock=circle(pad.x,pad.z,pad.radius,'sv-pad')
+  cache=circle(site.cache[0],site.cache[1],1,'sv-cache')
+  pilot=circle(0,0,1.15,'sv-pilot')
   built=true
  }
  const move=(el:SVGCircleElement,o:{x:number,z:number})=>{
@@ -42,7 +41,7 @@ export function survey(){
   move(dock,g.pad||site.extraction);dock.style.visibility=g.phase==='return'?'visible':'hidden'
   gem.style.visibility=g.shard?'visible':'hidden';if(g.shard)move(gem,g.shard)
   move(pilot,g.player);cache.style.visibility=g.cache?'hidden':'visible'
-  while(contacts.length<g.enemies.length)contacts.push(circle(0,0,.88,'#ff554d','#ffb789'))
+  while(contacts.length<g.enemies.length)contacts.push(circle(0,0,.88,'sv-hostile'))
   contacts.forEach((marker,i)=>{
    const target=g.enemies[i]
    marker.style.visibility=target?'visible':'hidden'
@@ -54,7 +53,6 @@ export function survey(){
   if(signature===last)return
   last=signature
   data.textContent=g.phase==='return'?'Board at beacon':g.enemies.length+' hostile'+(g.enemies.length===1?'':'s')
-  suit.textContent=pilotFor((g.player as {kit?:string}).kit||chosen.id).name
   cargo.forEach((slot,i)=>{
    const item=site.loot[g.loot[i]]
    slot.dataset.grade=item?String(item[1]):''

@@ -21,7 +21,7 @@ with sync_playwright() as pw:
  points=[dict(x=a['x']+a['width']/2,y=a['y']+a['height']/2,id=j+1) for j,a in enumerate(pos)]
  stick=points[0].copy()
  session.send('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=points))
- held=p.locator('#actions .held').count()
+ held=p.locator('#actions .is-held').count()
  print('held attacks',held)
  assert held==3
  seen=set()
@@ -39,11 +39,11 @@ with sync_playwright() as pw:
   if (seq not in seen and (ret or r<6.2)):
    seen.add(seq)
    p.screenshot(path=output/('touch-'+seq+'.jpg'),quality=92)
-   print(seq,g['tick'],player['hp'],p.locator('#hint').is_visible())
+   print(seq,g['tick'],player['hp'])
  session.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
  print('end',g['phase'],mode,g['tick'],player['hp'])
  assert g['phase']=='extracted' and 'boss2' in seen and 'return' in seen
  p.wait_for_function("__k9.mode==='result'")
- assert p.locator('#actions .held').count()==0
+ assert p.locator('#actions .is-held').count()==0
  assert not errors,errors[:3]
  b.close()

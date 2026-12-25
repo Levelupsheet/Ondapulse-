@@ -407,11 +407,11 @@ def exercise(browser):
     page.screenshot(path=args.out / "ground.jpg", quality=94)
     page.wait_for_timeout(1900)
     frame.locator("#pause").tap()
-    frame.get_by_text("Expedition paused").wait_for()
+    frame.locator("#pause-sheet.is-open").wait_for()
     assert "WebGL2" in frame.locator("#surface-rate").inner_text()
     assert "FPS" in frame.locator("#surface-rate").inner_text()
     page.screenshot(path=args.out / "surface-pause.jpg", quality=90)
-    frame.locator("#main").tap()
+    frame.locator("#resume").tap()
     frame.locator("#ui").wait_for()
     for _ in range(460):
         page.wait_for_timeout(270)
