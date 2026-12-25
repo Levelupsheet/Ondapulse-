@@ -2,6 +2,17 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 26 December 2026 · Claude Code · Ground bosses, flight HUD, boss deaths, music, hub roll and desktop hub
+
+Server, flight, planet and race page deploy together: the planet page and the server both bundle the ground rules, now `ground-v3`. No database change. Fights saved under the old ground rules resume without error (249 replayed).
+
+- **Ground (F, C).** `docs/abyss/GROUND_RULES_V2.md`, section "Bosses (rules ground-v3)". Keeper on stages 1, 4, 7; Frost Marshal on 2, 5, 8; Pyre Matriarch on 3, 6, 9. Drawn in `ground-bosses.ts`, `ground-looks.ts`, `roster-pose.js`. **Codex:** modelled bodies when export is possible.
+- **Flight (D-1, D-6, D-8, J-1).** HUD rebuilt in `hud.js`, `flight-v13-hud.js`, `instruments.css`; boss deaths by family in `boss-read.js`, `render3d.js`, simpler in `boss-fx2d.js`. The 2D canvas has none of the D-8 additions.
+- **Sound (K-2, K-3).** `docs/abyss/MUSIC.md`; one engine file, identical in three places. Replaces the race's three looped tracks (files still bundled).
+- **Hub (B-5, J-4, B-7, A-5).** Roll staged on the bay with a nameplate that waits for Keep or Roll again; docks at the sides on desktop; guide pages with drawn diagrams. Reel cells are independent draws, tested over 5,000 reels.
+- **Seams.** `k9-enter` now carries `shown: true`; the host shows the planet's frame under its glow.
+- **Evidence.** `docs/web-polish/evidence/v28`. Headless Chromium on one desktop GPU; no phone, pad, speaker, signed-in account or live site.
+
 ## 25 December 2026 · Claude Code · Seams as shots, desktop presentation, race rules v3
 
 Local commits until the push noted in STATUS. Server, flight, planet and race page deploy together: the race is now `wormhole-race-v3` (a v2 page is refused with the game-was-updated message); flight rules stay `abyss-fixed-step-v13`.
