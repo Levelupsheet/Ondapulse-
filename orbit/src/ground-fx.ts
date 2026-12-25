@@ -15,6 +15,7 @@ import {map} from './destination.js'
 import {KEEPER,ROSTER} from '../../server/expedition-sim.js'
 import {GROUND_EFFECTS,K} from './ground-effects.js'
 import {PILOT_COLOURS} from './ground-kit.js'
+import {ROSTER_ACCENT} from './roster'
 import type {Fx} from './fx/kit'
 import type {Frame} from './outpost'
 
@@ -36,6 +37,9 @@ const FAMILY=PILOT_COLOURS as Record<string,readonly number[]>
 // Attacks that end with the attacker landing on the mark, and ones that throw something at it.
 const LANDS=new Set(['leap','pounce']),LOBS=new Set(['mortar','lob'])
 const SMALL=new Set(['sentry','swarmling','sapper'])
+// How each roster type goes down: the effect, its size, and how high off the floor it starts.
+const FALLS:Record<string,[string,number,number]>={shieldbearer:['roster.death',1.5,1.2],lobber:['roster.splat',1.3,1],stalker:['roster.death',1.1,.8],
+ swarmling:['roster.splat',.7,.3],sapper:['roster.death',.9,1.4],warder:['roster.shatter',1.4,2.6]}
 const SPIN_WIDTH:number=(KEEPER as any).spin?.width??.9
 
 export function groundFx(fx:Fx){
@@ -69,6 +73,19 @@ export function groundFx(fx:Fx){
   const lead:Lead={at:w.at,kind:w.kind||'',handles:[],seen:frame,start,ax:0,az:0,width:.55,from:w.from||null,to:w.to||null,length:0}
   // The shape comes from what the warning carries, so a hostile this file has never heard of
   // still shows its attack: a lane for a run, a tracking lane for an aimed shot, an arc, or circles.
+  const shape=(w as {shape?:string}).shape
+  if(shape&&shape!=='circles'){
+   // ---------- bosses: a warning that says its shape is drawn as that shape ----------
+   // Lines (a rail, a fan, a lash, the lane of a rush) and a cone are the kit's telegraphs; the
+   // ring, the flood and what a boss does to itself are ground-bosses.ts.
+   const lines=(w as {lines?:{x:number,z:number,x2:number,z2:number}[]}).lines,width=(w as {width?:number}).width||.6
+   if(shape==='lines'&&lines){
+    lead.kind='lines';lead.width=width;lead.ax=lines[0].x2;lead.az=lines[0].z2
+    for(const l of lines)lead.handles.push(fx.spawn('ground.telegraph.lane',{position:at(a,l.x,0,l.z),to:at(b,l.x2,0,l.z2),radius:width,ticks,tick:start}))
+   }else if(shape==='cone'&&w.from&&w.reach&&w.yaw!==undefined)
+    lead.handles.push(fx.spawn('ground.telegraph.cone',{position:at(a,w.from.x,0,w.from.z),direction:w.yaw,radius:w.reach,half:w.half||.95,ticks,tick:start}))
+   return lead
+  }
   if(w.kind==='charge'&&w.from&&w.to){
    lead.length=Math.hypot(w.to.x-w.from.x,w.to.z-w.from.z)
    lead.handles.push(fx.spawn('ground.telegraph.lane',{position:at(a,w.from.x,0,w.from.z),to:at(b,w.to.x,0,w.to.z),radius:w.areas[0]?.r??1.05,ticks,tick:start}))
@@ -85,7 +102,7 @@ export function groundFx(fx:Fx){
    lead.handles.push(fx.spawn('ground.telegraph.circle',{position:at(a,area.x,0,area.z),radius:area.r,ticks,tick:start}))
    mark(area.x,area.z,w.kind||'',w.at)
    // The shell is in the air for the whole lead; its landing waits for the simulation's impact.
-   if(LOBS.has(w.kind||''))lead.handles.push(fx.spawn('ground.mortar#shell',{position:at(a,e.x,1.7,e.z),to:at(b,area.x,.1,area.z),radius:area.r,ticks,tick:start,color:impactTint,color2:impactEdge}))
+   if(LOBS.has(w.kind||'')||w.kind==='barrage'&&w.from)lead.handles.push(fx.spawn('ground.mortar#shell',{position:at(a,e.x,1.7,e.z),to:at(b,area.x,.1,area.z),radius:area.r,ticks,tick:start,color:impactTint,color2:impactEdge}))
   }
   return lead
  }
@@ -96,15 +113,65 @@ export function groundFx(fx:Fx){
   // The pilot an event belongs to is the one standing where it started.
   const who=e.from?nearest(g,e.from[0],e.from[1]):nearest(g,e.x,e.z),mine=FAMILY[who.kit||'']||FAMILY.vanguard
   const c=HOSTILE.has(e.kind)?impactTint:e.kind==='heal'||e.kind==='orb'?MEND:e.kind==='shift'||e.kind==='surge'?VIOLET:e.kind==='salvage'?0xffb553:mine[0]
+  // ---------- bosses: a known kind with a `look` of its own (ground-bosses.ts draws the rest) ----------
+  const look=(e as {look?:string}).look
+  if(look){
+   if(look==='rush'&&e.from)fx.spawn('ground.charge.streak',{position:at(a,e.from[0],0,e.from[1]),to:at(b,e.x,0,e.z),ticks:Math.max(4,life*K),tick})
+   else if(look==='lash'&&e.from){
+    fx.spawn('ground.zone.lane',{position:at(a,e.from[0],0,e.from[1]),to:at(b,e.x,0,e.z),radius:e.radius,ticks:Math.max(8,life*K),tick,color:AMBER,color2:RED})
+    fx.spawn('ground.bolt',{position:at(a,e.from[0],2.2,e.from[1]),to:at(b,e.x,.6,e.z),ticks:4,radius:.8,scale:1.3,tick,color:0xff6a1e,color2:0xffe08a})
+   }else if(look==='crash'){
+    fx.spawn('hit.spark',{position:at(a,e.x,1.2,e.z),scale:2.4,tick,variant:'rock'})
+    fx.spawn('ground.leap.land',{position:at(a,e.x,0,e.z),radius:e.radius,tick,color:GOLD,color2:0xffffff})
+   }else if(look==='brood')fx.spawn('shield.up',{position:at(a,e.x,1.2,e.z),radius:e.radius,tick,color:0xff6a1e})
+   else if(look==='ring')fx.spawn('ground.leap.land',{position:at(a,e.x,0,e.z),radius:3,tick,color:AMBER,color2:RED})
+   else if(look==='flood')fx.spawn('shield.up',{position:at(a,e.x,.3,e.z),radius:6,tick,color:0xbfe9ff})
+   return
+  }
   switch(e.kind){
    case 'dodge':{
     if(e.radius>2){fx.spawn('shield.up',{position:at(a,e.x,.1,e.z),radius:e.radius,tick,color:CYAN});return}
     // The simulation moves the suit in the tick it writes the event: the streak ends where the suit is.
-    if(Math.hypot(who.x-e.x,who.z-e.z)<7)fx.spawn('pilot.dodge',{position:at(a,e.x,0,e.z),to:at(b,who.x,0,who.z),ticks:8,tick})
+    if(Math.hypot(who.x-e.x,who.z-e.z)<7){
+     // Each kit's dodge in its own colours: the roll's pale streak, the charge's broad one, the
+     // shadow step that leaves the air closing behind it (the flame dash is `trail`).
+     const kit=who.kit||''
+     fx.spawn('pilot.dodge',{position:at(a,e.x,0,e.z),to:at(b,who.x,0,who.z),ticks:8,tick,color:mine[0],color2:mine[1],scale:kit==='bulwark'?1.6:1})
+     if(kit==='wraith')fx.spawn('pilot.vanish',{position:at(a,e.x,.1,e.z),tick,color:mine[0],color2:mine[1]})
+    }
     return
    }
-   case 'dashstrike':case 'cut':case 'blink':
-    if(e.from)fx.spawn('pilot.dodge',{position:at(a,e.from[0],.15,e.from[1]),to:at(b,e.x,.15,e.z),ticks:6,tick,color:e.kind==='dashstrike'?GOLD:c,color2:0xffffff,scale:1.25})
+   case 'dashstrike':
+    if(e.from)fx.spawn('pilot.dodge',{position:at(a,e.from[0],.15,e.from[1]),to:at(b,e.x,.15,e.z),ticks:6,tick,color:GOLD,color2:0xffffff,scale:1.25})
+    return
+   case 'cut':case 'blink':
+    // A dash of Thousand cuts, or a blink strike: gone from one spot, a streak with after-images, a cut at the other.
+    if(e.from){
+     fx.spawn('pilot.vanish',{position:at(a,e.from[0],.1,e.from[1]),tick,color:mine[0],color2:mine[1]})
+     fx.spawn('pilot.cut',{position:at(a,e.from[0],.15,e.from[1]),to:at(b,e.x,.15,e.z),ticks:e.kind==='cut'?5:7,tick,color:mine[0],color2:mine[1]})
+     fx.spawn('ground.melee.slash',{position:at(a,e.x,.7,e.z),direction:Math.atan2(e.x-e.from[0],e.z-e.from[1])+Math.PI,radius:e.kind==='cut'?2.2:2.6,half:1.1,flip:(e.id||0)%2===1,tick:tick+(e.kind==='cut'?4:6),
+      color:mine[0],color2:0xffffff})
+    }
+    return
+   case 'flurry':
+    fx.spawn('pilot.flurry',{position:at(a,e.x,.1,e.z),radius:e.radius,ticks:16,tick,color:mine[0],color2:mine[1]})
+    return
+   case 'arc':
+    // A carbine round (or one of Siege mode's, heavier).
+    if(e.from)fx.spawn('pilot.carbine',{position:at(a,e.from[0],1.4,e.from[1]),to:at(b,e.x,1.2,e.z),ticks:3,tick,color:mine[0],color2:0xffffff,scale:who.kit==='bulwark'?1.5:1})
+    return
+   case 'knife':
+    if(e.from)fx.spawn('pilot.knife',{position:at(a,e.from[0],1.3,e.from[1]),to:at(b,e.x,1.2,e.z),ticks:7,tick,color:mine[0],color2:mine[1]})
+    return
+   case 'cinder':
+    if(e.from)fx.spawn('pilot.cinder',{position:at(a,e.from[0],1.4,e.from[1]),to:at(b,e.x,1.1,e.z),ticks:7,tick,color:mine[0],color2:mine[1]})
+    return
+   case 'drone':
+    // The craft and its tracer are ground-looks.ts; this is the round landing on the mark.
+    fx.spawn('pilot.drone.mark',{position:at(a,e.x,1.1,e.z),tick:tick+2,color:FAMILY.vanguard[0],color2:FAMILY.vanguard[1]})
+    return
+   case 'slamwind':
+    fx.spawn('pilot.slam.wind',{position:at(a,e.x,0,e.z),direction:e.yaw||0,radius:e.radius,half:e.half||.7,ticks:Math.max(2,life*K),tick,color:mine[0],color2:mine[1]})
     return
    case 'trail':
     // The flame dash itself; the burning wake it leaves is state.zones (groundwork.ts).
@@ -253,6 +320,14 @@ export function groundFx(fx:Fx){
     cancel(lead);lead.handles.length=0;lead.ax=p.x;lead.az=p.z
     lead.handles.push(fx.spawn('ground.telegraph.aim',{position:at(a,e.x,0,e.z),to:at(b,p.x,0,p.z),radius:lead.width,ticks:Math.max(1,lead.at*K-lead.start),tick:lead.start}))
    }
+   else if(lead.kind==='lines'){
+    // The Matriarch's lane follows the pilot until it locks: lay it again on its original clock.
+    const l=(w as {lines?:{x:number,z:number,x2:number,z2:number}[]}).lines?.[0]
+    if(l&&Math.hypot(l.x2-lead.ax,l.z2-lead.az)>.25){
+     cancel(lead);lead.handles.length=0;lead.ax=l.x2;lead.az=l.z2
+     lead.handles.push(fx.spawn('ground.telegraph.lane',{position:at(a,l.x,0,l.z),to:at(b,l.x2,0,l.z2),radius:lead.width,ticks:Math.max(1,lead.at*K-lead.start),tick:lead.start}))
+    }
+   }
    lead.seen=frame
   }
   for(const [id,lead] of leads){
@@ -312,6 +387,9 @@ export function groundFx(fx:Fx){
    if(body.seen===frame)continue
    bodies.delete(id)
    if(!primed||!fight||body.type==='keeper')continue
+   // The roster goes down in its own colour and its own way; its parts are ground-looks.ts.
+   const fall=FALLS[body.type]
+   if(fall){fx.spawn(fall[0],{position:at(a,body.x,fall[2],body.z),radius:fall[1],tick:tick*K,color:ROSTER_ACCENT[body.type],color2:0xffffff});continue}
    const name=body.type==='elite'?'death.large':SMALL.has(body.type)?'death.small':'death.medium'
    fx.spawn(name,{position:at(a,body.x,body.type==='elite'?1.3:1,body.z),tick:tick*K,color:impactTint,color2:impactEdge})
   }

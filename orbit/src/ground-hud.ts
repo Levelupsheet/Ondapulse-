@@ -7,6 +7,7 @@
 // value that moves goes through the kit's `--ak-value`, never a repaint of a gradient.
 import {BITS,MOVES,hudState,hudView,movesFor} from './ground-kit.js'
 import {icon} from './ui-kit/icons.js'
+import {BOSSES,bossFor,phaseTurns} from '../../server/expedition-sim.js'
 import {pilotFor} from './pilots.js'
 import {keyLabel,padGlyph,DEFAULT_KEYS,type defaultBinds} from './ground-binds.js'
 
@@ -104,8 +105,21 @@ export function actionBar(){
   const value=seconds(ticks)
   if(shown.clock[name]!==value){shown.clock[name]=value;el.querySelector('b')!.textContent=value}
  }
+ // The boss bar's notches. The page sets them for the Relay Keeper and gives every other boss one
+ // turn at half; the Marshal and the Matriarch turn twice (the rules' `phaseTurns`), so on their
+ // worlds the notches are put where the rules turn, and put back if the page rewrites them.
+ const turns=phaseTurns(BOSSES.indexOf(bossFor(Number(new URLSearchParams(location.search).get('stage'))||1)))
+ const notches=turns.length&&BOSSES.indexOf(bossFor(Number(new URLSearchParams(location.search).get('stage'))||1))>0?[...document.querySelectorAll<HTMLElement>('#crown .ak-boss__notch')]:[]
+ function bossBar(){
+  for(const [i,notch] of notches.entries()){
+   const on=i<turns.length
+   if(notch.hidden===on)notch.hidden=!on
+   if(on&&notch.style.getPropertyValue('--at')!==String(turns[i]))notch.style.setProperty('--at',String(turns[i]))
+  }
+ }
  /** Call once a frame while the fight is on screen. */
  function update(p:Pilot,tick:number){
+  bossBar()
   const v=hudState(p,tick,view)
   if(v.kit!==shown.kit)setKit(v.kit)
   for(let i=0;i<5;i++){

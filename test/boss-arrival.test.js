@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {expedition,stepExpedition,REST,HZ} from '../server/expedition-sim.js'
+import {expedition,stepExpedition,REST,HZ,MARSHAL} from '../server/expedition-sim.js'
+import {visit} from './ground-pilots.js'
 
 function arrival(pair=false){
  const s=expedition('scout',2)
@@ -51,31 +52,17 @@ test('real defeat records the cause and still loses only unsecured cargo',()=>{
  s.player.hp=5;s.player.regenAt=at+50;s.player.inv=0
  while(s.tick<at&&s.phase==='active')stepExpedition(s,REST)
  assert.equal(s.phase,'failed')
- assert.deepEqual(s.fatalHit,{source:'keeper',damage:24})
+ // The Marshal opens with its rail (ground-v3); the cause names the attack.
+ assert.deepEqual(s.fatalHit,{source:'rail',damage:MARSHAL.rail.damage})
  assert.equal(s.player.hp,0)
  assert.deepEqual(s.loot,[])
 })
 
-test('a pilot can fight both Frost Marshal phases, collect the shard and board',()=>{
- const s=expedition('scout',2)
- s.phase='active'
- const phases=new Set()
- while(s.tick<90*HZ&&['active','return'].includes(s.phase)){
-  const p=s.player,boss=s.enemies.find(e=>e.type==='keeper')
-  if(boss)phases.add(boss.phase)
-  const returning=s.phase==='return'
-  const target=returning?s.shard||s.pad:boss||s.enemies[0]
-  if(!target){stepExpedition(s,REST);continue}
-  const dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz)||1
-  const range=boss?6:4
-  const speed=returning?(d>1?1:0):d>range+1?1:d<range-1?-1:0
-  const marked=s.enemies.some(e=>e.warn?.areas.some(a=>Math.hypot(a.x-p.x,a.z-p.z)<a.r+.6))
-  stepExpedition(s,{
-   x:(marked?-dz:dx*speed)/d,z:(marked?dx:dz*speed)/d,
-   buttons:returning?0:1|4|(p.hp<p.max*.5?8:0)
-  })
- }
- assert.deepEqual([...phases],[1,2])
+test('a pilot can fight all three Frost Marshal phases, collect the shard and board',()=>{
+ // The Marshal has three phases since ground-v3 and is not beaten by walking at it: the pilot
+ // here is the competent script of test/ground-pilots.js.
+ const s=visit('scout',2,1,1,{},200)
+ assert.deepEqual(s.seen,[1,2,3])
  assert.equal(s.phase,'extracted')
  assert.equal(s.shardTaken,true)
 })

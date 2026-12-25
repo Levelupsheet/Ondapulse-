@@ -11,6 +11,8 @@
 import * as T from 'three/webgpu'
 import {KITS,ROSTER} from '../../server/expedition-sim.js'
 import {PILOT_COLOURS} from './ground-kit.js'
+import {groundBosses} from './ground-bosses'
+import {groundLooks} from './ground-looks'
 
 type P={x:number,z:number}
 type Zone=P&{id:number,kind:string,owner?:number,r?:number,at?:number,until?:number,ux?:number,uz?:number,length?:number,width?:number,
@@ -30,8 +32,9 @@ export function groundwork(scene:T.Group,glowTex:T.Texture){
  const disc=new T.CircleGeometry(1,48).rotateX(-pi/2),rim=new T.RingGeometry(.92,1,64).rotateX(-pi/2),hair=new T.RingGeometry(.955,1,64).rotateX(-pi/2)
  // A strip on the floor from its origin along +z, one unit wide and long.
  const strip=new T.PlaneGeometry(1,1).rotateX(-pi/2).translate(0,0,.5)
- const tongue=new T.ConeGeometry(.5,1,6,1,true).translate(0,.5,0)
- const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,14,10),gem=new T.OctahedronGeometry(1),bracket=new T.RingGeometry(.78,1,4)
+ // A tongue of flame in profile: a belly near the floor, a waist, a tip that leans with the group.
+ const tongue=new T.LatheGeometry([[.16,0],[.44,.1],[.5,.24],[.4,.46],[.24,.68],[.1,.86],[0,1]].map(([r,y])=>new T.Vector2(r,y)),10)
+ const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,14,10),bracket=new T.RingGeometry(.78,1,4)
  const made:T.Material[]=[]
  const paint=(opacity:number,additive=true)=>{
   const m=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity,depthWrite:false,toneMapped:false,side:T.DoubleSide,blending:additive?T.AdditiveBlending:T.NormalBlending})
@@ -58,18 +61,23 @@ export function groundwork(scene:T.Group,glowTex:T.Texture){
   const group=new T.Group()
   const panel=mesh(group,box,paint(.62,false),2),glow=mesh(group,box,paint(.3),3),cap=mesh(group,box,paint(1),4),foot=mesh(group,box,paint(.9),4)
   const posts=[mesh(group,box,paint(.96,false),2),mesh(group,box,paint(.96,false),2)]
+  // Three lit slats across the plate: a barricade with a face, read from behind and from the front.
+  const slats=[0,1,2].map(()=>mesh(group,box,paint(.8),4))
   panel.material.color.setHex(0x16222e);for(const p of posts)p.material.color.setHex(0x2a3948)
-  return {group,panel,glow,cap,foot,posts}
+  return {group,panel,glow,cap,foot,posts,slats}
  })
  // A tongue of flame: a coloured cone with a paler one inside it.
- const flames=pool(30,()=>{const group=new T.Group();return {group,outer:mesh(group,tongue,paint(.7),5),inner:mesh(group,tongue,paint(.9),6)}})
+ const flames=pool(30,()=>{const group=new T.Group();return {group,outer:mesh(group,tongue,paint(.34),5),inner:mesh(group,tongue,paint(.6),6)}})
  const orbs=pool(4,()=>{const group=new T.Group();return {group,ball:mesh(group,ball,paint(.95,false),4),glow:sprite(group),ring:mesh(group,rim,paint(.7),3)}})
  const meteors=pool(3,()=>{const group=new T.Group();return {group,rock:mesh(group,ball,paint(1,false),4),glow:sprite(group),tail:sprite(group)}})
  const tethers=pool(4,()=>{const group=new T.Group();return {group,beam:mesh(group,box,paint(.85),5),halo:mesh(group,box,paint(.25),5)}})
  const marks=pool(10,()=>({group:mesh(root,bracket,paint(.95),6) as T.Object3D,m:null as unknown as T.MeshBasicMaterial}))
  for(const item of marks.items)item.m=(item.group as T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>).material
  const burns=pool(10,()=>({group:sprite(root) as T.Sprite}))
- const drones=pool(2,()=>{const group=new T.Group();return {group,body:mesh(group,gem,paint(1,false),4),glow:sprite(group)}})
+ // Remains of the roster, the recon drone and the veil (ground-looks.ts).
+ const looks=groundLooks(root,glowTex)
+ // boss hook: the Frost Marshal and the Pyre Matriarch (ground-bosses.ts) are drawn and posed from here.
+ const bosses=groundBosses(scene,glowTex)
  let lastTick=-1,since=0,previous=0
  const aimPoint=new T.Vector3()
  const family=(g:Floor,owner=0)=>FAMILY[(owner?g.ally?.kit:g.player.kit)||'']||FAMILY.vanguard
@@ -105,8 +113,10 @@ export function groundwork(scene:T.Group,glowTex:T.Texture){
   // Between two 30 Hz ticks, how far into the next one the picture is.
   if(tick!==lastTick){lastTick=tick;since=0}else since=Math.min(1,since+dt*30)
   const now=tick+since
-  for(const p of [discs,lanes,walls,flames,orbs,meteors,tethers,marks,burns,drones])p.begin()
+  for(const p of [discs,lanes,walls,flames,orbs,meteors,tethers,marks,burns])p.begin()
+  looks.update(g,t,motion,now,dt)
   const pulse=motion?.5+.5*Math.sin(t*5):.5
+  bosses.update(g,t,motion,camera,now) // boss hook
   // ---------- zones ----------
   for(const z of g.zones||[]){
    const [fill,edge]=family(g,z.owner||0)
@@ -156,9 +166,10 @@ export function groundwork(scene:T.Group,glowTex:T.Texture){
     // Solid until its last second, then it flickers out.
     const solid=left>30||!motion?1:.45+.55*Math.abs(Math.sin(left*.7))
     w.group.position.set((z.x+x2)/2,0,(z.z+z2)/2);w.group.rotation.y=Math.atan2(x2-z.x,z2-z.z)
-    w.panel.scale.set(.22,1.7,length);w.panel.position.y=.85;w.panel.material.opacity=.66*solid
-    w.glow.scale.set(.3,1.7,length);w.glow.position.y=.85;w.glow.material.color.setHex(fill);w.glow.material.opacity=(.1+.05*pulse)*solid
-    w.cap.scale.set(.3,.09,length+.1);w.cap.position.y=1.74;w.cap.material.color.setHex(edge);w.cap.material.opacity=solid
+    w.panel.scale.set(.22,1.7,length);w.panel.position.y=.85;w.panel.material.opacity=.8*solid
+    w.glow.scale.set(.26,1.7,length);w.glow.position.y=.85;w.glow.material.color.setHex(fill);w.glow.material.opacity=(.02+.012*pulse)*solid
+    w.slats.forEach((slat,i)=>{slat.scale.set(.27,.035,length*(i===1?.62:.86));slat.position.y=.45+i*.42;slat.material.color.setHex(i===1?edge:fill);slat.material.opacity=(i===1?.8:.5)*solid})
+    w.cap.scale.set(.3,.06,length+.1);w.cap.position.y=1.74;w.cap.material.color.setHex(fill);w.cap.material.opacity=.7*solid
     w.foot.scale.set(.5,.03,length+.3);w.foot.position.y=.09;w.foot.material.color.setHex(fill);w.foot.material.opacity=.8*solid
     w.posts.forEach((post,i)=>{post.scale.set(.38,1.95,.38);post.position.set(0,.975,(i?.5:-.5)*length);post.material.opacity=.96*solid})
    }
@@ -234,26 +245,18 @@ export function groundwork(scene:T.Group,glowTex:T.Texture){
     const d=ring(q.x,q.z,.8,RED,RED,.3,.55,.11)
     if(d)d.rim.material.opacity=1
    }
-   const until=typeof q.drone==='object'&&q.drone?q.drone.until:q.drone||0
-   if(until>tick){
-    const d=drones.next()
-    if(d){
-     const a=motion?t*1.6:.8
-     d.group.position.set(q.x+Math.cos(a)*1.25,2.5+(motion?.12*Math.sin(t*3):0),q.z+Math.sin(a)*1.25)
-     d.body.scale.set(.26,.13,.26);d.body.rotation.y=motion?t*5:0;d.body.material.color.setHex(0xd8fbff)
-     d.glow.scale.set(.8,.8,1);d.glow.material.color.setHex(FAMILY.vanguard[0]);d.glow.material.opacity=.6
-    }
-   }
   }
  }
  /** The hidden ground pass: every pooled picture is shown once in front of the pilot. */
  function prepare(position:T.Vector3){
-  for(const p of [discs,lanes,walls,flames,orbs,meteors,tethers,marks,burns,drones])for(const item of p.items){
+  bosses.prepare(position) // boss hook
+  looks.prepare(position)
+  for(const p of [discs,lanes,walls,flames,orbs,meteors,tethers,marks,burns])for(const item of p.items){
    item.group.visible=true;item.group.traverse(o=>{o.visible=true})
    item.group.position.set(position.x,item.group instanceof T.Sprite?1:.1,position.z-2)
    if(item.group instanceof T.Sprite)item.group.scale.set(.2,.2,1)
    else item.group.scale.setScalar(.05)
   }
  }
- return {update,prepare,dispose(){for(const g of [disc,rim,hair,strip,tongue,box,ball,gem,bracket])g.dispose();for(const m of made)m.dispose()}}
+ return {update,prepare,dispose(){bosses.dispose();looks.dispose();for(const g of [disc,rim,hair,strip,tongue,box,ball,bracket])g.dispose();for(const m of made)m.dispose()}}
 }

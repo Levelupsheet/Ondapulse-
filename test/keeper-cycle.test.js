@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {KEEPER,KITS,HZ,REST,expedition,stepExpedition} from '../server/expedition-sim.js'
+import {KEEPER,MARSHAL,MATRIARCH,KITS,HZ,REST,expedition,stepExpedition} from '../server/expedition-sim.js'
 
 // A Keeper alone on the deck, the pilot `gap` metres in front of it, nothing else alive.
 function duel(stage=1,gap=5){
@@ -67,11 +67,12 @@ test('venting takes half again as much damage; the second phase ends a vent and 
 })
 test('Kestrel Keeper health is the tuned figure and still rises with the stage; other planets keep their bosses',()=>{
  assert.equal(duel(1).k.max,Math.round(550*KEEPER.hp));assert.equal(duel(4).k.max,Math.round(550*KEEPER.hp*1.27))
+ // The other two worlds have bosses of their own since ground-v3 (test/ground-bosses.test.js),
+ // each with its own health; every attack of theirs says its kind.
  for(const stage of [2,3]){
   const {g,k}=duel(stage);g.player.max=g.player.hp=1e6
-  assert.equal(k.max,Math.round(550*(1+.09*(stage-1))))
-  for(let i=0;i<4;i++){until(g,()=>k.warn);assert.equal(k.warn.kind,undefined);until(g,()=>!k.warn)}
-  assert.equal(k.open,undefined)
+  assert.equal(k.max,Math.round(550*[MARSHAL.hp,MATRIARCH.hp][stage-2]*(1+.09*(stage-1))))
+  for(let i=0;i<4;i++){until(g,()=>k.warn);assert.notEqual(k.warn.kind,undefined);assert(!['lance','spin','panels'].includes(k.warn.kind));until(g,()=>!k.warn)}
  }
  assert.equal(HZ,30)
 })
@@ -125,12 +126,16 @@ test('at 34% strips of floor electrify a beat ahead, alternate, and its attacks 
  p.z=second[1]+P.gap/2;const safe=p.hp;until(g,()=>!k.panels);assert.equal(p.hp,safe)
  assert.equal(KEEPER.rest[2]<KEEPER.rest[1]&&KEEPER.rest[1]<KEEPER.rest[0],true)
 })
-test('the other bosses keep one turn at half health, with no beam and no floor strips',()=>{
+test('the other bosses turn at 66% and 33% too, with no beam and no floor strips',()=>{
  for(const stage of [2,3]){
   const {g,k}=duel(stage,7);g.player.max=g.player.hp=1e6
-  k.hp=Math.floor(k.max*.6);g.player.ready[0]=0;stepExpedition(g,{x:0,z:0,buttons:1});assert.equal(k.phase,1)
-  k.hp=Math.floor(k.max*.5)+3;g.player.ready[0]=0;g.player.heat=0;stepExpedition(g,{x:0,z:0,buttons:1});assert.equal(k.phase,2)
-  k.hp=5;g.player.ready[0]=0;g.player.heat=0;stepExpedition(g,{x:0,z:0,buttons:1});assert.equal(k.phase,2)
+  // Open, so the Marshal's aegis soaks nothing.
+  const shoot=()=>{k.open=g.tick+9;k.next=g.tick+9;k.warn=null;g.player.ready[0]=0;g.player.heat=0;stepExpedition(g,{x:0,z:0,buttons:1})}
+  k.hp=Math.floor(k.max*.7);shoot();assert.equal(k.phase,1)
+  k.hp=Math.floor(k.max*.66)+3;shoot();assert.equal(k.phase,2)
+  k.hp=Math.floor(k.max*.5);shoot();assert.equal(k.phase,2)
+  k.hp=Math.floor(k.max*.33)+3;shoot();assert.equal(k.phase,3)
+  k.hp=5;shoot();assert.equal(k.phase,3)
   for(let i=0;i<300;i++)stepExpedition(g,REST)
   assert(!k.spin&&!k.panels)
  }

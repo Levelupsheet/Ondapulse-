@@ -158,6 +158,76 @@ export const ROSTER=frozen({
  swipe:{lead:14,inside:2,reach:2.5,half:.85,scale:.6,rest:22},
  orb:{every:4,heal:12,life:300,r:1.2}
 })
+// ---- Ground bosses beyond the Relay Keeper (directive V2.0 F-5, "More bosses") ----
+// Bumped whenever the ground rules change what a visit can contain. The server and the planet
+// page bundle this file: they deploy together.
+export const GROUND_RULES_VERSION='ground-v3'
+// Which boss a stage's world holds: the worlds rotate Kestrel IX, Rime III, Cinder VII, so the Keeper
+// is the boss of stages 1, 4, 7..., the Frost Marshal of 2, 5, 8... and the Pyre Matriarch of 3, 6, 9...
+export const BOSSES=Object.freeze(['keeper','marshal','matriarch'])
+export const bossFor=(stage=1)=>BOSSES[worlds.indexOf(worldFor(stage))]||'keeper'
+// Two pilots face a boss with this much more health (the Marshal and the Matriarch).
+export const PAIR=2
+// The Frost Marshal of Rime III: a warden's gun carriage that fights at range and takes the floor
+// away. It keeps its aegis toward the pilot (direct hits from the front are soaked until the aegis
+// breaks, which stuns it), holds 7 to 11 m, and works through a fixed cycle, then recharges with
+// the aegis down. All times are ticks at HZ, sizes metres.
+//  rail     a line from the Marshal through the pilot to the first column; a Bastion stops it.
+//  fan      phase 2: three rails at once; phase 3: a second volley down the gaps.
+//  barrage  shells on the pilot and to both sides (phase 2: behind as well); each leaves rime
+//           that hurts to stand in. A Bastion between the Marshal and a landing spot stops that shell.
+//  ring     a ring that spreads from the Marshal: dodge through it, or stand behind a column or a
+//           Bastion. From phase 2 it has a notch to one side of the pilot that can be walked into;
+//           phase 3 sends a whole ring and then a notched one.
+//  repulse  only when a pilot is close: a cone, then it jets to the anchor farthest from the pilot
+//           and lands on a marked circle.
+//  flood    phase 2: the whole floor freezes except two marked circles.
+//  storm    phase 3: the arena closes to a ring that shrinks; outside it hurts.
+export const MARSHAL=frozen({
+ hp:5.4,radius:2.3,speed:2.1,keep:[6.5,10.5],phases:[.66,.33],
+ cycle:[['rail','barrage','rail','ring'],['fan','barrage','ring','flood'],['fan','ring','barrage','flood']],
+ rest:[32,24,14],recharge:[60,54,45],
+ aegis:{hp:90,arc:1.05,turn:.05,broken:75,mend:165},
+ rail:{lead:28,reach:18,width:.9,damage:20,start:1.4},
+ fan:{lead:32,spread:.36,echo:16},
+ barrage:{lead:34,r:1.9,span:3.8,damage:18,pool:{r:1.7,life:105}},
+ ring:{lead:26,speed:.4,width:1.1,reach:15,damage:18,again:24,notch:{off:.75,half:.45}},
+ repulse:{lead:20,inside:4.2,reach:5.4,half:1,damage:16,every:240},
+ relocate:{lead:26,air:10,r:2.8,damage:18},
+ flood:{lead:56,safe:2.6,far:4.8,damage:34},
+ storm:{warn:60,r0:17,r1:9,over:300,damage:5,every:15},
+ summon:{type:'sentry',count:2,lead:42,ring:5},
+ enrage:{haste:4}
+})
+// The Pyre Matriarch of Cinder VII: void fauna that nests in the smelter. Fast and close: she runs
+// the pilot down and chains short warnings. Her rush is her weakness: if its marked lane ends on a
+// column, or a Bastion is raised across it, she breaks herself on it and lies stunned and open.
+//  rake    two sweeps to alternate sides (phase 2: a third, and a slam on the pilot's spot).
+//  pounce  a leap onto a marked circle, from 5 m or more; two in a row in phase 2, three in phase 3.
+//  rush    a charge down a marked lane to the first column or the edge of the deck. The lane
+//          follows the pilot until 8 ticks before she goes.
+//  snare   a thin lash: whoever it catches is held, and she pounces on them at once.
+//  brood   phase 2: embers that fly at the nearest pilot and burst; outrun them, put a column or
+//          a Bastion in their way, or dodge through one.
+//  roar    phase 2: a wide circle around her; step out.
+//  hatch   on turning to phase 2: four embers lie in a ring around her and fly after 42 ticks.
+// Phase 3 (enraged): she moves faster, and her rush and her landings leave burning ground.
+export const MATRIARCH=frozen({
+ hp:5.2,radius:1.7,speed:6,close:3,chase:40,phases:[.66,.33],
+ cycle:[['rake','pounce','rush','snare','rake','rush'],['pounce','rake','brood','rush','roar','snare'],['pounce','rush','roar','brood','rake','rush']],
+ rest:[28,20,14],pant:[48,42,36],
+ rake:{lead:16,gap:13,inside:4.4,reach:4.7,half:.85,swing:.5,damage:15,swings:[2,3,3],slam:{lead:20,r:2.3,damage:18}},
+ pounce:{lead:20,air:8,from:12,least:5,r:2.5,short:1.4,damage:20,chain:[1,2,3],again:20,next:2.2},
+ rush:{lead:24,lock:8,reach:15,step:.75,width:1.5,damage:22,crash:84,rest:20,least:3.5},
+ snare:{lead:16,inside:8,reach:8.5,width:.7,damage:8,hold:28,follow:16,whiff:16},
+ brood:{lead:24,count:[0,2,3],speed:4.4,r:1.1,life:150,hatch:15,damage:10},
+ roar:{lead:26,inside:6,r:5.4,damage:22},
+ hatch:{count:4,lead:42,ring:4},
+ scorch:{r:1.25,life:150,gap:2.6},
+ enrage:{haste:2,speed:1.15}
+})
+/** Where each boss turns to its next phase, as fractions of its health. */
+export const phaseTurns=variant=>variant===0?KEEPER.phases:variant===1?MARSHAL.phases:variant===2?MATRIARCH.phases:[.5]
 // One new idea a stage: the order the roster arrives in, from stage 2.
 const ARRIVALS=Object.freeze(['swarmling','shieldbearer','lobber','stalker','sapper','warder'])
 const waveCache=new Map()
@@ -179,7 +249,7 @@ export function wavesFor(stage=1){
  waveCache.set(stage,waves)
  return waves
 }
-const bodyRadius=e=>e.type==='keeper'?3.47:e.type==='elite'?1.52:e.type==='swarmling'||e.type==='sapper'?.55:1.09
+const bodyRadius=e=>e.type==='keeper'?(e.variant===1?MARSHAL.radius:e.variant===2?MATRIARCH.radius:3.47):e.type==='elite'?1.52:e.type==='swarmling'||e.type==='sapper'?.55:1.09
 const turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
@@ -217,13 +287,15 @@ function move(o,dx,dz,r=.49){
   }
  }
 }
-function hurt(s,n,source){
+// `grace` is how long the hit leaves the pilot untouchable. Ground that hurts a little at a time
+// (acid, the storm) leaves none: standing in it must not shield a pilot from a real attack.
+function hurt(s,n,source,grace=13){
  const p=s.player
  if(p.inv>s.tick)return
  if(p.guard>s.tick)n=Math.ceil(n/2)
  if(p.siege>s.tick)n=Math.ceil(n*KITS.bulwark.siege.taken)
  p.ult=Math.min(ULT,(p.ult||0)+3*n)
- p.regenAt=s.tick+5*HZ;p.hp=Math.max(0,p.hp-n);p.inv=s.tick+13;p.hurt=s.tick+8
+ p.regenAt=s.tick+5*HZ;p.hp=Math.max(0,p.hp-n);p.hitBy=source;if(grace)p.inv=s.tick+grace;p.hurt=s.tick+8
  if(!p.hp){s.fatalHit={source,damage:n};s.phase='failed';s.loot=[];s.progress=0}
 }
 function pickup(s,i){
@@ -235,22 +307,27 @@ function attack(s,e,n){
  if(e.guarded>s.tick)n=Math.max(1,Math.round(n*ROSTER.warder.tether.guard))
  if(e.type==='stalker')e.cloakAt=s.tick+ROSTER.stalker.cloak
  e.hp=Math.max(0,e.hp-n);e.hit=s.tick+4
- // The Relay Keeper turns at 67% and 34%; the other bosses keep their single turn at half.
- const turns=e.variant===0?KEEPER.phases:[.5]
+ // Every boss turns twice: the Relay Keeper at 67% and 34%, the Marshal and the Matriarch at 66% and 33%.
+ const turns=phaseTurns(e.variant)
  if(e.type==='keeper'&&e.hp&&e.phase<=turns.length&&e.hp<=e.max*turns[e.phase-1]){
   e.phase++;e.warn=null;e.spin=null;e.next=s.tick+23;e.open=0;e.n=0
   event(s,'shift',e.x,e.z,e.phase===3?6:5,24)
-  if(e.phase===2)for(const dx of [-3,3])spawn(s,'guard',clamp(e.x+dx,-12,12),e.z)
+  if(e.variant!==0)bossShift(s,e)
+  else if(e.phase===2)for(const dx of [-3,3])spawn(s,'guard',clamp(e.x+dx,-12,12),e.z)
   else e.panelNext=s.tick+KEEPER.panels.first
  }
 }
 function spawn(s,type,x,z){
  const zone=worldFor(s.stage),variant=worlds.indexOf(zone)
- const hp=Math.round(stats[type][0]*(type==='keeper'?(variant===0?KEEPER.hp:1)*(1+Math.min(.8,((s.stage||1)-1)*.09)):1))
+ const boss=type==='keeper'?variant===1?MARSHAL:variant===2?MATRIARCH:null:null
+ const hp=Math.round(stats[type][0]*(type==='keeper'?(variant===0?KEEPER.hp:boss?boss.hp:1)*(s.ally?PAIR:1)*(1+Math.min(.8,((s.stage||1)-1)*.09)):1))
 
  const unit={stage:s.stage,variant,id:++s.serial,type,x,z,hp,max:hp,phase:1,next:s.tick+24,hit:0,warn:null}
  if(type==='shieldbearer'){unit.shield=ROSTER.shieldbearer.shield;unit.yaw=Math.PI}
  if(type==='stalker')unit.cloak=1
+ if(boss){unit.boss=BOSSES[variant];unit.n=0;unit.next=s.tick+45}
+ // The Marshal's aegis starts toward the landing pad.
+ if(boss===MARSHAL){unit.shield=MARSHAL.aegis.hp;unit.yaw=0}
  // A second-phase reinforcement can be called beside any column.
  if(!walkable(unit,unit)){
   for(let i=0;i<16;i++){
@@ -262,11 +339,11 @@ function spawn(s,type,x,z){
  s.enemies.push(unit)
 }
 // Damage the pilot the turn was aimed at and the wingmate, as the ground impacts do.
-function strikeBoth(s,damage,source,inside){
+function strikeBoth(s,damage,source,inside,grace=13){
  const p=s.player,before=p.hp+(s.ally?.hp||0)
- if(inside(p))hurt(s,damage,source)
+ if(inside(p))hurt(s,damage,source,grace)
  if(s.ally&&inside(s.ally)){
-  const primary=s.player;s.player=s.ally;hurt(s,damage,source);s.player=primary
+  const primary=s.player;s.player=s.ally;hurt(s,damage,source,grace);s.player=primary
  }
  return p.hp+(s.ally?.hp||0)<before
 }
@@ -281,11 +358,15 @@ function stagger(s,e,ticks){
 // What it actually removes charges that pilot's ultimate.
 function deal(s,q,e,n,direct=true){
  if(e.hp<=0)return
- const S=ROSTER.shieldbearer
- if(direct&&e.shield>0&&!(e.stun>s.tick)&&Math.abs(turn(Math.atan2(q.x-e.x,q.z-e.z)-(e.yaw||0)))<=S.arc){
+ const S=e.type==='keeper'?MARSHAL.aegis:ROSTER.shieldbearer
+ if(direct&&e.shield>0&&!(e.stun>s.tick)&&!(e.open>s.tick)&&Math.abs(turn(Math.atan2(q.x-e.x,q.z-e.z)-(e.yaw||0)))<=S.arc){
   // The shield takes it. Enough of it and the shield breaks, leaving the bearer open.
   e.shield-=Math.round(n);e.hit=s.tick+4
-  if(e.shield<=0){e.shield=0;e.warn=null;e.stun=s.tick+S.broken;e.next=Math.max(e.next,s.tick+S.broken);event(s,'shieldbreak',e.x,e.z,1.6,14)}
+  if(e.shield<=0){
+   e.shield=0;e.warn=null;e.stun=s.tick+S.broken;e.next=Math.max(e.next,s.tick+S.broken);event(s,'shieldbreak',e.x,e.z,e.type==='keeper'?3:1.6,14)
+   // The Marshal with its aegis broken is stunned and open, and whatever it was winding up is lost.
+   if(e.type==='keeper'){e.open=e.stun;e.mend=s.tick+S.mend;move(e,0,0,1)}
+  }
   else{const mark=event(s,'block',e.x,e.z,1,5);if(mark)mark.yaw=e.yaw}
   return
  }
@@ -403,8 +484,10 @@ function hostileTurn(s,e){
    return
   }
   if(w.kind==='leap')move(e,0,0)
-  struck=strikeBoth(s,dmg,e.type,o=>w.areas.some(a=>dist(a,o)<=a.r))
-  for(const a of w.areas){const mark=event(s,'impact',a.x,a.z,a.r,12);if(mark&&struck)mark.hit=true}
+  // A Bastion between a sentry and where its shell would land stops that shell.
+  const live=w.kind==='mortar'?shelled(s,e,w.areas):w.areas
+  struck=strikeBoth(s,dmg,e.type,o=>live.some(a=>dist(a,o)<=a.r))
+  for(const a of live){const mark=event(s,'impact',a.x,a.z,a.r,12);if(mark&&struck)mark.hit=true}
   if(w.kind==='leap'){e.open=t+HOSTILE.leap.rest;e.next=t+HOSTILE.leap.rest+10}
   else e.next=t+HOSTILE.mortar.rest
   return
@@ -493,16 +576,18 @@ function rosterTurn(s,e){
    return
   }
   if(w.kind==='pounce')move(e,0,0)
-  const struck=strikeBoth(s,dmg,e.type,o=>w.areas.some(a=>dist(a,o)<=a.r))
-  for(const a of w.areas){const mark=event(s,w.kind==='arm'?'blast':'impact',a.x,a.z,a.r,12);if(mark&&struck)mark.hit=true}
+  // A lobbed canister is a shell too: a Bastion in its way stops it, and it leaves no pool.
+  const live=w.kind==='lob'?shelled(s,w.from,w.areas):w.areas
+  const struck=strikeBoth(s,dmg,e.type,o=>live.some(a=>dist(a,o)<=a.r))
+  for(const a of live){const mark=event(s,w.kind==='arm'?'blast':'impact',a.x,a.z,a.r,12);if(mark&&struck)mark.hit=true}
   if(w.kind==='arm'){
    // The blast does not care whose side it is on.
    for(const o of s.enemies)if(o!==e&&dist(o,e)<=R.arm.r+bodyRadius(o)*.5)attack(s,o,R.arm.friendly)
    e.hp=0;e.spent=true
   }else if(w.kind==='lob'){
    s.pools??=[]
-   const a=w.areas[0]
-   if(s.pools.length<8){s.pools.push({id:++s.serial,x:a.x,z:a.z,r:a.r,until:t+R.pool.life});event(s,'pool',a.x,a.z,a.r,R.pool.life)}
+   const a=live[0]
+   if(a&&s.pools.length<8){s.pools.push({id:++s.serial,x:a.x,z:a.z,r:a.r,until:t+R.pool.life});event(s,'pool',a.x,a.z,a.r,R.pool.life)}
    e.next=t+R.lob.rest
   }else if(w.kind==='pounce'){e.open=t+R.pounce.rest;e.next=t+R.pounce.rest+8;e.cloakAt=t+R.cloak}
   else e.next=t+R.lunge.rest
@@ -576,10 +661,484 @@ function flyShots(s){
  }
  s.shots=keep
 }
+// Shells that a Bastion does not stop: a wall between where one is fired from and where it would
+// land takes it, with a spark on the wall.
+function shelled(s,from,areas){
+ const live=[]
+ for(const a of areas){
+  const k=walled(s,from,a)
+  if(k===null)live.push(a)
+  else event(s,'spark',from.x+(a.x-from.x)*k,from.z+(a.z-from.z)*k,.7,6)
+ }
+ return live
+}
+// Where the segment a to b crosses the segment c to d, as a fraction of a to b, or null.
+function crossing(a,b,c,d){
+ const rx=b.x-a.x,rz=b.z-a.z,sx=d.x-c.x,sz=d.z-c.z,den=rx*sz-rz*sx
+ if(Math.abs(den)<1e-9)return null
+ const k=((c.x-a.x)*sz-(c.z-a.z)*sx)/den,u=((c.x-a.x)*rz-(c.z-a.z)*rx)/den
+ return k>=0&&k<=1&&u>=0&&u<=1?k:null
+}
+// The first Bastion wall between two points: how far along a to b it stands (0 to 1), or null.
+function walled(s,a,b){
+ let first=null
+ for(const z of s.zones||[])if(z.kind==='bastion'){
+  const k=crossing(a,b,z,{x:z.x2,z:z.z2})
+  if(k!==null&&(first===null||k<first))first=k
+ }
+ return first
+}
+// A column or a Bastion between a blast's centre and a pilot shelters them from it.
+const sheltered=(s,c,o)=>!walkable(c,o,0,worldFor(s.stage))||walled(s,c,o)!==null
+// How far a straight run from x, z goes before the first column (swollen by `pad`) or the edge of
+// the deck: [length, whether a column stopped it].
+function reachTo(stage,x,z,ux,uz,length,pad=0){
+ let column=false
+ for(const [ox,oz,r] of worldFor(stage).obstacles){
+  const k=(ox-x)*ux+(oz-z)*uz,off=Math.hypot(x+ux*k-ox,z+uz*k-oz),R=r+pad
+  if(off>=R)continue
+  const hit=k-Math.sqrt(R*R-off*off)
+  if(hit>0&&hit<length){length=hit;column=true}
+ }
+ const edge=(v,u,limit)=>{if(u>1e-9&&(limit-v)/u<length){length=(limit-v)/u;column=false}else if(u<-1e-9&&(-limit-v)/u<length){length=(-limit-v)/u;column=false}}
+ edge(x,ux,17);edge(z,uz,19.5)
+ return [Math.max(0,length),column]
+}
+// Whether a warned attack, as announced, strikes a pilot standing at `o` when it lands. The
+// bosses' warnings say their shape; every older warning is its circles.
+function inWarn(w,o){
+ if(w.shape==='flood')return !w.safe.some(a=>dist(a,o)<=a.r)
+ if(w.shape==='lines')return w.lines.some(l=>along(l,o)<=w.width)
+ if(w.shape==='cone')return dist(o,w.from)<=w.reach&&Math.abs(turn(Math.atan2(o.x-w.from.x,o.z-w.from.z)-w.yaw))<=w.half
+ if(w.shape==='ring')return false
+ return w.areas.some(a=>dist(a,o)<=a.r)
+}
+/** The tick at which a pilot standing at `o` would next be struck by an attack that is already
+ *  announced, or 0. Presentation and scripted pilots ask this; it decides nothing. */
+export function threatened(s,o){
+ let soon=0
+ for(const e of s.enemies){
+  const w=e.warn
+  if(w&&w.at>s.tick&&w.areas&&inWarn(w,o)&&(!soon||w.at<soon))soon=w.at
+ }
+ return soon
+}
+/** The radius of the Marshal's storm at a tick. */
+export const stormRadius=(S,t)=>S.r0+(S.r1-S.r0)*clamp((t-S.from)/S.over,0,1)
+function puddle(s,x,z,r,life){
+ s.pools??=[]
+ if(s.pools.length>=12)return
+ s.pools.push({id:++s.serial,x,z,r,until:s.tick+life});event(s,'pool',x,z,r,16)
+}
+// Reinforcements a boss calls are shown where they will arrive, then arrive.
+function call(s,e,C){
+ s.calls??=[]
+ for(let i=0;i<C.count;i++){
+  const a=(i+.5)*2*Math.PI/C.count
+  const x=clamp(e.x+Math.sin(a)*C.ring,-12,12),z=clamp(e.z+Math.cos(a)*C.ring,-19,19)
+  s.calls.push({at:s.tick+C.lead,type:C.type,x,z});event(s,'arrival',x,z,1.3,C.lead)
+ }
+}
+// A boss other than the Keeper turns to its next phase.
+function bossShift(s,e){
+ const t=s.tick
+ e.dash=null;e.stun=0;e.next=t+36
+ if(e.variant===1){
+  const M=MARSHAL
+  e.shield=M.aegis.hp;e.mend=0
+  if(e.phase===2)call(s,e,M.summon)
+  else{
+   // The storm closes on the middle of the fight.
+   const p=s.player,S=M.storm
+   s.storm={x:clamp((e.x+p.x)/2,-5,5),z:clamp((e.z+p.z)/2,-10,8),from:t+S.warn,r0:S.r0,r1:S.r1,over:S.over,damage:S.damage,every:S.every}
+  }
+ }else if(e.phase===2){
+  // Her first clutch: four embers lie around her, marked, and fly when the warning is up.
+  const H=MATRIARCH.hatch
+  s.chasers??=[]
+  for(let i=0;i<H.count&&s.chasers.length<6;i++){
+   const a=(i+.5)*2*Math.PI/H.count,x=clamp(e.x+Math.sin(a)*H.ring,-17,17),z=clamp(e.z+Math.cos(a)*H.ring,-19.5,19.5)
+   s.chasers.push({id:++s.serial,x,z,from:t+H.lead,until:t+H.lead+MATRIARCH.brood.life});event(s,'arrival',x,z,MATRIARCH.brood.r,H.lead)
+  }
+ }
+ // The turn itself is the `shift` event; the enrage and the storm are read from the state.
+ if(e.phase===3)e.enraged=t
+}
+// Things a boss has let loose that go on without it: reinforcements on their way, rings spreading
+// over the floor, the storm, embers in flight. Plain data on the state, so a saved visit resumes
+// with them. False once a pilot has fallen.
+function hazards(s){
+ const t=s.tick
+ if(s.calls?.length)s.calls=s.calls.filter(c=>{if(c.at>t)return true;spawn(s,c.type,c.x,c.z);return false})
+ if(s.waves?.length){
+  const keep=[]
+  for(const w of s.waves){
+   const r=w.speed*(t-w.from)
+   if(r>w.reach)continue
+   keep.push(w)
+   if(r<=0)continue
+   strikeBoth(s,w.damage,w.source,o=>Math.abs(dist(o,w)-r)<=w.width/2&&!(w.gap&&Math.abs(turn(Math.atan2(o.x-w.x,o.z-w.z)-w.gap.yaw))<=w.gap.half)&&!sheltered(s,w,o))
+   if(s.phase==='failed')return false
+  }
+  s.waves=keep
+ }
+ const S=s.storm
+ if(S&&t>=S.from&&(t-S.from)%S.every===0){
+  const r=stormRadius(S,t)
+  strikeBoth(s,S.damage,'storm',o=>dist(o,S)>r,0)
+  if(s.phase==='failed')return false
+ }
+ if(s.chasers?.length){
+  const C=MATRIARCH.brood,map=worldFor(s.stage),keep=[]
+  for(const c of s.chasers){
+   if(t>=c.until)continue
+   if(t<c.from){keep.push(c);continue}
+   let q=null,near=Infinity
+   for(const o of [s.player,s.ally])if(o&&o.hp>0&&!(o.veil>t)&&dist(o,c)<near){q=o;near=dist(o,c)}
+   if(q){
+    const from={x:c.x,z:c.z},step=Math.min(near,C.speed/HZ)
+    c.x+=(q.x-c.x)/(near||1)*step;c.z+=(q.z-c.z)/(near||1)*step
+    // A column or a Bastion in its way ends it.
+    if(walled(s,from,c)!==null||map.obstacles.some(([x,z,r])=>Math.hypot(c.x-x,c.z-z)<r)){event(s,'spark',c.x,c.z,.7,6);continue}
+    if(near-step<=C.r){
+     // It bursts on whoever it reaches. A pilot in the middle of a dodge is not hurt by it.
+     const struck=strikeBoth(s,C.damage,'brood',o=>dist(o,c)<=C.r+.3)
+     const mark=event(s,'impact',c.x,c.z,C.r,8);if(mark&&struck)mark.hit=true
+     if(s.phase==='failed')return false
+     continue
+    }
+   }
+   keep.push(c)
+  }
+  s.chasers=keep
+ }
+ return true
+}
+// Circles along a line, for an older page and for anything that only reads `areas`.
+function beads(l,r){
+ const out=[],length=Math.hypot(l.x2-l.x,l.z2-l.z),n=Math.max(1,Math.ceil(length/(r*1.8)))
+ for(let i=0;i<=n;i++)out.push({x:l.x+(l.x2-l.x)*i/n,z:l.z+(l.z2-l.z)*i/n,r})
+ return out
+}
+const ANCHORS=Object.freeze([[0,-15],[-9,-9],[9,-9],[0,-3],[-9,4],[9,4],[0,10],[-9,14],[9,14]])
+// Where the Marshal jets to: far from the pilot, not across the whole deck, clear of the columns.
+function anchor(s,e,p){
+ let best=null,score=-Infinity
+ for(const [x,z] of ANCHORS){
+  const q={x,z},hop=dist(q,e)
+  if(hop<5||hop>20||worldFor(s.stage).obstacles.some(([ox,oz,r])=>Math.hypot(ox-x,oz-z)<r+2.4))continue
+  if(s.storm&&dist(q,s.storm)>s.storm.r1-2.5)continue
+  const v=Math.min(dist(q,p),12)-.15*hop
+  if(v>score){best=q;score=v}
+ }
+ return best
+}
+// The two circles that stay clear in a flood: one a short walk to the side of each pilot (alone,
+// one to each side), on open floor, in sight, and inside the storm if there is one.
+function shelters(s,e,p){
+ const F=MARSHAL.flood,map=worldFor(s.stage),out=[]
+ const side=(e.floods=(e.floods||0)+1)%2?1:-1
+ const place=(q,way,far)=>{
+  const base=Math.atan2(q.x-e.x,q.z-e.z)+way*Math.PI/2
+  for(const d of [far,far-1.5,far+1.5])for(const a of [0,.6,-.6,1.2,-1.2,Math.PI,Math.PI-.6,Math.PI+.6]){
+   const z={stage:s.stage,x:q.x+Math.sin(base+a)*d,z:q.z+Math.cos(base+a)*d}
+   if(Math.abs(z.x)>12.5||Math.abs(z.z)>18.5||dist(z,e)<bodyRadius(e)+1||map.obstacles.some(([x,v,r])=>Math.hypot(x-z.x,v-z.z)<r+1)||
+    !walkable(q,z,.4899,map)||s.storm&&dist(z,s.storm)>s.storm.r1-1||out.some(o=>dist(o,z)<F.safe))continue
+   return {x:z.x,z:z.z,r:F.safe}
+  }
+  return null
+ }
+ const other=s.ally&&s.ally.hp>0&&s.ally!==p?s.ally:null
+ const first=place(p,side,F.far)||{x:p.x,z:p.z,r:F.safe}
+ out.push(first)
+ const second=other&&dist(other,first)>F.far?place(other,side,F.far):place(p,-side,F.far+1.5)
+ if(second)out.push(second)
+ return out
+}
+function marshalTurn(s,e){
+ const M=MARSHAL,p=s.player,t=s.tick,ph=Math.min(3,e.phase)-1,cycle=M.cycle[ph]
+ if(e.stun>t)return
+ // The aegis comes back a while after it broke.
+ if(!(e.shield>0)&&e.mend&&t>=e.mend){e.shield=M.aegis.hp;e.mend=0}
+ if(e.open>t)return
+ const d=dist(p,e),ux=(p.x-e.x)/(d||1),uz=(p.z-e.z)/(d||1),haste=e.phase>=3?M.enrage.haste:0
+ // An attack of the cycle is over: on to the next, and after the last one it recharges, aegis down.
+ const done=()=>{
+  e.n=(e.n||0)+1;e.next=t+M.rest[ph]
+  if(e.n%cycle.length===0){const rest=M.recharge[ph];e.open=t+rest;e.next=t+rest;event(s,'vent',e.x,e.z,2,rest)}
+ }
+ const rails=(yaw,offsets,lead,kind,echo=false)=>{
+  const lines=[]
+  for(const off of offsets){
+   const a=yaw+off,sx=Math.sin(a),sz=Math.cos(a),x=e.x+sx*M.rail.start,z=e.z+sz*M.rail.start
+   const [length]=reachTo(e.stage,x,z,sx,sz,M.rail.reach)
+   lines.push({x,z,x2:x+sx*length,z2:z+sz*length})
+  }
+  return {kind,shape:'lines',at:t+lead,lines,width:M.rail.width,areas:lines.flatMap(l=>beads(l,M.rail.width)),yaw,...(echo?{echo:true}:{})}
+ }
+ const w=e.warn
+ if(w){
+  if(w.kind==='relocate'){
+   const k=clamp((t-(w.at-M.relocate.air))/M.relocate.air,0,1)
+   if(k>0){e.x=w.from.x+(w.to.x-w.from.x)*k;e.z=w.from.z+(w.to.z-w.from.z)*k}
+  }
+  if(t<w.at)return
+  e.warn=null
+  if(w.kind==='rail'||w.kind==='fan'){
+   // A Bastion across a rail stops it there.
+   const fired=w.lines.map(l=>{const k=walled(s,l,{x:l.x2,z:l.z2});return k===null?l:{x:l.x,z:l.z,x2:l.x+(l.x2-l.x)*k,z2:l.z+(l.z2-l.z)*k}})
+   const struck=strikeBoth(s,M.rail.damage,'rail',o=>fired.some(l=>along(l,o)<=w.width))
+   for(const l of fired){const mark=event(s,'panelfire',l.x2,l.z2,w.width,10,[l.x,l.z]);if(mark&&struck)mark.hit=true}
+   if(s.phase==='failed')return
+   // Enraged, a second volley follows down the gaps of the first.
+   if(w.kind==='fan'&&e.phase>=3&&!w.echo){e.warn=rails(w.yaw,[-M.fan.spread/2,M.fan.spread/2],M.fan.echo,'fan',true);return}
+   done();return
+  }
+  if(w.kind==='barrage'){
+   const B=M.barrage,live=shelled(s,w.from,w.areas)
+   const struck=strikeBoth(s,B.damage,'barrage',o=>live.some(a=>dist(a,o)<=a.r))
+   for(const a of live){const mark=event(s,'impact',a.x,a.z,a.r,12);if(mark&&struck)mark.hit=true;puddle(s,a.x,a.z,B.pool.r,B.pool.life)}
+   if(s.phase==='failed')return
+   done();return
+  }
+  if(w.kind==='ring'){
+   const R=M.ring
+   s.waves??=[]
+   for(let i=0;i<w.count;i++)s.waves.push({id:++s.serial,x:e.x,z:e.z,from:t+i*R.again,speed:R.speed,width:R.width,reach:R.reach,damage:R.damage,source:'ring',...(w.gap&&i===w.count-1?{gap:w.gap}:{})})
+   // The bosses' moments reuse kinds an older page and the sound table already know; `look` says
+   // which picture a page that knows these bosses draws for it.
+   const mark=event(s,'sweep',e.x,e.z,R.reach,20);if(mark){mark.look='ring';mark.speed=R.speed;mark.width=R.width}
+   done();return
+  }
+  if(w.kind==='repulse'){
+   const struck=strikeBoth(s,M.repulse.damage,'repulse',o=>inWarn(w,o))
+   const mark=event(s,'sweep',e.x,e.z,w.reach,10);if(mark){mark.yaw=w.yaw;mark.half=w.half;if(struck)mark.hit=true}
+   if(s.phase==='failed')return
+   e.shoveAt=t+M.repulse.every
+   // Having cleared its ground it jets away and lands on a marked circle.
+   const to=anchor(s,e,p)
+   if(to)e.warn={kind:'relocate',shape:'circles',at:t+M.relocate.lead,areas:[{x:to.x,z:to.z,r:M.relocate.r}],from:{x:e.x,z:e.z},to}
+   else e.next=t+M.rest[ph]
+   return
+  }
+  if(w.kind==='relocate'){
+   move(e,0,0,1)
+   const struck=strikeBoth(s,M.relocate.damage,'relocate',o=>inWarn(w,o))
+   for(const a of w.areas){const mark=event(s,'impact',a.x,a.z,a.r,12);if(mark&&struck)mark.hit=true}
+   e.next=t+M.rest[ph]
+   return
+  }
+  if(w.kind==='flood'){
+   const struck=strikeBoth(s,M.flood.damage,'flood',o=>inWarn(w,o))
+   const mark=event(s,'impact',e.x,e.z,M.flood.safe,14);if(mark){mark.look='flood';mark.safe=w.safe;if(struck)mark.hit=true}
+   if(s.phase==='failed')return
+   done()
+  }
+  return
+ }
+ // Not winding up: turn the aegis toward the pilot and hold the range it likes.
+ const want=Math.atan2(ux,uz)
+ e.yaw=turn((e.yaw??want)+clamp(turn(want-(e.yaw??want)),-M.aegis.turn,M.aegis.turn))
+ const sight=walkable(e,p,0)
+ if(t<e.next){
+  let goal=null
+  if(s.storm&&dist(e,s.storm)>stormRadius(s.storm,t)-3.5)goal=s.storm
+  else if(d<M.keep[0])goal={x:e.x-ux*3,z:e.z-uz*3}
+  else if(d>M.keep[1]||!sight)goal=walkingRoute(e,p).next
+  if(goal){
+   const f=Math.min(1,M.speed*(e.slow>t?KITS.ember.wall.slow:1)/HZ/Math.max(.01,dist(e,goal)))
+   move(e,(goal.x-e.x)*f,(goal.z-e.z)*f,1)
+  }
+  return
+ }
+ if(d<=M.repulse.inside&&t>=(e.shoveAt||0)){
+  const R=M.repulse,areas=[]
+  for(const a of [-.6,0,.6])areas.push({x:e.x+Math.sin(want+a)*R.reach*.62,z:e.z+Math.cos(want+a)*R.reach*.62,r:1.9})
+  e.yaw=want
+  e.warn={kind:'repulse',shape:'cone',at:t+R.lead,areas,from:{x:e.x,z:e.z},yaw:want,half:R.half,reach:R.reach}
+  return
+ }
+ let kind=cycle[(e.n||0)%cycle.length]
+ if((kind==='rail'||kind==='fan')&&!sight)kind='barrage'
+ if(kind==='rail')e.warn=rails(want,[0],M.rail.lead-haste,'rail')
+ else if(kind==='fan')e.warn=rails(want,[-M.fan.spread,0,M.fan.spread],M.fan.lead-haste,'fan')
+ else if(kind==='barrage'){
+  // On the pilot and to both sides across the line of fire; from the second phase behind as
+  // well, so the way out is toward the Marshal.
+  const B=M.barrage,areas=[{x:p.x,z:p.z,r:B.r}]
+  for(const side of [-1,1])areas.push({x:clamp(p.x+side*uz*B.span,-17,17),z:clamp(p.z-side*ux*B.span,-19.5,19.5),r:B.r})
+  if(e.phase>=2)areas.push({x:clamp(p.x+ux*B.span,-17,17),z:clamp(p.z+uz*B.span,-19.5,19.5),r:B.r})
+  const mate=s.ally&&s.ally.hp>0&&s.ally!==p?s.ally:null
+  if(mate&&!areas.some(a=>dist(a,mate)<=a.r))areas.push({x:mate.x,z:mate.z,r:B.r})
+  e.warn={kind:'barrage',shape:'circles',at:t+B.lead-haste,areas,from:{x:e.x,z:e.z}}
+ }else if(kind==='ring'){
+  const R=M.ring
+  // The notch opens to one side of the pilot, the other side each time.
+  const gap=e.phase>=2?{yaw:turn(want+((e.rings=(e.rings||0)+1)%2?1:-1)*R.notch.off),half:R.notch.half}:null
+  e.warn={kind:'ring',shape:'ring',at:t+R.lead-haste,areas:[],from:{x:e.x,z:e.z},reach:R.reach,speed:R.speed,width:R.width,count:e.phase>=3?2:1,again:R.again,...(gap?{gap}:{})}
+ }else e.warn={kind:'flood',shape:'flood',at:t+M.flood.lead,areas:[],safe:shelters(s,e,p)}
+}
+function matriarchTurn(s,e){
+ const X=MATRIARCH,p=s.player,t=s.tick,ph=Math.min(3,e.phase)-1,cycle=X.cycle[ph]
+ const wild=e.phase>=3,haste=wild?X.enrage.haste:0,slow=e.slow>t?KITS.ember.wall.slow:1
+ if(e.stun>t)return
+ const done=(extra=0)=>{
+  e.n=(e.n||0)+1;e.next=t+X.rest[ph]+extra
+  // The end of a cycle: she stops to pant, open.
+  if(e.n%cycle.length===0){const rest=X.pant[ph];e.open=t+rest;e.next=t+rest;event(s,'vent',e.x,e.z,2,rest)}
+ }
+ if(e.dash){
+  const R=X.rush,q=e.dash,step=Math.min(R.step*slow,q.left),old={x:e.x,z:e.z},next={x:e.x+q.ux*step,z:e.z+q.uz*step}
+  const wall=walled(s,old,next)
+  if(wall!==null){e.x=old.x+(next.x-old.x)*wall*.9;e.z=old.z+(next.z-old.z)*wall*.9}
+  else{e.x=next.x;e.z=next.z;q.left-=step}
+  // One rush strikes a pilot once, however far she carries them.
+  const fresh=[s.player,s.ally].filter(o=>o&&dist(o,e)<R.width&&o.rushed!==q.id)
+  for(const o of fresh)if(!(o.inv>t))o.rushed=q.id
+  strikeBoth(s,R.damage,'rush',o=>fresh.includes(o))
+  if(s.phase==='failed')return
+  if(wild){
+   q.trail+=step
+   if(q.trail>=X.scorch.gap){q.trail=0;puddle(s,e.x,e.z,X.scorch.r,X.scorch.life)}
+  }
+  if(wall!==null||q.left<=.001){
+   e.dash=null
+   if(wall!==null||q.crash){
+    // A column or a Bastion stopped her: stunned, and open for as long.
+    e.stun=t+R.crash;e.open=t+R.crash;e.n=(e.n||0)+1;e.next=t+R.crash+6
+    const mark=event(s,'shieldbreak',e.x,e.z,2.2,14);if(mark)mark.look='crash'
+    event(s,'vent',e.x,e.z,2,R.crash)
+   }else{event(s,'impact',e.x,e.z,1.4,10);done(R.rest)}
+  }
+  return
+ }
+ if(e.open>t)return
+ const d=dist(p,e),ux=(p.x-e.x)/(d||1),uz=(p.z-e.z)/(d||1),facing=Math.atan2(ux,uz)
+ const cone=(yaw,left,lead,sign)=>{
+  const K=X.rake,areas=[]
+  for(const a of [-.5,0,.5])areas.push({x:e.x+Math.sin(yaw+a)*K.reach*.62,z:e.z+Math.cos(yaw+a)*K.reach*.62,r:1.7})
+  return {kind:'rake',shape:'cone',at:t+lead,areas,from:{x:e.x,z:e.z},yaw,half:K.half,reach:K.reach,left,sign}
+ }
+ const leap=(o,left,lead,r=X.pounce.r)=>{
+  const P=X.pounce,far=dist(o,e),stop=Math.max(0,far-P.short),vx=(o.x-e.x)/(far||1),vz=(o.z-e.z)/(far||1)
+  return {kind:'pounce',shape:'circles',at:t+lead,areas:[{x:o.x,z:o.z,r}],from:{x:e.x,z:e.z},to:{x:e.x+vx*stop,z:e.z+vz*stop},left}
+ }
+ // Her rush: a lane from her through the pilot to the first column or the edge of the deck.
+ const lane=at=>{
+  const [length,crash]=reachTo(e.stage,e.x,e.z,ux,uz,X.rush.reach,1)
+  if(length<X.rush.least)return null
+  const to={x:e.x+ux*length,z:e.z+uz*length},line={x:e.x,z:e.z,x2:to.x,z2:to.z}
+  return {kind:'rush',shape:'lines',at,lock:at-X.rush.lock,lines:[line],width:X.rush.width,areas:beads(line,X.rush.width),ux,uz,length,crash,from:{x:e.x,z:e.z},to}
+ }
+ const w=e.warn
+ if(w){
+  // The lane follows the pilot until just before she goes.
+  if(w.kind==='rush'&&t<w.lock){const aimed=lane(w.at);if(aimed)e.warn=aimed;return}
+  if(w.kind==='pounce'){
+   const k=clamp((t-(w.at-X.pounce.air))/X.pounce.air,0,1)
+   if(k>0){e.x=w.from.x+(w.to.x-w.from.x)*k;e.z=w.from.z+(w.to.z-w.from.z)*k}
+  }
+  if(t<w.at)return
+  e.warn=null
+  if(w.kind==='rake'){
+   const K=X.rake
+   const struck=strikeBoth(s,K.damage,'rake',o=>inWarn(w,o))
+   const mark=event(s,'sweep',e.x,e.z,w.reach,10);if(mark){mark.yaw=w.yaw;mark.half=w.half;if(struck)mark.hit=true}
+   if(s.phase==='failed')return
+   // The next swing comes from the other side, aimed where the pilot is now.
+   if(w.left>1)e.warn=w.left===2&&K.swings[ph]>2
+    ?{kind:'slam',shape:'circles',at:t+K.slam.lead,areas:[{x:p.x,z:p.z,r:K.slam.r}]}
+    :cone(facing-w.sign*K.swing,w.left-1,K.gap,-w.sign)
+   else done()
+   return
+  }
+  if(w.kind==='slam'||w.kind==='roar'){
+   const struck=strikeBoth(s,w.kind==='slam'?X.rake.slam.damage:X.roar.damage,w.kind,o=>inWarn(w,o))
+   for(const a of w.areas){const mark=event(s,'impact',a.x,a.z,a.r,12);if(mark&&struck)mark.hit=true}
+   if(s.phase==='failed')return
+   done();return
+  }
+  if(w.kind==='pounce'){
+   const P=X.pounce
+   move(e,0,0,1)
+   const struck=strikeBoth(s,P.damage,'pounce',o=>inWarn(w,o))
+   for(const a of w.areas){const mark=event(s,'impact',a.x,a.z,a.r,12);if(mark&&struck)mark.hit=true}
+   if(s.phase==='failed')return
+   if(wild)puddle(s,w.areas[0].x,w.areas[0].z,X.scorch.r,X.scorch.life)
+   // The leaps that follow the first are quicker and land on a smaller mark.
+   if(w.left>1&&dist(p,e)<=P.from)e.warn=leap(p,w.left-1,P.again-haste,P.next)
+   else done()
+   return
+  }
+  if(w.kind==='rush'){
+   e.dash={id:t,ux:w.ux,uz:w.uz,left:w.length,crash:w.crash,trail:0}
+   const run=event(s,'sweep',w.to.x,w.to.z,X.rush.width,Math.ceil(w.length/X.rush.step),[w.from.x,w.from.z]);if(run)run.look='rush'
+   return
+  }
+  if(w.kind==='snare'){
+   const N=X.snare,held=[]
+   for(const o of [s.player,s.ally])if(o&&o.hp>0&&inWarn(w,o)&&!(o.inv>t)){o.root=t+N.hold;held.push(o)}
+   const struck=strikeBoth(s,N.damage,'snare',o=>inWarn(w,o))
+   const l=w.lines[0],mark=event(s,'sweep',l.x2,l.z2,w.width,10,[l.x,l.z]);if(mark){mark.look='lash';if(struck)mark.hit=true}
+   for(const o of held){const grip=event(s,'grab',o.x,o.z,1.2,12);if(grip)grip.hit=true}
+   if(s.phase==='failed')return
+   // Whoever she holds, she is on at once.
+   if(held.length)e.warn=leap(held[0],1,N.follow)
+   else done(N.whiff)
+   return
+  }
+  if(w.kind==='brood'){
+   const B=X.brood
+   s.chasers??=[]
+   for(let i=0;i<B.count[ph]&&s.chasers.length<6;i++){
+    // They hatch behind her and wait a moment before they fly.
+    const a=facing+Math.PI+(i-(B.count[ph]-1)/2)*.9
+    s.chasers.push({id:++s.serial,x:clamp(e.x+Math.sin(a)*(X.radius+.6),-17,17),z:clamp(e.z+Math.cos(a)*(X.radius+.6),-19.5,19.5),from:t+B.hatch,until:t+B.life})
+   }
+   const hatch=event(s,'arrival',e.x,e.z,2,14);if(hatch)hatch.look='brood'
+   done()
+  }
+  return
+ }
+ const approach=()=>{
+  if(d<=X.close)return
+  const goal=walkingRoute(e,p).next,f=Math.min(1,X.speed*(wild?X.enrage.speed:1)*slow/HZ/Math.max(.01,dist(e,goal)))
+  const old={x:e.x,z:e.z}
+  move(e,(goal.x-e.x)*f,(goal.z-e.z)*f,1)
+  if(dist(old,e)<.016)move(e,(goal.z-e.z)*f,-(goal.x-e.x)*f,1)
+ }
+ if(t<e.next){approach();return}
+ let kind=cycle[(e.n||0)%cycle.length]
+ // Her close moves need the pilot in reach: she runs them down for a moment, then leaps instead.
+ if((kind==='rake'||kind==='roar'||kind==='snare')&&d>X[kind].inside){
+  if(t-e.next<X.chase){approach();return}
+  kind='pounce'
+ }
+ const sight=walkable(e,p,0)
+ if(kind==='snare'&&!sight)kind='pounce'
+ if(kind==='pounce'&&d>X.pounce.from)kind='rush'
+ // She leaps from a distance; on top of the pilot she rakes instead.
+ if(kind==='pounce'&&d<X.pounce.least)kind=d<=X.rake.inside?'rake':'rush'
+ let run=null
+ if(kind==='rush'){
+  run=lane(t+X.rush.lead-haste)
+  if(!run){if(d>X.pounce.from){approach();return};kind=d<=X.rake.inside?'rake':'pounce'}
+ }
+ if(kind==='rake')e.warn=cone(facing+X.rake.swing,X.rake.swings[ph],X.rake.lead-haste,1)
+ else if(kind==='pounce')e.warn=leap(p,X.pounce.chain[ph],X.pounce.lead-haste)
+ else if(kind==='rush')e.warn=run
+ else if(kind==='snare'){
+  const N=X.snare,[length]=reachTo(e.stage,e.x,e.z,ux,uz,N.reach),line={x:e.x,z:e.z,x2:e.x+ux*length,z2:e.z+uz*length}
+  e.warn={kind:'snare',shape:'lines',at:t+N.lead,lines:[line],width:N.width,areas:beads(line,N.width)}
+ }else if(kind==='brood')e.warn={kind:'brood',shape:'self',at:t+X.brood.lead,areas:[],from:{x:e.x,z:e.z}}
+ else e.warn={kind:'roar',shape:'circles',at:t+X.roar.lead-haste,areas:[{x:e.x,z:e.z,r:X.roar.r}]}
+}
 function enemyTurn(s,e){
  // Regular hostiles own their attacks. A wind-up saved by an older build (no kind) still
  // resolves below exactly as it was announced.
  if(e.type!=='keeper'&&!(e.warn&&!e.warn.kind))return hostileTurn(s,e)
+ // The Marshal and the Matriarch have turns of their own.
+ if(e.type==='keeper'&&e.variant&&!(e.warn&&!e.warn.kind))return e.variant===1?marshalTurn(s,e):matriarchTurn(s,e)
  const p=s.player,d=dist(p,e),boss=e.type==='keeper'
  const [,base,reach,dmg]=stats[e.type]
  const speed=base+(e.variant===2?.85:0),range=reach+(e.variant===1?2:0)
@@ -768,6 +1327,12 @@ function defeat(s,boss){
  s.defeat={tick:s.tick,x:boss.x,z:boss.z,id:boss.id}
  s.pad=pad;s.shard=shard;s.shardTaken=false
  s.enemies=[];s.shots=[];s.spawnAt=0;s.phase='return';s.player.move=0
+ // What the boss had let loose goes with it.
+ if(s.pools)s.pools=[]
+ if(s.waves)s.waves=[]
+ if(s.chasers)s.chasers=[]
+ if(s.calls)s.calls=[]
+ if(s.storm)s.storm=null
  pickup(s,s.wave);s.wave++
  event(s,'shift',boss.x,boss.z,4,36)
 }
@@ -782,8 +1347,9 @@ function dodgeHeading(s,p){
  for(let i=0;i<16;i++){
   const a=p.yaw+i*Math.PI/8
   const end={x:p.x+3.44*Math.sin(a),z:p.z+3.44*Math.cos(a)}
-  if(Math.abs(end.x)>18||Math.abs(end.z)>20||dist(end,boss)<3.47||!walkable(p,end))continue
-  let clearance=Math.min(...areas.map(zone=>dist(zone,end)-zone.r))
+  if(Math.abs(end.x)>18||Math.abs(end.z)>20||dist(end,boss)<bodyRadius(boss)||!walkable(p,end))continue
+  // In a flood the only clear ground is the marked circles: head for the nearest.
+  let clearance=boss.warn.safe?-Math.min(...boss.warn.safe.map(zone=>dist(zone,end)-zone.r)):Math.min(...areas.map(zone=>dist(zone,end)-zone.r))
   for(const [x,z] of worldFor(s.stage).hazards)clearance=Math.min(clearance,Math.hypot(x-end.x,z-end.z)-1.6)
   if(clearance>best){best=clearance;heading=a}
  }
@@ -858,7 +1424,7 @@ export function stepExpedition(s,input,allyInput=REST){
  // Do not let the suit disappear inside the Keeper's carapace. Resolve
  // against the terrain too, including after a dodge or a wave transition.
  for(const e of s.enemies){
-  const r=e.type==='keeper'?3.47:e.type==='elite'?1.52:1.09
+  const r=e.type==='keeper'?bodyRadius(e):e.type==='elite'?1.52:1.09
   const d=dist(q,e)
   if(d<r){
    const a=d?Math.atan2(q.x-e.x,q.z-e.z):q.yaw+Math.PI
@@ -1113,11 +1679,12 @@ export function stepExpedition(s,input,allyInput=REST){
  if(s.pools?.length){
   const P=ROSTER.lobber.pool
   s.pools=s.pools.filter(o=>o.until>t)
-  for(const o of s.pools)if((t-o.id)%P.every===0)strikeBoth(s,P.damage,'pool',q=>dist(q,o)<=o.r)
+  for(const o of s.pools)if((t-o.id)%P.every===0)strikeBoth(s,P.damage,'pool',q=>dist(q,o)<=o.r,0)
   if(s.phase==='failed')return
  }
  flyShots(s)
  if(s.phase==='failed')return
+ if(!hazards(s))return
  for(const e of s.enemies){
   const unseen=q=>q.veil>t
   if(s.ally&&(unseen(p)&&!unseen(s.ally)||!unseen(s.ally)&&dist(s.ally,e)<dist(p,e))){s.player=s.ally;s.ally=p}

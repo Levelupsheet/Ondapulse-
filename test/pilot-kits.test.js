@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {KITS,PILOT_IDS,ULT,HZ,kitOf,controls,expedition,stepExpedition,walkingRoute} from '../server/expedition-sim.js'
 import {parseExpedition} from '../server/expedition.js'
+import {visit as fly} from './ground-pilots.js'
 import {PILOTS} from '../orbit/src/pilots.js'
 
 const RUN='0f8fad5b-d9cb-469f-a165-70867728950e'
@@ -62,7 +63,10 @@ test('sustained damage on one target is within 10% across the four kits, each at
 
 test('every kit clears every world with its whole kit; none clears Kestrel IX on one held button',()=>{
  for(const kit of PILOT_IDS){
-  for(const stage of [1,2,3]){const s=visit(kit,stage);assert.equal(s.phase,'extracted',kit+' stage '+stage);assert(s.tick<75*HZ,kit+' took '+s.tick/HZ+' s')}
+  {const s=visit(kit,1);assert.equal(s.phase,'extracted',kit+' stage 1');assert(s.tick<75*HZ,kit+' took '+s.tick/HZ+' s')}
+  // The Marshal and the Matriarch (ground-v3) are not beaten by walking at them and stepping
+  // sideways: these two worlds are flown by the competent script of test/ground-pilots.js.
+  for(const stage of [2,3]){const s=fly(kit,stage,1,3);assert.equal(s.phase,'extracted',kit+' stage '+stage);assert(s.tick<180*HZ,kit+' took '+s.tick/HZ+' s')}
   for(const button of [1,2,4,8,16])assert.notEqual(visit(kit,1,button,false).phase,'extracted',kit+' on button '+button)
  }
 })

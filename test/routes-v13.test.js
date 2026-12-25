@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createSimulation,enableEncounters,publicState,endRace,gravityCore,leaveOrbit,stepSimulation,touchingGate,wormholeGate,GATE_DURATION,GATE_OPENING,GATE_BAND,wormholeOpen,NEUTRAL_INPUT} from '../server/abyss-simulation.js'
 import {worldFor,expedition,stepExpedition,walkingRoute} from '../server/expedition-sim.js'
+import {script} from './ground-pilots.js'
 import {course,race,tick} from '../quantum/src/sim.mjs'
 import {rollingGrid,packDrive,unpackDrive} from '../quantum/src/wormhole.mjs'
 
@@ -81,17 +82,11 @@ test('distinct ground routes support component recovery and upgraded gear',()=>{
   const map=worldFor(stage),s=expedition('scout',stage,{suit:2,pulse:2,rifle:2})
   bosses.add(map.boss);assert.equal(s.player.hp,144)
   assert.equal(s.planet,map.id)
+  // Flown by the competent script of test/ground-pilots.js: it steps out of what is marked,
+  // dodges rings and uses the whole kit (the bosses of worlds 2 and 3 need that since ground-v3).
+  const hands=script(1,2)
   s.phase='active'
-  for(let i=0;i<2400&&['active','return'].includes(s.phase);i++){
-   const p=s.player,goal=s.shard||s.pad||s.enemies[0]||p
-   const {next,length}=walkingRoute(p,goal)
-   const dx=next.x-p.x,dz=next.z-p.z
-   const factor=length>(s.phase==='return'?1:3)?1/(Math.hypot(dx,dz)||1):0
-   // Step sideways out of anything that is marked; otherwise close in and use the whole kit.
-   const marked=s.enemies.flatMap(e=>e.warn?.areas||[]).some(a=>Math.hypot(a.x-p.x,a.z-p.z)<a.r+.4)||(s.shots||[]).some(o=>Math.hypot(o.x-p.x,o.z-p.z)<2.2)
-   const k=1/(Math.hypot(dx,dz)||1)
-   stepExpedition(s,marked?{x:dz*k,z:-dx*k,buttons:31}:{x:dx*factor,z:dz*factor,buttons:s.phase==='return'?0:29})
-  }
+  for(let i=0;i<6000&&['active','return'].includes(s.phase);i++)stepExpedition(s,hands(s,s.player))
   assert.equal(s.phase,'extracted',map.id);assert(s.shardTaken);assert(s.loot.includes(2))
  }
  assert.equal(bosses.size,3)
