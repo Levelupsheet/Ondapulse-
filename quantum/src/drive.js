@@ -114,7 +114,7 @@ function instruments(){
  }
  $('shield').value=p.h/specs[p.ship[0]-1][6];$('energy').value=p.e/100
  $('shieldText').textContent=(p.h<26?'⚠ Low ':'Shield ')+Math.ceil(p.h)
- $('boostStatus').textContent=(p.fire?'Overdrive ':'Boost ')+Math.round(p.e)+'%'
+ $('boostStatus').textContent=(p.fire?'Overdrive ':'Boost ')+Math.round(p.e)+'%'+(platform?.wormhole?(p.draft?' · Slipstream':p.flow>=.99?' · Flow':''):'')
  // A double tap on Gas with an empty meter does nothing: say why, at most once every twelve seconds.
  if(platform?.wormhole&&performance.now()<boostUntil&&!p.fire&&p.e<=1.5&&performance.now()>(p.dryAt||0)){p.dryAt=Infinity;say('Boost empty · it refills while you cruise',1.6)}
  if(platform?.wormhole&&p.used&&p.lastUsed!==p.usedAt){

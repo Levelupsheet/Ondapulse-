@@ -370,6 +370,11 @@ function circuit(g){
   streakMap.wrapS=streakMap.wrapT=T.RepeatWrapping
   const tube=mesh(world,new T.CylinderGeometry(9,15,150,20,1,true).rotateX(Math.PI/2),new T.MeshBasicMaterial({map:streakMap,color:tones.Hyperdrive,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.BackSide,fog:false}))
   tube.visible=false;tube.frustumCulled=false
+  // Slipstream: a narrow cone of streaks ahead of the ship while it drafts. Flow: a halo on the engines.
+  const slip=mesh(world,new T.CylinderGeometry(1.2,4.6,46,14,1,true).rotateX(Math.PI/2),new T.MeshBasicMaterial({map:streakMap,color:0x9fe8ff,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:false}))
+  slip.visible=false;slip.frustumCulled=false
+  const halo=new T.Sprite(new T.SpriteMaterial({map:flare,color:0xbfe6ff,blending:T.AdditiveBlending,transparent:true,opacity:0,depthWrite:false,fog:false}));halo.visible=false;world.add(halo)
+  let drafting=0,flowing=0
   // Pods: a light beam over each, in its item's colour.
   const beamGeo=new T.CylinderGeometry(.5,1.5,24,8,1,true),beamMats=new Map(),podBeams=c.items.map(item=>{
    let mat=beamMats.get(item.kind);if(!mat)beamMats.set(item.kind,mat=glow(tones[item.kind],.22))
@@ -442,7 +447,13 @@ function circuit(g){
    const want=p.active?.kind==='Hyperdrive'&&p.active.until>t?1:0
    hyper+=(want-hyper)*(1-Math.exp(-6*dt))
    tube.visible=hyper>.02&&!calm
-   if(tube.visible){const f=frame(p.s+52);tube.position.copy(f.point(p.x,3));tube.quaternion.copy(f.q);tube.material.opacity=.55*hyper;streakMap.offset.y=t*3.2}
+   if(tube.visible){const f=frame(p.s+52);tube.position.copy(f.point(p.x,3));tube.quaternion.copy(f.q);tube.material.opacity=.55*hyper}
+   streakMap.offset.y=t*3.2
+   drafting+=((p.draft&&!p.fall?1:0)-drafting)*(1-Math.exp(-7*dt));flowing+=((p.flow||0)-flowing)*(1-Math.exp(-4*dt))
+   slip.visible=drafting>.03&&!calm
+   if(slip.visible){const f=frame(p.s+24);slip.position.copy(f.point(p.x,1.9));slip.quaternion.copy(f.q);slip.material.opacity=.5*drafting}
+   halo.visible=flowing>.5&&craft[p.i].visible
+   if(halo.visible){halo.position.copy(frame(p.s-2.6).point(p.x,1.7+lift(p)));halo.scale.setScalar(5+3*flowing+(calm?0:.5*sin(t*14)));halo.material.opacity=.5*(flowing-.5)*2}
   }
  }
  spans=g.wormhole?platform.viaduct(world,frame,c.length,w,quality===0):null
