@@ -14,8 +14,11 @@ function glow(parent,x,y,z,size,color){
  let s=new T.Sprite(new T.SpriteMaterial({map:flare,color,blending:T.AdditiveBlending,transparent:true,depthWrite:false}))
  s.scale.setScalar(size);s.position.set(x,y,z);parent.add(s);return s
 }
+// A canvas that is painted once and becomes a texture. In the game's race it is painted in memory
+// (orbit slices.ts, CPU_CANVAS): the browser paints an ordinary canvas in its GPU process, later and
+// all at once, and the tunnel that covers this page's load is drawn by that same process.
 function texture(w,h,draw){
- let c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
+ let c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d',platform?.wormhole?platform.slices?.CPU_CANVAS:undefined));let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
 }
 const flare=texture(128,128,c=>{let g=c.createRadialGradient(64,64,0,64,64,64);['#fff','#ffffff70','#ffffff20','#ffffff09','#ffffff00'].forEach((s,i)=>g.addColorStop(i/4,s));c.fillStyle=g;c.fillRect(0,0,128,128)})
 // Symmetric polygonal cross sections, ordered from the nose to the nozzle.
@@ -275,9 +278,181 @@ function ionMist(){
 }
 let sprayWake,wash
 const districts=[]
-function circuit(g){
+// The track is assembled by one routine in two ways. `circuit` runs it through in one go (the
+// standalone game, a restored graphics context). `raise` runs the same steps a few milliseconds at a
+// time for the game's race, which is built behind the flight's tunnel on the thread the tunnel and
+// the flight share (directive 5.2, G-1): one long task there is one frozen stretch of the cover.
+// `assemble` stops at each `yield`, between groups of objects; the label names the group just built.
+// The order of construction, and so every random draw, is the same either way. `sweep` is true
+// until a sliced warm-up has drawn every object: while it is, the frames before ready draw them all
+// at once, as they always did (render, below).
+let building=false,builds=0,sweep=true
+function circuit(g){building=false;builds++;for(const piece of assemble(g));}
+// What arrives after construction is waited for (rival hulls from their worker, the planets' and the
+// sky's images), textures go to the GPU one a task, programs are built ahead a few at a time without
+// blocking and every object is drawn once, a few at a time (warmParts), and only then does the frame
+// loop draw. Until then `building` holds render(). `warm` (drive.js) is the loop's count of drawn
+// frames before it reports ready: it is parked here and released at the end, so the race reports
+// ready from the same place as before, after three frames at full size.
+async function raise(g){
+ const {slicer,nextTask,settled,log}=platform.slices,breathe=slicer(),job=++builds,began=performance.now()
+ const stale=()=>builds!==job,nextFrame=()=>new Promise(done=>requestAnimationFrame(done))
+ const note=(what,n)=>log?.push([Math.round(performance.now()-began),what,n])
+ building=true;sweep=true;warm=-1e9
+ await nextTask()
+ if(stale())return false
+ for(const piece of assemble(g)){await breathe(piece);if(stale())return false}
+ note('assembled')
+ await settled();await breathe('rival hulls',true)
+ const maps=()=>{const list=new Set();world.traverse(o=>{for(const m of [o.material].flat())if(m)for(const v of Object.values(m))if(v?.isTexture)list.add(v)});return list}
+ // An image still on its way holds the load for at most two and a half seconds; a timer lets its load event in.
+ const until=performance.now()+2500
+ do await new Promise(done=>setTimeout(done,0))
+ while(performance.now()<until&&[...maps()].some(map=>!map.image||map.image.complete===false))
+ if(stale())return false
+ note('arrived')
+ // The lens proves its output once by reading a frame back (optics.ts, draw), and that read waits
+ // on this thread for everything the GPU still has queued: with the whole track's programs queued
+ // it was the 3.5 seconds of the old load. It is skipped while the drawing buffer is at most 64 px
+ // wide, so everything up to the first frames is drawn that small, the GPU is left to finish, and
+ // the first frame at full size is read back with nothing queued.
+ renderer.setPixelRatio(Math.min(.25,60/Math.max(1,innerWidth)));renderer.setSize(innerWidth,innerHeight)
+ instruments();camera.fov=62
+ // The item bay's states are shown once each while the cover is up (race-display.ts, prime), so
+ // the browser builds what it paints them with now and not at the first item pad.
+ const display=platform.wormhole.display
+ const bay=display?.prime?(async()=>{
+  try{for(let step=0;step<4;step++){display.prime(step);await new Promise(done=>setTimeout(done,110));await nextFrame()}}
+  finally{display.prime(-1)}
+ })():null
+ try{
+  await sendTextures(maps(),breathe,stale)
+  if(stale())return false
+  note('textures')
+  const drawn=await warmParts(g,breathe,stale,note)
+  if(stale())return false
+  note('warmed',drawn)
+  sweep=false
+ }catch(error){console.warn('Race warm-up',error)}
+ building=false
+ for(let i=0;i<3;i++)await nextFrame()
+ await bay
+ await gpuIdle()
+ if(stale())return false
+ note('idle')
+ resize();warm=2
+ return true
+}
+// Textures, one a task. An image element is decoded on this thread when the GPU copy reads it
+// (measured: 74 ms for each 2048 px planet sheet, and as long through createImageBitmap(element)).
+// The file is in the cache: decoded from there as a bitmap it is decoded off the thread, in the
+// orientation and alpha form the backend reads, and the upload reads the bitmap. The texture keeps
+// its element, and its version, so nothing is sent twice.
+async function sendTextures(maps,breathe,stale){
+ const gl=!!renderer.backend?.isWebGLBackend,element=typeof HTMLImageElement!=='undefined'&&typeof createImageBitmap==='function'&&typeof fetch==='function'
+ for(const map of maps){
+  const image=map.image
+  if(!image||image.complete===false||map.isRenderTargetTexture||map.isCubeTexture)continue
+  let bitmap=null
+  if(element&&image instanceof HTMLImageElement&&!map.mipmaps?.length&&/^https?:/.test(image.currentSrc||image.src)){
+   bitmap=await fetch(image.currentSrc||image.src).then(file=>file.blob()).then(blob=>createImageBitmap(blob,{imageOrientation:gl&&map.flipY?'flipY':'from-image',premultiplyAlpha:map.premultiplyAlpha?'premultiply':'none',colorSpaceConversion:'none'})).catch(()=>null)
+   if(stale()){bitmap?.close();return}
+  }
+  await breathe('texture decode',true)
+  try{if(bitmap)map.source.data=bitmap;renderer.initTexture(map)}catch{}
+  finally{if(bitmap){map.source.data=image;bitmap.close()}}
+  await breathe('texture',true)
+  if(stale())return
+ }
+}
+// Every drawable under `world`, hidden or far, is compiled and drawn once before the race reports
+// ready, so that nothing is built on first use (directive 5.2). Done in one frame that was most of
+// the old load's long task, and still 100 ms with every program ready (2,500 draws). Here a few
+// objects are shown at a time, their programs are built without blocking (compileAsync), and they
+// are drawn once: a draw is what creates an object's buffers and bindings. One object of each kind
+// goes first, on its own, because a new kind is a new program and building one is the expensive
+// step (20 ms and more); the rest follow in batches that grow while a batch stays cheap.
+// The lens draws the track into its own target (optics.ts): programs must be built against that
+// target, which only the lens can bind. Its own preparation is run on the sky alone, and the target
+// it bound is read from the renderer inside the pause it is given; the batches are drawn into that.
+async function warmParts(g,breathe,stale,note){
+ const parts=[],hidden=new Set(),held=[]
+ world.traverse(o=>{held.push(o,o.visible,o.frustumCulled);o.visible=true;o.frustumCulled=false;if(o!==sky&&(o.isMesh||o.isPoints||o.isLine||o.isSprite)){parts.push(o);hidden.add(o)}})
+ for(const p of parts)p.visible=false
+ let target=null,mrt=null,bound=false
+ const peek=Object.assign((label,now)=>{if(!bound&&label==='compile yield'){bound=true;target=renderer.getRenderTarget();mrt=renderer.getMRT()}return breathe(label,now)},{budget:breathe.budget})
+ let drawn=0
+ try{
+  await platform.lens.prepare(scene,camera,quality,'race'+g.c.id+'-'+cam,cfg.calm,peek)
+  if(stale())return drawn
+  // Two objects are of one kind when the renderer would build them one program: the same class of
+  // object and of material, the same switches on the material (a number counts as zero or not, as
+  // it does in the renderer's own key), textures in the same slots, the same vertex attributes.
+  // An instanced mesh is to the renderer a kind of its own, but one that costs little once its
+  // material's kind is built: those go second, a few at a time.
+  const kind=o=>{
+   const m=[o.material].flat()[0]||{},geo=o.geometry
+   let key=o.type+'|'+!!o.isInstancedMesh+'|'+!!o.instanceColor+'|'+(m.isNodeMaterial?m.uuid:m.type)+'|'+m.side+'|'+m.blending
+   for(const name in m){
+    const v=m[name]
+    if(name==='uuid'||name==='name'||name==='version'||name==='userData'||typeof v==='function')continue
+    key+='|'+(v==null?'':typeof v==='number'?+(v!==0):typeof v==='object'?(v.isTexture?'t'+v.mapping:'o'):v)
+   }
+   return key+'|'+(geo?Object.keys(geo.attributes).join():'')+'|'+!!geo?.index+'|'+o.receiveShadow
+  }
+  const seen=new Set(),first=[],second=[],rest=[]
+  for(const p of parts){const k=kind(p);if(!seen.has(k)){seen.add(k);first.push(p)}else if(p.isInstancedMesh||p.count>1)second.push(p);else rest.push(p)}
+  // Unlit kinds first: what every program shares (camera, fog, the output) is then built apart
+  // from what the first lit one adds (lights, the environment).
+  const lit=o=>{const m=[o.material].flat()[0];return m?.isMeshStandardMaterial||m?.isMeshPhysicalMaterial||m?.isMeshStandardNodeMaterial||m?.lights?1:0}
+  first.sort((a,b)=>lit(a)-lit(b))
+  note('kinds',[first.length,second.length,rest.length])
+  const show=(batch,on)=>{for(const p of batch)for(let a=p;a&&a!==world;a=a.parent)if(on||hidden.has(a))a.visible=on}
+  renderer.setRenderTarget(target);renderer.setMRT(mrt)
+  // Every batch is compiled ahead, the later ones too: the renderer still builds a pipeline for
+  // most objects of a kind already seen (167 pipelines for 46 kinds on one track), and drawn
+  // without compileAsync those were built at once and held the GPU process for 1.8 seconds.
+  for(const [list,start,most] of [[first,1,1],[second,2,32],[rest,8,128]]){
+   let size=start
+   for(let i=0;i<list.length;){
+    const batch=list.slice(i,i+size);i+=batch.length
+    show(batch,true)
+    // What is timed is the part of each call that holds this thread; the programs themselves are built off it.
+    let from=performance.now()
+    const built=renderer.compileAsync(scene,camera)
+    let took=performance.now()-from,build=took
+    await built
+    await breathe('compile',true)
+    if(stale())return drawn
+    from=performance.now();renderer.render(scene,camera);took=Math.max(took,performance.now()-from)
+    show(batch,false);drawn+=batch.length
+    if(took>20)note('long step',[batch.length,Math.round(build),Math.round(performance.now()-from),batch[0].material?.type])
+    // Aim for six milliseconds a step, and never grow by more than half: one object may hold a whole district.
+    size=Math.max(1,Math.min(most,Math.ceil(size*1.5),Math.floor(size*6/Math.max(.5,took))))
+    await breathe('draw',true)
+    if(stale())return drawn
+   }
+  }
+  return drawn
+ }finally{
+  if(bound){renderer.setMRT(null);renderer.setRenderTarget(null)}
+  for(let i=0;i<held.length;i+=3){held[i].visible=held[i+1];held[i].frustumCulled=held[i+2]}
+ }
+}
+// Resolves when the GPU has done what it was sent, or after `limit` milliseconds.
+function gpuIdle(limit=4000){
+ const queue=renderer.backend?.device?.queue,gl=renderer.backend?.gl
+ const finished=queue?.onSubmittedWorkDone?queue.onSubmittedWorkDone().catch(()=>{}):gl?.fenceSync?new Promise(done=>{
+  const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()
+  const poll=()=>{if(gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED)setTimeout(poll,8);else{gl.deleteSync(sync);done()}}
+  poll()
+ }):Promise.resolve()
+ return Promise.race([finished,new Promise(done=>setTimeout(done,limit))])
+}
+function* assemble(g){
  dispose();let c=g.c,id=c.id,w=c.w,rng=random(id+74)
  cosmos(id)
+ yield 'sky'
  let n=Math.ceil(c.length/(g.wormhole?[19,15,12,10]:[15,10,8,6])[quality]),frames=[],last=V(0,1,0)
  const vec=s=>{let p=c.at(s);return V(p.x,p.y,p.z)}
  for(let i=0;i<=n;i++){
@@ -311,7 +486,9 @@ function circuit(g){
   return 0
  }
  overGap=s=>{s=(s%c.length+c.length)%c.length;return gaps.some(([lip,far])=>s>lip&&s<far)}
+ yield 'frames'
  let tex=roadSurface(id)
+ yield 'deck texture'
  let road=solid(id===0?0xa8c0df:0xffffff,.42,g.wormhole?.23:.36);road.map=tex
  if(g.wormhole&&quality<2)road.shininess=72
  if(quality>1&&!platform?.wormhole){road.bumpMap=tex;road.bumpScale=.055;road.roughnessMap=tex}
@@ -490,6 +667,7 @@ function circuit(g){
    if(halo.visible){halo.position.copy(frame(p.s-2.6).point(p.x,1.7+lift(p)));halo.scale.setScalar(5+3*flowing+(calm?0:.5*sin(t*14)));halo.material.opacity=.5*(flowing-.5)*2}
   }
  }
+ yield 'items'
  spans=g.wormhole?platform.viaduct(world,frame,c.length,w,quality===0):null
  wellLens=g.wormhole?platform.raceLens(T):null
  if(wellLens)world.add(wellLens.root)
@@ -503,12 +681,14 @@ function circuit(g){
     strip(-w*.72,0,w*.72,0,glass,a,b)
     for(let j=a;j<b;j+=4)if(!overGap(j*c.length/n))inst(frame(j*c.length/n),0,-.74,0,2*w,.85,1.1,0x3682b0)
    }else strip(-w,0,w,0,road,a,b)
+   yield 'deck'
   }
  }else strip(-w,0,w,0,road)
  let rail=solid(0x263457),neon=lit(cyan),pink=lit(0xff40ae)
  for(let s of [-1,1]){
-  strip(w*s,-4,w*s,2.4,rail);strip(w*s,2.4,(w+1)*s,2.6,s>0?pink:neon)
-  strip((w-1.4)*s,.09,(w-.72)*s,.09,s>0?pink:neon)
+  strip(w*s,-4,w*s,2.4,rail);yield 'rail'
+  strip(w*s,2.4,(w+1)*s,2.6,s>0?pink:neon);yield 'rail'
+  strip((w-1.4)*s,.09,(w-.72)*s,.09,s>0?pink:neon);yield 'rail'
  }
  function place(m,f,x,y){m.position.copy(f.point(x,y));m.quaternion.copy(f.q);return m}
  // The pieces of every jump-well share three materials, made on the first one.
@@ -608,6 +788,7 @@ function circuit(g){
 
    }
   }
+  yield 'pods'
   // Ribbed transit galleries with recessed light strips and service panels.
   for(let bay=0;bay<6;bay++)for(let row=0;row<18;row++){
    const f=frame(c.length*(.065+bay*.16)+row*17),lit=row%3===0
@@ -620,8 +801,10 @@ function circuit(g){
    }
    if(lit)inst(f,0,32,0,2*w,3,4,0x597086)
   }
+  yield 'galleries'
  }
  for(let s=0;s<c.length;s+=42){
+  if(s%840===0)yield 'trackside'
   let f=frame(s)
   if(abs(c.at(s+72).k)>.18){
    let side=-Math.sign(c.at(s+72).k)
@@ -673,9 +856,11 @@ function circuit(g){
    geo.setAttribute('position',new T.Float32BufferAttribute(at,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('color',new T.Float32BufferAttribute(tint,3));geo.setIndex(index)
    const field=mesh(world,geo,new T.MeshBasicMaterial({map,color:k>0?0xff3093:cyan,vertexColors:true,transparent:true,opacity:.5,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:false}))
    field.frustumCulled=false;field.renderOrder=3
+   yield 'barrier'
   }
  }
  if(id===0)gateway(c,w,inst)
+ yield 'gateway'
  if(id===2||id===7){
   // Deep-space observatories spanning the inside of each long bank.
   for(const u of [.052,.298,.587,.864]){
@@ -705,6 +890,7 @@ function circuit(g){
    strip((w+3)*cos(p),3+24*sin(p),(w+3)*cos(q),3+24*sin(q),tiles,a,b)
   }
  }
+ yield 'tunnels'
  for(let i=0;i<16;i++)inst(firstFrame(),(i-7.5)*w/8,.1,0,w/8,.1,2,i%2?white:dark)
  function firstFrame(){return frame(0)}
  if(g.wormhole){
@@ -719,8 +905,10 @@ function circuit(g){
   glow(mouth,0,0,0,w*22,0x9ad8ff).material.opacity=.75
   for(let back=60;back<=300;back+=60)for(const side of [-1,1])place(box(world,edge,0,0,0,.5,.12,9),frame(c.length-back),side*(w-3),.2)
  }
+ yield 'finish gate'
  let crust
  for(let z of c.zones){
+  yield 'zone'
   let f=frame(z.s),color={pad:0xffba25,heal:0x27ff95,danger:0xff1843,ice:white,warp:0xbb56ff,jump:0x69acff,beam:0xff1228,gate:cyan}[z.kind]
   if(z.kind==='well'){
    wellLens.add(z,f.point(z.x,5))
@@ -764,6 +952,7 @@ function circuit(g){
    }
   }
  }
+ yield 'zone'
  let land=!platform?.wormhole&&(id===3||id===5)
  // Reject scenery whose bounding volume would cover the racing corridor.
  function clear(v,radius){
@@ -774,6 +963,7 @@ function circuit(g){
  let rocks=new T.InstancedMesh(land?formation(id===5):new T.IcosahedronGeometry(1,quality<2?0:1),solid(land?0xffffff:0x526183,.15,id===3?.94:.35),count)
  rocks.material.vertexColors=land
  for(let i=0;i<count;i++){
+  if(i%32===0)yield 'rocks'
   let f=frame(rng()*c.length),side=rng()<.5?-1:1,h=70+rng()*480,x=(180+rng()*850)*side
   if((id===1||id===4||id===0||id===7)&&i%5===0){
    let tall=id===1?h:100+rng()*100
@@ -791,6 +981,7 @@ function circuit(g){
   rocks.setMatrixAt(i,new T.Matrix4().compose(pos,orientation,V(size,land?h:size,land?size*(.45+.55*rng()):size)))
  }
  world.add(rocks)
+ yield 'rocks'
  districts.length=0; sprayWake=null;wash=null
  if(g.wormhole){
   const globe=mesh(world,new T.SphereGeometry(4350,64,36),quality?platform.orbitalWorld(id+1):platform.atmosphere(id%2?0xa36cff:0x2d88ef,false))
@@ -808,6 +999,7 @@ function circuit(g){
   wash=slipLights();if(quality>0)sprayWake=ionMist()
   scene.fog=new T.FogExp2(0x0e1739,quality===0?.0016:.00084)
  }
+ yield 'horizon'
  if(!g.wormhole&&[0,1,4,7].includes(id))architecture(id,w,c,inst,clear,rng)
  // Keep instance bounds local so distant districts and the rear half of the circuit can be culled.
  const blocks=new Map(),blockGeo=new T.BoxGeometry(),blockPaint=new T.MeshBasicMaterial()
@@ -823,6 +1015,7 @@ function circuit(g){
    group.forEach(([m,col],i)=>{batch.setMatrixAt(i,m);batch.setColorAt(i,new T.Color(col))})
    batch.computeBoundingSphere();world.add(batch)
    if(g.wormhole)districts.push(batch)
+   yield 'blocks'
  }
  const streaks=[]
  for(let i=0;i<32*(quality+1);i++){
@@ -832,7 +1025,9 @@ function circuit(g){
  trail=new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(streaks,3)),new T.LineBasicMaterial({color:cyan,transparent:true,opacity:g.wormhole?.14:.38,depthWrite:false,blending:T.AdditiveBlending}))
  world.add(trail)
  shadows=g.cars.map(skid)
- craft=g.cars.map(p=>ship(p.ship,p.i===me))
+ craft=[]
+ for(const p of g.cars){yield 'ship';craft.push(ship(p.ship,p.i===me))}
+ yield 'ship'
  // What was built, for a test to read.
  if(renderer.domElement.dataset)renderer.domElement.dataset.kit='ramps '+gaps.length+' gantries '+gantries
  traffic=cityMotion(id,c,w)
@@ -855,6 +1050,8 @@ function wideLens(wanted,aspect,fine=!!finePointer?.matches,width=innerWidth,hei
  return min(wanted+WIDE.extra,2*Math.atan(Math.tan(WIDE.across*Math.PI/360)/aspect)*180/Math.PI)
 }
 function render(t){
+ // The game's race is still being assembled and warmed behind the tunnel (raise, above).
+ if(building)return
  if(show){
   rotor.rotation.z=cfg.calm?0:t*.28
   thrustFX(show,0,previewUntil>t,0,t)
@@ -961,7 +1158,8 @@ function render(t){
  camera.updateProjectionMatrix()
  // Behind the tunnel, before the race reports ready: draw every object once, hidden or far, so each
  // program and buffer exists before the count. Nothing is then built on first use (directive 5.2).
- const warming=typeof arming!=='undefined'&&arming&&platform?.wormhole&&world
+ // The sliced warm-up (warmParts) has normally done this already, a few objects at a time.
+ const warming=typeof arming!=='undefined'&&arming&&platform?.wormhole&&world&&sweep
  let held
  if(warming){held=[];world.traverse(o=>{held.push(o,o.visible,o.frustumCulled);o.visible=true;o.frustumCulled=false})}
  if(platform?.lens)platform.lens.draw(scene,camera,quality,cfg.calm,show?'bay':'race'+game.c.id+'-'+cam)

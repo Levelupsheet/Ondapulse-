@@ -32,6 +32,15 @@ export function drawInsignia(ctx:CanvasRenderingContext2D,kind:Item){
  ctx.fill(new Path2D(path),'evenodd')
 }
 
+// The speed dial is a conic gradient with stops at 0, at the needle (twice) and at 250 degrees
+// (base.html, #speed:before). With the needle at either end stops coincide, the browser paints the
+// gradient with a different shader, and building that shader held its GPU process, and so every
+// frame of the race, for 160 to 200 ms: once in each race, when a ship first reached top speed
+// (traced: Skia pipeline "SweepGradient4" at --velocity 250deg). Half a degree short of each end is
+// a third of a pixel on the 68 px dial and keeps the one shader the dial is first painted with.
+export function dialAngle(v:number){
+ return Math.min(249.5,Math.max(.5,Math.round(Math.min(1,Math.max(0,v/440||0))*250)))
+}
 function label(id:string,tag:string){
  const node=document.createElement(tag)
  document.getElementById(id)!.append(node)
@@ -54,6 +63,7 @@ export function raceDisplay(){
  const dial=document.getElementById('speed')!
  const meter=document.getElementById('raceLine') as HTMLProgressElement
  meter.setAttribute('aria-label','Race progress')
+ let priming=false,pressed=false
  return {
   drawInsignia,
   // `charge` 2 is an overcharged item. `active` is the effect now running: its kind, seconds left and full length.
@@ -65,7 +75,25 @@ export function raceDisplay(){
    put(left,(remaining<1000?Math.ceil(remaining)+' M':(remaining/1000).toFixed(1)+' KM')+' LEFT')
    meter.value=1-remaining/length
    put(speed,String(Math.round(v*3.6)))
-   dial.style.setProperty('--velocity',Math.round(Math.min(1,Math.max(0,v/440))*250)+'deg')
+   dial.style.setProperty('--velocity',dialAngle(v)+'deg')
+   if(!priming)bay(stored,charge,active)
+  },
+  // The first item of a race changed how the bay is painted (a drawn sign, a coloured edge and
+  // shadow, an overcharge glow, a progress fill), and each new way made the browser build drawing
+  // programs: three flushes of 80 to 95 ms in its GPU process the moment the pilot crossed the
+  // first item pad (traced, qa/v31), every race. The load shows each state once behind the tunnel
+  // (art.js, raise): `step` 0 to 3 is a held item, the same pressed, overcharged, and an effect
+  // running; anything else puts the bay back, and the next update shows the race's own state.
+  prime(step:number){
+   priming=step>=0&&step<4
+   if(pressed||step===1)button.classList.toggle('held',pressed=step===1)
+   if(step===0||step===1)bay('Hyperdrive',1,null)
+   else if(step===2)bay('Hyperdrive',2,null)
+   else if(step===3)bay(undefined,1,{kind:'Hyperdrive',left:1,span:2})
+   else{button.dataset.state='reset';bay(undefined,1,null)}
+  }
+ }
+ function bay(stored:Item|undefined,charge:number,active:{kind:string,left:number,span:number}|null|undefined){
    const item=stored&&Object.hasOwn(signs,stored)?stored:''
    const running=!item&&active&&active.left>0&&Object.hasOwn(signs,active.kind)?active.kind as Item:''
    const shown=item||running,over=item&&charge===2
@@ -80,12 +108,12 @@ export function raceDisplay(){
    button.dataset.active=running
    icon.hidden=!shown
    if(shown){
-    const ctx=icon.getContext('2d')!
+    // Painted in memory, as slices.ts CPU_CANVAS does: a sign is drawn once when the bay changes.
+    const ctx=icon.getContext('2d',{willReadFrequently:true})!
     ctx.clearRect(0,0,128,128)
     drawInsignia(ctx,shown)
     button.style.setProperty('--item',signs[shown].color)
    }else button.style.removeProperty('--item')
    button.setAttribute('aria-label',item?'Use '+item+(over?', overcharged':''):running?running+' active':'No power-up stored')
-  }
  }
 }
