@@ -2,6 +2,18 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 25 December 2026 · Claude Code · Seams as shots, desktop presentation, race rules v3
+
+Local commits until the push noted in STATUS. Server, flight, planet and race page deploy together: the race is now `wormhole-race-v3` (a v2 page is refused with the game-was-updated message); flight rules stay `abyss-fixed-step-v13`.
+
+- **Seams (E-1, E-7, G-1, G-7, D-6), SheeT.** `src/seam.js` holds the shot maths (pure, tested); `flight.js`, `render3d.js`, `landing.js`, `wormhole.js`, `hud.js` play them. Landing about 2.1 s, finish card to flight about 1.8 s, entry about 4.9 s (W-67). With motion reduced each is a cross-fade. The 2D canvas fallback does not move the camera. **Codex:** grade and sound for the five shots; the boss-death sequence of D-6 is not built (only the player ship's).
+- **Planet seams, orbit.** `slices.ts` (yielding build), `fx/atlas.worker.ts`, HUD primed under the glow (`comeOnScreen()` in `planet.ts`, W-68), kit lights on the scene so no pipeline is rebuilt at the film crossings.
+- **Desktop flight (J-1, J-6), SheeT.** `src/flight-view.js`: a 19 degree depth camera on a desktop-class window, framed lane, instruments at the sides, Classic top-down in Settings, fullscreen. Phone view unchanged. **Codex:** far traffic reads faintly; side entries and the planet body under the lane are not built.
+- **Desktop ground (J-2, J-5), orbit.** `ground-desk.js` (when a window is desktop-class, framing), `ground-reticle.ts`, `ground-binds.js` and `ground-controls.ts` (rebinding, two slots, keyboard and controller pages, glyph family from `Gamepad.id`, rumble). Defaults changed: Shift and K are no longer bound. **Codex:** glyph art, reticle look. Hosted frame rate regressed at phone size (W-65): not pushed until fixed.
+- **Race (J-3, G-6), quantum.** Ramp to each jump-well lip, shaft under the gap, spiral fall (straight under reduced motion), five named cameras, trackside gantries on High and Ultra desktop. Rules v3 changes only the rival field (`FIELD.pace`, `FIELD.boost`, `FIELD.ace`, `JUMP.miss`); `rivalAce(game)` is exported and nothing draws the ace yet. **Codex:** mark the ace rival (livery or callout).
+- **Settings (B-6), SheeT.** Music level, Effects level, Screen shake Off / Reduced / Full, Left-handed dock. The planet and race pages do not read the new levels or the shake setting yet.
+- **Evidence.** `docs/web-polish/evidence/v26`, `v27`; frame strips and gate reports are outside Git in `F:\SheeTyWeb\qa\v28` to `v30`. All runs are headless Chromium on one desktop GPU; no phone, pad, monitor, signed-in account or live site was used.
+
 ## 24 December 2026 · Claude Code · Flight rules v13 drawn, planet on ground rules v2, station hub and debrief (first versions)
 
 Local commits until the push noted in STATUS. Server, flight and planet must be deployed together: flight rules are `abyss-fixed-step-v13`, the race is `wormhole-race-v2`, the landing sends `pilot`. A flight in the air at deploy is refused at its next command (409 "Rules changed"); what was banked stays.
