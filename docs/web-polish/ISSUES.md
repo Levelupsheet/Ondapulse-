@@ -79,10 +79,10 @@
 | W-64 | Fixed, on main | Claude | With motion reduced the hangar bay's canvas stayed over the flight, hiding the field. | `src/hub-scene.js` hides the bay on the class change. Run in a browser with motion reduced: hub shown, hidden in play, shown again, no errors. |
 | W-65 | Fixed, on main | Claude | Hosted ground fight at 27 frames a second in the frame gate. | The gate's fake pad re-entered the page's test-only state object; players never had it. State read lazily, one pad sample per task. |
 | W-66 | P3 open | Claude | `play:approach`: one planet warm-up task of about 60 ms (was five of 56 to 144). | One lit material's node build. |
-| W-67 | Fixed 26 Dec | Claude | Wormhole entry took about 4.9 s. | 2.2 s in two hosted runs; one 86 ms task and a 67 ms frame remain behind the cover. |
-| W-68 | Fixed 26 Dec | Claude | The planet made its own frame visible. | The host shows it under the glow and says so: `k9-enter` carries `shown: true`. |
-| W-69 | Fixed 26 Dec | Claude | A 117 to 217 ms frame in every race. | Two HUD states built a browser pipeline mid-race: dial angle clamped, item bay shown once behind the cover. |
-| W-70 | Built 26 Dec, not listened to | Owner play | Music and interface sound (K-2, K-3). | `docs/abyss/MUSIC.md`. Measured only; nobody has heard it on a device. |
+| W-67 | Fixed 25 Dec | Claude | Wormhole entry took about 4.9 s. | 2.2 s in two hosted runs; one 86 ms task and a 67 ms frame remain behind the cover. |
+| W-68 | Fixed 25 Dec | Claude | The planet made its own frame visible. | The host shows it under the glow and says so: `k9-enter` carries `shown: true`. |
+| W-69 | Fixed 25 Dec | Claude | A 117 to 217 ms frame in every race. | Two HUD states built a browser pipeline mid-race: dial angle clamped, item bay shown once behind the cover. |
+| W-70 | Built 25 Dec, not listened to | Owner play | Music and interface sound (K-2, K-3). | `docs/abyss/MUSIC.md`. Measured only; nobody has heard it on a device. |
 | W-71 | P2 open | Owner play | Ground rules v3: a careless scripted pilot loses nearly every fight with the Marshal (stage 2) and the Matriarch (stage 3); a competent one wins nearly all. The step up from stage 1 may be steep for new players. | Tune `MARSHAL` / `MATRIARCH` damage and warnings after play. |
 | W-72 | P3 open | Codex | The Aurora hull (blue) has a ragged dark fringe round its cut-out in the hangar; older than this batch. | Clean the picture's edge, or tighten `clearBackdrop` in SheeT `src/hull.js` for it. |
 | W-73 | P3 open | Claude | With sound on, the race's first frame after GO took 42 to 58 ms (audio context made then). Not measured again since. | Make the context behind the cover. |

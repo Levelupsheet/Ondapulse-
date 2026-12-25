@@ -2,7 +2,7 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
-## 26 December 2026 · Claude Code · Ground bosses, flight HUD, boss deaths, music, hub roll and desktop hub
+## 25 December 2026, later · Claude Code · Ground bosses, flight HUD, boss deaths, music, hub roll and desktop hub
 
 Server, flight, planet and race page deploy together: the planet page and the server both bundle the ground rules, now `ground-v3`. No database change. Fights saved under the old ground rules resume without error (249 replayed).
 
