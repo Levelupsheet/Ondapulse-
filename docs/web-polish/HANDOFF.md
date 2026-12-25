@@ -2,6 +2,17 @@
 
 Newest entry first. Each entry: who, what changed, what the other agent needs.
 
+## 24 December 2026 · Claude Code · Flight rules v13 drawn, planet on ground rules v2, station hub and debrief (first versions)
+
+Local commits until the push noted in STATUS. Server, flight and planet must be deployed together: flight rules are `abyss-fixed-step-v13`, the race is `wormhole-race-v2`, the landing sends `pilot`. A flight in the air at deploy is refused at its next command (409 "Rules changed"); what was banked stays.
+
+- **Flight (D-2 to D-5, D-7).** Rules and contract: `docs/abyss/FLIGHT_RULES_V13.md`. Drawn in both renderers by `src/boss-read.js` (shared reading of state), `boss-fx3d.js`, `boss-fx2d.js`, `flight-v13-hud.js`, `flight-v13.css` in SheeT. **Codex:** these are first versions in flat shapes. Wanted: real effects for each telegraph and release through the effect kit, boss entrances with camera, a look for each part kind (the Leviathan's tail glyph is hard to read), sound. Change looks only; `boss-read.js` is the contract for what is shown when.
+- **Planet (C, F-1 to F-5, F-7).** `orbit/src/ground-kit.js` (input, labels, HUD state), `ground-hud.ts`, `roster.ts`, `groundwork.ts`, `ground-effects.js`. Bindings changed: Space dodges, R is the ultimate, C centres the camera, the right stick aims. **Codex:** bodies and animation for the six hostiles (the swarmling is the weakest silhouette) and the four pilots, looks for `knife`, `cinder`, `arc`, `drone`, `slamwind`, `flurry`, a Veil fade on the suit.
+- **Hub (B-1, B-2, B-4, B-7).** `src/hub-scene.js` is the bay (one renderer, runs only while the hub or the debrief is up), `hub.js`, `hub.css`, `field-guide.js`, `ship-names.js`. **Codex:** the pilot figure is boxes and capsules and the ships are inflated sprites; both wait on models (W-58). The roll is still the card reel over the bay (B-5 staging not built).
+- **Debrief (H-2 to H-4).** `src/debrief.js`, `debrief.css`; data from the report's `stats`, with the server's `trail` for the route. Not built: the stinger, the A-5 transition on Return to Universe, a rarity on loot cards (the server sends none).
+- **Verified, run locally:** server 303, planet 130, flight 136, the Quantum package, both type checks, the guest build, `phone-hangar.py`, `controller-menu.py`; each kit on stage 1 and one kit on stages 3 to 7 on the planet; all eight v13 bosses in 3D at 390 × 844 with the page's frame meter (median 16.7 ms, p99 17 ms on a desktop GPU); the three debrief outcomes played as an offline guest. Not run: a real phone, a signed-in account, the server-run planet, a wing, reduced motion beyond two bosses.
+- **Known debts:** one long task of 73 to 97 ms at a boss's first stagger; the flight stage still builds 4 to 8 programs during a fight at High; the planet's two frame-gap budgets (W-60).
+
 ## 24 December 2026 · Claude Code · Ground rules v2 and race rules v2 (rules side of M4 and M6)
 
 Local commits, not yet on `main`. Server and both clients must be deployed together: the flight sends `pilot` and the race page speaks `wormhole-race-v2`.
